@@ -490,9 +490,123 @@
     return diagnostics;
   }
 
+  // Syntax Highlighting Tokens
+  const HIGHLIGHT_KEYWORDS = new Set([
+    'when', 'started', 'if', 'then', 'else', 'elif', 'elseif', 'endif',
+    'while', 'endwhile', 'repeat', 'endrepeat', 'for', 'endfor', 'times', 'to',
+    'switch', 'case', 'default', 'endswitch', 'loop', 'endloop',
+    'break', 'continue', 'return', 'wait', 'until', 'timeout', 'every', 'seconds',
+    'thread', 'def', 'procedure', 'endprocedure', 'call', 'array', 'const', 'set', 'let'
+  ]);
+
+  const HIGHLIGHT_ACTUATORS = new Set([
+    'motor', 'motors', 'forward', 'reverse', 'rotations', 'rotations_reset_position',
+    'drive', 'turn', 'pivot_turn', 'steer', 'stop', 'all', 'follow_line', 'navigate', 'to'
+  ]);
+
+  const HIGHLIGHT_SENSORS = new Set([
+    'distance', 'button', 'light', 'light2', 'lightdiff', 'color', 'colour',
+    'mic', 'timer', 'random', 'sensor-led', 'sensor-gain'
+  ]);
+
+  const HIGHLIGHT_OUTPUTS = new Set([
+    'output', 'red', 'green', 'blue', 'yellow', 'cyan', 'magenta', 'white', 'off',
+    'play', 'note', 'melody', 'synth', 'tone', 'print', 'clear', 'image'
+  ]);
+
+  const HIGHLIGHT_MATH = new Set([
+    'abs', 'min', 'max', 'clamp', 'sin', 'cos'
+  ]);
+
+  function escapeHtml(str) {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function highlightLine(line) {
+    if (!line) return '';
+
+    // Match strings, comments, numbers, operators, punctuation, identifiers, whitespace, or other chars
+    const TOKEN_REGEX = /("(?:\\.|[^"\\])*")|(#.*$|\/\/.*$)|(\b\d+(?:\.\d+)?\b)|(==|!=|<=|>=|[<>=+\-*/%])|([():,\[\]])|([a-zA-Z_][a-zA-Z0-9_\-]*)|(\s+)|([^"a-zA-Z0-9_\s#\/]+)/g;
+
+    let prevWord = '';
+    return line.replace(TOKEN_REGEX, (match, str, comment, num, op, punct, word, ws, other) => {
+      if (str) {
+        return `<span class="token-string">${escapeHtml(str)}</span>`;
+      }
+      if (comment) {
+        return `<span class="token-comment">${escapeHtml(comment)}</span>`;
+      }
+      if (num) {
+        return `<span class="token-number">${escapeHtml(num)}</span>`;
+      }
+      if (op) {
+        return `<span class="token-operator">${escapeHtml(op)}</span>`;
+      }
+      if (punct) {
+        return `<span class="token-punct">${escapeHtml(punct)}</span>`;
+      }
+      if (word) {
+        const lower = word.toLowerCase();
+        let cls = 'token-ident';
+        if (HIGHLIGHT_KEYWORDS.has(lower)) {
+          cls = 'token-keyword';
+        } else if (HIGHLIGHT_ACTUATORS.has(lower)) {
+          cls = 'token-actuator';
+        } else if (HIGHLIGHT_SENSORS.has(lower)) {
+          cls = 'token-sensor';
+        } else if (HIGHLIGHT_OUTPUTS.has(lower)) {
+          cls = 'token-output';
+        } else if (HIGHLIGHT_MATH.has(lower)) {
+          cls = 'token-math';
+        } else if (['a', 'b', 'c', 'd'].includes(lower) && ['motor', 'motors', 'stop'].includes(prevWord)) {
+          cls = 'token-port';
+        }
+        prevWord = lower;
+        return `<span class="${cls}">${escapeHtml(word)}</span>`;
+      }
+      if (ws) {
+        return ws;
+      }
+      return other ? escapeHtml(other) : '';
+    });
+  }
+
+  /**
+   * Highlight an entire KinexBasic program into syntax-colored HTML.
+   *
+   * @param {string} source - Raw KinexBasic source.
+   * @param {Set<number>|number[]} [errorLines] - Line numbers (1-based) with diagnostics.
+   * @returns {string} Syntax-highlighted HTML.
+   */
+  function highlightKinexBasic(source, errorLines) {
+    if (typeof source !== 'string') return '';
+    const errSet = errorLines instanceof Set ? errorLines : new Set(errorLines || []);
+    const lines = source.replace(/\r\n?/g, '\n').split('\n');
+
+    const highlightedLines = lines.map((line, idx) => {
+      const lineNo = idx + 1;
+      const isError = errSet.has(lineNo);
+      const highlighted = highlightLine(line);
+      if (isError) {
+        return `<span class="token-error-line">${highlighted}</span>`;
+      }
+      return highlighted;
+    });
+
+    let result = highlightedLines.join('\n');
+    if (source.endsWith('\n')) {
+      result += '\n ';
+    }
+    return result;
+  }
+
   return {
     formatKinexBasic,
     lintKinexBasic,
-    formatLineTokens
+    formatLineTokens,
+    highlightKinexBasic
   };
 });

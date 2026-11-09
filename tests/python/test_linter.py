@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "python"))
 from knexflow_library.formatter import (
     format_kinexbasic,
     format_line_tokens,
+    highlight_kinexbasic,
     lint_kinexbasic,
 )
 
@@ -72,6 +73,40 @@ class KinexBasicFormatterTests(unittest.TestCase):
         formatted = format_line_tokens(line)
         self.assertIn('"hello, world! 1+2=3"', formatted)
         self.assertIn('# do not format this comment: 1+1=2', formatted)
+
+
+class KinexBasicHighlighterTests(unittest.TestCase):
+    def test_highlights_tokens_correctly(self) -> None:
+        src = "when started:\n    motor A forward 50\n    output 0 red\n"
+        html = highlight_kinexbasic(src)
+        self.assertIn('<span class="token-keyword">when</span>', html)
+        self.assertIn('<span class="token-actuator">motor</span>', html)
+        self.assertIn('<span class="token-port">A</span>', html)
+        self.assertIn('<span class="token-actuator">forward</span>', html)
+        self.assertIn('<span class="token-number">50</span>', html)
+        self.assertIn('<span class="token-output">output</span>', html)
+        self.assertIn('<span class="token-output">red</span>', html)
+
+    def test_escapes_html_and_preserves_strings(self) -> None:
+        src = 'print "test <foo> & bar" # comment <tag>'
+        html = highlight_kinexbasic(src)
+        self.assertIn('&lt;foo&gt; &amp; bar', html)
+        self.assertIn('# comment &lt;tag&gt;', html)
+
+    def test_wraps_error_lines(self) -> None:
+        src = "motor A forward 50\nmotor E forward 50\nstop all\n"
+        html = highlight_kinexbasic(src, error_lines={2})
+        lines = html.split("\n")
+        self.assertNotIn("token-error-line", lines[0])
+        self.assertIn('<span class="token-error-line">', lines[1])
+        self.assertIn('<span class="token-actuator">forward</span>', lines[1])
+        self.assertNotIn("token-error-line", lines[2])
+
+    def test_trailing_newline_handling(self) -> None:
+        self.assertEqual(highlight_kinexbasic(""), "")
+        res = highlight_kinexbasic("stop all\n")
+        self.assertTrue(res.endswith("\n "))
+
 
 
 class KinexBasicLinterTests(unittest.TestCase):

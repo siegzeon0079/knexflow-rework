@@ -1955,6 +1955,14 @@
     return [];
   }
 
+  function highlightCode(source, errorLines) {
+    const formatter = getFormatter();
+    if (formatter && typeof formatter.highlightKinexBasic === 'function') {
+      return formatter.highlightKinexBasic(source, errorLines);
+    }
+    return source || '';
+  }
+
   return {
     parse,
     toBlocklyXml,
@@ -1967,6 +1975,7 @@
     workspaceXmlToText,
     formatCode,
     lintCode,
+    highlightCode,
     colorNames,
     reservedNames,
     compilerReservedVariableNames,

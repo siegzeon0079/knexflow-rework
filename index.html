@@ -1116,12 +1116,15 @@
       <!-- 2. KinexBasic Text Editor with Synchronized Code Gutter (Pillar 3) -->
       <section id="textEditorPanel" class="program-editor-content hidden" aria-label="Text programming editor">
         <div class="text-editor-layout">
-          <!-- Code Gutter + Editor Wrapper -->
+          <!-- Code Gutter + Editor Wrapper with Syntax Highlighting Overlay -->
           <div class="text-editor-gutter-wrap relative flex rounded-lg border border-slate-700 bg-slate-950 overflow-hidden font-mono text-sm shadow-inner">
             <div id="textCodeGutter" class="text-code-gutter select-none py-4 px-2 text-right font-mono text-xs text-slate-600 bg-slate-900/90 border-r border-slate-800 shrink-0 leading-6 overflow-hidden">
               <div class="gutter-line">1</div>
             </div>
-            <textarea id="textProgramEditor" class="text-program-editor flex-1 w-full bg-transparent p-4 font-mono text-sm text-slate-100 leading-6 border-0 outline-none resize-none overflow-y-auto" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="textProgramDiagnostics" aria-autocomplete="list" aria-controls="textProgramCompletions"></textarea>
+            <div class="text-editor-code-container relative flex-1 w-full h-full overflow-hidden">
+              <pre id="textCodeHighlight" class="text-code-highlight" aria-hidden="true"><code id="textCodeHighlightInner"></code></pre>
+              <textarea id="textProgramEditor" class="text-program-editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="textProgramDiagnostics" aria-autocomplete="list" aria-controls="textProgramCompletions"></textarea>
+            </div>
           </div>
 
           <!-- Collapsible Command Suggestions Drawer -->

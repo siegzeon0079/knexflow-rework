@@ -6,6 +6,7 @@ linting for .kbas source code, matching the JavaScript KnexTextFormatter.
 
 from __future__ import annotations
 
+import html
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -364,3 +365,111 @@ def lint_kinexbasic(source: str) -> list[LintDiagnostic]:
         )
 
     return diagnostics
+
+
+HIGHLIGHT_KEYWORDS = {
+    "when", "started", "if", "then", "else", "elif", "elseif", "endif",
+    "while", "endwhile", "repeat", "endrepeat", "for", "endfor", "times", "to",
+    "switch", "case", "default", "endswitch", "loop", "endloop",
+    "break", "continue", "return", "wait", "until", "timeout", "every", "seconds",
+    "thread", "def", "procedure", "endprocedure", "call", "array", "const", "set", "let",
+}
+
+HIGHLIGHT_ACTUATORS = {
+    "motor", "motors", "forward", "reverse", "rotations", "rotations_reset_position",
+    "drive", "turn", "pivot_turn", "steer", "stop", "all", "follow_line", "navigate", "to",
+}
+
+HIGHLIGHT_SENSORS = {
+    "distance", "button", "light", "light2", "lightdiff", "color", "colour",
+    "mic", "timer", "random", "sensor-led", "sensor-gain",
+}
+
+HIGHLIGHT_OUTPUTS = {
+    "output", "red", "green", "blue", "yellow", "cyan", "magenta", "white", "off",
+    "play", "note", "melody", "synth", "tone", "print", "clear", "image",
+}
+
+HIGHLIGHT_MATH = {
+    "abs", "min", "max", "clamp", "sin", "cos",
+}
+
+TOKEN_REGEX = re.compile(
+    r'("(?:\\.|[^"\\])*")|(#.*$|//.*$)|(\b\d+(?:\.\d+)?\b)|(==|!=|<=|>=|[<>=+\-*/%])|([():,\[\]])|([a-zA-Z_][a-zA-Z0-9_\-]*)|(\s+)|([^"a-zA-Z0-9_\s#/]+)'
+)
+
+
+def _highlight_line(line: str) -> str:
+    if not line:
+        return ""
+
+    prev_word = ""
+    parts: list[str] = []
+
+    for match in TOKEN_REGEX.finditer(line):
+        s_str, comment, num, op, punct, word, ws, other = match.groups()
+        if s_str:
+            parts.append(f'<span class="token-string">{html.escape(s_str)}</span>')
+        elif comment:
+            parts.append(f'<span class="token-comment">{html.escape(comment)}</span>')
+        elif num:
+            parts.append(f'<span class="token-number">{html.escape(num)}</span>')
+        elif op:
+            parts.append(f'<span class="token-operator">{html.escape(op)}</span>')
+        elif punct:
+            parts.append(f'<span class="token-punct">{html.escape(punct)}</span>')
+        elif word:
+            lower = word.lower()
+            cls = "token-ident"
+            if lower in HIGHLIGHT_KEYWORDS:
+                cls = "token-keyword"
+            elif lower in HIGHLIGHT_ACTUATORS:
+                cls = "token-actuator"
+            elif lower in HIGHLIGHT_SENSORS:
+                cls = "token-sensor"
+            elif lower in HIGHLIGHT_OUTPUTS:
+                cls = "token-output"
+            elif lower in HIGHLIGHT_MATH:
+                cls = "token-math"
+            elif lower in ("a", "b", "c", "d") and prev_word in ("motor", "motors", "stop"):
+                cls = "token-port"
+            prev_word = lower
+            parts.append(f'<span class="{cls}">{html.escape(word)}</span>')
+        elif ws:
+            parts.append(ws)
+        elif other:
+            parts.append(html.escape(other))
+
+    return "".join(parts)
+
+
+def highlight_kinexbasic(source: str, error_lines: set[int] | list[int] | None = None) -> str:
+    """Highlight KinexBasic source code into HTML with token color spans.
+
+    Args:
+        source: Raw KinexBasic source string.
+        error_lines: Optional 1-based line numbers flagged with error diagnostics.
+
+    Returns:
+        HTML formatted string with CSS class spans.
+    """
+    if not isinstance(source, str):
+        return ""
+
+    err_set = set(error_lines) if error_lines else set()
+    lines = source.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+
+    highlighted_lines: list[str] = []
+    for idx, line in enumerate(lines):
+        line_no = idx + 1
+        is_error = line_no in err_set
+        highlighted = _highlight_line(line)
+        if is_error:
+            highlighted_lines.append(f'<span class="token-error-line">{highlighted}</span>')
+        else:
+            highlighted_lines.append(highlighted)
+
+    result = "\n".join(highlighted_lines)
+    if source.endswith("\n"):
+        result += "\n "
+    return result

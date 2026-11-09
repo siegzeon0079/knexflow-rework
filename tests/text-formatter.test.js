@@ -125,3 +125,49 @@ describe('KinexBasic In-Editor Semantic Linter', () => {
     assert.ok(diags.some(d => d.severity === 'warning' && d.message.includes('High register allocation pressure')));
   });
 });
+
+describe('KinexBasic Syntax Highlighting Overlay', () => {
+  test('tags keywords, actuators, sensors, outputs, math, ports, and numbers', () => {
+    const code = 'when started:\n    motor A forward 50\n    if distance(1) < 150:\n        output 0 green\n        set x = abs(-5)\n';
+    const html = KnexTextFormatter.highlightKinexBasic(code);
+
+    assert.ok(html.includes('<span class="token-keyword">when</span>'));
+    assert.ok(html.includes('<span class="token-keyword">started</span>'));
+    assert.ok(html.includes('<span class="token-actuator">motor</span>'));
+    assert.ok(html.includes('<span class="token-port">A</span>'));
+    assert.ok(html.includes('<span class="token-actuator">forward</span>'));
+    assert.ok(html.includes('<span class="token-number">50</span>'));
+    assert.ok(html.includes('<span class="token-sensor">distance</span>'));
+    assert.ok(html.includes('<span class="token-output">output</span>'));
+    assert.ok(html.includes('<span class="token-output">green</span>'));
+    assert.ok(html.includes('<span class="token-math">abs</span>'));
+  });
+
+  test('tags comments and strings with HTML escaping', () => {
+    const code = 'print "Hello <World> & Robots" # comment <tag>\n';
+    const html = KnexTextFormatter.highlightKinexBasic(code);
+
+    assert.ok(html.includes('<span class="token-string">&quot;Hello &lt;World&gt; &amp; Robots&quot;</span>') ||
+              html.includes('<span class="token-string">"Hello &lt;World&gt; &amp; Robots"</span>'));
+    assert.ok(html.includes('<span class="token-comment"># comment &lt;tag&gt;</span>'));
+  });
+
+  test('wraps error lines in token-error-line span', () => {
+    const code = 'motor A forward 50\nmotor E forward 50\nstop all\n';
+    const errorLines = new Set([2]);
+    const html = KnexTextFormatter.highlightKinexBasic(code, errorLines);
+
+    const lines = html.split('\n');
+    assert.ok(!lines[0].includes('token-error-line'));
+    assert.ok(lines[1].includes('<span class="token-error-line">'));
+    assert.ok(lines[1].includes('<span class="token-actuator">forward</span>'));
+    assert.ok(!lines[2].includes('token-error-line'));
+  });
+
+  test('handles empty or trailing newline source gracefully', () => {
+    assert.equal(KnexTextFormatter.highlightKinexBasic(''), '');
+    const trailing = KnexTextFormatter.highlightKinexBasic('stop all\n');
+    assert.ok(trailing.endsWith('\n '));
+  });
+});
+

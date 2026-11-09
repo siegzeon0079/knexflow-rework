@@ -18,7 +18,7 @@ from .codegen import assemble_ir, build_control_program, AssemblyError
 
 from .box import ASCII_ANIMATIONS, KnexBox
 from .parser import compile_text, parse_text
-from .formatter import format_kinexbasic, lint_kinexbasic, LintDiagnostic
+from .formatter import format_kinexbasic, highlight_kinexbasic, lint_kinexbasic, LintDiagnostic
 from .studio import find_document_root, run_studio, start_studio_server
 from .image import (
     FRAME_BYTES,
@@ -546,4 +546,8 @@ __all__ = [
     "save_backup",
     "update_program",
     "validate_programs",
+    "format_kinexbasic",
+    "lint_kinexbasic",
+    "highlight_kinexbasic",
+    "LintDiagnostic",
 ]

@@ -154,8 +154,39 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Code Gutter & Quick Reference Helpers (Studio 2.0)
   const textCodeGutter = document.getElementById('textCodeGutter');
+  const textCodeHighlight = document.getElementById('textCodeHighlight');
+  const textCodeHighlightInner = document.getElementById('textCodeHighlightInner');
   let currentGutterDiagnostics = new Map(); // lineNo -> [{ severity, message }]
   let gutterTooltipEl = null;
+
+  function syncEditorScroll() {
+    if (!textEditor) return;
+    if (textCodeGutter) {
+      textCodeGutter.scrollTop = textEditor.scrollTop;
+    }
+    if (textCodeHighlight) {
+      textCodeHighlight.scrollTop = textEditor.scrollTop;
+      textCodeHighlight.scrollLeft = textEditor.scrollLeft;
+    }
+  }
+
+  function updateCodeHighlighting() {
+    if (!textCodeHighlightInner || !textEditor) return;
+    const errorLines = new Set();
+    for (const [lineNo, diags] of currentGutterDiagnostics.entries()) {
+      if (diags.some(d => d.severity === 'error')) {
+        errorLines.add(lineNo);
+      }
+    }
+    if (typeof KnexTextFormatter !== 'undefined' && typeof KnexTextFormatter.highlightKinexBasic === 'function') {
+      textCodeHighlightInner.innerHTML = KnexTextFormatter.highlightKinexBasic(textEditor.value || '', errorLines);
+    } else if (typeof KnexTextProgramming !== 'undefined' && typeof KnexTextProgramming.highlightCode === 'function') {
+      textCodeHighlightInner.innerHTML = KnexTextProgramming.highlightCode(textEditor.value || '', errorLines);
+    } else {
+      textCodeHighlightInner.textContent = textEditor.value || '';
+    }
+    syncEditorScroll();
+  }
 
   function updateCodeGutter() {
     if (!textCodeGutter || !textEditor) return;
@@ -187,6 +218,7 @@ document.addEventListener('DOMContentLoaded', () => {
       html += `<div class="gutter-line${diagClass}" data-line="${i}" title="${diagTitle ? diagTitle.replace(/"/g, '&quot;') : ''}">${i}</div>`;
     }
     textCodeGutter.innerHTML = html;
+    updateCodeHighlighting();
   }
 
   // Gutter Tooltip Popover on Hover
@@ -257,9 +289,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  textEditor.addEventListener('scroll', () => {
-    if (textCodeGutter) textCodeGutter.scrollTop = textEditor.scrollTop;
-  });
+  textEditor.addEventListener('scroll', syncEditorScroll);
 
   const toggleSuggestionsBtn = document.getElementById('toggleSuggestionsBtn');
   const commandSuggestionsPanel = document.getElementById('commandSuggestionsPanel');
