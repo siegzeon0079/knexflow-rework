@@ -27,6 +27,8 @@ from . import (
     compile_text,
     compile_workspace,
     profile_program_resources,
+    format_kinexbasic,
+    lint_kinexbasic,
 )
 
 
@@ -102,6 +104,48 @@ def _cmd_disasm(args: argparse.Namespace) -> int:
     else:
         print(disasm_text)
     return 0
+
+
+def _cmd_lint(args: argparse.Namespace) -> int:
+    """Lint and optionally auto-format a KinexBasic script."""
+    target_path = Path(args.script)
+    if not target_path.exists():
+        print(f"File not found: {target_path}", file=sys.stderr)
+        return 2
+
+    raw_text = target_path.read_text(encoding="utf-8")
+
+    # If --format or --write is specified
+    if getattr(args, "format", False) or getattr(args, "write", False):
+        formatted = format_kinexbasic(raw_text)
+        if getattr(args, "write", False):
+            target_path.write_text(formatted, encoding="utf-8")
+            print(f"Formatted {target_path}")
+            raw_text = formatted
+        else:
+            if not getattr(args, "json", False):
+                print(formatted)
+                return 0
+
+    diagnostics = lint_kinexbasic(raw_text)
+
+    if getattr(args, "json", False):
+        output = [d.to_dict() for d in diagnostics]
+        print(json.dumps(output, indent=2))
+        return 1 if any(d.severity == "error" for d in diagnostics) else 0
+
+    if not diagnostics:
+        print(f"✓ {target_path}: No lint issues found.")
+        return 0
+
+    has_error = False
+    for d in diagnostics:
+        badge = "ERROR" if d.severity == "error" else "WARNING"
+        print(f"{target_path}:{d.line}: [{badge}] {d.message}")
+        if d.severity == "error":
+            has_error = True
+
+    return 1 if has_error else 0
 
 
 def _cmd_profile(args: argparse.Namespace) -> int:
@@ -1017,7 +1061,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # 2. Legacy positional backup invocation (e.g. `python -m knexflow_library file.json [--verify-only]`)
     subcommands = {
-        "studio", "server", "web", "compile", "disasm", "profile", "sounds", "visualize", "diagnostics", "backup", "upload", "probe", "status", "ping", "monitor", "drive", "tui", "dashboard", "anim", "image", "gif", "synth", "sfx", "mascot", "lion", "ros", "cad",
+        "studio", "server", "web", "compile", "disasm", "profile", "lint", "sounds", "visualize", "diagnostics", "backup", "upload", "probe", "status", "ping", "monitor", "drive", "tui", "dashboard", "anim", "image", "gif", "synth", "sfx", "mascot", "lion", "ros", "cad",
     }
     first_arg = raw_argv[0] if raw_argv else None
 
@@ -1055,6 +1099,13 @@ def main(argv: list[str] | None = None) -> int:
     p_profile = subparsers.add_parser("profile", help="Analyze static PIC16F1527 RAM, thread, and flash resource utilization")
     p_profile.add_argument("input", type=Path, help="Path to .knex script, .xml workspace, or .knexpackage file")
     p_profile.add_argument("--json", action="store_true", help="Output resource profile as JSON")
+
+    # lint
+    p_lint = subparsers.add_parser("lint", help="Static semantic linter and auto-formatter for KinexBasic (.kbas / .knex)")
+    p_lint.add_argument("script", type=Path, help="Path to KinexBasic script (.kbas, .knex, .txt)")
+    p_lint.add_argument("--format", action="store_true", help="Print formatted script to stdout")
+    p_lint.add_argument("--write", "-w", action="store_true", help="Format and overwrite script in-place")
+    p_lint.add_argument("--json", action="store_true", help="Output diagnostics as JSON")
 
     # sounds
     p_sounds = subparsers.add_parser("sounds", help="Inspect, extract, or flash sound assets")
@@ -1210,6 +1261,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_disasm(args)
     if args.subcommand == "profile":
         return _cmd_profile(args)
+    if args.subcommand == "lint":
+        return _cmd_lint(args)
     if args.subcommand == "sounds":
         return _cmd_sounds(args)
     if args.subcommand == "visualize":

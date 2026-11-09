@@ -1129,12 +1129,16 @@
             <div class="mb-2 flex items-center justify-between gap-1.5 border-b border-slate-800 pb-1.5">
               <span class="text-xs font-bold text-slate-300">Quick Reference</span>
               <div class="flex items-center gap-1">
+                <button id="formatCodeBtn" type="button" class="rounded border border-cyan-800 bg-cyan-950/40 px-1.5 py-0.5 text-[10px] text-cyan-300 hover:bg-cyan-900/60 font-bold flex items-center gap-1" title="Format code (Shift+Alt+F)">
+                  <i data-lucide="align-left" class="w-3 h-3 text-cyan-400"></i>
+                  <span>Format</span>
+                </button>
                 <button id="textCompletionActivate" type="button" class="rounded border border-slate-700 px-1.5 py-0.5 text-[10px] text-slate-300 hover:bg-slate-800" aria-pressed="false" title="Ctrl+Space">Choose</button>
                 <button id="toggleSuggestionsBtn" type="button" class="rounded border border-slate-700 px-1.5 py-0.5 text-[10px] text-slate-400 hover:text-white hover:bg-slate-800" title="Collapse suggestions drawer">HIDE ▶</button>
               </div>
             </div>
             <div id="textProgramCompletions" class="completion-list space-y-1 overflow-y-auto" role="listbox" aria-label="Command suggestions"></div>
-            <p class="mt-2 text-[10px] text-slate-500 font-mono">Ctrl+Space: Suggestions | Ctrl+/: Comments | Tab: Indent</p>
+            <p class="mt-2 text-[10px] text-slate-500 font-mono">Shift+Alt+F: Format | Ctrl+Space: Suggestions | Tab: Indent</p>
           </aside>
         </div>
 
@@ -1846,6 +1850,7 @@
   <script src="js/virtual-arena.js?v=20261108b"></script>
   <script src="js/browser-tone.js?v=20261108b"></script>
   <script src="js/text-lexer.js?v=20261108b"></script>
+  <script src="js/text-formatter.js?v=20261108b"></script>
   <script src="js/text-xml-compiler.js?v=20261108b"></script>
   <script src="js/text-runtime.js?v=20261108b"></script>
   <script src="js/text-programming.js?v=20261108b"></script>

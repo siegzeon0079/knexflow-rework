@@ -14,6 +14,7 @@ from datetime import datetime
 from typing import Any
 
 from .box import KnexBox
+from .formatter import format_kinexbasic, lint_kinexbasic, LintDiagnostic
 
 
 def _eval_constant_value(val_expr: str) -> float | int:

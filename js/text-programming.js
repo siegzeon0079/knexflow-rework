@@ -9,21 +9,30 @@
 
 (function (root, factory) {
   if (typeof define === 'function' && define.amd) {
-    define(['./text-lexer', './text-xml-compiler', './text-runtime'], factory);
+    define(['./text-lexer', './text-xml-compiler', './text-runtime', './text-formatter'], factory);
   } else if (typeof module === 'object' && module.exports) {
-    let lexer, xmlCompiler, runtime;
+    let lexer, xmlCompiler, runtime, formatter;
     try { lexer = require('./text-lexer'); } catch { lexer = null; }
     try { xmlCompiler = require('./text-xml-compiler'); } catch { xmlCompiler = null; }
     try { runtime = require('./text-runtime'); } catch { runtime = null; }
-    module.exports = factory(lexer, xmlCompiler, runtime);
+    try { formatter = require('./text-formatter'); } catch { formatter = null; }
+    module.exports = factory(lexer, xmlCompiler, runtime, formatter);
   } else {
     root.KnexTextProgramming = factory(
       root.KnexTextLexer,
       root.KnexTextXmlCompiler,
-      root.KnexTextRuntime
+      root.KnexTextRuntime,
+      root.KnexTextFormatter
     );
   }
-})(typeof self !== 'undefined' ? self : this, function (KnexTextLexer, KnexTextXmlCompiler, KnexTextRuntime) {
+})(typeof self !== 'undefined' ? self : this, function (KnexTextLexer, KnexTextXmlCompiler, KnexTextRuntime, KnexTextFormatter) {
+
+  function getFormatter() {
+    if (KnexTextFormatter) return KnexTextFormatter;
+    if (typeof globalThis !== 'undefined' && globalThis.KnexTextFormatter) return globalThis.KnexTextFormatter;
+    if (typeof window !== 'undefined' && window.KnexTextFormatter) return window.KnexTextFormatter;
+    return null;
+  }
 
   function getLexer() {
     if (KnexTextLexer) return KnexTextLexer;
@@ -1930,6 +1939,22 @@
     return compiler.workspaceXmlToText(xmlDom);
   }
 
+  function formatCode(source, options) {
+    const formatter = getFormatter();
+    if (formatter && typeof formatter.formatKinexBasic === 'function') {
+      return formatter.formatKinexBasic(source, options);
+    }
+    return source;
+  }
+
+  function lintCode(source) {
+    const formatter = getFormatter();
+    if (formatter && typeof formatter.lintKinexBasic === 'function') {
+      return formatter.lintKinexBasic(source);
+    }
+    return [];
+  }
+
   return {
     parse,
     toBlocklyXml,
@@ -1940,6 +1965,8 @@
     blockChainToText,
     workspaceToText,
     workspaceXmlToText,
+    formatCode,
+    lintCode,
     colorNames,
     reservedNames,
     compilerReservedVariableNames,

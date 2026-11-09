@@ -154,16 +154,108 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Code Gutter & Quick Reference Helpers (Studio 2.0)
   const textCodeGutter = document.getElementById('textCodeGutter');
+  let currentGutterDiagnostics = new Map(); // lineNo -> [{ severity, message }]
+  let gutterTooltipEl = null;
+
   function updateCodeGutter() {
     if (!textCodeGutter || !textEditor) return;
     const lines = (textEditor.value || '').split('\n');
     const count = Math.max(1, lines.length);
+
+    // Run semantic linter if available
+    currentGutterDiagnostics.clear();
+    if (typeof KnexTextFormatter !== 'undefined' && typeof KnexTextFormatter.lintKinexBasic === 'function') {
+      const diags = KnexTextFormatter.lintKinexBasic(textEditor.value || '');
+      for (const d of diags) {
+        if (!currentGutterDiagnostics.has(d.line)) {
+          currentGutterDiagnostics.set(d.line, []);
+        }
+        currentGutterDiagnostics.get(d.line).push(d);
+      }
+    }
+
     let html = '';
     for (let i = 1; i <= count; i++) {
-      html += `<div class="gutter-line" data-line="${i}">${i}</div>`;
+      const lineDiags = currentGutterDiagnostics.get(i);
+      let diagClass = '';
+      let diagTitle = '';
+      if (lineDiags && lineDiags.length > 0) {
+        const hasError = lineDiags.some(d => d.severity === 'error');
+        diagClass = hasError ? ' gutter-error' : ' gutter-warning';
+        diagTitle = lineDiags.map(d => `[${d.severity.toUpperCase()}] ${d.message}`).join('\n');
+      }
+      html += `<div class="gutter-line${diagClass}" data-line="${i}" title="${diagTitle ? diagTitle.replace(/"/g, '&quot;') : ''}">${i}</div>`;
     }
     textCodeGutter.innerHTML = html;
   }
+
+  // Gutter Tooltip Popover on Hover
+  if (textCodeGutter) {
+    textCodeGutter.addEventListener('mouseover', (e) => {
+      const lineEl = e.target.closest('.gutter-line');
+      if (!lineEl) return;
+      const lineNo = parseInt(lineEl.getAttribute('data-line'), 10);
+      const lineDiags = currentGutterDiagnostics.get(lineNo);
+      if (!lineDiags || lineDiags.length === 0) return;
+
+      if (!gutterTooltipEl) {
+        gutterTooltipEl = document.createElement('div');
+        gutterTooltipEl.className = 'gutter-tooltip';
+        textCodeGutter.parentElement.appendChild(gutterTooltipEl);
+      }
+      const hasError = lineDiags.some(d => d.severity === 'error');
+      gutterTooltipEl.className = `gutter-tooltip ${hasError ? 'gutter-tooltip-error' : 'gutter-tooltip-warning'}`;
+      gutterTooltipEl.innerHTML = lineDiags.map(d => `<div><strong>${d.severity.toUpperCase()}:</strong> ${d.message}</div>`).join('');
+      gutterTooltipEl.style.top = `${lineEl.offsetTop}px`;
+      gutterTooltipEl.style.display = 'block';
+    });
+
+    textCodeGutter.addEventListener('mouseout', (e) => {
+      if (gutterTooltipEl) {
+        gutterTooltipEl.style.display = 'none';
+      }
+    });
+  }
+
+  // Format Code Action & Shortcut (Shift+Alt+F)
+  const formatCodeBtn = document.getElementById('formatCodeBtn');
+  function formatEditorCode() {
+    if (!textEditor) return;
+    const original = textEditor.value;
+    let formatted = original;
+    if (typeof KnexTextFormatter !== 'undefined' && typeof KnexTextFormatter.formatKinexBasic === 'function') {
+      formatted = KnexTextFormatter.formatKinexBasic(original);
+    } else if (typeof KnexTextProgramming !== 'undefined' && typeof KnexTextProgramming.formatCode === 'function') {
+      formatted = KnexTextProgramming.formatCode(original);
+    }
+
+    if (formatted !== original) {
+      const selStart = textEditor.selectionStart;
+      const selEnd = textEditor.selectionEnd;
+      const scrollPos = textEditor.scrollTop;
+
+      textEditor.value = formatted;
+      textEditor.selectionStart = Math.min(selStart, formatted.length);
+      textEditor.selectionEnd = Math.min(selEnd, formatted.length);
+      textEditor.scrollTop = scrollPos;
+
+      textEditor.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+
+  if (formatCodeBtn) {
+    formatCodeBtn.addEventListener('click', formatEditorCode);
+  }
+
+  // Keyboard shortcut Shift+Alt+F
+  document.addEventListener('keydown', (e) => {
+    if (e.shiftKey && e.altKey && (e.key === 'F' || e.key === 'f')) {
+      if (editorMode === 'text' || (textEditor && document.activeElement === textEditor)) {
+        e.preventDefault();
+        formatEditorCode();
+      }
+    }
+  });
 
   textEditor.addEventListener('scroll', () => {
     if (textCodeGutter) textCodeGutter.scrollTop = textEditor.scrollTop;

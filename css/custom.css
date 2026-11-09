@@ -588,6 +588,63 @@ body {
   border-left: 2px solid #38bdf8;
 }
 
+/* In-Gutter Diagnostic Semantic Linter Badges & Tooltips */
+.gutter-line.gutter-error {
+  color: #f43f5e !important;
+  font-weight: bold;
+  background: rgba(244, 63, 94, 0.2);
+  border-left: 3px solid #f43f5e;
+  cursor: pointer;
+  position: relative;
+}
+
+.gutter-line.gutter-warning {
+  color: #fbbf24 !important;
+  font-weight: bold;
+  background: rgba(251, 191, 36, 0.15);
+  border-left: 3px solid #fbbf24;
+  cursor: pointer;
+  position: relative;
+}
+
+.gutter-line.gutter-error::after {
+  content: ' •';
+  color: #f43f5e;
+}
+
+.gutter-line.gutter-warning::after {
+  content: ' •';
+  color: #fbbf24;
+}
+
+.gutter-tooltip {
+  position: absolute;
+  left: 3.25rem;
+  top: 0;
+  z-index: 50;
+  max-width: 24rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.375rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  white-space: normal;
+  pointer-events: none;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+}
+
+.gutter-tooltip-error {
+  background-color: #450a0a;
+  border: 1px solid #f43f5e;
+  color: #fecdd3;
+}
+
+.gutter-tooltip-warning {
+  background-color: #451a03;
+  border: 1px solid #f59e0b;
+  color: #fef3c7;
+}
+
 /* Studio 2.0 Virtual Control Box Preview */
 .virtual-lcd-canvas {
   width: 100%;

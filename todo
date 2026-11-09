@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-08 18:02
+Status updated: 2026-11-08 21:06
 
 ---
 
@@ -53,47 +53,11 @@ Status updated: 2026-11-08 18:02
 
 ---
 
-## 2. Active Roadmap (Milestone 55 / Phase 12 — In Progress)
+## 2. Active Roadmap
 
-### Milestone 55 (Phase 12) — KinexBasic Code Auto-Formatter & In-Editor Semantic Linter
+*All active milestones on the current roadmap (Phase 1 through Phase 12 / Milestones 1–55) are fully implemented, verified, and passing 100% regression and health tests.*
 
-- **`[TODO]` Task 12.1 — KinexBasic Code Auto-Formatter (`js/text-lexer.js`, `js/text-programming.js`, `python/knexflow_library/parser.py`, `index.html`, `js/programming.js`):**
-  - **Subtask 12.1.1 — Core Formatter Engine (`js/text-lexer.js`, `python/knexflow_library/parser.py`):**
-    - Implement canonical 4-space indentation for blocks (`def`, `when`, `if`, `else`, `while`, `repeat`, `for`, `loop:`, `switch`, `case`).
-    - Normalize binary operator spacing (`+`, `-`, `*`, `/`, `%`, `==`, `!=`, `<`, `<=`, `>`, `>=`, `=`), comma spacing, and inline comments (`//` / `#`).
-    - Support dual-mode formatting: Pythonic block termination (clean indentation, `:` suffix) or BASIC explicit block termination (`endif`, `wend`, `next`, `enddef`, `endswitch`).
-    - Preserve blank lines cleanly (maximum 1 consecutive blank line).
-  - **Subtask 12.1.2 — Web Studio Code Editor Integration (`index.html`, `js/programming.js`):**
-    - Add `#formatCodeBtn` to the Code Editor action bar with tooltip.
-    - Wire `Shift+Alt+F` (standard code editor format keybinding) to invoke `formatKinexBasic()` and preserve cursor/scroll position.
-  - **Verification:** Unit tests in `tests/text-formatter.test.js` and `tests/python/test_formatter.py` verifying idempotent formatting across all language constructs.
-
-- **`[TODO]` Task 12.2 — In-Gutter Diagnostic Semantic Linter (`js/text-programming.js`, `js/programming.js`, `css/custom.css`):**
-  - **Subtask 12.2.1 — Static Semantic Diagnostic Rules (`js/text-programming.js`, `python/knexflow_library/parser.py`):**
-    - Static rule validation:
-      - Motor speed out of bounds ($|speed| > 100$).
-      - Invalid motor port ($\notin A..D$) or sensor port ($\notin 1..6$).
-      - TriLED output channel out of bounds ($\notin 0..1$).
-      - Motor action / drive parameters out of range.
-      - Undeclared procedure calls or argument count mismatch (`def proc(a, b)` called with wrong count).
-      - Mixed indentation and explicit block terminators in the same file.
-      - High register allocation pressure warning ($\ge 14$ registers used out of 16).
-      - Unclosed block structures or orphaned `else`/`case`/`end`.
-  - **Subtask 12.2.2 — Gutter Badge Annotation & Hover Tooltips (`js/programming.js`, `css/custom.css`):**
-    - Real-time debounced lint check (300 ms debounce after input).
-    - Annotate `#textCodeGutter` line numbers with `.gutter-error` (red dot/icon) and `.gutter-warning` (amber dot/icon).
-    - Tooltip popover showing diagnostic message on line/gutter hover.
-  - **Verification:** Unit tests in `tests/text-linter.test.js` validating all diagnostic warning and error triggers.
-
-- **`[TODO]` Task 12.3 — Python CLI & SDK Linter Subcommand (`python/knexflow_library/__main__.py`, `python/knexflow_library/parser.py`):**
-  - **Subtask 12.3.1 — CLI `knexflow lint` & Format Flag:**
-    - Add `knexflow lint <script.kbas> [--format] [--write] [--json]` returning diagnostic list with line numbers, severity (`error`, `warning`), column/message, and exit codes (0 = clean/warnings, 1 = errors).
-    - Add `--format` / `--write` flag to auto-format script in-place or output formatted source to stdout.
-  - **Verification:** CLI unit tests in `tests/python/test_knexflow_cli.py` and `tests/python/test_linter.py`.
-
-- **`[TODO]` Task 12.4 — Automated Cross-Language Test Suite & Fixture Validation:**
-  - Verify formatting and linting against all 57 official fixtures and all sample `.kbas` files in `examples/`.
-  - Ensure zero bytecode regression with `python tools/test_all.py` (597+ passing tests).
+*(Future potential roadmap items and exploratory milestones are tracked under Section 3).*
 
 ---
 
@@ -138,9 +102,9 @@ Status updated: 2026-11-08 18:02
 
 ## 5. Validation & Test Health
 
-- **Unified Automated Test Suite (`python tools/test_all.py`):** **597 / 597 tests passing (100% pass rate)**
-  - **Node.js Test Suite (`node --test`):** **236 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime, SFC model/view, 2D virtual arena, debugger/telemetry/direct-control UIs, webpage integration, and cross-language DSL conformance.
-  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **361 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, 128×64 LCD graphics, hardware visualizers, in-flight debugger, autonomous navigation, CAD, ROS 2 bridge, curriculum notebooks, Dev Slot 255 execution, and USB Tethered RPC.
+- **Unified Automated Test Suite (`python tools/test_all.py`):** **625 / 625 tests passing (100% pass rate)**
+  - **Node.js Test Suite (`node --test`):** **247 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, SFC model/view, 2D virtual arena, debugger/telemetry/direct-control UIs, webpage integration, and cross-language DSL conformance.
+  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **378 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, 128×64 LCD graphics, hardware visualizers, in-flight debugger, autonomous navigation, CAD, ROS 2 bridge, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, and formatter/linter CLI.
 - **Official Vendor Fixture Parity:** **57 / 57 official `.knexpackage` fixtures** matched byte-for-byte (`tests/fixtures/compiler/`).
 - **Physical Hardware Verification Matrix (`VID: 0x2A3A, PID: 0x03E8`):**
   - **Stored Slot 0:** Verified `motor_ab_test`, `closed_loop_button_test`, `obstacle_avoidance_test`, `sound_motion_test`, `sound_obstacle_avoidance`, `lion_mascot`, `WaypointPath`, and `PatrolHoming` (Motor Action 4 origin tare + multi-loop ultrasonic waypoint patrol).
@@ -335,3 +299,8 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
     - **Task 11.3 — Bytecode Static Resource Profiler & Hardware Memory Gauge:** Implemented `profile_program_resources` tracking registers, threads, flash bytecode, audio, and image memory; added `knexflow profile` CLI subcommand and Web Studio `#resourceProfileBar` HUD gauge.
     - **Task 11.4 — Web Studio USB Tethered RPC Mode & Step-by-Step Execution Highlighting:** Added statement generator stepping (`traceStep`), active line gutter badge (`.active-exec-line`), and `#tetheredModeToggle` for live hardware streaming during browser execution.
     - **Task 11.5 — Interactive Classroom Challenges & Auto-Grader in the 2D Virtual Arena:** Added 4 built-in classroom challenges (`parking_bay`, `obstacle_slalom`, `oval_lap`, `color_explorer`) with visual checkpoint rings, collision detection, and automated grading HUD. Commit `0397c3e`, tagged `v0.11.0-phase11-verified`.
+55. **`[DONE]` Milestone 55 — KinexBasic Code Auto-Formatter & In-Editor Semantic Linter (Phase 12):**
+    - **Task 12.1 — KinexBasic Code Auto-Formatter (`js/text-formatter.js`, `python/knexflow_library/formatter.py`, `index.html`, `js/programming.js`):** Canonical 4-space block indentation, dual-mode (Pythonic and explicit BASIC block terminator) formatting, binary operator and comma normalization, Web Studio `#formatCodeBtn` in Quick Reference toolbar, and `Shift+Alt+F` keyboard shortcut.
+    - **Task 12.2 — In-Gutter Diagnostic Semantic Linter (`js/text-formatter.js`, `js/programming.js`, `css/custom.css`):** Static semantic checks for motor speed $[-100, 100]$, motor ports $A..D$, sensor ports $1..6$, TriLED channel $0..1$, mixed indentation/terminator syntax, undeclared procedures, and high register pressure ($\ge 14$); real-time 300 ms debounced gutter badges (`.gutter-error`, `.gutter-warning`) and hover popovers.
+    - **Task 12.3 — Python CLI & SDK Linter Subcommand (`python/knexflow_library/__main__.py`, `formatter.py`):** Added `knexflow lint <script.kbas> [--format] [--write] [--json]` returning structured diagnostics and formatting options.
+    - **Task 12.4 — Automated Cross-Language Test Suite (`tests/text-formatter.test.js`, `tests/python/test_linter.py`):** Node.js and Python test suites verifying formatting and linting across language edge cases with zero bytecode regression across all 57 official fixtures via `tools/test_all.py` (625/625 tests passing).

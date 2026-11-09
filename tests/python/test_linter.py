@@ -1,0 +1,201 @@
+"""Unit tests for the KinexBasic Code Auto-Formatter and Semantic Linter."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "python"))
+
+from knexflow_library.formatter import (
+    format_kinexbasic,
+    format_line_tokens,
+    lint_kinexbasic,
+)
+
+
+class KinexBasicFormatterTests(unittest.TestCase):
+    def test_format_pythonic_blocks(self) -> None:
+        raw = "\n".join([
+            "when started:",
+            "  motor A forward 50",
+            "  if distance(1) < 150:",
+            "    motors A forward 20 and B reverse 20",
+            "  else:",
+            "    motor A forward 80",
+            "  stop all",
+        ])
+        expected = "\n".join([
+            "when started:",
+            "    motor A forward 50",
+            "    if distance(1) < 150:",
+            "        motors A forward 20 and B reverse 20",
+            "    else:",
+            "        motor A forward 80",
+            "    stop all",
+            "",
+        ])
+        formatted = format_kinexbasic(raw)
+        self.assertEqual(formatted, expected)
+
+    def test_format_basic_blocks(self) -> None:
+        raw = "\n".join([
+            "if button(1) == 1 then",
+            "motor A forward 60",
+            "else",
+            "stop motor A",
+            "endif",
+        ])
+        expected = "\n".join([
+            "if button(1) == 1 then",
+            "    motor A forward 60",
+            "else",
+            "    stop motor A",
+            "endif",
+            "",
+        ])
+        formatted = format_kinexbasic(raw)
+        self.assertEqual(formatted, expected)
+
+    def test_format_operators_and_commas(self) -> None:
+        line = "set x=1+2*3,y=4"
+        formatted = format_line_tokens(line)
+        self.assertEqual(formatted, "set x = 1 + 2 * 3, y = 4")
+
+    def test_preserve_strings_and_comments(self) -> None:
+        line = 'print "hello, world! 1+2=3" # do not format this comment: 1+1=2'
+        formatted = format_line_tokens(line)
+        self.assertIn('"hello, world! 1+2=3"', formatted)
+        self.assertIn('# do not format this comment: 1+1=2', formatted)
+
+
+class KinexBasicLinterTests(unittest.TestCase):
+    def test_warns_on_motor_speed_out_of_bounds(self) -> None:
+        src = "motor A forward 120"
+        diags = lint_kinexbasic(src)
+        self.assertTrue(any(d.severity == "warning" and "exceeds standard range" in d.message for d in diags))
+
+    def test_errors_on_invalid_motor_port(self) -> None:
+        src = "motor E forward 50"
+        diags = lint_kinexbasic(src)
+        self.assertTrue(any(d.severity == "error" and "Invalid motor port 'E'" in d.message for d in diags))
+
+    def test_errors_on_invalid_sensor_port(self) -> None:
+        src = "set d = distance(7)"
+        diags = lint_kinexbasic(src)
+        self.assertTrue(any(d.severity == "error" and "invalid port 7" in d.message for d in diags))
+
+    def test_errors_on_invalid_triled_channel(self) -> None:
+        src = "output 2 red"
+        diags = lint_kinexbasic(src)
+        self.assertTrue(any(d.severity == "error" and "channel 2 is out of bounds" in d.message for d in diags))
+
+    def test_errors_on_mixed_colon_and_basic_terminators(self) -> None:
+        src = "\n".join([
+            "if button(1) == 1:",
+            "    motor A forward 50",
+            "endif",
+        ])
+        diags = lint_kinexbasic(src)
+        self.assertTrue(any(d.severity == "error" and "Do not mix colon" in d.message for d in diags))
+
+    def test_errors_on_undeclared_procedure_and_arg_mismatch(self) -> None:
+        src1 = "call missing_proc(1, 2)"
+        diags1 = lint_kinexbasic(src1)
+        self.assertTrue(any(d.severity == "error" and "called but not declared" in d.message for d in diags1))
+
+        src2 = "\n".join([
+            "def helper(a, b):",
+            "    motor A forward a",
+            "call helper(50)",
+        ])
+        diags2 = lint_kinexbasic(src2)
+        self.assertTrue(any(d.severity == "error" and "expects 2 arguments, but got 1" in d.message for d in diags2))
+
+    def test_warns_on_high_register_pressure(self) -> None:
+        lines = [f"set var_{i} = {i}" for i in range(15)]
+        src = "\n".join(lines)
+        diags = lint_kinexbasic(src)
+        self.assertTrue(any(d.severity == "warning" and "High register allocation pressure" in d.message for d in diags))
+
+    def test_clean_code_has_no_diagnostics(self) -> None:
+        src = "\n".join([
+            "when started:",
+            "    motor A forward 50",
+            "    wait 1.0",
+            "    stop all",
+        ])
+        diags = lint_kinexbasic(src)
+        self.assertEqual(len(diags), 0)
+
+
+class KinexBasicCliLintTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.python_dir = Path(__file__).resolve().parents[2] / "python"
+
+    def _run_cli(self, *args: str) -> subprocess.CompletedProcess[str]:
+        env = dict(os.environ)
+        env["KNEXFLOW_DISABLE_PHYSICAL_HID"] = "1"
+        env["PYTHONPATH"] = str(self.python_dir)
+        return subprocess.run(
+            [sys.executable, "-m", "knexflow_library", *args],
+            cwd=self.python_dir,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_cli_lint_clean_file(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            f = Path(td) / "clean.kbas"
+            f.write_text("when started:\n    motor A forward 50\n    stop all\n", encoding="utf-8")
+            res = self._run_cli("lint", str(f))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn("No lint issues found", res.stdout)
+
+    def test_cli_lint_clean_json(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            f = Path(td) / "clean.kbas"
+            f.write_text("when started:\n    motor A forward 50\n    stop all\n", encoding="utf-8")
+            res = self._run_cli("lint", str(f), "--json")
+            self.assertEqual(res.returncode, 0, res.stderr)
+            data = json.loads(res.stdout)
+            self.assertIsInstance(data, list)
+            self.assertEqual(len(data), 0)
+
+    def test_cli_lint_errors_exit_code_1(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            f = Path(td) / "buggy.kbas"
+            f.write_text("motor E forward 150\noutput 3 red\n", encoding="utf-8")
+            res = self._run_cli("lint", str(f))
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("[ERROR]", res.stdout)
+            self.assertIn("[WARNING]", res.stdout)
+
+    def test_cli_lint_format_flag(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            f = Path(td) / "unformatted.kbas"
+            f.write_text("when started:\n  motor A forward 50\n  stop all\n", encoding="utf-8")
+            res = self._run_cli("lint", str(f), "--format")
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn("    motor A forward 50", res.stdout)
+
+    def test_cli_lint_format_write_flag(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            f = Path(td) / "unformatted.kbas"
+            f.write_text("when started:\n  motor A forward 50\n  stop all\n", encoding="utf-8")
+            res = self._run_cli("lint", str(f), "--format", "--write")
+            self.assertEqual(res.returncode, 0, res.stderr)
+            updated = f.read_text(encoding="utf-8")
+            self.assertIn("    motor A forward 50", updated)
+            self.assertIn("Formatted ", res.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
