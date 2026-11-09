@@ -269,6 +269,14 @@ class Rung:
     def __post_init__(self) -> None:
         self.elements = [instantiate_element(e) for e in self.elements if e is not None]
 
+    @property
+    def title(self) -> str:
+        return self.comment
+
+    @title.setter
+    def title(self, value: str) -> None:
+        self.comment = str(value)
+
     def add_element(self, element: Any) -> Rung:
         inst = instantiate_element(element)
         if inst is not None:
@@ -297,6 +305,7 @@ class Rung:
             "id": self.id,
             "index": self.index,
             "comment": self.comment,
+            "title": self.comment,
             "enabled": self.enabled,
             "elements": [
                 elem.to_dict() if hasattr(elem, "to_dict") else elem for elem in self.elements
@@ -308,7 +317,7 @@ class Rung:
         return cls(
             id=data.get("id") or _generate_id("rung"),
             index=int(data.get("index", 0)),
-            comment=str(data.get("comment", "")),
+            comment=str(data.get("comment", "") or data.get("title", "")),
             enabled=data.get("enabled", True) is not False,
             elements=data.get("elements", []),
         )

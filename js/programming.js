@@ -27,6 +27,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const ldCycleStepBtn = document.getElementById('ldCycleStepBtn');
   const ldCycleRunBtn = document.getElementById('ldCycleRunBtn');
   const ldResetBtn = document.getElementById('ldResetBtn');
+  const ldTranspileBtn = document.getElementById('ldTranspileBtn');
   const ldScanRateBadge = document.getElementById('ldScanRateBadge');
   const runButton = document.getElementById('runProgramBtn');
   const stopButton = document.getElementById('editorStopProgramBtn') || document.getElementById('stopProgramBtn');
@@ -709,6 +710,19 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   if (ldResetBtn) {
     ldResetBtn.addEventListener('click', () => resetLdState());
+  }
+  if (ldTranspileBtn) {
+    ldTranspileBtn.addEventListener('click', () => {
+      const transpiler = window.KnexLdTranspiler || (typeof KnexLdTranspiler !== 'undefined' ? KnexLdTranspiler : null);
+      if (!activeLdDiagram || !transpiler) return;
+      stopLdScanLoop();
+      const kbas = transpiler.ldToKinexBasic(activeLdDiagram, { scanRateHz: 50, speed: 100 });
+      if (textCode) {
+        textCode.value = kbas;
+      }
+      setEditorMode('text');
+      setProgramStatus('Transpiled IEC 61131-3 Ladder Diagram to KinexBasic PLC scan code.', 'success');
+    });
   }
 
   workspace.addChangeListener(() => {
@@ -1789,6 +1803,7 @@ document.addEventListener('DOMContentLoaded', () => {
       stop: stopLdScanLoop,
       reset: resetLdState,
       loadPreset: loadLdCircuitPreset,
+      transpile: (opts) => (window.KnexLdTranspiler && activeLdDiagram) ? window.KnexLdTranspiler.ldToKinexBasic(activeLdDiagram, opts) : null,
       getState: () => ldSimState,
       getDiagram: () => activeLdDiagram
     };

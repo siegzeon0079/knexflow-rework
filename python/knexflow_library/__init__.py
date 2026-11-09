@@ -143,6 +143,14 @@ from .ld_model import (
     read_tag_value,
     write_tag_value,
 )
+from .ld_transpiler import (
+    compile_ld_to_bytecode,
+    kinexbasic_to_ld,
+    ld_to_kinexbasic,
+    tag_to_edge_var,
+    tag_to_hardware_token,
+    tag_to_motor_port,
+)
 
 FORMAT = "knexflow-program-library"
 VERSION = 1
@@ -582,4 +590,10 @@ __all__ = [
     "evaluate_scan_cycle",
     "read_tag_value",
     "write_tag_value",
+    "compile_ld_to_bytecode",
+    "kinexbasic_to_ld",
+    "ld_to_kinexbasic",
+    "tag_to_edge_var",
+    "tag_to_hardware_token",
+    "tag_to_motor_port",
 ]
