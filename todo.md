@@ -55,19 +55,42 @@ Status updated: 2026-11-08 22:50
 
 ## 2. Active Roadmap
 
-*All active milestones on the current roadmap (Phase 1 through Phase 12 / Milestones 1–55) are fully implemented, verified, and passing 100% regression and health tests.*
+### Phase 13 — Industrial Mechatronics: IEC 61131-3 Ladder Diagram (LD) Integration & PLC Automation (Milestones 57–60)
+*Evaluated and planned to bridge educational robotics with Career and Technical Education (CTE) industrial automation and PLC mechatronics standards.*
 
-*(Future potential roadmap items and exploratory milestones are tracked under Section 3).*
+- **Milestone 57: IEC 61131-3 Ladder Diagram (LD) Core Graph Model & Scan-Cycle Evaluator (`js/ld-model.js`, `python/knexflow_library/ld_model.py`):**
+  - **Task 13.1 — Pure LD Data Model (`js/ld-model.js`):** Construct DOM-independent graph representations of Left/Right power rails, sequential rungs, Normally Open (NO `--[ ]--`) and Normally Closed (NC `--[/]--`) contacts, normal `--( )--`, Set/Latch `--(S)--`, and Reset/Unlatch `--(R)--` coils, parallel OR branches, and function blocks (TON on-delay timer, CTU count-up counter, CMP comparison block).
+  - **Task 13.2 — Scan-Cycle Simulation Engine:** Implement deterministic PLC scan-cycle evaluation (Input Scan -> Logic Solve -> Output Update) with boolean power continuity propagation across rungs and address mapping (%I1..%I6 sensors, %Q0..%Q3 motor channels).
+  - **Task 13.3 — Python Core Model Parity (`python/knexflow_library/ld_model.py`):** Author stdlib-only Python representation with JSON schema serialization for offline compiler integration.
+
+- **Milestone 58: Visual Ladder Diagram SVG/DOM Renderer & Live Telemetry Power-Flow (`js/ld-view.js`, `index.html`, `css/custom.css`):**
+  - **Task 13.4 — Responsive Industrial Schematic Renderer (`js/ld-view.js`):** SVG/DOM schematic layout engine rendering dual vertical power rails, numbered rungs, standard IEC contact/coil glyphs, and editable symbolic tag labels (e.g., `%I1.1 "StartPB"`, `%Q0.0 "ConveyorA"`).
+  - **Task 13.5 — Web Studio Workbench Tab (`index.html`, `js/app.js`):** Add `Ladder` (`#ldModeBtn`) alongside `Blocks`, `KinexBasic`, `SFC`, and `Debug`.
+  - **Task 13.6 — Real-Time 50 Hz Power-Flow Visualization:** Animate active rungs, conducting contacts, and energized coils in bright emerald green (`#10b981`) driven in real time by 50 Hz Packet 0/1/2 USB HID telemetry and virtual arena signals.
+
+- **Milestone 59: Dual-Mode LD Compiler & KinexBasic / Blockly Transpiler (`js/ld-transpiler.js`, `compiler_flow.py`):**
+  - **Task 13.7 — Program Transpiler:** Bidirectional conversion between KinexBasic/Blockly conditional statements (e.g. `when button(1) pressed: motor A fwd 100`) and equivalent industrial ladder rungs with seal-in latch patterns.
+  - **Task 13.8 — Bytecode Lowering for Standalone Hardware:** Compile LD rungs into native PIC16F1527 scan-cycle infinite loops (`0x80` back-edges) with state latching registers and automatic coil drop-out de-energization on rung continuity loss.
+
+- **Milestone 60: Industrial PLC Classroom Curriculum & Automated Verification (`docs/curriculum/`, `tests/`):**
+  - **Task 13.9 — Classroom Lab 06 (`docs/curriculum/lab_06_industrial_ladder_logic.md`, `examples/notebooks/lab_06_industrial_ladder_logic.ipynb`):** Student lab covering classical 3-wire start/stop motor seal-in latching, ultrasonic bin sortation, and safety e-stop interlocks.
+  - **Task 13.10 — Cross-Language Test Suite (`tests/ld-model.test.js`, `tests/ld-view.test.js`, `tests/python/test_ld_model.py`):** Automated test coverage verifying model continuity, SVG layout, scan-cycle determinism, and bytecode compile parity.
 
 ---
 
 ## 3. Open Investigations & On-Hold Items
 
-- **`[ON HOLD — Awaiting OTG Cable]` Milestone 49 — ESP32 Wireless / Serial Bridge & Co-Processor Connection (`js/esp32-client.js`, `python/knexflow_library/esp32.py`, `firmware/esp32_knex_bridge/`):**
-  - **Task 49.1 — Multi-Transport ESP32 Browser Client (`js/esp32-client.js`):** Connect to an ESP32 / ESP32-S3 wireless bridge from Web Studio over Wi-Fi WebSocket/HTTP (`ws://<esp32-host>/ws`) and Web Serial (`115200 bps`), streaming 50 Hz Packet 0–3 telemetry and expansion sensor channels (IMU, I2C ToF, GPIO) into `KnexTelemetryUi`.
-  - **Task 49.2 — Python SDK & Studio ESP32 Bridge (`python/knexflow_library/esp32.py`, `studio.py`):** Implement `Esp32Transport`, `KnexEsp32Bridge`, CLI `knexflow esp32` (`status`, `monitor`, `drive`, `bridge`), and Studio `/api/esp32/*` proxy endpoints.
-  - **Task 49.3 — Reference ESP32 Firmware (`firmware/esp32_knex_bridge/`):** Provide Arduino C++ (`.ino`) and MicroPython (`main.py`) firmware implementing USB-Host/UART K'NEX Control Box bridging, Wi-Fi WebSocket server, mDNS (`knex-esp32.local`), and deadman motor watchdog.
-  - **Task 49.4 — Automated Verification (`tests/esp32-client.test.js`, `tests/python/test_esp32.py`):** Unit tests covering WebSerial framing, WebSocket streaming, deadman timeout, and teleop dispatch.
+- **`[FROZEN — Hardware Constraints]` Milestone 49 — ESP32 Wireless / Serial Bridge & Co-Processor Connection (`js/esp32-client.js`, `python/knexflow_library/esp32.py`, `firmware/esp32_knex_bridge/`):**
+  - **Status:** Frozen per user request pending external power hardware & connection delay architecture.
+  - **Hardware Findings & Prerequisites:**
+    - *VBUS Power Constraint:* The K'NEX Control Box is a USB device that expects 5V VBUS and does not back-feed power out of its USB port (even when powered by 9V batteries). Passive OTG adapters cannot power the ESP32. Resuming this feature requires an external 5V power injection scheme (e.g., powered USB OTG Y-cable, dual-port power routing on ESP32-S3, or a 9V-to-5V step-down buck converter).
+    - *Connection Holdoff & Boot Delay:* The ESP32 requires an initial connection holdoff of $\ge 2.5\text{s}$ to allow cold-boot, Wi-Fi initialization, and USB Host enumeration of the K'NEX HID device before handshake/polling attempts.
+    - *Serial Signal Policy:* Serial connections must avoid asserting DTR/RTS simultaneously to prevent triggering ESP32 auto-program transistor reset loops.
+  - **Deferred Subtasks:**
+    - Task 49.1 — Multi-Transport ESP32 Browser Client (`js/esp32-client.js`)
+    - Task 49.2 — Python SDK & Studio ESP32 Bridge (`python/knexflow_library/esp32.py`, `studio.py`)
+    - Task 49.3 — Reference ESP32 Firmware (`firmware/esp32_knex_bridge/`)
+    - Task 49.4 — Automated Verification (`tests/esp32-client.test.js`, `tests/python/test_esp32.py`)
 
 - **`[INVESTIGATION — Mitigated]` Motor A Incident:**
   - Mitigated via mandatory preflight checks and explicit motor safety stops; hardware root cause remains unconfirmed. See [`MOTOR_A_INCIDENT_INVESTIGATION.md`](./MOTOR_A_INCIDENT_INVESTIGATION.md) for evidence, five authorized diagnostic runs, and operational constraints.
@@ -84,9 +107,11 @@ Status updated: 2026-11-08 22:50
 - **`[ARCHIVED — Branch `origin/feat/studio-field-teleop`]` Standalone Studio Field Teleop Prototype:**
   - Implemented and tested on `origin/feat/studio-field-teleop` (commits `68bf8bb`, `acfda72`), then superseded on `main` by the integrated Dock **2D Virtual Robot Arena** (`js/virtual-arena.js`, Milestone 50) and CAD library (`knexflow_library.cad`).
 
-- **`[EXPLORATORY]` Ladder Diagram (LD) & Rich Code Editor Evaluation:**
-  - Ladder Diagram (LD) representation would require formal scan-cycle, coil-latching, and ordered-action semantics; IEC 61131-3 SFC better matches the controller's flowchart execution model.
-  - Evaluate Monaco/CodeMirror integration only if classroom editing needs outweigh zero-dependency simplicity and bundle size.
+- **`[EVALUATION COMPLETED — Promoted to Phase 13]` IEC 61131-3 Ladder Diagram (LD) Mechatronics Integration:**
+  - Evaluated LD scan-cycle execution and circuit-emulation semantics against PIC16F1527 infinite loop bytecode (`0x80` back-edges). Concluded that lowering PLC rungs to top-to-bottom decision scans provides high educational value for mechatronics/CTE curricula while executing deterministically on standalone hardware. Promoted to Phase 13 (Milestones 57–60).
+
+- **`[EXPLORATORY]` Rich Code Editor (Monaco / CodeMirror) Evaluation:**
+  - Evaluate Monaco/CodeMirror integration only if advanced classroom editing needs outweigh zero-dependency offline simplicity and bundle size.
 
 ---
 
@@ -272,7 +297,7 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
     - **Task 7.3–7.5 (`js/text-runtime.js`, `js/text-programming.js`):** Extracted autocomplete dictionary and runtime evaluator, slimmed `text-programming.js` facade, and added 3 dedicated unit test suites.
 47. **`[DONE]` Milestone 47 — Interactive Classroom Curriculum, Lab Notebooks & WebHID UI Fixes (`docs/curriculum/`, `examples/notebooks/`):** Authored 5 comprehensive Markdown/Jupyter student labs with automated cell-execution verification (`tests/python/test_curriculum_notebooks.py`) and resolved WebHID picker cancellation and sensor card rendering edge cases (`tests/webpage-integration.test.js`).
 48. **`[DONE]` Milestone 48 — K'NEX Flow Studio 2.0 Graphical Interface Overhaul (`index.html`, `css/custom.css`):** Delivered 2-tier responsive telemetry ribbon, collapsible Live Hardware Dock (`#liveHardwareDock`), interactive Virtual Control Box preview (`#virtualControlBoxPreview`), compact single-row IDE Action Bar (`#ideActionBar`), line-numbered code gutter (`#textCodeGutter`), and first-class In-Flight Debugger workbench tab.
-49. **`[ON HOLD — See Section 3]` Milestone 49 — ESP32 Wireless / Serial Bridge & Co-Processor Connection:** Tracked under Section 3 (awaiting OTG cable for hardware verification).
+49. **`[FROZEN — See Section 3]` Milestone 49 — ESP32 Wireless / Serial Bridge & Co-Processor Connection:** Tracked under Section 3 (frozen pending external 5V VBUS power injection hardware and $\ge 2.5\text{s}$ connection holdoff architecture).
 50. **`[DONE]` Milestone 50 — Interactive 2D Virtual Robot Arena & Physics Digital Twin (Phase 8, `js/virtual-arena.js`):**
     - **Task 8.1–8.2:** Implemented 60 FPS differential drive simulator with ultrasonic raycasting, optical reflectance, tactile bumpers, 5 classroom map presets, drag-and-drop placement, and Studio Dock view toggle.
     - **Task 8.3–8.4:** Wired bidirectional 50 Hz Packet 2 motor telemetry synchronization and added 11 unit tests (`tests/virtual-arena.test.js`).
@@ -308,3 +333,7 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
     - **Task 56.1 — Melodies Expansion (17 Tunes):** Added 5 new educational/robotics classic melodies (`zelda_secret`, `megalovania`, `pink_panther`, `happy_birthday`, `axel_f`) across Python RTTTL engine (`python/knexflow_library/audio.py`), Web Audio procedural runtime (`js/web-audio-runtime.js`), and Blockly dropdowns (`js/blocks.js`), expanding the total melody repertoire to 17 tunes (`lion_fanfare`, `lion_roar`, `fanfare`, `star_wars`, `imperial_march`, `tetris`, `mario`, `pacman`, `beethoven`, `siren`, `charge`, `oiia_oiia`, `zelda_secret`, `megalovania`, `pink_panther`, `happy_birthday`, `axel_f`).
     - **Task 56.2 — KinexBasic Quick Reference & Autocomplete Integration (`js/text-runtime.js`, `index.html`):** Populated all 17 available melodies and all 9 procedural retro sound effects (`lion_roar`, `jump`, `laser`, `coin`, `alarm`, `siren`, `robot_chirp`, `powerup`, `explosion`) into KinexBasic's suggestions dictionary. Enhanced `getCompletions(line)` with unquoted prefix matching so typing either `play melody "name"` or `play melody name` seamlessly surfaces the desired sound cues.
     - **Task 56.3 — Automated Verification (`tests/web-audio-runtime.test.js`, `tests/text-runtime.test.js`, `tests/python/test_knex_box.py`):** Added automated tests asserting all 17 RTTTL presets compile to valid WAV audio payloads and match between Web Audio and Python pipelines (634/634 tests passing).
+57. **`[PLANNED]` Milestone 57 — IEC 61131-3 Ladder Diagram (LD) Core Graph Model & Scan-Cycle Evaluator (Phase 13, `js/ld-model.js`, `python/knexflow_library/ld_model.py`):** Pure graph model (rails, rungs, NO/NC contacts, coils, latching, parallel OR branches, function blocks) and deterministic scan-cycle engine.
+58. **`[PLANNED]` Milestone 58 — Visual Ladder Diagram SVG/DOM Renderer & Live Telemetry Power-Flow (Phase 13, `js/ld-view.js`, `index.html`, `css/custom.css`):** Industrial schematic renderer, Web Studio `#ldModeBtn` tab, and real-time 50 Hz power-flow illumination (emerald green conduction path).
+59. **`[PLANNED]` Milestone 59 — Dual-Mode LD Compiler & KinexBasic / Blockly Transpiler (Phase 13, `js/ld-transpiler.js`, `compiler_flow.py`):** Bidirectional transpilations from structured text/blocks to rungs and lowering into standalone PIC16F1527 scan-cycle infinite loops.
+60. **`[PLANNED]` Milestone 60 — Industrial PLC Classroom Curriculum & Automated Verification (Phase 13, `docs/curriculum/`, `tests/`):** Lab 06 Mechatronics Sorting Cell, 3-wire seal-in circuits, and automated cross-language unit test suite.

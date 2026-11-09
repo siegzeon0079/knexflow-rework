@@ -13,7 +13,7 @@ Date: 2026-11-07. Scope: static review of repo structure, sizes, and hot spots. 
 | 5 | CLI | `__main__.py` `main()` is 231 lines; 6 broad `except` clauses | Medium | Low–Med |
 | 6 | Studio server | `do_POST` is 284 lines; `Access-Control-Allow-Origin: *`; 10 broad `except` clauses | Medium (security, quality) | Medium |
 | 7 | Transport | Fixed `time.sleep` delays (150/60 ms) repeated 7 times | Low–Med (latency, flakiness) | Low |
-| 8 | Repo hygiene | Large vendor material in the tree; `todo` is 92 KB of history | Low–Med | Low |
+| 8 | Repo hygiene | Large vendor material in the tree; `todo.md` is 92 KB of history | Low–Med | Low |
 | 9 | Tests | Python and Node suites are separate with no single runner or CI config found | Medium | Low |
 
 ## 1. Packaging bug (fix first)
@@ -39,7 +39,7 @@ Subpackages `knexflow_library/{cad,navigation,ros,visual}` each have an `__init_
 | `_compile_procedure_workspace` | 427 |
 | `compile_workspace` | 389 |
 
-The `todo` history shows recurring bugs from this duplication. One example is the CFG convergence bug where a node was compiled twice and fixups were patched on only one copy. Several compile paths (linear, if, while, procedure, thread) each re-implement block lowering, fixups, and address linking.
+The `todo.md` history shows recurring bugs from this duplication. One example is the CFG convergence bug where a node was compiled twice and fixups were patched on only one copy. Several compile paths (linear, if, while, procedure, thread) each re-implement block lowering, fixups, and address linking.
 
 **Recommendations**
 - Move to one pipeline: AST → IR (an `ir.py` and `builder.py` already exist) → single emitter with a shared fixup and linker pass. Remove per-mode copies.
@@ -91,13 +91,13 @@ The `todo` history shows recurring bugs from this duplication. One example is th
 
 - `K'NEX_SupportClasses` contains PDB files of 10–16 MB each, duplicated in nested folders (`System.Windows.Forms.pdb`, `mscorlib.pdb`, `System.pdb`). The folder is git-ignored, but it bloats the workspace and slows indexing and search. Move it outside the repo or into one archive.
 - `docs/REVERSE_ENGINEERING_GUIDE.md` is ~147 KB. Split it by subsystem (protocol, bytecode, sound, display) and add an index.
-- `todo` (92 KB, ~1,070 lines) is an append-only changelog. Move completed items to `CHANGELOG.md` and keep only open work in `todo`. Several items are numbered inconsistently (two "1–13" lists).
+- `todo.md` (92 KB, ~1,070 lines) is an append-only changelog. Move completed items to `CHANGELOG.md` and keep only open work in `todo.md`. Several items are numbered inconsistently (two "1–13" lists).
 - `__pycache__` directories exist in `examples/` and the package. They are ignored by git, so no action is needed beyond cleaning locally.
 - `debugger.py` and `tests/python/test_debugger_breakpoints.py` have uncommitted changes, with a CRLF/LF warning. Add `.gitattributes` (`* text=auto`) to stop line-ending churn.
 
 ## 9. Tests and CI
 
-- Two suites: Python (`unittest`, `tests/python`) and Node (`tests/*.test.js`). The `todo` quotes counts such as 165 Python and 132 Node tests, but there is no single entry point (`make test` or `npm test` running both).
+- Two suites: Python (`unittest`, `tests/python`) and Node (`tests/*.test.js`). The `todo.md` quotes counts such as 165 Python and 132 Node tests, but there is no single entry point (`make test` or `npm test` running both).
 - Several test files are large (`test_portable_packages.py` 1,700 lines, `text-programming.test.js` 1,200). Split by feature so failures are easier to find, and speed them up with parallel runs.
 - Add GitHub Actions that run both suites on Windows and Linux, plus the wheel smoke test from §1.
 - Hardware tests (`verify_*.py`) should be marked clearly and excluded from default runs.
@@ -110,7 +110,7 @@ The `todo` history shows recurring bugs from this duplication. One example is th
 3. Pin and vendor web dependencies, drop the Tailwind CDN (≈half a day).
 4. Add the compile-time jump-target validation and the unified test runner and CI (≈half a day).
 5. Refactor `compiler.py` into an IR + emitter pipeline incrementally, with fixtures as the safety net (multi-day).
-6. Split the CLI, Studio routes, and `app.js`; tidy the docs and `todo`.
+6. Split the CLI, Studio routes, and `app.js`; tidy the docs and `todo.md`.
 
 > [!NOTE]
 > This was a static review. Profiling (compile time on large programs, upload time, Studio SSE load) would give measured numbers for items 2, 4, and 7.
