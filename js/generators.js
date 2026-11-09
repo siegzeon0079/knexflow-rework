@@ -1,6 +1,15 @@
 (function (root) {
   'use strict';
 
+  function tracePrefix(block) {
+    if (!block || (!block.id && !block.data && typeof block.lineNumber !== 'number')) return '';
+    const info = {};
+    if (block.id) info.blockId = String(block.id);
+    if (typeof block.lineNumber === 'number') info.line = block.lineNumber;
+    else if (block.data && /^\d+$/.test(String(block.data))) info.line = Number(block.data);
+    return `if (knexRobot.traceStep) await knexRobot.traceStep(${JSON.stringify(info)}, signal);\n`;
+  }
+
   function registerGenerators(Blockly) {
     if (!Blockly || !Blockly.JavaScript || !Blockly.JavaScript.forBlock) return;
 
@@ -13,20 +22,20 @@
     if (!/^[a-z_][a-z0-9_]{0,31}$/.test(name)) {
       throw new Error('Variable names must start with a letter or underscore and contain at most 32 letters, digits, or underscores.');
     }
-    return `knexVariables[${JSON.stringify(name)}] = ${runtimeExpressionCode(block.getFieldValue('VALUE') || '')};\n`;
+    return `${tracePrefix(block)}knexVariables[${JSON.stringify(name)}] = ${runtimeExpressionCode(block.getFieldValue('VALUE') || '')};\n`;
   };
   Blockly.JavaScript.forBlock['knex_motor_run'] = (block) => {
     const motor = block.getFieldValue('MOTOR');
     const direction = block.getFieldValue('DIRECTION');
     const speed = runtimeExpressionCode(block.getFieldValue('SPEED') || '40');
-    return `await knexRobot.setMotor('${motor}', '${direction}', Math.max(1, Math.min(100, Number(${speed}) || 1)), signal);\n`;
+    return `${tracePrefix(block)}await knexRobot.setMotor('${motor}', '${direction}', Math.max(1, Math.min(100, Number(${speed}) || 1)), signal);\n`;
   };
   Blockly.JavaScript.forBlock['knex_motor_rotations'] = (block) => {
     const motor = block.getFieldValue('MOTOR');
     const direction = block.getFieldValue('DIRECTION');
     const rotations = runtimeExpressionCode(block.getFieldValue('ROTATIONS') || '1');
     const speed = runtimeExpressionCode(block.getFieldValue('SPEED') || '40');
-    return `await knexRobot.rotateMotor('${motor}', '${direction}', Number(${rotations}) || 0, Math.max(1, Math.min(100, Number(${speed}) || 1)), signal);\n`;
+    return `${tracePrefix(block)}await knexRobot.rotateMotor('${motor}', '${direction}', Number(${rotations}) || 0, Math.max(1, Math.min(100, Number(${speed}) || 1)), signal);\n`;
   };
   Blockly.JavaScript.forBlock['knex_motor_pair'] = block => {
     const m1 = block.getFieldValue('MOTOR1');
@@ -37,21 +46,21 @@
     const spd2 = runtimeExpressionCode(block.getFieldValue('SPEED2') || '40');
     if (block.getFieldValue('ACTION') === 'rotations') {
       const rotations = runtimeExpressionCode(block.getFieldValue('ROTATIONS') || '1');
-      return `await knexRobot.rotateMotorPair('${m1}', '${dir1}', Math.max(1, Math.min(100, Number(${spd1}) || 1)), '${m2}', '${dir2}', Math.max(1, Math.min(100, Number(${spd2}) || 1)), Number(${rotations}) || 0, signal);\n`;
+      return `${tracePrefix(block)}await knexRobot.rotateMotorPair('${m1}', '${dir1}', Math.max(1, Math.min(100, Number(${spd1}) || 1)), '${m2}', '${dir2}', Math.max(1, Math.min(100, Number(${spd2}) || 1)), Number(${rotations}) || 0, signal);\n`;
     }
     const cmd1 = `knexRobot.setMotor('${m1}', '${dir1}', Math.max(1, Math.min(100, Number(${spd1}) || 1)), signal)`;
     const cmd2 = `knexRobot.setMotor('${m2}', '${dir2}', Math.max(1, Math.min(100, Number(${spd2}) || 1)), signal)`;
-    return `await Promise.all([${cmd1}, ${cmd2}]);\n`;
+    return `${tracePrefix(block)}await Promise.all([${cmd1}, ${cmd2}]);\n`;
   };
   Blockly.JavaScript.forBlock['knex_wait'] = (block) => {
     const seconds = runtimeExpressionCode(block.getFieldValue('SECONDS') || '1');
-    return `await waitProgram(Math.max(0, Math.min(60, Number(${seconds}) || 0)), signal);\n`;
+    return `${tracePrefix(block)}await waitProgram(Math.max(0, Math.min(60, Number(${seconds}) || 0)), signal);\n`;
   };
   Blockly.JavaScript.forBlock['knex_stop_motors'] = (block) => {
-    const motor = block.getFieldValue('MOTOR') || 'all';
+    const motor = block && block.getFieldValue ? (block.getFieldValue('MOTOR') || 'all') : 'all';
     return motor === 'all'
-      ? 'await knexRobot.stopAllMotors(signal);\n'
-      : `await knexRobot.stopMotor('${motor}', signal);\n`;
+      ? `${tracePrefix(block)}await knexRobot.stopAllMotors(signal);\n`
+      : `${tracePrefix(block)}await knexRobot.stopMotor('${motor}', signal);\n`;
   };
   Blockly.JavaScript.forBlock['knex_repeat'] = (block, generator) => {
     const times = Math.max(1, Math.min(100, Math.floor(Number(block.getFieldValue('TIMES')) || 1)));
@@ -170,10 +179,10 @@
   Blockly.JavaScript.forBlock['knex_display_text'] = (block) => {
     const line = Number(block.getFieldValue('LINE')) || 0;
     const rawText = block.getFieldValue('TEXT') || '';
-    return `await knexRobot.displayText(${line}, ${JSON.stringify(rawText)}, knexVariables, signal);\n`;
+    return `${tracePrefix(block)}await knexRobot.displayText(${line}, ${JSON.stringify(rawText)}, knexVariables, signal);\n`;
   };
-  Blockly.JavaScript.forBlock['knex_display_clear'] = () =>
-    'await knexRobot.clearDisplay(signal);\n';
+  Blockly.JavaScript.forBlock['knex_display_clear'] = (block) =>
+    `${tracePrefix(block)}await knexRobot.clearDisplay(signal);\n`;
   Blockly.JavaScript.forBlock['knex_procedure_def'] = (block, generator) => {
     const name = (block.getFieldValue('NAME') || 'routine').trim().replace(/[^a-zA-Z0-9_]/g, '_');
     const body = generator.statementToCode(block, 'DO');
@@ -254,7 +263,7 @@
     const distCm = unit === 'mm' ? dist / 10 : unit === 'inches' ? dist * 2.54 : dist;
     const mDir = dir === 'forward' ? 'fwd' : 'rev';
     const rotations = +(distCm / (Math.PI * 5.4)).toFixed(3);
-    return `await knexRobot.rotateMotorPair('A', '${mDir}', ${speed}, 'B', '${mDir}', ${speed}, ${rotations}, signal);\n`;
+    return `${tracePrefix(block)}await knexRobot.rotateMotorPair('A', '${mDir}', ${speed}, 'B', '${mDir}', ${speed}, ${rotations}, signal);\n`;
   };
   Blockly.JavaScript.forBlock['knex_turn_degrees'] = (block) => {
     const dir = block.getFieldValue('DIRECTION');
@@ -262,13 +271,13 @@
     const speed = Number(block.getFieldValue('SPEED')) || 35;
     const isRight = dir === 'right';
     const rotations = +((deg / 360) * (13.5 / 5.4)).toFixed(3);
-    return `await knexRobot.rotateMotorPair('A', '${isRight ? 'fwd' : 'rev'}', ${speed}, 'B', '${isRight ? 'rev' : 'fwd'}', ${speed}, ${rotations}, signal);\n`;
+    return `${tracePrefix(block)}await knexRobot.rotateMotorPair('A', '${isRight ? 'fwd' : 'rev'}', ${speed}, 'B', '${isRight ? 'rev' : 'fwd'}', ${speed}, ${rotations}, signal);\n`;
   };
   Blockly.JavaScript.forBlock['knex_navigate_waypoint'] = (block) => {
     const x = Number(block.getFieldValue('X')) || 0;
     const y = Number(block.getFieldValue('Y')) || 0;
     const speed = Number(block.getFieldValue('SPEED')) || 40;
-    return `await knexRobot.navigateToWaypoint(${x}, ${y}, ${speed}, signal);\n`;
+    return `${tracePrefix(block)}await knexRobot.navigateToWaypoint(${x}, ${y}, ${speed}, signal);\n`;
   };
   }
 

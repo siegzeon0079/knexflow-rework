@@ -275,3 +275,91 @@ test('KnexVirtualArena supports 4 motors (A, B, C, D) simultaneously with quad k
   assert.equal(arena.robot.y, 350.0);
 });
 
+test('KnexVirtualArena auto-grades all 4 classroom challenges and detects collisions', () => {
+  const arena = new KnexVirtualArena();
+  assert.ok(KnexVirtualArena.CHALLENGES.parking_bay);
+  assert.ok(KnexVirtualArena.CHALLENGES.obstacle_slalom);
+  assert.ok(KnexVirtualArena.CHALLENGES.oval_lap);
+  assert.ok(KnexVirtualArena.CHALLENGES.color_explorer);
+
+  // 1. Mission 1: Parking Bay Precision (requires stopping inside (800, 350, r=75))
+  let status = arena.startChallenge('parking_bay');
+  assert.equal(status.state, 'ACTIVE');
+  assert.equal(status.checkpointsReached, 0);
+  assert.equal(status.checkpointsTotal, 1);
+
+  // Move into parking bay while still moving -> should not pass until stopped
+  arena.robot.x = 795;
+  arena.robot.y = 350;
+  arena.setMotor('A', 'fwd', 50);
+  arena.setMotor('B', 'fwd', 50);
+  arena.update(0.05);
+  assert.equal(arena.getChallengeStatus().state, 'ACTIVE');
+
+  // Stop motors inside bay -> should PASS!
+  arena.setMotor('A', 'stop', 0);
+  arena.setMotor('B', 'stop', 0);
+  arena.update(0.05);
+  status = arena.getChallengeStatus();
+  assert.equal(status.state, 'PASSED');
+  assert.equal(status.checkpointsReached, 1);
+  assert.match(status.summaryText, /PASSED ★/);
+
+  // 2. Mission 2: Obstacle Slalom — test collision failure
+  arena.startChallenge('obstacle_slalom');
+  // Place robot against left arena boundary wall and drive into it
+  arena.robot.x = 90;
+  arena.robot.y = 350;
+  arena.robot.heading = Math.PI;
+  arena.setMotor('A', 'fwd', 100);
+  arena.setMotor('B', 'fwd', 100);
+  arena.update(0.2);
+  status = arena.getChallengeStatus();
+  assert.equal(status.state, 'FAILED');
+  assert.ok(status.collisions >= 1);
+
+  // Restart Mission 2 and visit both checkpoints cleanly
+  arena.startChallenge('obstacle_slalom');
+  arena.setMotor('A', 'stop', 0);
+  arena.setMotor('B', 'stop', 0);
+  arena.robot.x = 450;
+  arena.robot.y = 340;
+  arena.update(0.05);
+  assert.equal(arena.getChallengeStatus().checkpointsReached, 1);
+  arena.robot.x = 880;
+  arena.robot.y = 300;
+  arena.update(0.05);
+  assert.equal(arena.getChallengeStatus().state, 'PASSED');
+
+  // 3. Mission 3: Oval Track Lap Patrol (4 checkpoints in sequence)
+  arena.startChallenge('oval_lap');
+  for (const pt of [
+    { x: 820, y: 350 },
+    { x: 500, y: 530 },
+    { x: 180, y: 350 },
+    { x: 500, y: 173 }
+  ]) {
+    arena.robot.x = pt.x;
+    arena.robot.y = pt.y;
+    arena.update(0.05);
+  }
+  assert.equal(arena.getChallengeStatus().state, 'PASSED');
+
+  // 4. Mission 4: Color Zone Explorer (Red -> Green -> Blue)
+  arena.startChallenge('color_explorer');
+  for (const pt of [
+    { x: 225, y: 200 },
+    { x: 775, y: 200 },
+    { x: 775, y: 500 }
+  ]) {
+    arena.robot.x = pt.x;
+    arena.robot.y = pt.y;
+    arena.update(0.05);
+  }
+  assert.equal(arena.getChallengeStatus().state, 'PASSED');
+
+  // Stop challenge returns to IDLE
+  const idle = arena.stopChallenge();
+  assert.equal(idle.state, 'IDLE');
+});
+

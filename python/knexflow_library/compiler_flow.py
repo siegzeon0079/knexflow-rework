@@ -1284,10 +1284,28 @@ def _compile_while_chart(
                 item.next1 = loop_ctx["continue_goto"]
                 items_list.append(item)
                 entry = item
-            elif btype == "knex_if_condition":
-                cond_str = _field(b, "CONDITION", "")
+            elif btype in (
+                "knex_if_condition",
+                "knex_if_boolean",
+                "knex_if_variable",
+                "knex_if_sensor_distance",
+                "knex_if_sensor_light",
+                "knex_if_sensor_color",
+            ):
+                if btype == "knex_if_variable":
+                    cond_str = f"{_field(b, 'LEFT', '0')} {_field(b, 'OPERATOR', '==')} {_field(b, 'RIGHT', '0')}"
+                elif btype == "knex_if_sensor_distance":
+                    cond_str = f"distance({_field(b, 'PORT', '1')}) {_field(b, 'OPERATOR', '<')} {_field(b, 'THRESHOLD', '100')}"
+                elif btype == "knex_if_sensor_light":
+                    cond_str = f"{_field(b, 'CHANNEL', 'light')}({_field(b, 'PORT', '1')}) {_field(b, 'OPERATOR', '>')} {_field(b, 'THRESHOLD', '50')}"
+                elif btype == "knex_if_sensor_color":
+                    cond_str = f"color({_field(b, 'PORT', '1')}) {_field(b, 'OPERATOR', '==')} {_field(b, 'COLOR', 'red')}"
+                else:
+                    cond_str = _field(b, "CONDITION", "")
                 cond_tree = _parse_while_condition(cond_str)
                 then_head = _first_statement_block(b, "THEN")
+                if then_head is None:
+                    then_head = _first_statement_block(b, "DO")
                 else_head = _first_statement_block(b, "ELSE")
                 then_blocks = expand_chain(then_head, depth + 1) if then_head is not None else []
                 else_blocks = expand_chain(else_head, depth + 1) if else_head is not None else []

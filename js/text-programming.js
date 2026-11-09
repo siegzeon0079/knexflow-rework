@@ -905,7 +905,7 @@
             const reservedWords = new Set([
               'if', 'while', 'for', 'repeat', 'wait', 'switch', 'case', 'output', 'motor', 'motors',
               'stop', 'sensor', 'button', 'light', 'color', 'display', 'sound', 'note', 'tone', 'synth', 'melody',
-              'abs', 'min', 'max', 'clamp', 'timer', 'drive', 'turn', 'set', 'let', 'const'
+              'abs', 'min', 'max', 'clamp', 'sin', 'cos', 'timer', 'drive', 'turn', 'set', 'let', 'const'
             ]);
             if (!reservedWords.has(firstWord)) {
               isCall = true;
@@ -960,8 +960,41 @@
           if (name.length > 32) fail('Variable names must be 32 characters or fewer', index + 1);
           const expression = normalizeExpression(match[2]);
           const value = evaluateExpression(expression, index + 1, variables, raw);
-          variables.set(name, value);
-          add({ type: 'variable-set', name, expression });
+          const trigMatch = /^(sin|cos)\s*\(\s*(.+)\s*\)$/i.exec(expression);
+          if (trigMatch) {
+            const fnName = trigMatch[1].toLowerCase();
+            const argExpr = trigMatch[2].trim();
+            if (!/[A-Za-z_]/.test(argExpr) && value !== null) {
+              variables.set(name, value);
+              add({ type: 'variable-set', name, expression: String(value) });
+            } else {
+              variables.set(name, null);
+              const lutAngles = [0, 30, 45, 60, 90, 120, 150, 180, 270];
+              const buildTrigTree = (lowIdx, highIdx) => {
+                if (lowIdx === highIdx) {
+                  const deg = lutAngles[lowIdx];
+                  const rad = (deg * Math.PI) / 180;
+                  const trigVal = Math.round((fnName === 'sin' ? Math.sin(rad) : Math.cos(rad)) * 10000) / 10000;
+                  const cleanVal = Object.is(trigVal, -0) ? 0 : trigVal;
+                  return [{ type: 'variable-set', name, expression: String(cleanVal) }];
+                }
+                const midIdx = Math.floor((lowIdx + highIdx) / 2);
+                const threshold = Math.round((lutAngles[midIdx] + lutAngles[midIdx + 1]) / 2);
+                return [{
+                  type: 'runtime-if-variable',
+                  leftExpression: argExpr,
+                  operator: '<=',
+                  rightExpression: String(threshold),
+                  thenBody: buildTrigTree(lowIdx, midIdx),
+                  elseBody: buildTrigTree(midIdx + 1, highIdx)
+                }];
+              };
+              add(buildTrigTree(0, lutAngles.length - 1)[0]);
+            }
+          } else {
+            variables.set(name, value);
+            add({ type: 'variable-set', name, expression });
+          }
         } else if ((match = /^motors\s+([A-D])\s+(forward|reverse)\s+(.+?)\s+and\s+([A-D])\s+(forward|reverse)\s+(.+?)(?:\s+for\s+(.+?)\s+rotations?)?$/i.exec(text))) {
           const firstMotor = match[1].toUpperCase();
           const secondMotor = match[4].toUpperCase();
@@ -1624,6 +1657,66 @@
       );
       if (child.body.length === 0 || child.index < procedure.bodyEnd) {
         fail(`Procedure "${procedure.name}" needs a nonempty body indented by exactly 4 spaces`, procedure.line);
+      }
+      // Self-Tail-Call Optimization (TCO): lower tail-recursive procedures with a base case into a bounded while loop
+      const procKey = procedure.name.toLowerCase();
+      const isSelfCallNode = n => Boolean(n && n.type === 'procedure-call' && n.name.toLowerCase() === procKey && n.times === 1);
+      const isIfNode = n => Boolean(n && typeof n.type === 'string' && n.type.startsWith('runtime-if-'));
+      const containsSelfCall = nodes => nodes.some(n =>
+        isSelfCallNode(n) ||
+        (n.body && containsSelfCall(n.body)) ||
+        (n.thenBody && containsSelfCall(n.thenBody)) ||
+        (n.elseBody && containsSelfCall(n.elseBody))
+      );
+      const containsReturn = nodes => nodes.some(n =>
+        n.type === 'procedure-return' ||
+        (n.body && containsReturn(n.body)) ||
+        (n.thenBody && containsReturn(n.thenBody)) ||
+        (n.elseBody && containsReturn(n.elseBody))
+      );
+      let tcoApplied = false;
+      const lastNode = child.body[child.body.length - 1];
+      if (isSelfCallNode(lastNode) && child.body.length > 1 && containsReturn(child.body.slice(0, -1))) {
+        const prefix = child.body.slice(0, -1);
+        if (!containsSelfCall(prefix)) {
+          child.body = prefix;
+          tcoApplied = true;
+        }
+      } else if (isIfNode(lastNode)) {
+        const thenLast = lastNode.thenBody && lastNode.thenBody[lastNode.thenBody.length - 1];
+        const elseLast = lastNode.elseBody && lastNode.elseBody[lastNode.elseBody.length - 1];
+        const thenIsTail = isSelfCallNode(thenLast);
+        const elseIsTail = isSelfCallNode(elseLast);
+        if (thenIsTail !== elseIsTail) {
+          const prefix = child.body.slice(0, -1);
+          const strippedThen = thenIsTail ? lastNode.thenBody.slice(0, -1) : lastNode.thenBody;
+          const strippedElse = elseIsTail ? lastNode.elseBody.slice(0, -1) : lastNode.elseBody;
+          if (!containsSelfCall(prefix) && !containsSelfCall(strippedThen) && !containsSelfCall(strippedElse)) {
+            if (thenIsTail) {
+              lastNode.thenBody = strippedThen.length > 0 ? strippedThen : [{ type: 'wait', seconds: 0 }];
+              if (!lastNode.elseBody.length || lastNode.elseBody[lastNode.elseBody.length - 1].type !== 'procedure-return') {
+                lastNode.elseBody = [...lastNode.elseBody, { type: 'procedure-return' }];
+              }
+            } else {
+              lastNode.elseBody = strippedElse.length > 0 ? strippedElse : [{ type: 'wait', seconds: 0 }];
+              if (!lastNode.thenBody.length || lastNode.thenBody[lastNode.thenBody.length - 1].type !== 'procedure-return') {
+                lastNode.thenBody = [...lastNode.thenBody, { type: 'procedure-return' }];
+              }
+            }
+            tcoApplied = true;
+          }
+        }
+      }
+      if (tcoApplied) {
+        const maxIter = Math.max(2, Math.min(20, Math.floor(150 / Math.max(1, child.body.length + 2))));
+        child.body = [{
+          type: 'runtime-while',
+          source: '1 == 1',
+          condition: { type: 'compare', left: '1', operator: '==', right: '1' },
+          conditionChecks: 1,
+          maxIterations: maxIter,
+          body: child.body
+        }];
       }
       const procDefNode = { type: 'procedure-definition', name: procedure.name, body: child.body };
       if (procedure.params && procedure.params.length > 0) {

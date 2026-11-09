@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import importlib
-
+import os
 import queue
 import threading
 import time
@@ -78,6 +78,8 @@ class PyWinUsbTransport:
     @classmethod
 
     def open_first(cls) -> PyWinUsbTransport:
+        if os.environ.get("KNEXFLOW_DISABLE_PHYSICAL_HID") == "1":
+            raise OSError("Physical HID disabled for offline testing.")
         try:
             import pywinusb.hid as hid
 
@@ -166,6 +168,8 @@ class HidApiTransport:
     @classmethod
 
     def open_first(cls) -> Any:
+        if os.environ.get("KNEXFLOW_DISABLE_PHYSICAL_HID") == "1":
+            raise RuntimeError("Physical HID disabled for offline testing.")
         try:
             hid = importlib.import_module("hid")
 

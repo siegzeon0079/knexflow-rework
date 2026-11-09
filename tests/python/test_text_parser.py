@@ -300,6 +300,35 @@ class TextParserTests(unittest.TestCase):
         with self.assertRaises(SyntaxError):
             parse_text(text, name="TooBigArray")
 
+    def test_trig_and_tail_call_optimization_in_text_dsl(self):
+        text = """
+        const HALF_SIN = sin(30)
+        const ZERO_COS = cos(90)
+        set c_sin = sin(90)
+        set c_cos = cos(180)
+        set ang = distance(1)
+        set y = sin(ang)
+        set x = cos(ang)
+
+        def countdown(n):
+            if n <= 0:
+                return
+            output 1 green
+            wait 0.1
+            call countdown(n - 1)
+
+        call countdown(4)
+        stop all
+        """
+        box = parse_text(text, name="TrigTcoDsl")
+        compiled = box.compile()
+        disasm = compiled.disassemble()
+        self.assertIn("PROCEDURE_START", disasm)
+        self.assertIn("GOSUB", disasm)
+        self.assertIn("RETURN", disasm)
+        self.assertIn("DECISION", disasm)
+        self.assertIn("MAKE", disasm)
+
 
 if __name__ == "__main__":
     unittest.main()

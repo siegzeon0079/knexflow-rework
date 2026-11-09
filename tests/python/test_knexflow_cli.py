@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -21,9 +22,12 @@ class KnexflowCliTests(unittest.TestCase):
         self.fixture_pkg = self.repo_root / "tests" / "fixtures" / "compiler" / "wait-1.official.json"
 
     def _run_cli(self, *args: str) -> subprocess.CompletedProcess[str]:
+        env = dict(os.environ)
+        env["KNEXFLOW_DISABLE_PHYSICAL_HID"] = "1"
         return subprocess.run(
             [sys.executable, "-m", "knexflow_library", *args],
             cwd=self.python_dir,
+            env=env,
             capture_output=True,
             text=True,
             check=False,
@@ -266,6 +270,39 @@ class KnexflowCliTests(unittest.TestCase):
         res_s = self._run_cli("server", "--help")
         self.assertEqual(res_s.returncode, 0)
         self.assertIn("--port", res_s.stdout)
+
+    def test_cli_profile_subcommand_and_resource_profiler(self) -> None:
+        from knexflow_library import KnexBox, profile_program_resources
+
+        box = KnexBox()
+        box.set_var("speed", 60)
+        with box.procedure("pulse", "spd"):
+            box.motor("A", "spd", "forward")
+        box.call("pulse", 60)
+        prog = box.compile()
+
+        prof = prog.profile_resources()
+        self.assertEqual(prof["registersMax"], 16)
+        self.assertGreaterEqual(prof["registersUsed"], 2)
+        self.assertGreaterEqual(prof["proceduresCount"], 1)
+        self.assertGreater(prof["bytecodeBytes"], 136)
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            src_file = Path(temp_dir) / "sample.kbas"
+            src_file.write_text(
+                "set speed = 50\nmotor A forward speed\nwait 0.5\nstop\n",
+                encoding="utf-8",
+            )
+            res = self._run_cli("profile", str(src_file))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn("K'NEX Hardware Resource Profile", res.stdout)
+            self.assertIn("Registers (RAM):", res.stdout)
+
+            res_json = self._run_cli("profile", str(src_file), "--json")
+            self.assertEqual(res_json.returncode, 0, res_json.stderr)
+            parsed = json.loads(res_json.stdout)
+            self.assertEqual(parsed["registersUsed"], 1)
+            self.assertEqual(parsed["threadsUsed"], 1)
 
 
 if __name__ == "__main__":

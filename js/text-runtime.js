@@ -41,6 +41,8 @@
     'set max_speed = max(speed, 50)',
     'set target = clamp(raw_val, 0, 100)',
     'set remainder = count % 4',
+    'set y = sin(30)',
+    'set x = cos(60)',
     'const LIMIT = 80',
     'motor A forward 30',
     'motor A forward speed * 2',

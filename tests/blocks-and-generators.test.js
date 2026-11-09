@@ -162,5 +162,14 @@ test('KnexGenerators registers all 46 code generators and emits expected runtime
   assert.ok(switchCode.includes('case 1:'));
   assert.ok(switchCode.includes('case 2:'));
   assert.ok(switchCode.includes('default:'));
+
+  // Test step-by-step execution trace prefix emission when block has id and lineNumber
+  const tracedMotorBlock = {
+    id: 'blk_42',
+    lineNumber: 7,
+    getFieldValue: (f) => f === 'MOTOR' ? 'A' : f === 'DIRECTION' ? 'fwd' : '50'
+  };
+  const tracedCode = mockBlockly.JavaScript.forBlock['knex_motor_run'](tracedMotorBlock);
+  assert.ok(tracedCode.includes('await knexRobot.traceStep({"blockId":"blk_42","line":7}, signal);'));
 });
 

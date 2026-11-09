@@ -449,6 +449,80 @@ class _ProcedureContext:
         self.box._scope_stack.pop()
         if not self.sub_blocks:
             raise ValueError(f"Procedure '{self.name}' needs at least one command.")
+
+        # Self-Tail-Call Optimization (TCO): lower tail-recursive procedures with a base case into a bounded while loop
+        proc_key = self.name.lower()
+
+        def _is_self_call(b: _BlockNode) -> bool:
+            return (
+                b.block_type == "knex_procedure_call"
+                and b.fields.get("NAME", "").strip().lower() == proc_key
+                and b.fields.get("TIMES", "1").strip() == "1"
+            )
+
+        def _contains_self_call(nodes: list[_BlockNode]) -> bool:
+            for b in nodes:
+                if _is_self_call(b):
+                    return True
+                for child_list in b.statements.values():
+                    if _contains_self_call(child_list):
+                        return True
+            return False
+
+        def _contains_return(nodes: list[_BlockNode]) -> bool:
+            for b in nodes:
+                if b.block_type == "knex_procedure_return":
+                    return True
+                for child_list in b.statements.values():
+                    if _contains_return(child_list):
+                        return True
+            return False
+
+        tco_applied = False
+        last_node = self.sub_blocks[-1]
+        if _is_self_call(last_node) and len(self.sub_blocks) > 1 and _contains_return(self.sub_blocks[:-1]):
+            prefix = self.sub_blocks[:-1]
+            if not _contains_self_call(prefix):
+                self.sub_blocks = prefix
+                tco_applied = True
+        elif last_node.block_type == "knex_if_condition":
+            then_list = list(last_node.statements.get("THEN", []))
+            else_list = list(last_node.statements.get("ELSE", []))
+            then_is_tail = bool(then_list) and _is_self_call(then_list[-1])
+            else_is_tail = bool(else_list) and _is_self_call(else_list[-1])
+            if then_is_tail != else_is_tail:
+                prefix = self.sub_blocks[:-1]
+                stripped_then = then_list[:-1] if then_is_tail else then_list
+                stripped_else = else_list[:-1] if else_is_tail else else_list
+                if (
+                    not _contains_self_call(prefix)
+                    and not _contains_self_call(stripped_then)
+                    and not _contains_self_call(stripped_else)
+                ):
+                    if then_is_tail:
+                        last_node.statements["THEN"] = stripped_then or [
+                            _BlockNode("knex_wait", fields={"SECONDS": "0"})
+                        ]
+                        if not else_list or else_list[-1].block_type != "knex_procedure_return":
+                            last_node.statements["ELSE"] = else_list + [_BlockNode("knex_procedure_return")]
+                    else:
+                        last_node.statements["ELSE"] = stripped_else or [
+                            _BlockNode("knex_wait", fields={"SECONDS": "0"})
+                        ]
+                        if not then_list or then_list[-1].block_type != "knex_procedure_return":
+                            last_node.statements["THEN"] = then_list + [_BlockNode("knex_procedure_return")]
+                    tco_applied = True
+
+        if tco_applied:
+            max_iter = max(2, min(20, 150 // max(1, len(self.sub_blocks) + 2)))
+            self.sub_blocks = [
+                _BlockNode(
+                    "knex_while",
+                    fields={"CONDITION": "1 == 1", "MAX_ITERATIONS": str(max_iter)},
+                    statements={"DO": self.sub_blocks},
+                )
+            ]
+
         node = _BlockNode(
             "knex_procedure_def",
             fields={"NAME": self.name},

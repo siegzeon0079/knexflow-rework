@@ -19,11 +19,11 @@
   const colorNames = new Set(['red', 'orange', 'yellow', 'green', 'blue', 'violet']);
 
   const reservedNames = new Set([
-    'abs', 'and', 'array', 'at', 'break', 'button', 'call', 'case', 'clamp', 'clear', 'color', 'colour', 'continue', 'def', 'default', 'deg', 'degrees',
+    'abs', 'and', 'array', 'at', 'break', 'button', 'call', 'case', 'clamp', 'clear', 'color', 'colour', 'continue', 'cos', 'def', 'default', 'deg', 'degrees',
     'display', 'distance', 'drive', 'drivetrain', 'effect', 'else', 'elseif', 'endevery', 'endfor', 'endif', 'endloop', 'endprocedure', 'endrepeat',
     'endswitch', 'endthread', 'endwaituntil', 'endwhen', 'endwhile', 'every', 'for', 'forward', 'if', 'image', 'led', 'let', 'light', 'light2',
     'lightdiff', 'line', 'loop', 'max', 'melody', 'min', 'motor', 'motors', 'not', 'note', 'on', 'or', 'output', 'play', 'pressed', 'procedure', 'random',
-    'released', 'repeat', 'return', 'reverse', 'rotations', 'sensor-gain', 'sensor-led', 'set', 'sound', 'stop', 'switch', 'synth',
+    'released', 'repeat', 'return', 'reverse', 'rotations', 'sensor-gain', 'sensor-led', 'set', 'sin', 'sound', 'stop', 'switch', 'synth',
     'then', 'thread', 'timer', 'times', 'to', 'tone', 'turn', 'until', 'wait', 'when', 'while'
   ]);
 
@@ -75,6 +75,19 @@
             if (!tokens[index] || tokens[index].type !== ')') fail('Expected ")" after abs argument', line, sourceLine.indexOf(expression) + 1);
             index++;
             return innerVal === null ? null : Math.abs(innerVal);
+          }
+        }
+        if (varName === 'sin' || varName === 'cos') {
+          if (tokens[index] && tokens[index].type === '(') {
+            index++;
+            const innerVal = sum();
+            if (!tokens[index] || tokens[index].type !== ')') fail(`Expected ")" after ${varName} argument`, line, sourceLine.indexOf(expression) + 1);
+            index++;
+            if (innerVal === null) return null;
+            const rad = (innerVal * Math.PI) / 180;
+            const rawTrig = varName === 'sin' ? Math.sin(rad) : Math.cos(rad);
+            const rounded = Math.round(rawTrig * 1e6) / 1e6;
+            return Object.is(rounded, -0) ? 0 : rounded;
           }
         }
         if (varName === 'min') {

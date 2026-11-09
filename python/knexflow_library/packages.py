@@ -473,3 +473,8 @@ class CompiledProgram:
             if instr.offset == address:
                 return instr.compile_id
         return None
+
+    def profile_resources(self) -> dict[str, Any]:
+        """Compute static hardware resource utilization for this compiled package."""
+        from .compiler import profile_program_resources
+        return profile_program_resources(self)

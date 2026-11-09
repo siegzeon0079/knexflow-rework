@@ -530,3 +530,59 @@ test('Non-blocking live browser execution operates rotations, navigation, and LC
     /Program stopped/
   );
 });
+
+test('Resource profiler gauge, step-by-step trace highlighting, and USB Tethered RPC mode operate cleanly', async () => {
+  const env = buildAppDomEnvironment();
+  await env.document.fireDOMContentLoaded();
+  const robot = env.window.knexRobot;
+
+  // 1. Update resource profile gauge bar (#resourceProfileBar pills)
+  robot.updateResourceProfile({
+    registersUsed: 15,
+    registersMax: 16,
+    threadsUsed: 3,
+    threadsMax: 16,
+    bytecodeBytes: 512,
+    bytecodeMax: 16384,
+    soundBytesUsed: 4096,
+    soundBytesMax: 131072,
+    warnings: ['High register pressure: 15/16 float registers in use.']
+  });
+
+  assert.equal(env.document.getElementById('resourceRamPill').textContent, 'RAM: 15/16');
+  assert.equal(env.document.getElementById('resourceThreadsPill').textContent, 'Threads: 3/16');
+  assert.match(env.document.getElementById('resourceFlashPill').textContent, /Flash: 512\/16384 B/);
+  assert.equal(env.document.getElementById('resourceAudioPill').textContent, 'Audio: 4.0/128.0 KB');
+  assert.match(env.document.getElementById('resourceProfileWarning').textContent, /High register pressure/);
+
+  // 2. Step-by-step execution trace highlighting on gutter & workspace
+  const gutter = env.document.getElementById('textCodeGutter');
+  const line1 = createMockElement('div');
+  line1.setAttribute('data-line', '1');
+  const line2 = createMockElement('div');
+  line2.setAttribute('data-line', '2');
+  gutter.replaceChildren(line1, line2);
+
+  let highlightedBlock = null;
+  env.window.__knexWorkspace = {
+    highlightBlock(id) {
+      highlightedBlock = id;
+    }
+  };
+
+  await robot.traceStep({ blockId: 'block_step_2', line: 2 });
+  assert.equal(highlightedBlock, 'block_step_2');
+  assert.equal(line1.classList.contains('active-exec-line'), false);
+  assert.equal(line2.classList.contains('active-exec-line'), true);
+  assert.equal(robot.lastTraceStep.line, 2);
+
+  robot.clearTrace();
+  assert.equal(highlightedBlock, null);
+  assert.equal(line2.classList.contains('active-exec-line'), false);
+
+  // 3. USB Tethered RPC Mode toggle
+  assert.equal(robot.isTetheredMode(), false);
+  robot.setTetheredMode(true);
+  assert.equal(robot.isTetheredMode(), true);
+  assert.equal(env.document.getElementById('tetheredModeToggle').checked, true);
+});

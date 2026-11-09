@@ -7,6 +7,7 @@ without Node.js, PowerShell, or browser dependencies.
 
 from __future__ import annotations
 
+import math
 import re
 import textwrap
 from datetime import datetime
@@ -37,6 +38,16 @@ def _eval_constant_value(val_expr: str) -> float | int:
         v = _eval_constant_value(m_abs.group(1))
         res = abs(v)
         return int(res) if isinstance(res, int) or (isinstance(res, float) and res.is_integer()) else res
+
+    m_trig = re.fullmatch(r"(sin|cos)\s*\(\s*(.+?)\s*\)", expr, re.IGNORECASE)
+    if m_trig:
+        fn = m_trig.group(1).lower()
+        v = _eval_constant_value(m_trig.group(2))
+        rad = math.radians(float(v))
+        res = round(math.sin(rad) if fn == "sin" else math.cos(rad), 6)
+        if res == 0.0:
+            return 0
+        return int(res) if res.is_integer() else res
 
     m_min = re.fullmatch(r"min\s*\(\s*(.+?)\s*,\s*(.+?)\s*\)", expr, re.IGNORECASE)
     if m_min:
@@ -493,7 +504,8 @@ def parse_text(source: str, name: str = "Text Program") -> KnexBox:
                 m_call = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\s*\((.*?)\)(?:\s+times\s+(.+))?$", text, re.IGNORECASE)
                 if m_call and m_call.group(1).lower() in (
                     "if", "while", "for", "repeat", "wait", "switch", "case", "output", "motor", "motors",
-                    "stop", "sensor", "button", "light", "color", "display", "sound", "note", "tone", "synth", "melody"
+                    "stop", "sensor", "button", "light", "color", "display", "sound", "note", "tone", "synth", "melody",
+                    "abs", "min", "max", "clamp", "sin", "cos"
                 ):
                     m_call = None
 

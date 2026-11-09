@@ -8,6 +8,7 @@ debugger breakpoints, autonomous navigation, studio API) and reports a unified s
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
@@ -38,8 +39,10 @@ def run_node_tests() -> tuple[bool, int, int, float, str]:
 def run_python_tests() -> tuple[bool, int, int, float, str]:
     """Run Python tests via `unittest discover`."""
     start = time.perf_counter()
+    env = dict(os.environ)
+    env["KNEXFLOW_DISABLE_PHYSICAL_HID"] = "1"
     cmd = [sys.executable, "-m", "unittest", "discover", "-s", "tests/python", "-v"]
-    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    proc = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True)
     duration = time.perf_counter() - start
 
     output = proc.stdout + "\n" + proc.stderr

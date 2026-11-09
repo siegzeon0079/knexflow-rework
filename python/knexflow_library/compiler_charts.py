@@ -882,10 +882,28 @@ def _compile_multithread_workspace(
                 body_entry = build_chain(body_blocks, cont=loop_goto, depth=depth + 1, loop_ctx={"header": loop_header, "exit": loop_exit})
                 loop_header.next1 = body_entry
                 entry = loop_header
-            elif btype == "knex_if_condition":
-                cond_str = _field(b, "CONDITION", "")
+            elif btype in (
+                "knex_if_condition",
+                "knex_if_boolean",
+                "knex_if_variable",
+                "knex_if_sensor_distance",
+                "knex_if_sensor_light",
+                "knex_if_sensor_color",
+            ):
+                if btype == "knex_if_variable":
+                    cond_str = f"{_field(b, 'LEFT', '0')} {_field(b, 'OPERATOR', '==')} {_field(b, 'RIGHT', '0')}"
+                elif btype == "knex_if_sensor_distance":
+                    cond_str = f"distance({_field(b, 'PORT', '1')}) {_field(b, 'OPERATOR', '<')} {_field(b, 'THRESHOLD', '100')}"
+                elif btype == "knex_if_sensor_light":
+                    cond_str = f"{_field(b, 'CHANNEL', 'light')}({_field(b, 'PORT', '1')}) {_field(b, 'OPERATOR', '>')} {_field(b, 'THRESHOLD', '50')}"
+                elif btype == "knex_if_sensor_color":
+                    cond_str = f"color({_field(b, 'PORT', '1')}) {_field(b, 'OPERATOR', '==')} {_field(b, 'COLOR', 'red')}"
+                else:
+                    cond_str = _field(b, "CONDITION", "")
                 cond_tree = _parse_while_condition(cond_str)
                 then_head = _first_statement_block(b, "THEN")
+                if then_head is None:
+                    then_head = _first_statement_block(b, "DO")
                 else_head = _first_statement_block(b, "ELSE")
                 then_blocks = expand_chain(then_head, depth + 1) if then_head is not None else []
                 else_blocks = expand_chain(else_head, depth + 1) if else_head is not None else []
@@ -1043,7 +1061,7 @@ def _compile_multithread_workspace(
                     if next_node.address == 0:
                         decision_gotos.append(next_node)
                 next_node = None
-            elif cur.kind in ("stop_thread", "stop_all_threads", "proc_return"):
+            elif cur.kind in ("stop_thread", "stop_all_threads", "proc_return", "return"):
                 next_node = None
             elif next_node is not None and next_node.address != 0:
                 cur.fixups.append((next_node, (PROGRAM_HEADER_LENGTH + len(code)) - cur.address))

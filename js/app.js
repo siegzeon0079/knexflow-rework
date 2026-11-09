@@ -24,6 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const state = {
     connected: false,
     simulated: false,
+    tetheredMode: false,
     transportMode: KnexHidEngine.isSupported() ? 'hid' : 'studio', // 'hid' | 'studio' | 'serial'
     syncMotors: false,
     hexView: false,
@@ -129,6 +130,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const headerFlashBtnText = document.getElementById('headerFlashBtnText');
   const headerFlashSlotSelect = document.getElementById('headerFlashSlotSelect');
   const headerFlashStatus = document.getElementById('headerFlashStatus');
+  const tetheredModeToggle = document.getElementById('tetheredModeToggle');
+  const resourceProfileBar = document.getElementById('resourceProfileBar');
+  const resourceRamPill = document.getElementById('resourceRamPill');
+  const resourceThreadsPill = document.getElementById('resourceThreadsPill');
+  const resourceFlashPill = document.getElementById('resourceFlashPill');
+  const resourceAudioPill = document.getElementById('resourceAudioPill');
+  const resourceProfileWarning = document.getElementById('resourceProfileWarning');
 
   const sensorNames = {
     0: 'No Sensor',
@@ -982,8 +990,120 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  if (tetheredModeToggle) {
+    tetheredModeToggle.addEventListener('change', () => {
+      state.tetheredMode = Boolean(tetheredModeToggle.checked);
+      appendLog(
+        state.tetheredMode ? 'success' : 'sys',
+        state.tetheredMode
+          ? 'USB Tethered RPC Mode enabled: Browser execution streams 50 Hz motor/LED packets and reads live hardware sensors.'
+          : 'USB Tethered RPC Mode disabled.'
+      );
+    });
+  }
+
+  function renderResourceProfileBar(profile) {
+    if (!profile || typeof profile !== 'object') return;
+    const regsUsed = Number(profile.registersUsed ?? 0);
+    const regsMax = Number(profile.registersMax ?? 16);
+    const threadsUsed = Number(profile.threadsUsed ?? 1);
+    const threadsMax = Number(profile.threadsMax ?? 16);
+    const flashUsed = Number(profile.bytecodeBytes ?? 136);
+    const flashMax = Number(profile.bytecodeMax ?? 16384);
+    const flashPct = ((flashUsed / Math.max(1, flashMax)) * 100).toFixed(1);
+    const audioKb = (Number(profile.soundBytesUsed ?? 0) / 1024).toFixed(1);
+    const audioMaxKb = (Number(profile.soundBytesMax ?? 131072) / 1024).toFixed(1);
+    const warnings = Array.isArray(profile.warnings) ? profile.warnings : [];
+
+    if (resourceRamPill) {
+      resourceRamPill.textContent = `RAM: ${regsUsed}/${regsMax}`;
+      resourceRamPill.className = regsUsed >= 14
+        ? 'rounded bg-amber-950/80 text-amber-300 px-2 py-0.5 border border-amber-700 font-bold'
+        : 'rounded bg-slate-900 px-2 py-0.5 border border-slate-800';
+    }
+    if (resourceThreadsPill) {
+      resourceThreadsPill.textContent = `Threads: ${threadsUsed}/${threadsMax}`;
+    }
+    if (resourceFlashPill) {
+      resourceFlashPill.textContent = `Flash: ${flashUsed}/${flashMax} B (${flashPct}%)`;
+      resourceFlashPill.className = flashUsed >= flashMax * 0.8
+        ? 'rounded bg-amber-950/80 text-amber-300 px-2 py-0.5 border border-amber-700 font-bold'
+        : 'rounded bg-slate-900 px-2 py-0.5 border border-slate-800';
+    }
+    if (resourceAudioPill) {
+      resourceAudioPill.textContent = `Audio: ${audioKb}/${audioMaxKb} KB`;
+    }
+    if (resourceProfileWarning) {
+      if (warnings.length > 0) {
+        resourceProfileWarning.textContent = `⚠ ${warnings[0]}`;
+        resourceProfileWarning.classList.remove('hidden');
+      } else {
+        resourceProfileWarning.textContent = '';
+        resourceProfileWarning.classList.add('hidden');
+      }
+    }
+  }
+
   window.knexRobot = {
     isReady: () => hid.isConnected || (studio && studio.isConnected) || state.simulated,
+    isTetheredMode: () => Boolean(state.tetheredMode),
+    setTetheredMode: (enabled) => {
+      state.tetheredMode = Boolean(enabled);
+      if (tetheredModeToggle) tetheredModeToggle.checked = state.tetheredMode;
+      return state.tetheredMode;
+    },
+    lastTraceStep: null,
+    traceHistory: [],
+    onTraceStep: null,
+    traceStep: async (stepInfo, signal) => {
+      if (signal && signal.aborted) throw new Error('Program stopped.');
+      const normalized = typeof stepInfo === 'string'
+        ? { blockId: stepInfo, line: null }
+        : {
+            blockId: stepInfo && stepInfo.blockId ? String(stepInfo.blockId) : null,
+            line: stepInfo && Number.isInteger(stepInfo.line) ? stepInfo.line : null
+          };
+      window.knexRobot.lastTraceStep = normalized;
+      window.knexRobot.traceHistory.push(normalized);
+      if (window.knexRobot.traceHistory.length > 200) {
+        window.knexRobot.traceHistory.shift();
+      }
+      if (normalized.blockId && window.__knexWorkspace && typeof window.__knexWorkspace.highlightBlock === 'function') {
+        window.__knexWorkspace.highlightBlock(normalized.blockId);
+      }
+      const gutter = document.getElementById('textCodeGutter');
+      if (gutter && Array.isArray(gutter.children)) {
+        gutter.children.forEach((child, idx) => {
+          const lineNum = Number(child.getAttribute && child.getAttribute('data-line')) || (idx + 1);
+          if (normalized.line !== null && lineNum === normalized.line) {
+            child.classList.add('active-exec-line');
+          } else {
+            child.classList.remove('active-exec-line');
+          }
+        });
+      }
+      if (typeof window.knexRobot.onTraceStep === 'function') {
+        await window.knexRobot.onTraceStep(normalized, signal);
+      }
+      if (signal && signal.aborted) throw new Error('Program stopped.');
+      return normalized;
+    },
+    clearTrace: () => {
+      window.knexRobot.lastTraceStep = null;
+      if (window.__knexWorkspace && typeof window.__knexWorkspace.highlightBlock === 'function') {
+        window.__knexWorkspace.highlightBlock(null);
+      }
+      const gutter = document.getElementById('textCodeGutter');
+      if (gutter && Array.isArray(gutter.children)) {
+        gutter.children.forEach(child => {
+          if (child && child.classList) child.classList.remove('active-exec-line');
+        });
+      }
+    },
+    updateResourceProfile: (profile) => {
+      renderResourceProfileBar(profile);
+      return profile;
+    },
     setMotor: async (motorId, dir, speed, signal) => {
       if (signal && signal.aborted) throw new Error('Program stopped.');
       if (!hid.isConnected && (!studio || !studio.isConnected) && !state.simulated) {
@@ -1002,7 +1122,7 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     stopMotor: async (motorId, signal) => {
       if (signal && signal.aborted) throw new Error('Program stopped.');
-      if (!hid.isConnected && !state.simulated) {
+      if (!hid.isConnected && (!studio || !studio.isConnected) && !state.simulated) {
         throw new Error('Connect using USB HID or enable the simulator before running a program.');
       }
       if (!Object.prototype.hasOwnProperty.call(state.motors, motorId)) {
@@ -1011,6 +1131,10 @@ document.addEventListener('DOMContentLoaded', () => {
       await updateMotor(motorId, 'stop', 0, false);
       if (hid.isConnected) {
         await hid.stopMotor(motorId.charCodeAt(0) - 65);
+      } else if (studio && studio.isConnected) {
+        const payload = {};
+        payload[`motor${motorId}`] = 0;
+        await studio.drive(payload);
       } else {
         mockBrick.setMotor(motorId, 'stop', 0);
       }
@@ -1481,7 +1605,7 @@ document.addEventListener('DOMContentLoaded', () => {
         throw new RangeError('imageLength must be an integer within the supplied image area.');
       }
 
-      return {
+      const preparedResult = {
         slot,
         name: typeof manifest.name === 'string' ? manifest.name : 'Compiled Blockly program',
         soundCount: soundArea.soundCount,
@@ -1496,6 +1620,12 @@ document.addEventListener('DOMContentLoaded', () => {
           programName: typeof manifest.name === 'string' ? manifest.name : 'Compiled Blockly program'
         }
       };
+      if (typeof KnexProgramPackageInspector !== 'undefined' && KnexProgramPackageInspector.profilePackage) {
+        renderResourceProfileBar(KnexProgramPackageInspector.profilePackage(manifest, preparedResult));
+      } else if (manifest.resourceProfile) {
+        renderResourceProfileBar(manifest.resourceProfile);
+      }
+      return preparedResult;
     },
     compileBlocklyWorkspace: async (workspaceXml, programName) => {
       if (typeof workspaceXml !== 'string' || workspaceXml.length === 0 || workspaceXml.length > 1024 * 1024) {
@@ -1516,6 +1646,9 @@ document.addEventListener('DOMContentLoaded', () => {
         throw new Error(result && typeof result.error === 'string'
           ? result.error
           : `Compiler service failed (HTTP ${response.status}).`);
+      }
+      if (result && result.resourceProfile) {
+        renderResourceProfileBar(result.resourceProfile);
       }
       return result;
     },
@@ -2239,6 +2372,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const dockBrickView = document.getElementById('dockBrickView');
   const dockArenaView = document.getElementById('dockArenaView');
   const arenaPresetSelect = document.getElementById('arenaPresetSelect');
+  const arenaChallengeSelect = document.getElementById('arenaChallengeSelect');
+  const arenaChallengeStatus = document.getElementById('arenaChallengeStatus');
   const arenaResetBtn = document.getElementById('arenaResetBtn');
   const arenaClearTrailBtn = document.getElementById('arenaClearTrailBtn');
   const virtualArenaCanvas = document.getElementById('virtualArenaCanvas');
@@ -2305,18 +2440,53 @@ document.addEventListener('DOMContentLoaded', () => {
     if (arenaColorText) {
       arenaColorText.textContent = virtualArena.sensors.color.toUpperCase();
     }
+    if (arenaChallengeStatus && typeof virtualArena.getChallengeStatus === 'function') {
+      const ch = virtualArena.getChallengeStatus();
+      if (ch.state === 'IDLE') {
+        arenaChallengeStatus.textContent = 'Select a classroom mission to activate auto-grading.';
+        arenaChallengeStatus.className = 'text-[10px] text-slate-400 font-mono truncate';
+      } else {
+        arenaChallengeStatus.textContent = ch.summaryText || `${ch.title}: ${ch.state}`;
+        arenaChallengeStatus.className = ch.state === 'PASSED'
+          ? 'text-[10px] text-emerald-400 font-mono font-bold truncate'
+          : ch.state === 'FAILED'
+            ? 'text-[10px] text-rose-400 font-mono font-bold truncate'
+            : 'text-[10px] text-amber-300 font-mono truncate';
+      }
+    }
   }
 
   if (arenaPresetSelect && virtualArena) {
     arenaPresetSelect.addEventListener('change', () => {
+      if (arenaChallengeSelect && arenaChallengeSelect.value) {
+        arenaChallengeSelect.value = '';
+        if (typeof virtualArena.stopChallenge === 'function') virtualArena.stopChallenge();
+      }
       virtualArena.loadPreset(arenaPresetSelect.value);
+      renderArena();
+    });
+  }
+
+  if (arenaChallengeSelect && virtualArena) {
+    arenaChallengeSelect.addEventListener('change', () => {
+      const cid = arenaChallengeSelect.value;
+      if (cid && typeof virtualArena.startChallenge === 'function') {
+        virtualArena.startChallenge(cid);
+        if (arenaPresetSelect) arenaPresetSelect.value = virtualArena.preset;
+      } else if (typeof virtualArena.stopChallenge === 'function') {
+        virtualArena.stopChallenge();
+      }
       renderArena();
     });
   }
 
   if (arenaResetBtn && virtualArena) {
     arenaResetBtn.addEventListener('click', () => {
-      virtualArena.resetRobot();
+      if (arenaChallengeSelect && arenaChallengeSelect.value && typeof virtualArena.startChallenge === 'function') {
+        virtualArena.startChallenge(arenaChallengeSelect.value);
+      } else {
+        virtualArena.resetRobot();
+      }
       renderArena();
     });
   }

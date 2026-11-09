@@ -838,6 +838,34 @@ class KnexBoxTests(unittest.TestCase):
         self.assertIn("sensor(1)", disasm)
         self.assertEqual(compiled.metadata["sensorPorts"], [1])
 
+    def test_trig_and_tail_call_optimization_lowering(self):
+        """Verify discrete sin/cos LUT lowering and Self-Tail-Call Optimization (TCO) on KnexBox."""
+        box = KnexBox("TrigAndTcoTest")
+        box.set_sin("c_sin", 30)
+        box.set_cos("c_cos", 60)
+        box.set_var("angle", "distance(1)")
+        box.set_sin("dyn_sin", "angle")
+        box.set_cos("dyn_cos", "angle")
+
+        with box.procedure("countdown", "n"):
+            with box.if_condition("n <= 0"):
+                box.return_procedure()
+            box.output(1, "green")
+            box.wait(0.1)
+            box.call("countdown", "n - 1")
+
+        box.call("countdown", 5)
+        box.stop_all()
+
+        compiled = box.compile()
+        disasm = compiled.disassemble()
+        self.assertIn("PROCEDURE_START", disasm)
+        self.assertIn("GOSUB", disasm)
+        self.assertIn("RETURN", disasm)
+        self.assertIn("DECISION", disasm)
+        self.assertIn("MAKE", disasm)
+        self.assertIn("0.5", disasm)
+
 
 if __name__ == "__main__":
     unittest.main()

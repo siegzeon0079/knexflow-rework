@@ -12,7 +12,7 @@ from typing import Any
 from .packages import (CompiledProgram, SoundDirectoryEntry, build_sound_area, parse_sound_area, export_sound_bundle, import_sound_bundle)
 from .transport import DemuxedTransport, HidApiTransport, ProgramUploader, UploadResult
 from .debugger import ControllerDebugger, DebuggerError
-from .compiler import compile_wait_workspace, compile_workspace
+from .compiler import compile_wait_workspace, compile_workspace, profile_program_resources
 from .ir import Opcode, Instruction, Label, ProgramIR
 from .codegen import assemble_ir, build_control_program, AssemblyError
 

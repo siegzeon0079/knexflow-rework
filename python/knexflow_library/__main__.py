@@ -26,6 +26,7 @@ from . import (
     replay_telemetry_to_timeline,
     compile_text,
     compile_workspace,
+    profile_program_resources,
 )
 
 
@@ -100,6 +101,63 @@ def _cmd_disasm(args: argparse.Namespace) -> int:
             return 2
     else:
         print(disasm_text)
+    return 0
+
+
+def _cmd_profile(args: argparse.Namespace) -> int:
+    """Profile static hardware resource utilization for a .knex, .xml, or .knexpackage file."""
+    target_path = Path(args.input)
+    if not target_path.exists():
+        print(f"File not found: {target_path}", file=sys.stderr)
+        return 2
+
+    try:
+        raw_text = target_path.read_text(encoding="utf-8")
+        stripped = raw_text.lstrip()
+        if stripped.startswith("{"):
+            manifest = json.loads(raw_text)
+            prog = CompiledProgram.from_manifest(manifest)
+        elif stripped.startswith("<xml") or "<block" in stripped:
+            manifest = compile_workspace(raw_text, target_path.stem)
+            prog = CompiledProgram.from_manifest(manifest)
+        else:
+            prog = compile_text(raw_text, name=target_path.stem)
+        profile = profile_program_resources(prog)
+    except Exception as error:
+        print(f"Resource profiling failed: {error}", file=sys.stderr)
+        return 2
+
+    if getattr(args, "json", False):
+        print(json.dumps(profile, indent=2))
+        return 0
+
+    print(f"=== K'NEX Hardware Resource Profile: {prog.name} ===")
+    print(
+        f"  Registers (RAM):   {profile['registersUsed']:2d} / {profile['registersMax']:2d} "
+        f"(User: {profile['userRegistersUsed']}/{profile['userRegistersMax']}, "
+        f"Reserved/Array: {profile['reservedRegistersUsed']}/{profile['reservedRegistersMax']})"
+    )
+    if profile["registerList"]:
+        print(f"  Active Registers:  {', '.join(profile['registerList'])}")
+    print(f"  Threads:           {profile['threadsUsed']:2d} / {profile['threadsMax']:2d}")
+    print(f"  Procedures:        {profile['proceduresCount']}")
+    print(f"  Instructions:      {profile['instructionCount']}")
+    print(
+        f"  Bytecode Flash:    {profile['bytecodeBytes']} / {profile['bytecodeMax']} B "
+        f"(+{profile['headerBytes']} B header = {profile['controlProgramLength']} B total)"
+    )
+    print(
+        f"  Audio SPI Flash:   {profile['soundBytesUsed']} / {profile['soundBytesMax']} B "
+        f"({profile['soundClipsUsed']} clip(s))"
+    )
+    print(
+        f"  LCD Image Area:    {profile['imageBytesUsed']} / {profile['imageBytesMax']} B "
+        f"({profile['imageFramesUsed']} frame(s))"
+    )
+    if profile["warnings"]:
+        print("  Warnings:")
+        for w in profile["warnings"]:
+            print(f"    ! {w}")
     return 0
 
 
@@ -959,7 +1017,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # 2. Legacy positional backup invocation (e.g. `python -m knexflow_library file.json [--verify-only]`)
     subcommands = {
-        "studio", "server", "web", "compile", "disasm", "sounds", "visualize", "diagnostics", "backup", "upload", "probe", "status", "ping", "monitor", "drive", "tui", "dashboard", "anim", "image", "gif", "synth", "sfx", "mascot", "lion", "ros", "cad",
+        "studio", "server", "web", "compile", "disasm", "profile", "sounds", "visualize", "diagnostics", "backup", "upload", "probe", "status", "ping", "monitor", "drive", "tui", "dashboard", "anim", "image", "gif", "synth", "sfx", "mascot", "lion", "ros", "cad",
     }
     first_arg = raw_argv[0] if raw_argv else None
 
@@ -992,6 +1050,11 @@ def main(argv: list[str] | None = None) -> int:
     p_disasm = subparsers.add_parser("disasm", help="Disassemble compiled controller package bytecode")
     p_disasm.add_argument("package", type=Path, help="Path to .knexpackage or compiled JSON file")
     p_disasm.add_argument("-o", "--output", type=Path, help="Output file path (defaults to stdout)")
+
+    # profile
+    p_profile = subparsers.add_parser("profile", help="Analyze static PIC16F1527 RAM, thread, and flash resource utilization")
+    p_profile.add_argument("input", type=Path, help="Path to .knex script, .xml workspace, or .knexpackage file")
+    p_profile.add_argument("--json", action="store_true", help="Output resource profile as JSON")
 
     # sounds
     p_sounds = subparsers.add_parser("sounds", help="Inspect, extract, or flash sound assets")
@@ -1145,6 +1208,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_compile(args)
     if args.subcommand == "disasm":
         return _cmd_disasm(args)
+    if args.subcommand == "profile":
+        return _cmd_profile(args)
     if args.subcommand == "sounds":
         return _cmd_sounds(args)
     if args.subcommand == "visualize":

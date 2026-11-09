@@ -1085,11 +1085,28 @@
             </button>
           </div>
 
+          <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-cyan-800/70 bg-cyan-950/30 hover:bg-cyan-900/40 text-cyan-200 text-[11px] font-mono font-bold cursor-pointer transition" title="USB Tethered Live RPC Mode: Stream 50 Hz motor/LED commands and read live sensors over USB while executing in the browser.">
+            <input id="tetheredModeToggle" type="checkbox" class="rounded bg-slate-900 border-cyan-700 text-cyan-500 focus:ring-0">
+            <span>TETHERED RPC</span>
+          </label>
+
           <button id="toggleHardwareDockBtn" type="button" class="active px-2.5 py-1.5 rounded-lg border border-orange-500/50 bg-orange-950/40 hover:bg-orange-900/60 text-orange-300 text-xs font-bold flex items-center gap-1.5 shadow-sm transition" title="Toggle Live Hardware &amp; Telemetry Dock">
             <i data-lucide="gauge" class="w-3.5 h-3.5 text-orange-400"></i>
             <span>DOCK</span>
           </button>
         </div>
+      </div>
+
+      <!-- Static Hardware Resource Profiler Gauge Bar (Milestone 54 / Task 11.3) -->
+      <div id="resourceProfileBar" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-1.5 font-mono text-[11px] text-slate-300" role="status" aria-live="polite" aria-label="Hardware resource utilization gauge">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-bold uppercase tracking-wider text-cyan-400 text-[10px]">PIC16F1527 RESOURCES:</span>
+          <span id="resourceRamPill" class="rounded bg-slate-900 px-2 py-0.5 border border-slate-800">RAM: 0/16</span>
+          <span id="resourceThreadsPill" class="rounded bg-slate-900 px-2 py-0.5 border border-slate-800">Threads: 1/16</span>
+          <span id="resourceFlashPill" class="rounded bg-slate-900 px-2 py-0.5 border border-slate-800">Flash: 136/16384 B (0.8%)</span>
+          <span id="resourceAudioPill" class="rounded bg-slate-900 px-2 py-0.5 border border-slate-800">Audio: 0.0/128.0 KB</span>
+        </div>
+        <span id="resourceProfileWarning" class="text-[10px] text-amber-300 font-semibold hidden"></span>
       </div>
 
       <!-- WORKSPACES & WORKBENCH VIEWS -->
@@ -1441,6 +1458,21 @@
               <i data-lucide="eraser" class="w-3 h-3"></i>
             </button>
           </div>
+        </div>
+
+        <!-- Classroom Challenge & Auto-Grader Selector (Milestone 54 / Task 11.5) -->
+        <div class="rounded-lg border border-slate-800 bg-slate-950/90 p-2 space-y-1.5 text-[10px] font-mono">
+          <div class="flex items-center justify-between gap-1.5">
+            <label for="arenaChallengeSelect" class="text-amber-400 font-bold">MISSION:</label>
+            <select id="arenaChallengeSelect" class="flex-1 bg-slate-900 border border-slate-800 text-slate-200 rounded px-2 py-1 text-[10px] font-mono focus:border-amber-500 focus:outline-none">
+              <option value="" selected>Free Drive (No Auto-Grader)</option>
+              <option value="parking_bay">Mission 1: Parking Bay Precision</option>
+              <option value="obstacle_slalom">Mission 2: Obstacle Slalom</option>
+              <option value="oval_lap">Mission 3: Oval Track Lap Patrol</option>
+              <option value="color_explorer">Mission 4: Color Zone Explorer</option>
+            </select>
+          </div>
+          <div id="arenaChallengeStatus" class="text-[10px] text-slate-400 font-mono truncate" role="status" aria-live="polite">Select a classroom mission to activate auto-grading.</div>
         </div>
 
         <!-- 2D Physics Arena Canvas (Interactive: drag robot & obstacles) -->

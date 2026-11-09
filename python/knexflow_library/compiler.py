@@ -93,10 +93,114 @@ def validate_bytecode_cfg(manifest: dict[str, Any]) -> None:
                 )
 
 
+def profile_program_resources(program_or_manifest: Any) -> dict[str, Any]:
+    """Compute a static hardware resource profile for a compiled K'NEX program or manifest."""
+    import re as _re
+    from .packages import CompiledProgram
+
+    if isinstance(program_or_manifest, CompiledProgram):
+        prog = program_or_manifest
+    elif isinstance(program_or_manifest, dict):
+        prog = CompiledProgram.from_manifest(program_or_manifest)
+    else:
+        raise TypeError("Expected CompiledProgram or manifest dict for resource profiling.")
+
+    instructions = prog.disassemble_instructions()
+    raw_control = prog.control_program
+
+    threads_used = 0
+    for thread_idx in range(16):
+        entry_addr = (raw_control[thread_idx * 2] << 8) | raw_control[thread_idx * 2 + 1]
+        if entry_addr > 0:
+            threads_used += 1
+
+    all_regs: set[int] = set()
+    procedures_count = 0
+    for inst in instructions:
+        if inst.mnemonic == "PROCEDURE_START":
+            procedures_count += 1
+        text_line = f"{getattr(inst, 'description', '')} {getattr(inst, 'operands', '')}"
+        for m in _re.findall(r"\bvar(\d+)\b", text_line):
+            reg_id = int(m)
+            if 0 <= reg_id <= 15:
+                all_regs.add(reg_id)
+
+    var_map: dict[str, int] = {}
+    if isinstance(program_or_manifest, dict) and isinstance(program_or_manifest.get("variables"), dict):
+        var_map = dict(program_or_manifest["variables"])
+    elif hasattr(prog, "manifest") and isinstance(getattr(prog, "manifest", None), dict):
+        raw_vars = prog.manifest.get("variables")
+        if isinstance(raw_vars, dict):
+            var_map = dict(raw_vars)
+    for idx in var_map.values():
+        if isinstance(idx, int) and 0 <= idx <= 15:
+            all_regs.add(idx)
+
+    user_vars = sorted(k for k in var_map if not k.startswith("__arg_") and not k.startswith("__th_") and k not in {"v", "w", "x", "y", "z"})
+    proc_args = sorted(k for k in var_map if k.startswith("__arg_"))
+    thread_flags = sorted(k for k in var_map if k.startswith("__th_"))
+    array_slots = sorted(k for k in var_map if k in {"v", "w", "x", "y", "z"})
+
+    reserved_regs = sorted(r for r in all_regs if 0 <= r <= 4)
+    user_regs = sorted(r for r in all_regs if 5 <= r <= 15)
+    bytecode_bytes = prog.control_program_length
+    sound_clips = len(prog.sounds)
+    image_frames = prog.image_length // 1024
+
+    warnings: list[str] = []
+    if len(user_regs) >= 9 or len(all_regs) >= 14:
+        warnings.append(
+            f"High register pressure: using {len(all_regs)}/16 hardware registers ({len(user_regs)}/11 user slots)."
+        )
+    if threads_used >= 14:
+        warnings.append(f"High thread utilization: using {threads_used}/16 hardware thread slots.")
+    if bytecode_bytes >= int(0.8 * 16384):
+        warnings.append(
+            f"High bytecode flash utilization: {bytecode_bytes}/16384 bytes ({bytecode_bytes * 100.0 / 16384.0:.1f}%)."
+        )
+    if prog.sound_length >= int(0.8 * 131072):
+        warnings.append(
+            f"High audio flash utilization: {prog.sound_length}/131072 bytes ({prog.sound_length * 100.0 / 131072.0:.1f}%)."
+        )
+
+    return {
+        "registersUsed": len(all_regs),
+        "registersMax": 16,
+        "userRegistersUsed": len(user_regs),
+        "userRegistersMax": 11,
+        "reservedRegistersUsed": len(reserved_regs),
+        "reservedRegistersMax": 5,
+        "registerList": [f"var{r}" for r in sorted(all_regs)],
+        "registerBreakdown": {
+            "userVariables": user_vars,
+            "procedureArgs": proc_args,
+            "threadSyncFlags": thread_flags,
+            "arraySlots": array_slots,
+        },
+        "threadsUsed": max(1, threads_used),
+        "threadsMax": 16,
+        "proceduresCount": procedures_count,
+        "instructionCount": len(instructions),
+        "headerBytes": PROGRAM_HEADER_LENGTH,
+        "bytecodeBytes": bytecode_bytes,
+        "bytecodeMax": 16384,
+        "controlProgramLength": prog.control_program_length,
+        "soundClipsUsed": sound_clips,
+        "soundBytesUsed": prog.sound_length,
+        "soundBytesMax": 131072,
+        "imageFramesUsed": image_frames,
+        "imageBytesUsed": prog.image_length,
+        "imageBytesMax": 32768,
+        "warnings": warnings,
+    }
+
+
 def _finalize_manifest(manifest: dict[str, Any], auto_sounds: Any) -> dict[str, Any]:
-    """Validate CFG and attach synthesized sound assets before returning."""
+    """Validate CFG, attach synthesized sound assets, and compute static resource profile."""
     validate_bytecode_cfg(manifest)
-    return _attach_auto_sounds(manifest, auto_sounds)
+    manifest = _attach_auto_sounds(manifest, auto_sounds)
+    manifest["resourceProfile"] = profile_program_resources(manifest)
+    return manifest
 
 
 
@@ -176,8 +280,27 @@ def compile_workspace(
         )
 
     start_chain_check = _straight_chain(starts[0])
-    has_proc_calls = any(b.get("type") == "knex_procedure_call" for b in start_chain_check)
+    has_proc_calls = any(b.get("type") == "knex_procedure_call" for b in root.iter() if _local_name(b.tag) == "block")
     if proc_defs or has_proc_calls:
+        control_flow_types = {
+            "knex_while",
+            "knex_loop_forever",
+            "knex_if_condition",
+            "knex_if_variable",
+            "knex_if_boolean",
+            "knex_if_sensor_distance",
+            "knex_if_sensor_light",
+            "knex_if_sensor_color",
+        }
+        has_proc_control_flow = any(
+            _local_name(b.tag) == "block" and b.get("type") in control_flow_types
+            for b in root.iter()
+        )
+        if has_proc_control_flow and proc_defs:
+            return _finalize_manifest(
+                _compile_multithread_workspace(root, starts[0], [], proc_defs, program_name, timestamp),
+                auto_sounds,
+            )
         return _finalize_manifest(
             _compile_procedure_workspace(root, starts[0], proc_defs, program_name, timestamp),
             auto_sounds,
@@ -186,13 +309,32 @@ def compile_workspace(
     blocks = _straight_chain(starts[0])
     if not blocks:
         raise ValueError('Connect at least one supported block beneath "when program starts".')
-    if any(
-        block.get("type") in (
-            "knex_if_variable",
-            "knex_if_sensor_distance",
-            "knex_if_boolean",
+    if_types = (
+        "knex_if_variable",
+        "knex_if_sensor_distance",
+        "knex_if_boolean",
+    )
+    has_nested_if = any(
+        any(
+            _local_name(desc.tag) == "block"
+            and desc is not block
+            and desc.get("type") in (
+                "knex_if_variable",
+                "knex_if_sensor_distance",
+                "knex_if_boolean",
+                "knex_if_condition",
+                "knex_while",
+                "knex_loop_forever",
+            )
+            for desc in block.iter()
         )
         for block in blocks
+        if block.get("type") in if_types
+    )
+    if (
+        not has_nested_if
+        and not any(block.get("type") in ("knex_while", "knex_loop_forever", "knex_if_condition") for block in blocks)
+        and any(block.get("type") in if_types for block in blocks)
     ):
         timestamp = compiled_at or datetime.now().astimezone()
         if not isinstance(timestamp, datetime):
@@ -203,7 +345,15 @@ def compile_workspace(
         )
 
     if any(
-        block.get("type") in ("knex_while", "knex_loop_forever", "knex_if_condition", "knex_variable_set")
+        block.get("type") in (
+            "knex_while",
+            "knex_loop_forever",
+            "knex_if_condition",
+            "knex_if_variable",
+            "knex_if_sensor_distance",
+            "knex_if_boolean",
+            "knex_variable_set",
+        )
         for block in blocks
     ):
         timestamp = compiled_at or datetime.now().astimezone()

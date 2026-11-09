@@ -175,6 +175,33 @@ test('keeps procedure conditions runtime-dependent on shared variables', () => {
   assert.match(TextProgramming.toBlocklyXml(program), /knex_if_variable/);
 });
 
+test('lowers sin(deg) and cos(deg) for compile-time constants and runtime variables, and performs self-tail-call optimization (TCO)', () => {
+  const trigProgram = TextProgramming.parse([
+    'const HALF = sin(30)',
+    'set c_val = cos(60)',
+    'set ang = timer()',
+    'set s_val = sin(ang)',
+    'wait 0.1'
+  ].join('\n'));
+  assert.equal(trigProgram[0].type, 'variable-set');
+  assert.equal(trigProgram[0].expression, '0.5');
+  assert.equal(trigProgram[2].type, 'runtime-if-variable');
+
+  const tcoProgram = TextProgramming.parse([
+    'def countdown(n):',
+    '    if n <= 0:',
+    '        return',
+    '    output 1 green',
+    '    wait 0.1',
+    '    call countdown(n - 1)',
+    'call countdown(5)'
+  ].join('\n'));
+  const procDef = tcoProgram.find(node => node.type === 'procedure-definition');
+  assert.ok(procDef);
+  assert.equal(procDef.body[0].type, 'runtime-while');
+  assert.equal(procDef.body[0].source, '1 == 1');
+});
+
 test('supports rotations and comments', () => {
   const program = TextProgramming.parse([
     '# cautious sample',

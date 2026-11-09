@@ -27,7 +27,71 @@
   const MAX_SPEED_MM_S = 220.0; // Calibrated linear velocity at 100% motor speed (~220 mm/s)
   const MAX_ULTRASONIC_RANGE_MM = 2500.0; // 250 cm
 
+  const CLASSROOM_CHALLENGES = {
+    parking_bay: {
+      id: 'parking_bay',
+      title: 'Mission 1: Parking Bay Precision',
+      description: 'Drive forward from start and come to a full stop inside the green Parking Bay with 0 collisions.',
+      preset: 'open',
+      startX: 200.0,
+      startY: 350.0,
+      startHeading: 0.0,
+      maxCollisions: 0,
+      checkpoints: [
+        { id: 'parking_bay', x: 800.0, y: 350.0, radius: 75.0, label: 'PARKING BAY', requireStop: true }
+      ]
+    },
+    obstacle_slalom: {
+      id: 'obstacle_slalom',
+      title: 'Mission 2: Obstacle Slalom',
+      description: 'Navigate past the central obstacle blocks through Gate 1 and reach the Goal Beacon with 0 collisions.',
+      preset: 'obstacles',
+      startX: 160.0,
+      startY: 350.0,
+      startHeading: 0.0,
+      maxCollisions: 0,
+      checkpoints: [
+        { id: 'gate_1', x: 450.0, y: 340.0, radius: 75.0, label: 'GATE 1', requireStop: false },
+        { id: 'goal_beacon', x: 880.0, y: 300.0, radius: 75.0, label: 'GOAL BEACON', requireStop: false }
+      ]
+    },
+    oval_lap: {
+      id: 'oval_lap',
+      title: 'Mission 3: Oval Track Lap Patrol',
+      description: 'Follow the oval track through all 4 quadrant checkpoints in sequence and return to Start/Finish.',
+      preset: 'track',
+      startX: 500.0,
+      startY: 173.0,
+      startHeading: 0.0,
+      maxCollisions: 2,
+      checkpoints: [
+        { id: 'cp_east', x: 820.0, y: 350.0, radius: 85.0, label: 'CP1 EAST', requireStop: false },
+        { id: 'cp_south', x: 500.0, y: 530.0, radius: 85.0, label: 'CP2 SOUTH', requireStop: false },
+        { id: 'cp_west', x: 180.0, y: 350.0, radius: 85.0, label: 'CP3 WEST', requireStop: false },
+        { id: 'cp_finish', x: 500.0, y: 173.0, radius: 85.0, label: 'FINISH', requireStop: false }
+      ]
+    },
+    color_explorer: {
+      id: 'color_explorer',
+      title: 'Mission 4: Color Zone Explorer',
+      description: 'Visit the Red, Green, and Blue floor zones in order to collect all 3 color beacons.',
+      preset: 'colors',
+      startX: 500.0,
+      startY: 350.0,
+      startHeading: 0.0,
+      maxCollisions: 1,
+      checkpoints: [
+        { id: 'zone_red', x: 225.0, y: 200.0, radius: 95.0, color: 'red', label: '1: RED', requireStop: false },
+        { id: 'zone_green', x: 775.0, y: 200.0, radius: 95.0, color: 'green', label: '2: GREEN', requireStop: false },
+        { id: 'zone_blue', x: 775.0, y: 500.0, radius: 95.0, color: 'blue', label: '3: BLUE', requireStop: false }
+      ]
+    }
+  };
+
   class KnexVirtualArena {
+    static get CHALLENGES() {
+      return CLASSROOM_CHALLENGES;
+    }
     constructor(options = {}) {
       this.widthMm = options.widthMm || 1000.0;
       this.heightMm = options.heightMm || 700.0;
@@ -93,6 +157,134 @@
 
       // Controller hook
       this.boundController = null;
+
+      // Classroom Challenge & Auto-Grader state
+      this._wasColliding = false;
+      this.challenge = {
+        id: null,
+        title: 'Free Drive',
+        description: '',
+        state: 'IDLE',
+        checkpoints: [],
+        currentCheckpointIndex: 0,
+        collisions: 0,
+        maxCollisions: 0,
+        elapsedSeconds: 0,
+        reason: '',
+        summaryText: 'Select a classroom mission to activate auto-grading.'
+      };
+      if (options.challenge) {
+        this.startChallenge(options.challenge);
+      }
+    }
+
+    /**
+     * Start a built-in classroom challenge mission and reset the robot to the mission start pose.
+     */
+    startChallenge(challengeId) {
+      const def = CLASSROOM_CHALLENGES[challengeId];
+      if (!def) {
+        throw new Error(`Unknown arena challenge: ${challengeId}`);
+      }
+      this.loadPreset(def.preset);
+      this.resetRobot(def.startX, def.startY, def.startHeading);
+      this._wasColliding = false;
+      this.challenge = {
+        id: def.id,
+        title: def.title,
+        description: def.description,
+        state: 'ACTIVE',
+        checkpoints: def.checkpoints.map(cp => Object.assign({}, cp, { reached: false })),
+        currentCheckpointIndex: 0,
+        collisions: 0,
+        maxCollisions: def.maxCollisions,
+        elapsedSeconds: 0,
+        reason: '',
+        summaryText: `Checkpoints: 0/${def.checkpoints.length} | Collisions: 0 | Time: 0.0s | Status: ACTIVE`
+      };
+      return this.getChallengeStatus();
+    }
+
+    /**
+     * Stop the active classroom challenge and return to Free Drive mode.
+     */
+    stopChallenge() {
+      this._wasColliding = false;
+      this.challenge = {
+        id: null,
+        title: 'Free Drive',
+        description: '',
+        state: 'IDLE',
+        checkpoints: [],
+        currentCheckpointIndex: 0,
+        collisions: 0,
+        maxCollisions: 0,
+        elapsedSeconds: 0,
+        reason: '',
+        summaryText: 'Select a classroom mission to activate auto-grading.'
+      };
+      return this.getChallengeStatus();
+    }
+
+    /**
+     * Return a read-only status snapshot of the current classroom challenge.
+     */
+    getChallengeStatus() {
+      const c = this.challenge;
+      return {
+        id: c.id,
+        title: c.title,
+        description: c.description,
+        state: c.state,
+        checkpointsReached: c.currentCheckpointIndex,
+        checkpointsTotal: c.checkpoints.length,
+        collisions: c.collisions,
+        maxCollisions: c.maxCollisions,
+        elapsedSeconds: c.elapsedSeconds,
+        reason: c.reason,
+        summaryText: c.summaryText,
+        checkpoints: c.checkpoints.map(cp => Object.assign({}, cp))
+      };
+    }
+
+    _evaluateChallenge(dt, collided) {
+      const c = this.challenge;
+      if (!c || c.state !== 'ACTIVE') return;
+
+      c.elapsedSeconds = +(c.elapsedSeconds + dt).toFixed(3);
+      if (collided && !this._wasColliding) {
+        c.collisions += 1;
+      }
+      this._wasColliding = Boolean(collided);
+
+      if (c.collisions > c.maxCollisions) {
+        c.state = 'FAILED';
+        c.reason = `Collision limit exceeded (${c.collisions}/${c.maxCollisions})`;
+        c.summaryText = `Checkpoints: ${c.currentCheckpointIndex}/${c.checkpoints.length} | Collisions: ${c.collisions} | Time: ${c.elapsedSeconds.toFixed(1)}s | Status: FAILED`;
+        return;
+      }
+
+      while (c.currentCheckpointIndex < c.checkpoints.length) {
+        const cp = c.checkpoints[c.currentCheckpointIndex];
+        const dist = Math.hypot(this.robot.x - cp.x, this.robot.y - cp.y);
+        const inZone = dist <= cp.radius || (cp.color && this.sensors.color === cp.color && dist <= cp.radius * 1.35);
+        if (!inZone) break;
+
+        if (cp.requireStop) {
+          const isStopped = Math.abs(this.robot.linearVelocity) < 1.0 && Math.abs(this.robot.angularVelocity) < 0.05;
+          if (!isStopped) break;
+        }
+
+        cp.reached = true;
+        c.currentCheckpointIndex += 1;
+      }
+
+      if (c.currentCheckpointIndex >= c.checkpoints.length && c.checkpoints.length > 0) {
+        c.state = 'PASSED';
+        c.reason = 'All mission checkpoints completed!';
+      }
+
+      c.summaryText = `Checkpoints: ${c.currentCheckpointIndex}/${c.checkpoints.length} | Collisions: ${c.collisions} | Time: ${c.elapsedSeconds.toFixed(1)}s | Status: ${c.state}${c.state === 'PASSED' ? ' ★' : ''}`;
     }
 
     /**
@@ -395,6 +587,9 @@
       // Update synthetic sensor raycasting & surface sampling
       this._updateSensors();
 
+      // Evaluate active classroom challenge / auto-grader
+      this._evaluateChallenge(dt, collided);
+
       // Synchronize with bound controller if present
       if (this.boundController) {
         this._syncToController();
@@ -673,6 +868,26 @@
           ctx.textAlign = 'center';
           ctx.fillText(obs.label || 'Pylon', obs.x * scaleX, (obs.y + 3) * scaleY);
           ctx.textAlign = 'left';
+        }
+      }
+
+      // 5b. Classroom Challenge Checkpoints & Goal Rings
+      if (this.challenge && this.challenge.state !== 'IDLE') {
+        for (let i = 0; i < this.challenge.checkpoints.length; i++) {
+          const cp = this.challenge.checkpoints[i];
+          const isCurrent = i === this.challenge.currentCheckpointIndex && this.challenge.state === 'ACTIVE';
+          const strokeColor = cp.reached ? '#10b981' : isCurrent ? '#f59e0b' : '#64748b';
+          ctx.fillStyle = strokeColor + '22';
+          ctx.beginPath();
+          ctx.arc(cp.x * scaleX, cp.y * scaleY, cp.radius * scaleX, 0, 2 * Math.PI);
+          ctx.fill();
+          ctx.strokeStyle = strokeColor;
+          ctx.lineWidth = isCurrent ? 2.5 : 1.5;
+          ctx.stroke();
+
+          ctx.fillStyle = strokeColor;
+          ctx.font = 'bold 9px "JetBrains Mono", monospace';
+          ctx.fillText(cp.label || `CP ${i + 1}`, (cp.x - 24) * scaleX, (cp.y + 3) * scaleY);
         }
       }
 

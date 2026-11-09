@@ -60,6 +60,17 @@ test('KnexTextLexer evaluateExpression arithmetic', () => {
   assert.equal(KnexTextLexer.evaluateExpression('clamp(150, 0, 100)', 1, vars, 'clamp(150, 0, 100)'), 100);
   assert.equal(KnexTextLexer.evaluateExpression('clamp(speed, 0, 40)', 1, vars, 'clamp(speed, 0, 40)'), 40);
 
+  // Trig built-ins: sin(deg), cos(deg)
+  assert.equal(KnexTextLexer.evaluateExpression('sin(0)', 1, vars, 'sin(0)'), 0);
+  assert.equal(KnexTextLexer.evaluateExpression('sin(30)', 1, vars, 'sin(30)'), 0.5);
+  assert.equal(KnexTextLexer.evaluateExpression('sin(90)', 1, vars, 'sin(90)'), 1);
+  assert.equal(KnexTextLexer.evaluateExpression('cos(0)', 1, vars, 'cos(0)'), 1);
+  assert.equal(KnexTextLexer.evaluateExpression('cos(60)', 1, vars, 'cos(60)'), 0.5);
+  assert.equal(KnexTextLexer.evaluateExpression('cos(90)', 1, vars, 'cos(90)'), 0);
+  assert.equal(KnexTextLexer.evaluateExpression('cos(180)', 1, vars, 'cos(180)'), -1);
+  assert.equal(KnexTextLexer.evaluateExpression('sin(runtime_var)', 1, vars, 'sin(runtime_var)'), null);
+  assert.equal(KnexTextLexer.evaluateExpression('cos(runtime_var)', 1, vars, 'cos(runtime_var)'), null);
+
   // Dynamic variable in math built-in returns null
   assert.equal(KnexTextLexer.evaluateExpression('abs(runtime_var)', 1, vars, 'abs(runtime_var)'), null);
   assert.equal(KnexTextLexer.evaluateExpression('min(speed, runtime_var)', 1, vars, 'min(speed, runtime_var)'), null);

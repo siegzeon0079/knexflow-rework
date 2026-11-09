@@ -101,6 +101,21 @@ def _compile_expression(
                     return b"\x07" + struct.pack(">f", val), [val]
                 raise ValueError(f"abs() with runtime variables must be assigned via 'set var = abs(...)' for compiler lowering.")
 
+            if token_lower in ("sin", "cos") and peek() == "(":
+                consume()
+                arg_code, arg_consts = parse_expression(depth + 1)
+                while peek().isspace():
+                    consume()
+                if consume() != ")":
+                    raise ValueError(f"Expected ')' after {token_lower} argument in {name} expression.")
+                if len(arg_consts) == 1 and arg_code.startswith(b"\x07"):
+                    rad = math.radians(float(arg_consts[0]))
+                    val = round(math.sin(rad) if token_lower == "sin" else math.cos(rad), 6)
+                    if val == 0.0:
+                        val = 0.0
+                    return b"\x07" + struct.pack(">f", val), [val]
+                raise ValueError(f"{token_lower}() with runtime variables must be assigned via 'set var = {token_lower}(...)' for compiler lowering.")
+
             if token_lower in ("min", "max") and peek() == "(":
                 consume()
                 c1, consts1 = parse_expression(depth + 1)

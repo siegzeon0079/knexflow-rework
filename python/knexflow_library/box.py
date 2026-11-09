@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 import time
 import xml.sax.saxutils
@@ -1138,6 +1139,48 @@ class KnexBox:
                     self.set_var(clean_name, h_raw)
                 return self
 
+        # sin(expr) / cos(expr)
+        m_trig = re.fullmatch(r"(sin|cos)\s*\(\s*(.+?)\s*\)", val_str, re.IGNORECASE)
+        if m_trig:
+            fn_name = m_trig.group(1).lower()
+            arg_raw = m_trig.group(2).strip()
+            try:
+                f_arg = float(arg_raw)
+                rad = math.radians(f_arg)
+                val_trig = round(math.sin(rad) if fn_name == "sin" else math.cos(rad), 6)
+                if val_trig == 0.0:
+                    val_trig = 0.0
+                node = _BlockNode(
+                    "knex_variable_set",
+                    fields={"NAME": clean_name, "VALUE": f"{int(val_trig) if val_trig.is_integer() else val_trig:g}"},
+                )
+                self._current_scope.append(node)
+                return self
+            except ValueError:
+                lut_angles = [0, 30, 45, 60, 90, 120, 150, 180, 270]
+
+                def _emit_trig_tree(low_idx: int, high_idx: int) -> None:
+                    if low_idx == high_idx:
+                        deg = lut_angles[low_idx]
+                        rad = math.radians(deg)
+                        t_val = round(math.sin(rad) if fn_name == "sin" else math.cos(rad), 4)
+                        if t_val == 0.0:
+                            t_val = 0.0
+                        val_fmt = f"{int(t_val) if t_val.is_integer() else t_val:g}"
+                        self._current_scope.append(
+                            _BlockNode("knex_variable_set", fields={"NAME": clean_name, "VALUE": val_fmt})
+                        )
+                        return
+                    mid_idx = (low_idx + high_idx) // 2
+                    threshold = round((lut_angles[mid_idx] + lut_angles[mid_idx + 1]) / 2)
+                    with self.if_condition(f"{arg_raw} <= {threshold}"):
+                        _emit_trig_tree(low_idx, mid_idx)
+                    with self.else_branch():
+                        _emit_trig_tree(mid_idx + 1, high_idx)
+
+                _emit_trig_tree(0, len(lut_angles) - 1)
+                return self
+
         node = _BlockNode(
             "knex_variable_set",
             fields={"NAME": clean_name, "VALUE": val_str},
@@ -1150,6 +1193,14 @@ class KnexBox:
     def set_abs(self, name: str, source: str | int | float) -> KnexBox:
         """Assign absolute value of source to variable name."""
         return self.set_var(name, f"abs({source})")
+
+    def set_sin(self, name: str, angle: str | int | float) -> KnexBox:
+        """Assign sine of angle (in degrees) to variable name."""
+        return self.set_var(name, f"sin({angle})")
+
+    def set_cos(self, name: str, angle: str | int | float) -> KnexBox:
+        """Assign cosine of angle (in degrees) to variable name."""
+        return self.set_var(name, f"cos({angle})")
 
     def set_min(self, name: str, a: str | int | float, b: str | int | float) -> KnexBox:
         """Assign minimum of a and b to variable name."""

@@ -379,6 +379,49 @@ document.addEventListener('DOMContentLoaded', () => {
   setEditorMode('text', false);
   updateCodeGutter();
 
+  function updateWorkspaceResourceEstimate() {
+    if (!window.knexRobot || typeof window.knexRobot.updateResourceProfile !== 'function') return;
+    try {
+      let xmlText = '';
+      if (editorMode === 'text') {
+        const parsed = KnexTextProgramming.parse(textEditor.value);
+        xmlText = KnexTextProgramming.toBlocklyXml(parsed);
+      } else {
+        xmlText = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
+      }
+      const varMatches = xmlText.match(/<block type="knex_variable_set">[\s\S]*?<field name="NAME">([^<]+)<\/field>/g) || [];
+      const varNames = new Set();
+      varMatches.forEach(m => {
+        const nameMatch = m.match(/<field name="NAME">([^<]+)<\/field>/);
+        if (nameMatch) varNames.add(nameMatch[1].trim().toLowerCase());
+      });
+      const threadMatches = xmlText.match(/<block type="knex_thread_def"/g) || [];
+      const blockMatches = xmlText.match(/<block type="/g) || [];
+      const audioMatches = xmlText.match(/<block type="knex_(?:play_note|tone|play_synth|synth_custom|play_melody|play_sound|sound_output)"/g) || [];
+      const registersUsed = Math.min(16, varNames.size);
+      const threadsUsed = Math.min(16, 1 + threadMatches.length);
+      const bytecodeBytes = 136 + blockMatches.length * 10;
+      const soundBytesUsed = audioMatches.length * 2048;
+      const warnings = [];
+      if (registersUsed >= 14) warnings.push(`High register pressure: ${registersUsed}/16 float registers in use.`);
+      if (bytecodeBytes >= Math.floor(16384 * 0.8)) warnings.push(`High Flash bytecode usage: ${bytecodeBytes}/16384 B.`);
+      window.knexRobot.updateResourceProfile({
+        registersUsed,
+        registersMax: 16,
+        threadsUsed,
+        threadsMax: 16,
+        bytecodeBytes,
+        bytecodeMax: 16384,
+        soundClipsUsed: audioMatches.length,
+        soundBytesUsed,
+        soundBytesMax: 131072,
+        warnings
+      });
+    } catch (_) {
+      // Ignore transient syntax errors during typing
+    }
+  }
+
   function renderSfcPreview() {
     sfcPreviewFlow.replaceChildren();
     if (typeof KnexSfcModel === 'undefined' || typeof KnexSfcView === 'undefined') return;
@@ -389,6 +432,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   workspace.addChangeListener(() => {
     if (editorMode === 'sfc') renderSfcPreview();
+    if (editorMode === 'blocks') updateWorkspaceResourceEstimate();
   });
 
   function setProgramStatus(message, tone = 'normal') {
@@ -586,6 +630,7 @@ document.addEventListener('DOMContentLoaded', () => {
   textEditor.addEventListener('input', () => {
     validateTextProgram();
     updateCodeGutter();
+    updateWorkspaceResourceEstimate();
     completionActive = false;
     completionActivateButton.setAttribute('aria-pressed', 'false');
     renderCompletions();
@@ -1337,10 +1382,28 @@ document.addEventListener('DOMContentLoaded', () => {
         temporaryWorkspace = new Blockly.Workspace();
         Blockly.Xml.domToWorkspace(textXml, temporaryWorkspace);
         executionWorkspace = temporaryWorkspace;
+        const sourceLines = (textEditor.value || '').split('\n');
+        const activeLineNums = [];
+        sourceLines.forEach((rawLine, idx) => {
+          const trimmed = rawLine.trim();
+          if (trimmed && !trimmed.startsWith('#') && !trimmed.startsWith('//') && !/^(?:endif|endwhile|endfor|endrepeat|endswitch|else)\b/i.test(trimmed)) {
+            activeLineNums.push(idx + 1);
+          }
+        });
+        const execBlocks = executionWorkspace.getAllBlocks(true).filter(b => b.type !== 'knex_start');
+        execBlocks.forEach((blk, idx) => {
+          if (idx < activeLineNums.length) {
+            blk.lineNumber = activeLineNums[idx];
+          }
+        });
       } catch (error) {
         setProgramStatus(`Text program error: ${error.message}`, 'error');
         return;
       }
+    }
+
+    if (window.knexRobot && Array.isArray(window.knexRobot.traceHistory)) {
+      window.knexRobot.traceHistory.length = 0;
     }
 
     const hasAudioSynthBlocks = executionWorkspace.getAllBlocks(false).some(block =>
@@ -1393,6 +1456,9 @@ document.addEventListener('DOMContentLoaded', () => {
         status.classList.add('text-rose-400');
       }
     } finally {
+      if (window.knexRobot && typeof window.knexRobot.clearTrace === 'function') {
+        window.knexRobot.clearTrace();
+      }
       try {
         await window.knexRobot.stopAll();
       } catch (error) {
@@ -1430,7 +1496,9 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   if (typeof window !== 'undefined') {
+    window.__knexWorkspace = workspace;
     window.__knexSfcPreview = renderSfcPreview;
     window.getCurrentWorkspaceXml = getCurrentWorkspaceXml;
   }
+  updateWorkspaceResourceEstimate();
 });
