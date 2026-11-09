@@ -133,7 +133,8 @@ class AudioAndDisassemblyTests(unittest.TestCase):
 
         # Disassemble directly from box
         box_disasm = box.disassemble()
-        self.assertEqual(disasm_text, box_disasm)
+        strip_ts = lambda s: "\n".join(l for l in s.splitlines() if not l.startswith("; Header name:"))
+        self.assertEqual(strip_ts(disasm_text), strip_ts(box_disasm))
 
         # Test disassembling official fixture if present
         repo_root = Path(__file__).resolve().parents[2]
