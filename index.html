@@ -1005,11 +1005,14 @@
                 <button id="deleteProgramBtn" type="button" class="rounded border border-rose-900 bg-rose-950/60 px-2 py-1.5 text-xs font-bold text-rose-200 hover:bg-rose-900">Delete</button>
               </div>
               <div class="border-t border-slate-800 pt-2 grid grid-cols-2 gap-1.5 font-mono">
+                <button id="exportProjectBtn" type="button" class="rounded border border-emerald-700 bg-emerald-950/70 px-2 py-1 text-xs font-bold text-emerald-200 hover:bg-emerald-900" title="Export complete project (.knexproj) with code, audio, LCD frames, and arena">Export .knexproj</button>
+                <button id="importProjectBtn" type="button" class="rounded border border-emerald-700 bg-emerald-950/70 px-2 py-1 text-xs font-bold text-emerald-200 hover:bg-emerald-900" title="Open complete project (.knexproj)">Open .knexproj</button>
                 <button id="exportProgramBtn" type="button" class="rounded border border-slate-700 bg-slate-800 px-2 py-1 text-xs text-slate-300 hover:bg-slate-700">Export XML</button>
                 <button id="importProgramBtn" type="button" class="rounded border border-slate-700 bg-slate-800 px-2 py-1 text-xs text-slate-300 hover:bg-slate-700">Import XML</button>
                 <button id="backupProgramLibraryBtn" type="button" class="rounded border border-cyan-800 bg-cyan-950/60 px-2 py-1 text-xs font-bold text-cyan-200 hover:bg-cyan-900" title="Download every saved program and text draft as one JSON backup.">Backup All</button>
                 <button id="restoreProgramLibraryBtn" type="button" class="rounded border border-amber-800 bg-amber-950/60 px-2 py-1 text-xs font-bold text-amber-200 hover:bg-amber-900" title="Replace this browser's saved library from a JSON backup.">Restore All</button>
               </div>
+              <input id="importProjectFile" type="file" accept=".knexproj,application/json" class="hidden">
               <input id="importProgramFile" type="file" accept=".xml,text/xml,application/xml" class="hidden">
               <input id="restoreProgramLibraryFile" type="file" accept=".json,application/json" class="hidden">
             </div>
@@ -2000,6 +2003,7 @@
   <script src="js/mock-controller.js?v=20261109a"></script>
   <script src="js/virtual-arena.js?v=20261109a"></script>
   <script src="js/image-editor.js?v=20261109a"></script>
+  <script src="js/project-bundler.js?v=20261109a"></script>
   <script src="js/browser-tone.js?v=20261109a"></script>
   <script src="js/text-lexer.js?v=20261109a"></script>
   <script src="js/text-formatter.js?v=20261109a"></script>

@@ -31,6 +31,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const loadProgramButton = document.getElementById('loadProgramBtn');
   const duplicateProgramButton = document.getElementById('duplicateProgramBtn');
   const deleteProgramButton = document.getElementById('deleteProgramBtn');
+  const exportProjectButton = document.getElementById('exportProjectBtn');
+  const importProjectButton = document.getElementById('importProjectBtn');
+  const importProjectFile = document.getElementById('importProjectFile');
   const exportProgramButton = document.getElementById('exportProgramBtn');
   const importProgramButton = document.getElementById('importProgramBtn');
   const importProgramFile = document.getElementById('importProgramFile');
@@ -1597,6 +1600,178 @@ document.addEventListener('DOMContentLoaded', () => {
       setProgramStatus(`Could not delete program: ${error.message}`, 'error');
     }
   });
+
+  if (exportProjectButton) {
+    exportProjectButton.addEventListener('click', () => {
+      try {
+        if (typeof KnexProjectBundler === 'undefined') {
+          throw new Error('KnexProjectBundler is not loaded.');
+        }
+        const name = (programNameInput.value.trim() || 'knex-project')
+          .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '-');
+
+        let kinexbasic = textEditor ? textEditor.value : '';
+        let blocklyXml = '';
+        try {
+          blocklyXml = getCurrentWorkspaceXml();
+        } catch (_) {}
+
+        if (editorMode === 'blocks' && !kinexbasic.trim() && blocklyXml) {
+          try {
+            const dom = Blockly.utils.xml.textToDom(blocklyXml);
+            kinexbasic = workspaceXmlToText(dom);
+          } catch (_) {}
+        }
+
+        const lcdFrames = [];
+        if (lcdStudioEditor && Array.isArray(lcdStudioEditor.frames) && typeof KnexImageEditor !== 'undefined') {
+          for (let i = 0; i < lcdStudioEditor.frames.length; i++) {
+            const grid = lcdStudioEditor.frames[i];
+            if (grid && grid.some(p => p !== 0)) {
+              const hex = Array.from(KnexImageEditor.encodeBitmapFrame(grid))
+                .map(b => b.toString(16).padStart(2, '0')).join('');
+              lcdFrames.push({ frame: i, hex });
+            }
+          }
+        }
+
+        let arena = undefined;
+        if (window.knexVirtualArena) {
+          try {
+            const arenaConfig = typeof window.knexVirtualArena.getConfig === 'function'
+              ? window.knexVirtualArena.getConfig()
+              : {};
+            arena = {
+              preset: arenaConfig.preset || 'slalom',
+              drivetrain: arenaConfig.drivetrain,
+              robotPose: arenaConfig.robotPose,
+              obstacles: arenaConfig.obstacles
+            };
+          } catch (_) {}
+        }
+
+        const slot = programUploadSlot ? Number(programUploadSlot.value) || 0 : 0;
+        const bundle = KnexProjectBundler.createProjectBundle({
+          metadata: {
+            name: programNameInput.value.trim() || 'Untitled Project',
+            targetSlot: slot,
+            targetDevice: 'KNEX-ControlBox-PIC16F1527'
+          },
+          program: {
+            editorMode: editorMode === 'blocks' ? 'blocks' : 'text',
+            kinexbasic: kinexbasic,
+            blocklyXml: blocklyXml
+          },
+          assets: {
+            lcdFrames: lcdFrames,
+            audioTracks: []
+          },
+          arena: arena
+        });
+
+        const json = JSON.stringify(bundle, null, 2);
+        const blob = new Blob([json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const download = document.createElement('a');
+        download.href = url;
+        download.download = `${name}.knexproj`;
+        download.click();
+        URL.revokeObjectURL(url);
+        setProgramStatus(`Exported project "${name}.knexproj".`, 'success');
+      } catch (error) {
+        setProgramStatus(`Could not export project: ${error.message}`, 'error');
+      }
+    });
+  }
+
+  if (importProjectButton && importProjectFile) {
+    importProjectButton.addEventListener('click', () => importProjectFile.click());
+    importProjectFile.addEventListener('change', async () => {
+      const file = importProjectFile.files[0];
+      importProjectFile.value = '';
+      if (!file) return;
+
+      try {
+        if (typeof KnexProjectBundler === 'undefined') {
+          throw new Error('KnexProjectBundler is not loaded.');
+        }
+        const text = await file.text();
+        const bundle = KnexProjectBundler.parseProjectBundle(text);
+
+        const name = bundle.metadata && bundle.metadata.name
+          ? bundle.metadata.name
+          : file.name.replace(/\.knexproj$/i, '').slice(0, 60);
+
+        const pMode = bundle.program.editorMode || 'text';
+        const kinexbasic = bundle.program.kinexbasic || '';
+        const blocklyXml = bundle.program.blocklyXml || '';
+
+        let xmlToSave = blocklyXml;
+        let textToSave = kinexbasic;
+
+        if (textToSave && !xmlToSave && window.KnexTextProgramming) {
+          try {
+            xmlToSave = KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(textToSave));
+          } catch (_) {}
+        } else if (xmlToSave && !textToSave) {
+          try {
+            const dom = Blockly.utils.xml.textToDom(xmlToSave);
+            textToSave = workspaceXmlToText(dom);
+          } catch (_) {}
+        }
+
+        saveProgram(name, xmlToSave || '<xml xmlns="https://developers.google.com/blockly/xml"></xml>', false, textToSave);
+
+        programNameInput.value = name;
+        if (pMode === 'text' && textToSave) {
+          textEditor.value = textToSave;
+          if (xmlToSave) {
+            workspace.clear();
+            try {
+              Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xmlToSave), workspace);
+            } catch (_) {}
+          }
+          setEditorMode('text', false);
+          textEditor.dispatchEvent(new Event('input', { bubbles: true }));
+        } else if (xmlToSave) {
+          workspace.clear();
+          Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xmlToSave), workspace);
+          if (textToSave) textEditor.value = textToSave;
+          setEditorMode('blocks', false);
+        }
+
+        if (bundle.assets && Array.isArray(bundle.assets.lcdFrames) && bundle.assets.lcdFrames.length > 0) {
+          if (!lcdStudioEditor && typeof KnexImageEditor !== 'undefined') {
+            initLcdStudio();
+          }
+          if (lcdStudioEditor && typeof KnexImageEditor !== 'undefined') {
+            for (const item of bundle.assets.lcdFrames) {
+              if (item.hex && Number.isInteger(item.frame) && item.frame >= 0 && item.frame < 32) {
+                const hexMatches = item.hex.match(/.{1,2}/g);
+                if (hexMatches) {
+                  const bytes = new Uint8Array(hexMatches.map(b => parseInt(b, 16)));
+                  lcdStudioEditor.frames[item.frame] = KnexImageEditor.decodeBitmapFrame(bytes);
+                }
+              }
+            }
+            renderLcdCanvas();
+            mirrorToVirtualLcd();
+          }
+        }
+
+        if (bundle.arena && window.knexVirtualArena && typeof window.knexVirtualArena.loadConfig === 'function') {
+          try {
+            window.knexVirtualArena.loadConfig(bundle.arena);
+          } catch (_) {}
+        }
+
+        setProgramStatus(`Opened project "${name}.knexproj" successfully.`, 'success');
+        scheduleWorkspaceResize();
+      } catch (error) {
+        setProgramStatus(`Could not open project: ${error.message}`, 'error');
+      }
+    });
+  }
 
   exportProgramButton.addEventListener('click', () => {
     try {

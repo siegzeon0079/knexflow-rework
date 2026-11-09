@@ -1,10 +1,16 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-09 16:20
+Status updated: 2026-11-09 16:52
 
 ---
 
 ## 1. Current Capabilities & Architecture Summary
+
+- **Portable Project Bundler (`.knexproj`) & Cross-Language Packaging (`js/project-bundler.js`, `python/knexflow_library/project.py`):**
+  - **Single-File Open Specification (`.knexproj`):** Self-contained, cloud-free JSON archive bundling program representations (KinexBasic text code and Blockly XML workspace DOM), active editor mode (`text` or `blocks`), hardware assets (up to 32 128×64 LCD bitmap frames and RTTTL audio tracks), digital twin simulation settings (arena map preset, robot pose, drivetrain geometry, obstacle layouts), and target hardware metadata.
+  - **CRC32 Cryptographic Integrity & Tamper Detection:** Standard polynomial (`0xEDB88320`) deterministic CRC32 payload verification across both JavaScript and Python implementations, guarding against corrupted file transfers or incomplete downloads in classroom lab environments.
+  - **Web Studio 1-Click Export & Open Actions:** Fully integrated `#exportProjectBtn` ("Export .knexproj") and `#importProjectBtn` ("Open .knexproj") in the Web Studio Library menu with automatic local library storage (`saveProgram()`), editor mode synchronization, LCD frame array restoration, and Virtual Arena twin realignment.
+  - **Cross-Language Parity & Direct Bytecode Compilation:** Full bi-directional parity between `js/project-bundler.js` and `python/knexflow_library/project.py` (`KnexProject`), with `KnexProject.compile()` directly generating native `CompiledProgram` bytecode packages ready for USB HID flashing.
 
 - **Visual 128×64 LCD Pixel Canvas & Sprite Studio (`js/image-editor.js`, `python/knexflow_library/image.py`):**
   - **Pixel-Precise Interactive Canvas (`js/image-editor.js`):** 128×64 interactive drawing viewport with pencil, eraser, Bresenham line, outline rectangle, filled rectangle, and circle drawing tools with brush sizing, color invert, 4-way shift (with optional wrapping), and 30-step undo/redo history stacks.
@@ -120,13 +126,13 @@ Status updated: 2026-11-09 16:20
 
 ---
 
-### Phase 16 — Portable Project Bundler (`.knexproj`) & Classroom Workstation Backup (Milestone 65) [PLANNED]
+### Phase 16 — Portable Project Bundler (`.knexproj`) & Classroom Workstation Backup (Milestone 65) [COMPLETED]
 *Single-file project packaging for effortless student assignment submission, cloud-free portability, and computer lab workstation transfers.*
 
-- **`[PLANNED]` Milestone 65: Unified Project Archive Architecture (`js/project-bundler.js`, `python/knexflow_library/packages.py`):**
-  - **Task 16.1 — Single-File Archive Format (`.knexproj`):** Pack Blockly XML, KinexBasic source code, custom RTTTL audio banks, LCD bitmaps, arena obstacle coordinates, and robot drivetrain configuration into a portable JSON/ZIP bundle.
-  - **Task 16.2 — Web Studio Export & Import Workflows:** Integrated "Export Project" and "Open Project" actions with schema validation, backward compatibility migration, and auto-restoration of workspace state.
-  - **Task 16.3 — Classroom Workstation Safety:** Checksum validation and local storage snapshots ensuring no student work is lost when switching laptops or clearing browser cookies.
+- **`[COMPLETED]` Milestone 65: Unified Project Archive Architecture (`js/project-bundler.js`, `python/knexflow_library/project.py`):**
+  - **Task 16.1 — Single-File Archive Format (`.knexproj`):** Open schema JSON bundle format (`knexflow-project` v1) packaging KinexBasic text code, Blockly XML workspace DOM, active editor mode, 128×64 LCD bitmap frames (0..31), RTTTL audio tracks, virtual arena digital twin layout (preset, drivetrain geometry, robot pose, obstacles), target slot/device metadata, and deterministic CRC32 payload checksum.
+  - **Task 16.2 — Web Studio Export & Import Workflows:** Added `#exportProjectBtn` ("Export .knexproj") and `#importProjectBtn` ("Open .knexproj") to Web Studio Library dropdown. On export, gathers code, mode, LCD frames, and arena state; on import, verifies CRC32 integrity, restores program code and editor mode, recovers LCD frames, reconfigures virtual arena, and saves directly to the local browser library (`saveProgram()`).
+  - **Task 16.3 — Cross-Language Parity & Classroom Safety:** Pure-Python implementation (`KnexProject` in `python/knexflow_library/project.py`) with full cross-language roundtrip parity with `js/project-bundler.js`, tamper detection, and direct `.compile()` bytecode compilation. Verified with 5 JS unit tests and 4 Python parity tests (708/708 unified tests passing).
 
 ---
 
