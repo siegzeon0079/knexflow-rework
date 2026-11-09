@@ -1,0 +1,7 @@
+Metadata-Version: 2.4
+Name: knexflow-library
+Version: 0.2.0
+Summary: Portable K'NEX Flow program library and controller package tools
+Requires-Python: >=3.10
+Provides-Extra: hid
+Requires-Dist: hidapi>=0.14; extra == "hid"

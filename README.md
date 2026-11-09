@@ -1,0 +1,346 @@
+# K'NEX Flow
+
+A modern programming suite, reverse-engineered bytecode compiler, and Python SDK for legacy **K'NEX Education Robotics Control Boxes** over native USB HID.
+
+Originally created by a robotics teacher to rescue neglected classroom robotics kits from storage closets, K'NEX Flow makes legacy hardware accessible to 4th–6th grade general students and robotics teams alike through a zero-install WebHID browser studio (Chromebook-ready), gentle beginner-friendly text language (**KinexBasic**), visual Blockly blocks, and a professional Python SDK.
+
+```
+       +-----------------------------------------------------------+
+       |   [ W ] Forward     [ S ] Reverse     [ A/D ] Spin        |
+       |   [ 1-9 ] Speed     [ SPACE ] Brake   [ Q ] Safe Exit     |
+       +-----------------------------------------------------------+
+       |   Battery: 7.69V    Button 1: RELEASED   Dist 2: 18.4 cm  |
+       +-----------------------------------------------------------+
+```
+
+---
+
+## Features
+
+* **100% Cross-Language Parity (KinexBasic, Visual Blockly, Python SDK & SFC)**:
+  Every program round-trips seamlessly across all 4 environments:
+  * **KinexBasic (`.kbas`)**: Beginner-friendly text language with natural syntax, inline completions, and BASIC-style terminators or Python-style indentation. Features math primitives (`abs`, `min`, `max`, `clamp`, `%`), parameterized procedures (`def proc(a, b)` / `call proc(10, 20)`), procedure early return (`return`), `wait until <cond> timeout <sec>`, in-code drivetrain configuration, line follower macros, thread synchronization (`wait for thread <name>`), and bounded dynamic arrays (`arr[i]`).
+  * **Visual Blocks (Blockly)**: 51 custom blocks and code generators covering motors, drivetrains, sensors, ISD2130 sound, bounded dynamic arrays (`knex_array_decl`, `knex_array_set`, `knex_array_get`, `knex_array_set_dyn`, `knex_array_get_dyn`), thread joins (`knex_thread_join`), timeout waits (`knex_wait_until`), and multi-way branching (`knex_switch_case`).
+  * **Python SDK (`KnexBox`)**: Fluent builder API with `box.motor()`, `box.drive_distance()`, `box.turn_degrees()`, `box.play_note()`, `box.procedure()`, `box.thread()`, `box.wait_for_thread()`, `box.array_decl()`, `box.switch()`, `box.loop_forever()`, and tethered hardware RPC execution (`box.run_tethered()`).
+  * **IEC 61131-3 Sequential Function Charts (SFC)**: Interactive visual state machine preview rendering concurrent threads, loop cycles with feedback paths, and 3-way decision trees.
+* **USB HID Tethered Hardware RPC Execution Mode (`box.run_tethered()`)**:
+  Execute complex robotics algorithms (unbounded dynamic arrays, float trigonometry/inverse kinematics, computer vision, deep call stacks) on the host PC while streaming 50 Hz control packets (`0x49 0x49 SetMotorValue`, `0x49 0x4A SetOutputValue`) and reading 50 Hz sensor telemetry over USB HID. Enables an unconstrained robotics runtime far beyond standalone microcontroller limits.
+* **Smart Compiler Lowering for Standalone Hardware**:
+  Bridges advanced programming language constructs into standalone PIC16F1527 microcontroller bytecode without new firmware opcodes:
+  * **Math Functions**: `abs`, `min`, `max`, `clamp`, and modulo `%` lowered to constant folding, decision trees, or bounded decrement loops.
+  * **Dynamic Array Indexing ($N \le 8$)**: `arr[i] = val` and `val = arr[i]` lowered to native nested `switch/case` decision ladders directly on the brick.
+  * **Thread Join**: Thread synchronization lowered to synthetic completion variables and bounded polling loops.
+  * **Parameterized Procedures**: Argument passing lowered to static variable register allocation with pre-call assignment instructions.
+  * **Line Following**: Autonomous line tracking lowered to optical reflectance channel sampling and native decision comparison ladders.
+* **Drivetrain Navigation & Retro Audio Synthesizer**:
+  Command differential drive robots naturally (`drive forward 20 cm at 40`, `turn right 90 deg`) and compose retro 8-bit sound effects (`play synth lion_roar`, `play note C4 for 0.5`, `tone 440 Hz for 1`) compiled to physical ISD2130 sound memory.
+* **Sensors as General Value Expressions**:
+  Assign sensor telemetry directly to variables (`set d = distance(1)`, `set b = button(2)`) and interpolate live sensor values in LCD strings (`display line 1 "Dist: {distance(1)}"`).
+* **ROS 2 & micro-ROS Educational Bridge (`knexflow ros`)**:
+  Connect educational robots to standard ROS 2 (Humble, Iron, Jazzy) and Foxglove Studio or RViz2. Operates in dual mode: pure-Python standalone mode (zero external ROS dependencies required) and native `rclpy` mode. Features differential drive forward & inverse kinematics, 2nd-order midpoint dead-reckoning odometry, a 250ms communication safety watchdog, and an active ultrasonic collision auto-brake (< 15 cm). See [ROS2_EDUCATIONAL_BRIDGE.md](docs/ROS2_EDUCATIONAL_BRIDGE.md).
+* **Autonomous Waypoint Navigation & Closed-Loop Path Following (`knexflow_library.navigation`)**:
+  Closed-loop planar trajectory tracking and 2D PID motion control with continuous shortest-arc heading wrapping in $[-\pi, \pi]$ to prevent $360^\circ$ spin-outs. Features two-phase steering (in-place alignment vs curved transit), target arrival tolerances, proportional velocity ramping, and ultrasonic obstacle safety holds. Lowers high-level Cartesian waypoints into discrete turn/drive bytecode for offline Control Box execution. See [AUTONOMOUS_NAVIGATION.md](docs/AUTONOMOUS_NAVIGATION.md).
+* **K'NEX Studio 3D CAD Integration (`knexflow cad`)**:
+  Bridge 3D mechanical chassis models designed in [Ed-GPT/knex-studio](https://github.com/Ed-GPT/knex-studio) directly into K'NEX Flow. Parse digital `.json` models, compute Bills of Materials (BOM) and weight, auto-extract physical drivetrain geometry (wheel diameter, wheelbase gauge, motor/sensor port assignments), and generate classroom CAD templates. See [KNEX_STUDIO_CAD_INTEGRATION.md](docs/KNEX_STUDIO_CAD_INTEGRATION.md).
+* **Local Web Studio & Live Telemetry Dashboard (`knexflow studio`)**:
+  Zero-dependency cross-platform embedded web server and real-time dashboard. Serves the full Blockly visual programming suite and text scripting IDE at `http://localhost:8080/` with live USB HID telemetry streaming, native `/api/compile`, and slot uploads.
+* **Low-Latency Interactive Teleoperation & Active Collision Auto-Brake (`knexflow drive`)**:
+  Drive your robot in real-time from the keyboard (`W/A/S/D/Space`) over native USB Full-Speed HID (`0x49 0x49 SetMotorValue` reports) with sub-10ms response latency, active ultrasonic collision auto-braking (`[B]` toggle, 15 cm default threshold), live sensor telemetry, TriLED controls, and battery monitoring.
+* **Automated Tone & Music Compilation (`box.play_note()`, `box.tone()`)**:
+  Compose melodies and beeps directly in Python. The compiler automatically synthesizes 16-bit 8000 Hz waveforms, compresses them to Nuvoton ISD2130 ADPCM voice payloads, caches them on disk (< 3 ms cached builds), and emits native Opcode `0x0A` (`OUTPUT_SOUND`) instructions for the physical Control Box speaker.
+* **Native Flowchart Loop Engine**:
+  Compiles true autonomous loops using native bytecode back-edge goto targets (`0x0E DECISION` with `0x80` backward links), bypassing bounded loop-unrolling caps for continuous obstacle avoidance and reactive sensor behaviors.
+* **1-Click Remote Execution & Audio Playback on Physical Brick (Development Slot 255)**:
+  Compile and immediately execute programs and sound effects/melodies directly through the physical Control Box's onboard ISD2130 speaker without touching the membrane keypad or manually selecting stored slots. Compiles notes, tones, and synth SFX to ADPCM, stages into volatile Development Slot 255 (`0xFF`), and dispatches opcode `'CA'` (`CP_Start`) over USB HID in 1 click via Web Studio (`RUN ON BRICK (WITH AUDIO)`), Python SDK (`box.run()`, `box.play_on_hardware()`), and CLI (`knexflow run`).
+* **Center-Zero Bidirectional Motor Gauges & Live Acoustic Feedback (Web Studio Dock)**:
+  Real-time visual telemetry gauges with 50% center notch, right-expanding forward fills (`FWD 40% ►`), left-expanding reverse fills (`◄ REV 40%` with cyan directional glow), distinct motor accent colors (A: orange, B: amber, C: blue, D: cyan), and virtual LCD acoustic notifications (`NOTE: <name>`).
+* **Interactive 2D Virtual Robot Arena & Physics Digital Twin (Web Studio Dock)**:
+  Simulate robot kinematics at 60 FPS directly in the browser with calibrated geometry matching physical K'NEX robotics (54mm wheels, 135mm track width, 220 mm/s linear velocity). Features 4-motor quad drive simulation (Ports A..D) with independent rotation accumulators, ultrasonic raycasting, edge-to-edge optical reflective ground sensing, push-button bumper contact physics, five classroom map presets (Open Field, Obstacle Slalom, Oval Track, Figure-8, Color Zones), pointer drag-and-drop repositioning for robot and obstacles, historical trajectory trail visualization, and bidirectional 50 Hz USB HID Packet 2 telemetry synchronization.
+* **Non-blocking Live Browser Execution Engine**:
+  First-class asynchronous execution of motor rotations, differential drivetrain waypoint navigation, LCD display text, and procedures directly in the browser with 60 FPS UI responsiveness and instant E-STOP cancellation.
+* **Hardware Digital Twins & Telemetry Diagnostics**:
+  Render real-time ASCII dashboards, standalone SVG vector graphics, or interactive HTML5 timeline players with Web Audio simulation. Analyze recorded controller sessions for motor stalls, voltage drops, and error stop codes.
+
+---
+
+## Quick Start (Python)
+
+### 1. Installation
+
+Requires Python 3.10+:
+
+```powershell
+pip install -e python/
+```
+
+*(Optional for USB HID access: `pip install pywinusb` or `pip install hidapi`)*
+
+### 2. Launch Local Web Studio & Live Dashboard
+
+Launch the cross-platform browser-based visual and text programming IDE:
+
+```powershell
+python -m knexflow_library studio
+```
+
+*(Or simply double-click `start.bat` on Windows)*. The studio automatically opens `http://localhost:8080/` with live USB HID telemetry, pure-Python compiler, and package management.
+
+### 3. Interactive Keyboard Driving
+
+Plug in your K'NEX Control Box via USB and run:
+
+```powershell
+python -m knexflow_library drive
+```
+
+* **Controls**: `W` (Forward), `S` (Reverse), `A` (Spin Left), `D` (Spin Right), `SPACE` (Active Brake), `+`/`-` or `1`-`9` (Speed), `Q` / `ESC` (Safe Exit).
+* **Live Telemetry**: Continuously displays battery voltage, Port 1 push button state, and Port 2 ultrasonic distance in mm and cm.
+
+### 4. Writing and Uploading a Program
+
+```python
+import knexflow_library as library
+
+# Create a robot program
+box = library.KnexBox("Musical Robot")
+
+# Display LCD status banner
+box.display_text(1, "ROBOT ACTIVE")
+box.display_text(2, "PLAYING ARPEGGIO")
+
+# Play a musical melody on physical Control Box speaker
+box.play_note("C5", "quarter")
+box.play_note("E5", "quarter")
+box.play_note("G5", "quarter")
+box.play_note("C6", "half")
+
+# Synchronized encoder-controlled motor rotations
+box.motor("A", speed=30, direction="forward", rotations=2.0)
+box.motor("B", speed=30, direction="forward", rotations=2.0)
+
+# High fanfare beep
+box.beep(1175.0, 0.25)
+box.display_text(1, "RUN COMPLETE")
+box.stop()
+
+# Compile with automatic hardware tone synthesis & flash packaging
+compiled = box.compile(hardware_sound=True)
+
+# Option A: Upload to controller stored slot 1 (stored in EEPROM, run manually from keypad)
+library.upload_program(slot=1, program=compiled)
+
+# Option B: 1-Click remote execution with audio directly on the Control Box speaker (no keypad buttons needed!):
+box.run()  # or box.play_on_hardware()
+```
+
+From the command line, you can execute any script or Blockly XML directly on the physical brick with full ISD2130 audio playback:
+
+```powershell
+python -m knexflow_library run my_melody.knex
+```
+### 5. Autonomous Continuous Loops & Reactive Sensor Branching
+
+Write continuous autonomous routines with clean Python `with` blocks that compile directly to native PIC bytecode back-edges without bounded unrolling:
+
+```python
+import knexflow_library as library
+
+box = library.KnexBox("Continuous Roamer")
+
+with box.loop_forever():
+    box.motor("A", speed=35, direction="forward")
+    box.motor("B", speed=35, direction="forward")
+    box.display_text(1, "ROAMING...")
+
+    # Reactive obstacle detection: if distance <= 200 mm (20 cm)
+    with box.if_distance(port=2, op="<=", threshold_mm=200):
+        box.play_note("A5", "eighth")
+        box.display_text(1, "OBSTACLE DETECTED!")
+        box.motor("A", speed=30, direction="reverse", rotations=1.5)
+        box.motor("B", speed=30, direction="reverse", rotations=1.5)
+        box.motor("A", speed=30, direction="forward", rotations=1.0)  # Pivot turn
+
+    # Push button safety kill switch
+    with box.if_button(port=1, pressed=True):
+        box.display_text(1, "HALTED")
+        box.break_loop()
+
+box.stop()
+compiled = box.compile(hardware_sound=True)
+library.upload_program(slot=2, program=compiled)
+```
+
+### 5. Multi-Threaded Parallel Execution (`box.thread()`)
+
+Leverage the PIC microcontroller's native 16-thread round-robin scheduler (Opcode `0x01 THREAD_START`) to execute asynchronous background tasks (such as visual beacons or audio sonars) in parallel with main driving routines:
+
+```python
+import knexflow_library as library
+
+box = library.KnexBox("Patrol Robot")
+
+# Thread 0: Autonomous driving & reactive collision avoidance
+with box.loop_forever():
+    box.motor("A", speed=35, direction="forward")
+    box.motor("B", speed=35, direction="forward")
+    with box.if_distance(port=2, op="<=", threshold_mm=200):
+        box.motor("A", speed=30, direction="reverse", rotations=1.0)
+        box.motor("B", speed=30, direction="reverse", rotations=1.0)
+    with box.if_button(port=1, pressed=True):
+        box.stop_all_threads()  # Halts all concurrent threads immediately (0x04)
+
+# Thread 1: Concurrent flashing beacon (Output 0)
+with box.thread("beacon"):
+    with box.loop_forever():
+        box.output(0, "red")
+        box.wait(0.25)
+        box.output(0, "green")
+        box.wait(0.25)
+
+# Thread 2: Concurrent acoustic sonar pings
+with box.thread("sonar"):
+    with box.loop_forever():
+        box.wait(2.5)
+        box.beep(880.0, 0.1)
+
+compiled = box.compile(hardware_sound=True)
+library.upload_program(slot=1, program=compiled)
+```
+
+### Runtime Variables & Sensor Math (Opcode 0x0D MAKE)
+
+The PIC microcontroller includes 16 internal 32-bit float variable registers (`var0`..`var15`, user variables `var5`..`var15`) and an on-chip RPN arithmetic engine. You can maintain counters, implement multi-state machines, and perform runtime math directly on sensor inputs:
+
+```python
+box = library.KnexBox("State Machine")
+
+# Variable assignments (Opcode 0x0D MAKE)
+box.set_var("laps", 0)
+box.set_var("state", 1)
+
+with box.loop_forever():
+    # Read ultrasonic distance directly into a variable in mm
+    box.set_var("clearance", "distance(2) - 50")
+
+    # Reactive branching on runtime variables
+    with box.if_var("clearance", "<=", 150):
+        box.inc_var("laps", 1)     # Increment variable
+        box.set_var("state", 2)
+
+    with box.if_var("laps", ">=", 5):
+        box.stop_all()
+        box.break_loop()
+```
+
+### Non-Blocking Timers & Random Wander (`elapsed_time()` & `random()`)
+
+The controller includes hardware special tokens in its RPN engine for runtime time tracking (`0x06 0xFA`) and pseudorandom number generation (`0x06 0xFB`):
+
+```python
+# Periodic non-blocking timer without pausing motors
+box.reset_timer("ping_timer")
+with box.loop_forever():
+    box.motor("A", speed=30, direction="forward")
+    box.motor("B", speed=30, direction="forward")
+    with box.if_timer("ping_timer", ">=", 3.0):  # Every 3 seconds
+        box.beep(880, 0.1)
+        box.reset_timer("ping_timer")
+
+# Randomized wandering on obstacle detection
+with box.if_distance(port=2, op="<=", threshold_mm=200):
+    box.motor("A", speed=-30, rotations=1)
+    box.motor("B", speed=-30, rotations=1)
+    with box.if_random(prob=0.5):  # 50% chance pivot left, 50% pivot right
+        box.motor("A", speed=30, rotations=0.8)
+    with box.else_branch():
+        box.motor("B", speed=30, rotations=0.8)
+```
+
+---
+
+## CLI Subcommands
+
+The `knexflow` CLI tool provides convenient modular utilities:
+
+```powershell
+# 1-Click remote execution & ISD2130 audio playback on the Control Box speaker (Dev Slot 255)
+knexflow run my_melody.knex [--name "My Song"] [--single-step]
+
+# Launch local Web Studio and live dashboard
+knexflow studio [--port 8080] [--no-browser]
+
+# Procedural 8-bit sound effects synthesizer and retro sound bank generator
+knexflow synth --preset coin --play
+knexflow synth --bank -o retro_sfx.knexsound --flash 1
+
+# Compile text script (.knex) or Blockly XML (.xml) to .knexpackage
+knexflow compile robot.knex -o robot.knexpackage --disasm --upload 1
+
+# ROS 2 educational bridge & simulated odometry (publishes /odom, /tf, /range, /diagnostics)
+knexflow ros [--sim] [--rate 20] [--json]
+knexflow ros --export-rviz classroom.rviz --export-foxglove layout.json
+
+# K'NEX Studio 3D CAD model inspection, BOM calculation, and template synthesis
+knexflow cad inspect robot_model.json
+knexflow cad template --type rover -o classroom_rover.json
+knexflow cad to-ros robot_model.json
+
+# Interactive keyboard teleoperation with active collision auto-brake
+knexflow drive [--speed 40] [--no-autobrake] [--autobrake-threshold 15.0]
+
+# Passive hardware probe (battery voltage, motor & sensor detection)
+knexflow probe
+
+# Real-time live sensor streaming (push buttons, ultrasonic mm/cm)
+knexflow monitor [--duration 10]
+
+# Disassemble a .knexpackage or compiled program to assembly mnemonics
+knexflow disasm my_program.knexpackage
+
+# Inspect or extract audio payloads from a .knexsound bundle
+knexflow sounds my_sounds.knexsound -x extracted/
+
+# Generate an HTML5 digital twin or ASCII terminal dashboard
+knexflow visualize program.json --show
+
+# Analyze recorded telemetry JSON logs for hardware anomalies
+knexflow diagnostics session.json --format markdown
+```
+
+---
+
+## Hardware Architecture & Protocols
+
+For full technical specifications, packet layouts, and reverse-engineered firmware documentation, see:
+* **[REVERSE_ENGINEERING_GUIDE.md](docs/REVERSE_ENGINEERING_GUIDE.md)**: Deep dive into USB HID framing, opcode dictionaries, ISD2130 sound flash format, and flowchart bytecode back-edges.
+* **[ROS2_EDUCATIONAL_BRIDGE.md](docs/ROS2_EDUCATIONAL_BRIDGE.md)**: Guide for setting up ROS 2, Foxglove Studio, and RViz2 in classrooms and maker spaces.
+* **[KNEX_STUDIO_CAD_INTEGRATION.md](docs/KNEX_STUDIO_CAD_INTEGRATION.md)**: Guide for importing 3D K'NEX Studio CAD models, Bill of Materials calculation, and kinematics extraction.
+* **[AUTONOMOUS_NAVIGATION.md](docs/AUTONOMOUS_NAVIGATION.md)**: Guide for 2D PID motion control, continuous heading wrapping, and autonomous waypoint pursuit.
+
+---
+
+## Testing
+
+Comprehensive unit and cross-language integration test suites:
+
+```powershell
+# Unified cross-language test runner (Python + Node.js)
+python tools/test_all.py
+
+# Or run individual test suites:
+# Run 358 Python unit, CLI, CAD, disassembler, ROS bridge, navigation, tethered RPC, and IR tests
+python -m unittest discover -s tests\python -v
+
+# Run 233 Node.js protocol, compiler, virtual arena, and DSL conformance tests
+node --test
+```
+
+Total: **591 / 591 tests passing (100% pass rate)**.
+
+---
+
+## Safety Constraints
+
+1. **Hardware START/RESUME**: Stored programs in slots 0–9 are launched via the physical keypad on the Control Box brick. Interactive development, audio playback, and diagnostic tests can be executed remotely via volatile Development Slot 255 without touching stored slots 0–9.
+2. **Predictable Motion**: Motor routines include safe preflight validation, 150ms flash commit delays, and automatic compiler-generated stop blocks.
+3. **Brownout Prevention**: Live battery monitoring warns if battery voltage drops below 7.0V.

@@ -1,0 +1,255 @@
+/**
+ * K'NEX Flow - Web Audio Runtime Module
+ * Procedural Web Audio playback, 12-TET frequency mapping, melody sequencer,
+ * and procedural sound synthesizer integration.
+ */
+
+'use strict';
+
+(function (root, factory) {
+  if (typeof define === 'function' && define.amd) {
+    define([], factory);
+  } else if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.KnexWebAudioRuntime = factory();
+  }
+})(typeof self !== 'undefined' ? self : this, function () {
+
+  const NOTE_MAP = {
+    'C4': 261.63, 'C#4': 277.18, 'DB4': 277.18, 'D4': 293.66, 'D#4': 311.13, 'EB4': 311.13,
+    'E4': 329.63, 'F4': 349.23, 'F#4': 369.99, 'GB4': 369.99, 'G4': 392.00, 'G#4': 415.30,
+    'AB4': 415.30, 'A4': 440.00, 'A#4': 466.16, 'BB4': 466.16, 'B4': 493.88,
+    'C5': 523.25, 'C#5': 554.37, 'DB5': 554.37, 'D5': 587.33, 'D#5': 622.25, 'EB5': 622.25,
+    'E5': 659.25, 'F5': 698.46, 'F#5': 739.99, 'GB5': 739.99, 'G5': 783.99, 'G#5': 830.61,
+    'AB5': 830.61, 'A5': 880.00, 'A#5': 932.33, 'BB5': 932.33, 'B5': 987.77,
+    'C6': 1046.50,
+    'REST': 0, 'SILENT': 0, 'P': 0, 'R': 0
+  };
+
+  const MELODIES = {
+    lion_fanfare: [['C4', 0.2], ['E4', 0.2], ['G4', 0.2], ['C5', 0.5], ['G4', 0.2], ['C5', 0.2], ['E5', 0.5], ['D5', 0.2], ['C5', 0.2], ['D5', 0.2], ['C5', 0.7]],
+    fanfare: [['G4', 0.12], ['G4', 0.12], ['G4', 0.12], ['C5', 0.5], ['G4', 0.2], ['C5', 0.2], ['E5', 0.5], ['C5', 0.2], ['E5', 0.2], ['G5', 0.7]],
+    star_wars: [['D4', 0.3], ['D4', 0.3], ['D4', 0.3], ['G4', 0.7], ['D5', 0.7], ['C5', 0.2], ['B4', 0.2], ['A4', 0.2], ['G5', 0.7], ['D5', 0.4]],
+    imperial_march: [['E4', 0.4], ['E4', 0.4], ['E4', 0.4], ['C4', 0.25], ['G4', 0.15], ['E4', 0.4], ['C4', 0.25], ['G4', 0.15], ['E4', 0.7]],
+    tetris: [['E5', 0.3], ['B4', 0.15], ['C5', 0.15], ['D5', 0.3], ['C5', 0.15], ['B4', 0.15], ['A4', 0.3], ['A4', 0.15], ['C5', 0.15], ['E5', 0.3], ['D5', 0.15], ['C5', 0.15], ['B4', 0.45]],
+    mario: [['E5', 0.12], ['E5', 0.12], ['REST', 0.12], ['E5', 0.12], ['REST', 0.12], ['C5', 0.12], ['E5', 0.25], ['G5', 0.4], ['REST', 0.15], ['G4', 0.4]],
+    pacman: [['B4', 0.12], ['B5', 0.12], ['F#5', 0.12], ['D#5', 0.12], ['B5', 0.18], ['F#5', 0.12], ['D#5', 0.18], ['C5', 0.12], ['C6', 0.12], ['G5', 0.12], ['E5', 0.12], ['C6', 0.18]],
+    beethoven: [['E4', 0.25], ['E4', 0.25], ['F4', 0.25], ['G4', 0.25], ['G4', 0.25], ['F4', 0.25], ['E4', 0.25], ['D4', 0.25], ['C4', 0.25], ['C4', 0.25], ['D4', 0.25], ['E4', 0.25], ['E4', 0.35], ['D4', 0.12], ['D4', 0.5]],
+    siren: [['C5', 0.2], ['G5', 0.2], ['C5', 0.2], ['G5', 0.2], ['C5', 0.2], ['G5', 0.2]],
+    charge: [['G4', 0.12], ['C5', 0.12], ['E5', 0.12], ['G5', 0.25], ['E5', 0.12], ['G5', 0.5]],
+    oiia_oiia: [['E4', 0.12], ['E4', 0.12], ['E4', 0.12], ['F4', 0.2], ['E4', 0.2], ['D4', 0.2], ['D4', 0.2], ['E4', 0.12], ['E4', 0.12], ['E4', 0.12], ['F4', 0.2], ['E4', 0.4]]
+  };
+
+  class KnexWebAudioRuntime {
+    constructor(options = {}) {
+      this._audioCtx = options.audioContext || null;
+      this._synth = options.synthInstance || null;
+      this._onHardwareSound = typeof options.onHardwareSound === 'function' ? options.onHardwareSound : null;
+    }
+
+    getAudioContext() {
+      if (!this._audioCtx && typeof window !== 'undefined') {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          if (!window._knexAudioCtx) {
+            window._knexAudioCtx = new AudioCtx();
+          }
+          this._audioCtx = window._knexAudioCtx;
+        }
+      }
+      return this._audioCtx;
+    }
+
+    getSynth() {
+      if (!this._synth) {
+        if (typeof window !== 'undefined') {
+          if (!window._knexAudioSynthInstance && typeof KnexAudioSynth !== 'undefined') {
+            window._knexAudioSynthInstance = new KnexAudioSynth();
+          }
+          this._synth = window._knexAudioSynthInstance || null;
+        }
+      }
+      return this._synth;
+    }
+
+    static getNoteFrequency(noteName) {
+      if (typeof noteName === 'number') {
+        return noteName;
+      }
+      const key = String(noteName || 'C4').trim().toUpperCase();
+      if (NOTE_MAP[key] !== undefined) {
+        return NOTE_MAP[key];
+      }
+      const parsed = parseFloat(key);
+      return Number.isFinite(parsed) ? parsed : 440.0;
+    }
+
+    static getMelody(melodyName) {
+      const key = String(melodyName || 'lion_fanfare').toLowerCase();
+      return MELODIES[key] || MELODIES.lion_fanfare;
+    }
+
+    async playTone(freq, durationSec = 0.5, signal = null) {
+      if (signal && signal.aborted) throw new Error('Program stopped.');
+      const dur = Math.max(0.01, Number(durationSec) || 0.5);
+      const f = Math.max(20, Math.min(20000, Number(freq) || 440));
+
+      const ctx = this.getAudioContext();
+      if (ctx) {
+        try {
+          if (ctx.state === 'suspended') {
+            await ctx.resume();
+          }
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, ctx.currentTime);
+          gain.gain.setValueAtTime(0.001, ctx.currentTime);
+          gain.gain.linearRampToValueAtTime(0.25, ctx.currentTime + 0.02);
+          gain.gain.setValueAtTime(0.25, ctx.currentTime + Math.max(0.02, dur - 0.03));
+          gain.gain.linearRampToValueAtTime(0.001, ctx.currentTime + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + dur);
+        } catch (err) {
+          if (typeof console !== 'undefined' && console.warn) {
+            console.warn('KnexWebAudioRuntime playTone:', err);
+          }
+        }
+      }
+
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(resolve, Math.round(dur * 1000));
+        if (signal) {
+          signal.addEventListener('abort', () => {
+            clearTimeout(timer);
+            reject(new Error('Program stopped.'));
+          }, { once: true });
+        }
+      });
+
+      if (signal && signal.aborted) throw new Error('Program stopped.');
+      return true;
+    }
+
+    async playNote(noteName, durationSec = 0.5, signal = null) {
+      if (signal && signal.aborted) throw new Error('Program stopped.');
+      const freq = KnexWebAudioRuntime.getNoteFrequency(noteName);
+      if (freq <= 0) {
+        const dur = Math.max(0.01, Number(durationSec) || 0.5);
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(resolve, Math.round(dur * 1000));
+          if (signal) {
+            signal.addEventListener('abort', () => {
+              clearTimeout(timer);
+              reject(new Error('Program stopped.'));
+            }, { once: true });
+          }
+        });
+        if (signal && signal.aborted) throw new Error('Program stopped.');
+        return true;
+      }
+      return this.playTone(freq, durationSec, signal);
+    }
+
+    async playMelody(melodyName, signal = null) {
+      if (signal && signal.aborted) throw new Error('Program stopped.');
+      const key = String(melodyName || 'lion_fanfare').toLowerCase();
+      if (key === 'lion_roar') {
+        return this.playSynthEffect('lion_roar', signal);
+      }
+      const sequence = KnexWebAudioRuntime.getMelody(key);
+      for (const [note, dur] of sequence) {
+        if (signal && signal.aborted) throw new Error('Program stopped.');
+        await this.playNote(note, dur, signal);
+      }
+      return true;
+    }
+
+    async playSynthEffect(effectName, signal = null) {
+      if (signal && signal.aborted) throw new Error('Program stopped.');
+      if (this._onHardwareSound) {
+        try { await this._onHardwareSound(); } catch (_) {}
+      }
+
+      const synth = this.getSynth();
+      if (synth) {
+        try {
+          const key = String(effectName || 'lion_roar').toLowerCase();
+          const source = await synth.play(key);
+          const presets = typeof RETRO_PRESETS !== 'undefined' ? RETRO_PRESETS : {};
+          const preset = presets[key] || presets[key.replace('-', '_')] || presets.lion_roar;
+          const durMs = Math.round((preset && preset.duration ? preset.duration : 0.35) * 1000);
+          await new Promise((resolve, reject) => {
+            const timer = setTimeout(resolve, durMs);
+            if (signal) {
+              signal.addEventListener('abort', () => {
+                clearTimeout(timer);
+                try { if (source && source.stop) source.stop(); } catch (_) {}
+                reject(new Error('Program stopped.'));
+              }, { once: true });
+            }
+          });
+        } catch (err) {
+          if (typeof console !== 'undefined' && console.warn) {
+            console.warn('KnexWebAudioRuntime playSynthEffect:', err);
+          }
+        }
+      }
+
+      if (signal && signal.aborted) throw new Error('Program stopped.');
+      return true;
+    }
+
+    async playCustomSynth(params, signal = null) {
+      if (signal && signal.aborted) throw new Error('Program stopped.');
+      const p = Object.assign({
+        waveform: 'square',
+        startFreq: 150,
+        endFreq: 600,
+        slideType: 'exponential',
+        duration: 0.25,
+        attack: 0.005,
+        decay: 0.18,
+        sustainLevel: 0.3,
+        release: 0.04,
+        dutyCycle: 0.5,
+        volume: 0.85,
+        bitDepth: 16
+      }, params || {});
+
+      const synth = this.getSynth();
+      if (synth) {
+        try {
+          const source = await synth.play(p);
+          const durMs = Math.round(Math.max(0.05, Number(p.duration) || 0.25) * 1000);
+          await new Promise((resolve, reject) => {
+            const timer = setTimeout(resolve, durMs);
+            if (signal) {
+              signal.addEventListener('abort', () => {
+                clearTimeout(timer);
+                try { if (source && source.stop) source.stop(); } catch (_) {}
+                reject(new Error('Program stopped.'));
+              }, { once: true });
+            }
+          });
+        } catch (err) {
+          if (typeof console !== 'undefined' && console.warn) {
+            console.warn('KnexWebAudioRuntime playCustomSynth:', err);
+          }
+        }
+      }
+
+      if (signal && signal.aborted) throw new Error('Program stopped.');
+      return true;
+    }
+  }
+
+  KnexWebAudioRuntime.NOTE_MAP = NOTE_MAP;
+  KnexWebAudioRuntime.MELODIES = MELODIES;
+
+  return KnexWebAudioRuntime;
+});
+

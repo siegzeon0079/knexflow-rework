@@ -1,0 +1,230 @@
+{
+  "version": 1,
+  "description": "Shared cross-language conformance test corpus for the K'NEX Text Programming DSL (JavaScript text-programming.js & Python parser.py)",
+  "cases": [
+    {
+      "id": "motors_and_wait",
+      "description": "Basic motor commands, speed, wait, and stop all",
+      "source": "motor A forward 60\nwait 1.5\nstop all",
+      "expected_xml_substrings": [
+        "knex_start",
+        "knex_motor_run",
+        "<field name=\"MOTOR\">A</field>",
+        "<field name=\"SPEED\">60</field>",
+        "knex_wait",
+        "<field name=\"SECONDS\">1.5</field>",
+        "knex_stop_motors"
+      ],
+      "compilable": true
+    },
+    {
+      "id": "coordinated_motor_pair",
+      "description": "Simultaneous dual-motor pair with rotations",
+      "source": "motors A forward 50 and B reverse 50 for 2 rotations",
+      "expected_xml_substrings": [
+        "knex_motor_pair",
+        "<field name=\"MOTOR1\">A</field>",
+        "<field name=\"MOTOR2\">B</field>",
+        "<field name=\"ROTATIONS\">2</field>"
+      ],
+      "compilable": true
+    },
+    {
+      "id": "sensor_led_and_gain_line_follower_setup",
+      "description": "Downward-facing Light/Colour sensor LED illumination, gain sensitivity, and hardware output",
+      "source": "sensor-led 3 on\nsensor-gain 3 S2\noutput 1 green",
+      "expected_xml_substrings": [
+        "knex_sensor_led",
+        "<field name=\"PORT\">3</field>",
+        "knex_sensor_gain",
+        "<field name=\"GAIN\">2</field>",
+        "knex_output_value",
+        "<field name=\"VALUE\">green</field>"
+      ],
+      "compilable": true
+    },
+    {
+      "id": "display_and_image",
+      "description": "LCD text display, 128x64 bitmap frame display, and screen clear",
+      "source": "display line 1 \"Ready\"\ndisplay image 0\ndisplay clear",
+      "expected_xml_substrings": [
+        "knex_display_text",
+        "<field name=\"LINE\">0</field>",
+        "<field name=\"TEXT\">Ready</field>",
+        "knex_display_image",
+        "<field name=\"IMAGE_INDEX\">0</field>",
+        "knex_display_clear"
+      ],
+      "compilable": true
+    },
+    {
+      "id": "sound_and_stop_sound",
+      "description": "ISD2130 sound playback and stop sound",
+      "source": "sound 2 wait at 85%\nstop sound",
+      "expected_xml_substrings": [
+        "knex_sound_output",
+        "<field name=\"SOUND_INDEX\">2</field>",
+        "<field name=\"VOLUME\">85</field>",
+        "<field name=\"ACTION\">3</field>"
+      ],
+      "compilable": true
+    },
+    {
+      "id": "bounded_while_distance_loop",
+      "description": "Bounded while loop with ultrasonic distance condition",
+      "source": "while distance(2) > 180 max 8:\n    motor A forward 45\n    wait 0.2",
+      "expected_xml_substrings": [
+        "knex_while",
+        "distance(2) &gt; 180",
+        "<field name=\"MAX_ITERATIONS\">8</field>",
+        "knex_motor_run"
+      ],
+      "compilable": true
+    },
+    {
+      "id": "repeat_until_button",
+      "description": "Bounded repeat-until loop with active-low push button condition",
+      "source": "repeat until button(1) == 1 max 10:\n    motor B reverse 35\n    wait 0.1",
+      "expected_xml_substrings": [
+        "knex_while",
+        "<field name=\"MAX_ITERATIONS\">10</field>",
+        "knex_motor_run"
+      ],
+      "compilable": true
+    },
+    {
+      "id": "basic_style_terminators",
+      "description": "BASIC-style explicit block terminators (if/then/else/endif)",
+      "source": "if distance(2) < 150 then\nstop all\nelse\nmotor A forward 40\nendif",
+      "expected_xml_substrings": [
+        "150",
+        "knex_stop_motors",
+        "knex_motor_run"
+      ],
+      "compilable": true
+    },
+    {
+      "id": "procedures_and_calls",
+      "description": "Named procedure definition and multi-count invocation",
+      "source": "call patrol times 2\nprocedure patrol:\n    motor A forward 50\n    wait 0.5\n    stop all",
+      "expected_xml_substrings": [
+        "knex_procedure_def",
+        "<field name=\"NAME\">patrol</field>",
+        "knex_procedure_call",
+        "<field name=\"TIMES\">2</field>"
+      ],
+      "compilable": true
+    },
+    {
+      "id": "concurrent_threads_and_loop_control",
+      "description": "Concurrent background thread with forever loop, break, and stop thread",
+      "source": "motor A forward 40\nstop thread\nthread monitor_task:\n    loop:\n        if distance(2) < 120:\n            break\n        wait 0.2",
+      "expected_xml_substrings": [
+        "knex_thread_def",
+        "<field name=\"NAME\">monitor_task</field>",
+        "knex_loop_forever",
+        "knex_loop_break",
+        "knex_stop_thread"
+      ],
+      "compilable": true
+    },
+    {
+      "id": "drivetrain_navigation",
+      "description": "High-level drive distance and spin turn navigation",
+      "source": "drive forward 20 cm at 40\nturn right 90 deg at 35\nstop all",
+      "expected_xml_substrings": [
+        "knex_drive_distance",
+        "<field name=\"DIRECTION\">forward</field>",
+        "<field name=\"DISTANCE\">20</field>",
+        "<field name=\"UNIT\">cm</field>",
+        "knex_turn_degrees",
+        "<field name=\"DIRECTION\">right</field>",
+        "<field name=\"DEGREES\">90</field>",
+        "knex_stop_motors"
+      ],
+      "compilable": true
+    },
+    {
+      "id": "audio_notes_and_synth",
+      "description": "Synthesizer effects, musical notes, and exact frequency tones",
+      "source": "play note C4 for 0.5\nplay synth laser\ntone 440 for 0.5\nstop all",
+      "expected_xml_substrings": [
+        "knex_play_note",
+        "<field name=\"NOTE\">C4</field>",
+        "<field name=\"DURATION\">0.5</field>",
+        "knex_play_synth",
+        "<field name=\"EFFECT\">laser</field>",
+        "knex_stop_motors"
+      ],
+      "compilable": true
+    },
+    {
+      "id": "sensors_in_expressions_and_display",
+      "description": "Sensors and hardware tokens in variable assignments and LCD display interpolation",
+      "source": "set d = distance(1)\nset b = button(2)\nset l = light(3)\nset t = timer()\ndisplay line 1 \"Dist: {distance(1)}\"\nstop all",
+      "expected_xml_substrings": [
+        "knex_variable_set",
+        "<field name=\"NAME\">d</field>",
+        "<field name=\"VALUE\">distance(1)</field>",
+        "<field name=\"NAME\">b</field>",
+        "<field name=\"VALUE\">button(2)</field>",
+        "<field name=\"NAME\">l</field>",
+        "<field name=\"VALUE\">light(3)</field>",
+        "<field name=\"NAME\">t</field>",
+        "<field name=\"VALUE\">timer()</field>",
+        "knex_display_text",
+        "<field name=\"LINE\">0</field>",
+        "Dist: {distance(1)}",
+        "knex_stop_motors"
+      ],
+      "compilable": true
+    },
+    {
+      "id": "semantic_output_aliases",
+      "description": "Natural semantic aliases for TriLED and sensor LED/gain configurations",
+      "source": "set LED output 1 to YELLOW\nset output 2 to green\nset sensor led 2 to on\nset sensor-gain 2 to S1\nstop all",
+      "expected_xml_substrings": [
+        "knex_output_value",
+        "<field name=\"OUTPUT\">0</field>",
+        "<field name=\"VALUE\">yellow</field>",
+        "<field name=\"OUTPUT\">1</field>",
+        "<field name=\"VALUE\">green</field>",
+        "knex_sensor_led",
+        "<field name=\"PORT\">2</field>",
+        "<field name=\"STATE\">ON</field>",
+        "knex_sensor_gain",
+        "<field name=\"GAIN\">1</field>",
+        "knex_stop_motors"
+      ],
+      "compilable": true
+    },
+    {
+      "id": "fixed_size_arrays",
+      "description": "Fixed-size array declarations and element assignments",
+      "source": "array scores[3]\nset scores[0] = 10\nset scores[1] = 20\nset speed = scores[0] + 5\nstop all",
+      "expected_xml_substrings": [
+        "knex_variable_set",
+        "<field name=\"NAME\">v</field>",
+        "<field name=\"VALUE\">10</field>",
+        "<field name=\"NAME\">w</field>",
+        "<field name=\"VALUE\">20</field>",
+        "<field name=\"NAME\">speed</field>",
+        "knex_stop_motors"
+      ],
+      "compilable": true
+    },
+    {
+      "id": "switch_case_selection",
+      "description": "Multi-way switch case selection with default branch",
+      "source": "set state = button(1)\nSwitch state\nCase 1\n    motor A forward 40\nCase 2\n    motor A reverse 40\nDefault\n    stop all\nEndSwitch\nstop all",
+      "expected_xml_substrings": [
+        "knex_variable_set",
+        "<field name=\"NAME\">state</field>",
+        "knex_motor_run",
+        "<field name=\"MOTOR\">A</field>",
+        "knex_stop_motors"
+      ],
+      "compilable": true
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="knex_start">
+    <statement name="DO">
+      <block type="knex_variable_set">
+        <field name="NAME">count</field>
+        <field name="VALUE">3</field>
+        <next>
+          <block type="knex_while">
+            <field name="CONDITION">count &gt; 0</field>
+            <field name="MAX_ITERATIONS">3</field>
+            <statement name="DO">
+              <block type="knex_variable_set">
+                <field name="NAME">count</field>
+                <field name="VALUE">count - 1</field>
+                <next>
+                  <block type="knex_wait">
+                    <field name="SECONDS">1</field>
+                  </block>
+                </next>
+              </block>
+            </statement>
+          </block>
+        </next>
+      </block>
+    </statement>
+  </block>
+</xml>

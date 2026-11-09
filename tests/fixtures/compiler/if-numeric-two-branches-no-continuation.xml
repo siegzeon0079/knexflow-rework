@@ -1,0 +1,21 @@
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="knex_start">
+    <statement name="DO">
+      <block type="knex_if_variable">
+        <field name="LEFT">1</field>
+        <field name="OPERATOR">&lt;</field>
+        <field name="RIGHT">2</field>
+        <statement name="DO">
+          <block type="knex_wait">
+            <field name="SECONDS">1</field>
+          </block>
+        </statement>
+        <statement name="ELSE">
+          <block type="knex_wait">
+            <field name="SECONDS">2</field>
+          </block>
+        </statement>
+      </block>
+    </statement>
+  </block>
+</xml>

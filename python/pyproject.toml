@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "knexflow-library"
+version = "0.2.0"
+description = "Portable K'NEX Flow program library and controller package tools"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+hid = ["hidapi>=0.14"]
+
+[project.scripts]
+knexflow = "knexflow_library.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["knexflow_library*"]

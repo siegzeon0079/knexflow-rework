@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>K'NEX Flow Studio 2.0 // Responsive Layout Verification Suite</title>
+  <style>
+    body { font-family: monospace; background: #020617; color: #f8fafc; padding: 20px; }
+    iframe { border: 1px solid #334155; margin-bottom: 20px; display: block; }
+    .pass { color: #34d399; font-weight: bold; }
+    .fail { color: #f87171; font-weight: bold; }
+    pre { background: #0f172a; padding: 15px; border-radius: 8px; overflow-x: auto; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <h1>K'NEX Flow Studio 2.0 // Responsive Layout Verification Suite</h1>
+  <div id="status">Running layout checks across common resolutions...</div>
+  <pre id="output">{}</pre>
+
+  <div id="frameContainer"></div>
+
+  <script>
+    const RESOLUTIONS = [
+      { name: "1920x1080 (16:9 FHD Desktop / Lab)", width: 1920, height: 1080, proportion: "16:9" },
+      { name: "1536x864 (16:9 Windows 125% Scaled Laptop)", width: 1536, height: 864, proportion: "16:9" },
+      { name: "1440x900 (16:10 MacBook / Education Widescreen)", width: 1440, height: 900, proportion: "16:10" },
+      { name: "1366x768 (16:9 Budget Classroom Laptop / Chromebook)", width: 1366, height: 768, proportion: "16:9" },
+      { name: "1280x800 (16:10 Classroom Tablet / WXGA)", width: 1280, height: 800, proportion: "16:10" },
+      { name: "1024x768 (4:3 Classic Projector / Small Display)", width: 1024, height: 768, proportion: "4:3" },
+      { name: "2560x1440 (16:9 QHD 2K Desktop Monitor)", width: 2560, height: 1440, proportion: "16:9" }
+    ];
+
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+    async function runTestOnResolution(resConfig) {
+      return new Promise((resolve) => {
+        const frame = document.createElement('iframe');
+        frame.style.width = resConfig.width + 'px';
+        frame.style.height = resConfig.height + 'px';
+        frame.src = 'file:///C:/Users/Dell/knexflow_lib/index.html';
+
+        frame.onload = async () => {
+          try {
+            await sleep(350); // Let Blockly and Tailwind styles settle
+            const win = frame.contentWindow;
+            const doc = frame.contentDocument;
+
+            // 1. Switch to Programming Tab
+            const progTab = doc.getElementById('programmingTab');
+            if (progTab) progTab.click();
+            await sleep(150);
+
+            const docEl = doc.documentElement;
+            const body = doc.body;
+
+            // 2. Check for Horizontal Viewport Overflow
+            const scrollWidth = Math.max(docEl.scrollWidth, body.scrollWidth);
+            const clientWidth = docEl.clientWidth || resConfig.width;
+            const hasHorizontalOverflow = scrollWidth > clientWidth + 2; // allowance of 2px for subpixel borders
+
+            const overflowingElements = [];
+            if (hasHorizontalOverflow) {
+              doc.querySelectorAll('body *').forEach(el => {
+                const r = el.getBoundingClientRect();
+                if (r.right > clientWidth + 2 && r.width > 0 && r.height > 0) {
+                  overflowingElements.push({
+                    tag: el.tagName,
+                    id: el.id,
+                    className: (el.className || '').toString().slice(0, 50),
+                    right: Math.round(r.right),
+                    width: Math.round(r.width)
+                  });
+                }
+              });
+            }
+
+            // 3. Inspect IDE Action Bar
+            const actionBar = doc.getElementById('ideActionBar');
+            const abRect = actionBar ? actionBar.getBoundingClientRect() : null;
+            const runBtn = doc.getElementById('runProgramBtn');
+            const stopBtn = doc.getElementById('editorStopProgramBtn');
+            const saveBtn = doc.getElementById('saveProgramBtn');
+            const libBtn = doc.getElementById('libraryDropdownBtn');
+            const pkgBtn = doc.getElementById('packageDropdownBtn');
+            const blocksBtn = doc.getElementById('blocksModeBtn');
+            const textBtn = doc.getElementById('textModeBtn');
+            const sfcBtn = doc.getElementById('sfcModeBtn');
+            const dbgBtn = doc.getElementById('debuggerModeBtn');
+            const dockToggleBtn = doc.getElementById('toggleHardwareDockBtn');
+
+            const actionBarValid = Boolean(
+              actionBar && runBtn && stopBtn && saveBtn && libBtn && pkgBtn &&
+              blocksBtn && textBtn && sfcBtn && dbgBtn && dockToggleBtn &&
+              abRect && abRect.width > 0 && abRect.width <= clientWidth
+            );
+
+            // 4. Inspect Dropdown Menus
+            const libMenu = doc.getElementById('libraryDropdownMenu');
+            libBtn.click();
+            await sleep(50);
+            const libMenuOpen = libMenu && !libMenu.classList.contains('hidden');
+            const libMenuRect = libMenuOpen ? libMenu.getBoundingClientRect() : null;
+            const libMenuWithinBounds = libMenuRect ? (libMenuRect.right <= clientWidth + 5 && libMenuRect.left >= 0) : false;
+            doc.dispatchEvent(new MouseEvent('click', { bubbles: true })); // Close
+            await sleep(50);
+
+            const pkgMenu = doc.getElementById('packageDropdownMenu');
+            pkgBtn.click();
+            await sleep(50);
+            const pkgMenuOpen = pkgMenu && !pkgMenu.classList.contains('hidden');
+            const pkgMenuRect = pkgMenuOpen ? pkgMenu.getBoundingClientRect() : null;
+            const pkgMenuWithinBounds = pkgMenuRect ? (pkgMenuRect.right <= clientWidth + 5 && pkgMenuRect.left >= 0) : false;
+            doc.dispatchEvent(new MouseEvent('click', { bubbles: true })); // Close
+            await sleep(50);
+
+            // 5. Inspect Split Panes (Editor Shell vs Live Hardware Dock)
+            const editorShell = doc.querySelector('.program-editor-shell');
+            const dock = doc.getElementById('liveHardwareDock');
+            const esRect = editorShell ? editorShell.getBoundingClientRect() : null;
+            const dockRect = dock ? dock.getBoundingClientRect() : null;
+
+            const isWidescreen = resConfig.width >= 1280;
+            // On widescreen, dock should be side-by-side with editor shell
+            const sideBySide = Boolean(esRect && dockRect && dockRect.left >= esRect.left && dockRect.top < esRect.bottom);
+
+            // 6. Test Live Hardware Dock Collapse & Expand
+            let dockToggleSuccess = false;
+            if (dockToggleBtn && dock) {
+              const widthBefore = esRect.width;
+              dockToggleBtn.click();
+              await sleep(60);
+              const isHidden = dock.classList.contains('hidden');
+              const esRectAfter = editorShell.getBoundingClientRect();
+              const widthAfter = esRectAfter.width;
+              dockToggleBtn.click(); // Restore
+              await sleep(60);
+              dockToggleSuccess = isHidden && (widthAfter >= widthBefore || !isWidescreen);
+            }
+
+            // 7. Inspect KinexBasic Editor & Synchronized Gutter
+            if (textBtn) textBtn.click();
+            await sleep(100);
+            const textEditor = doc.getElementById('textProgramEditor');
+            const gutter = doc.getElementById('textCodeGutter');
+            const gutterLines = gutter ? gutter.querySelectorAll('.gutter-line') : [];
+            const editorLines = textEditor ? (textEditor.value || '').split('\n').length : 0;
+            const gutterInSync = gutterLines.length >= Math.max(1, editorLines);
+
+            // Test Collapsible Suggestions
+            const toggleSuggestionsBtn = doc.getElementById('toggleSuggestionsBtn');
+            const suggestionsPanel = doc.getElementById('commandSuggestionsPanel');
+            let suggestionsToggleSuccess = false;
+            if (toggleSuggestionsBtn && suggestionsPanel) {
+              toggleSuggestionsBtn.click();
+              await sleep(50);
+              const isPanelHidden = suggestionsPanel.classList.contains('hidden');
+              toggleSuggestionsBtn.click(); // Restore
+              await sleep(50);
+              suggestionsToggleSuccess = isPanelHidden;
+            }
+
+            // 8. Inspect In-Flight Debugger Workbench Mode
+            if (dbgBtn) dbgBtn.click();
+            await sleep(100);
+            const dbgPanel = doc.getElementById('inFlightDebuggerPanel');
+            const dbgPanelVisible = dbgPanel && !dbgPanel.classList.contains('hidden');
+            const threadGrid = doc.getElementById('threadTrackerGrid');
+            const varTable = doc.getElementById('variableWatchTable');
+            const dbgRect = dbgPanel ? dbgPanel.getBoundingClientRect() : null;
+            const dbgWithinBounds = dbgRect && dbgRect.right <= clientWidth + 2;
+
+            // 9. Inspect Blocks Mode
+            if (blocksBtn) blocksBtn.click();
+            await sleep(100);
+            const workspaceEl = doc.getElementById('programWorkspace');
+            const wsVisible = workspaceEl && !workspaceEl.classList.contains('hidden');
+            const wsRect = wsVisible ? workspaceEl.getBoundingClientRect() : null;
+            const wsValid = wsRect && wsRect.width > 300 && wsRect.height >= 400;
+
+            // 10. Inspect SFC Preview Mode
+            if (sfcBtn) sfcBtn.click();
+            await sleep(100);
+            const sfcPanel = doc.getElementById('sfcPreviewPanel');
+            const sfcVisible = sfcPanel && !sfcPanel.classList.contains('hidden');
+
+            // 11. Inspect Virtual Control Box (High-Density LCD Canvas & Membrane Keys)
+            const lcdCanvas = doc.getElementById('virtualLcdCanvas');
+            const lcdValid = Boolean(lcdCanvas && lcdCanvas.width >= 128 && lcdCanvas.height >= 64);
+            const membraneKeys = [1, 2, 3, 4].map(k => doc.getElementById(`membraneKey${k}`));
+            const membraneKeysValid = membraneKeys.every(Boolean);
+
+            // Clean up iframe
+            frame.remove();
+
+            resolve({
+              resolution: resConfig.name,
+              width: resConfig.width,
+              height: resConfig.height,
+              proportion: resConfig.proportion,
+              horizontalOverflow: hasHorizontalOverflow,
+              scrollWidth: scrollWidth,
+              clientWidth: clientWidth,
+              actionBarValid,
+              libMenuWithinBounds,
+              pkgMenuWithinBounds,
+              pkgMenuRect: pkgMenuRect ? { right: Math.round(pkgMenuRect.right), left: Math.round(pkgMenuRect.left) } : null,
+              esRect: esRect ? { width: Math.round(esRect.width), height: Math.round(esRect.height), left: Math.round(esRect.left), right: Math.round(esRect.right) } : null,
+              dockRect: dockRect ? { width: Math.round(dockRect.width), height: Math.round(dockRect.height), left: Math.round(dockRect.left), right: Math.round(dockRect.right) } : null,
+              overflowingElements,
+              wsRect: wsRect ? { width: Math.round(wsRect.width), height: Math.round(wsRect.height) } : null,
+              dockLayout: isWidescreen ? (sideBySide ? "Side-by-Side (Dock Left=" + Math.round(dockRect.left) + ")" : "Wrapped") : "Stacked / Responsive",
+              dockToggleSuccess,
+              gutterInSync: gutterInSync ? `OK (${gutterLines.length} lines)` : "Mismatch",
+              suggestionsToggleSuccess,
+              debuggerWorkbenchValid: Boolean(dbgPanelVisible && dbgWithinBounds),
+              blocksWorkspaceValid: Boolean(wsValid),
+              sfcPreviewValid: Boolean(sfcVisible),
+              virtualControlBoxValid: Boolean(lcdValid && membraneKeysValid),
+              allPassed: Boolean(
+                !hasHorizontalOverflow &&
+                actionBarValid &&
+                libMenuWithinBounds &&
+                pkgMenuWithinBounds &&
+                dockToggleSuccess &&
+                gutterInSync &&
+                suggestionsToggleSuccess &&
+                dbgPanelVisible &&
+                dbgWithinBounds &&
+                wsValid &&
+                sfcVisible &&
+                lcdValid &&
+                membraneKeysValid
+              )
+            });
+          } catch (err) {
+            frame.remove();
+            resolve({
+              resolution: resConfig.name,
+              error: err.message,
+              allPassed: false
+            });
+          }
+        };
+
+        document.getElementById('frameContainer').appendChild(frame);
+      });
+    }
+
+    async function runAll() {
+      const results = [];
+      for (const res of RESOLUTIONS) {
+        document.getElementById('status').textContent = `Testing ${res.name}...`;
+        const resResult = await runTestOnResolution(res);
+        results.push(resResult);
+      }
+      document.getElementById('status').textContent = 'Completed testing all resolutions!';
+      document.getElementById('output').textContent = JSON.stringify(results, null, 2);
+    }
+
+    window.addEventListener('DOMContentLoaded', runAll);
+  </script>
+</body>
+</html>

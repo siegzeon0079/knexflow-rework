@@ -1,0 +1,21 @@
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="knex_start">
+    <statement name="DO">
+      <block type="knex_motor_run">
+        <field name="MOTOR">A</field>
+        <field name="DIRECTION">fwd</field>
+        <field name="SPEED">30</field>
+        <next>
+          <block type="knex_wait">
+            <field name="SECONDS">1</field>
+            <next>
+              <block type="knex_stop_motors">
+                <field name="MOTOR">all</field>
+              </block>
+            </next>
+          </block>
+        </next>
+      </block>
+    </statement>
+  </block>
+</xml>

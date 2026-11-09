@@ -1,0 +1,12 @@
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="knex_start">
+    <statement name="DO">
+      <block type="knex_motor_rotations">
+        <field name="MOTOR">A</field>
+        <field name="DIRECTION">rev</field>
+        <field name="ROTATIONS">2</field>
+        <field name="SPEED">40</field>
+      </block>
+    </statement>
+  </block>
+</xml>

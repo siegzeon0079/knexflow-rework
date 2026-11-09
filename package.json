@@ -1,0 +1,26 @@
+{
+  "name": "knexflow_1",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "python tools/test_all.py",
+    "test:node": "node --test",
+    "test:python": "python -m unittest discover -s tests/python -v",
+    "build:vendor": "node tools/build-vendor.js",
+    "build:css": "tailwindcss -c tailwind.config.js -i css/tailwind.src.css -o vendor/tailwind.css --minify",
+    "build:web": "npm run build:vendor && npm run build:css"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@fontsource/jetbrains-mono": "5.3.0",
+    "@fontsource/rajdhani": "5.3.0",
+    "blockly": "11.2.2",
+    "eslint": "^10.13.0",
+    "lucide": "1.70.0",
+    "tailwindcss": "3.4.17"
+  }
+}

@@ -1,0 +1,1436 @@
+document.addEventListener('DOMContentLoaded', () => {
+  const directTab = document.getElementById('directTab');
+  const programmingTab = document.getElementById('programmingTab');
+  const directPanel = document.getElementById('directControlPanel');
+  const programmingPanel = document.getElementById('programmingPanel');
+  const workspaceElement = document.getElementById('programWorkspace');
+  const textEditorPanel = document.getElementById('textEditorPanel');
+  const textEditor = document.getElementById('textProgramEditor');
+  const textDraftRecoveryPanel = document.getElementById('textDraftRecoveryPanel');
+  const textDraftRecoverySummary = document.getElementById('textDraftRecoverySummary');
+  const restoreTextDraftButton = document.getElementById('restoreTextDraftBtn');
+  const discardTextDraftButton = document.getElementById('discardTextDraftBtn');
+  const textDiagnostics = document.getElementById('textProgramDiagnostics');
+  const completionList = document.getElementById('textProgramCompletions');
+  const completionActivateButton = document.getElementById('textCompletionActivate');
+  const blocksModeButton = document.getElementById('blocksModeBtn');
+  const textModeButton = document.getElementById('textModeBtn');
+  const sfcModeButton = document.getElementById('sfcModeBtn');
+  const sfcPreviewPanel = document.getElementById('sfcPreviewPanel');
+  const sfcPreviewStatus = document.getElementById('sfcPreviewStatus');
+  const sfcPreviewFlow = document.getElementById('sfcPreviewFlow');
+  const runButton = document.getElementById('runProgramBtn');
+  const stopButton = document.getElementById('editorStopProgramBtn') || document.getElementById('stopProgramBtn');
+  const clearButton = document.getElementById('clearProgramBtn');
+  const status = document.getElementById('programStatus');
+  const programNameInput = document.getElementById('programNameInput');
+  const savedProgramSelect = document.getElementById('savedProgramSelect');
+  const saveProgramButton = document.getElementById('saveProgramBtn');
+  const loadProgramButton = document.getElementById('loadProgramBtn');
+  const duplicateProgramButton = document.getElementById('duplicateProgramBtn');
+  const deleteProgramButton = document.getElementById('deleteProgramBtn');
+  const exportProgramButton = document.getElementById('exportProgramBtn');
+  const importProgramButton = document.getElementById('importProgramBtn');
+  const importProgramFile = document.getElementById('importProgramFile');
+  const backupProgramLibraryButton = document.getElementById('backupProgramLibraryBtn');
+  const restoreProgramLibraryButton = document.getElementById('restoreProgramLibraryBtn');
+  const restoreProgramLibraryFile = document.getElementById('restoreProgramLibraryFile');
+  const compileUploadProgramButton = document.getElementById('compileUploadProgramBtn');
+  const runDevelopmentProgramButton = document.getElementById('runDevelopmentProgramBtn');
+  const uploadProgramButton = document.getElementById('uploadProgramBtn');
+  const stageDevelopmentProgramButton = document.getElementById('stageDevelopmentProgramBtn');
+  const startStagedDevelopmentProgramButton = document.getElementById('startStagedDevelopmentProgramBtn');
+  const compiledProgramFile = document.getElementById('compiledProgramFile');
+  const developmentProgramFile = document.getElementById('developmentProgramFile');
+  const programUploadSlot = document.getElementById('programUploadSlot');
+  const programUploadStatus = document.getElementById('programUploadStatus');
+  const PROGRAM_STORAGE_KEY = (typeof KnexProgramRepository !== 'undefined' && KnexProgramRepository.STORAGE_KEY)
+    ? KnexProgramRepository.STORAGE_KEY
+    : 'knexflow.savedPrograms.v1';
+  const TEXT_DRAFT_RECOVERY_KEY = 'knexflow.textDraftRecovery.v1';
+  let textDraftRecoveryTimer = null;
+  let stagedDevelopmentStartProfile = null;
+  let workspace = null;
+  let resizeFrame = null;
+  let editorMode = 'text';
+  let selectedCompletion = -1;
+  let completionActive = false;
+  let textSourceSnapshot = null;
+  let textWorkspaceSnapshot = null;
+
+  function scheduleWorkspaceResize() {
+    if (!workspace || editorMode !== 'blocks' || programmingPanel.classList.contains('hidden') || resizeFrame !== null) return;
+    resizeFrame = window.requestAnimationFrame(() => {
+      resizeFrame = null;
+      Blockly.svgResize(workspace);
+    });
+  }
+
+  function selectTab(selectedTab) {
+    const showProgramming = selectedTab === programmingTab;
+    directPanel.classList.toggle('hidden', showProgramming);
+    programmingPanel.classList.toggle('hidden', !showProgramming);
+    [directTab, programmingTab].forEach((tab) => {
+      const selected = tab === selectedTab;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.classList.toggle('active', selected);
+    });
+    if (showProgramming) scheduleWorkspaceResize();
+  }
+
+  function setEditorMode(mode, synchronize = true) {
+    if (!synchronize) {
+      textSourceSnapshot = null;
+      textWorkspaceSnapshot = null;
+    }
+    if (synchronize && mode !== editorMode && workspace) {
+      try {
+        if (mode === 'text') {
+          const currentXml = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
+          if (textWorkspaceSnapshot !== null && currentXml === textWorkspaceSnapshot) {
+            textEditor.value = textSourceSnapshot;
+          } else {
+            textEditor.value = workspaceToText();
+          }
+          textSourceSnapshot = null;
+          textWorkspaceSnapshot = null;
+        } else if (editorMode === 'text') {
+          const sourceText = textEditor.value;
+          const xml = KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(sourceText));
+          const stagedWorkspace = new Blockly.Workspace();
+          try {
+            Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xml), stagedWorkspace);
+          } finally {
+            stagedWorkspace.dispose();
+          }
+          workspace.clear();
+          Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xml), workspace);
+          textSourceSnapshot = sourceText;
+          textWorkspaceSnapshot = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
+        }
+      } catch (error) {
+        setProgramStatus(`Cannot switch editor modes: ${error.message}`, 'warning');
+        return;
+      }
+    }
+    editorMode = mode;
+    const textMode = mode === 'text';
+    workspaceElement.classList.toggle('hidden', mode !== 'blocks');
+    textEditorPanel.classList.toggle('hidden', !textMode);
+    sfcPreviewPanel.classList.toggle('hidden', mode !== 'sfc');
+    const inFlightDebuggerPanel = document.getElementById('inFlightDebuggerPanel');
+    const debuggerModeButton = document.getElementById('debuggerModeBtn');
+    if (inFlightDebuggerPanel) inFlightDebuggerPanel.classList.toggle('hidden', mode !== 'debugger');
+    if (debuggerModeButton) {
+      debuggerModeButton.classList.toggle('active', mode === 'debugger');
+      debuggerModeButton.setAttribute('aria-pressed', String(mode === 'debugger'));
+    }
+    blocksModeButton.classList.toggle('active', mode === 'blocks');
+    textModeButton.classList.toggle('active', textMode);
+    sfcModeButton.classList.toggle('active', mode === 'sfc');
+    blocksModeButton.setAttribute('aria-pressed', String(mode === 'blocks'));
+    textModeButton.setAttribute('aria-pressed', String(textMode));
+    sfcModeButton.setAttribute('aria-pressed', String(mode === 'sfc'));
+    if (!textMode) {
+      completionList.classList.add('hidden');
+      if (mode === 'blocks') scheduleWorkspaceResize();
+      if (mode === 'sfc') renderSfcPreview();
+    } else {
+      completionList.classList.remove('hidden');
+      textEditor.focus();
+      validateTextProgram();
+      renderCompletions();
+      updateCodeGutter();
+    }
+  }
+
+  blocksModeButton.addEventListener('click', () => setEditorMode('blocks'));
+  textModeButton.addEventListener('click', () => setEditorMode('text'));
+  sfcModeButton.addEventListener('click', () => setEditorMode('sfc'));
+  const debuggerModeButton = document.getElementById('debuggerModeBtn');
+  if (debuggerModeButton) {
+    debuggerModeButton.addEventListener('click', () => setEditorMode('debugger'));
+  }
+
+  // Code Gutter & Quick Reference Helpers (Studio 2.0)
+  const textCodeGutter = document.getElementById('textCodeGutter');
+  function updateCodeGutter() {
+    if (!textCodeGutter || !textEditor) return;
+    const lines = (textEditor.value || '').split('\n');
+    const count = Math.max(1, lines.length);
+    let html = '';
+    for (let i = 1; i <= count; i++) {
+      html += `<div class="gutter-line" data-line="${i}">${i}</div>`;
+    }
+    textCodeGutter.innerHTML = html;
+  }
+
+  textEditor.addEventListener('scroll', () => {
+    if (textCodeGutter) textCodeGutter.scrollTop = textEditor.scrollTop;
+  });
+
+  const toggleSuggestionsBtn = document.getElementById('toggleSuggestionsBtn');
+  const commandSuggestionsPanel = document.getElementById('commandSuggestionsPanel');
+  if (toggleSuggestionsBtn && commandSuggestionsPanel) {
+    toggleSuggestionsBtn.addEventListener('click', () => {
+      commandSuggestionsPanel.classList.toggle('hidden');
+      toggleSuggestionsBtn.textContent = commandSuggestionsPanel.classList.contains('hidden') ? 'SHOW REF ◀' : 'HIDE ▶';
+    });
+  }
+
+  // Action Bar Menus & Live Dock Toggle (Studio 2.0)
+  const libraryDropdownBtn = document.getElementById('libraryDropdownBtn');
+  const libraryDropdownMenu = document.getElementById('libraryDropdownMenu');
+  const packageDropdownBtn = document.getElementById('packageDropdownBtn');
+  const packageDropdownMenu = document.getElementById('packageDropdownMenu');
+
+  if (libraryDropdownBtn && libraryDropdownMenu) {
+    libraryDropdownBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      libraryDropdownMenu.classList.toggle('hidden');
+      if (packageDropdownMenu) packageDropdownMenu.classList.add('hidden');
+    });
+  }
+
+  if (packageDropdownBtn && packageDropdownMenu) {
+    packageDropdownBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      packageDropdownMenu.classList.toggle('hidden');
+      if (libraryDropdownMenu) libraryDropdownMenu.classList.add('hidden');
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    if (libraryDropdownMenu && !libraryDropdownMenu.contains(e.target) && e.target !== libraryDropdownBtn) {
+      libraryDropdownMenu.classList.add('hidden');
+    }
+    if (packageDropdownMenu && !packageDropdownMenu.contains(e.target) && e.target !== packageDropdownBtn) {
+      packageDropdownMenu.classList.add('hidden');
+    }
+  });
+
+  const toggleHardwareDockBtn = document.getElementById('toggleHardwareDockBtn');
+  const collapseHardwareDockBtn = document.getElementById('collapseHardwareDockBtn');
+  const liveHardwareDock = document.getElementById('liveHardwareDock');
+
+  const toggleDock = () => {
+    if (liveHardwareDock) {
+      const isHidden = liveHardwareDock.classList.toggle('hidden');
+      if (toggleHardwareDockBtn) {
+        toggleHardwareDockBtn.classList.toggle('active', !isHidden);
+        toggleHardwareDockBtn.setAttribute('aria-pressed', String(!isHidden));
+      }
+      scheduleWorkspaceResize();
+    }
+  };
+
+  if (toggleHardwareDockBtn) toggleHardwareDockBtn.addEventListener('click', toggleDock);
+  if (collapseHardwareDockBtn) collapseHardwareDockBtn.addEventListener('click', toggleDock);
+
+  directTab.addEventListener('click', () => selectTab(directTab));
+  programmingTab.addEventListener('click', () => selectTab(programmingTab));
+
+  if (!window.Blockly || !Blockly.JavaScript) {
+    status.textContent = 'The block editor could not load. Check your internet connection and reload the page.';
+    status.classList.add('text-rose-400');
+    runButton.disabled = true;
+    clearButton.disabled = true;
+    return;
+  }
+  if (!window.KnexTextProgramming) {
+    status.textContent = 'The text editor could not load. Reload the page and try again.';
+    status.classList.add('text-rose-400');
+    runButton.disabled = true;
+    clearButton.disabled = true;
+    return;
+  }
+
+  if (typeof KnexBlocks !== 'undefined' && KnexBlocks.registerBlocks) {
+    KnexBlocks.registerBlocks(Blockly);
+  }
+  if (typeof KnexGenerators !== 'undefined' && KnexGenerators.registerGenerators) {
+    KnexGenerators.registerGenerators(Blockly);
+  }
+
+  const toolbox = `
+    <xml>
+      <category name="Events &amp; Threads" colour="#ffab19">
+        <block type="knex_start"></block>
+        <block type="knex_thread_def"></block>
+        <block type="knex_stop_thread"></block>
+        <block type="knex_stop_all_threads"></block>
+      </category>
+      <category name="Drivetrain &amp; Motors" colour="#4c97ff">
+        <block type="knex_drive_distance"></block>
+        <block type="knex_turn_degrees"></block>
+        <block type="knex_navigate_waypoint"></block>
+        <block type="knex_motor_run"></block>
+        <block type="knex_motor_rotations"></block>
+        <block type="knex_motor_pair"></block>
+        <block type="knex_stop_motors"></block>
+      </category>
+      <category name="Sensors &amp; Hardware" colour="#59c059">
+        <block type="knex_sensor_value"></block>
+        <block type="knex_button_value"></block>
+        <block type="knex_light_value"></block>
+        <block type="knex_timer_value"></block>
+        <block type="knex_random_value"></block>
+        <block type="knex_if_sensor_distance"></block>
+        <block type="knex_if_sensor_color"></block>
+        <block type="knex_if_sensor_light"></block>
+        <block type="knex_sensor_led"></block>
+        <block type="knex_sensor_gain"></block>
+        <block type="knex_output_value"></block>
+      </category>
+      <category name="Display &amp; LCD" colour="#9966ff">
+        <block type="knex_display_text"></block>
+        <block type="knex_display_clear"></block>
+        <block type="knex_display_image"></block>
+      </category>
+      <category name="Sound" colour="#cf63cf">
+        <block type="knex_play_synth"></block>
+        <block type="knex_synth_custom"></block>
+        <block type="knex_play_note"></block>
+        <block type="knex_tone"></block>
+        <block type="knex_play_melody"></block>
+        <block type="knex_play_sound"></block>
+        <block type="knex_sound_output"></block>
+        <block type="knex_stop_sound"></block>
+      </category>
+      <category name="Control &amp; Loops" categorystyle="loop_category">
+        <block type="knex_wait"></block>
+        <block type="knex_repeat"></block>
+        <block type="knex_while"></block>
+        <block type="knex_loop_forever"></block>
+        <block type="knex_loop_break"></block>
+        <block type="knex_loop_continue"></block>
+        <block type="controls_repeat_ext"></block>
+        <block type="controls_whileUntil"></block>
+        <block type="controls_for"></block>
+        <block type="controls_flow_statements"></block>
+      </category>
+      <category name="Logic &amp; Variables" categorystyle="logic_category">
+        <block type="knex_variable_set"></block>
+        <block type="knex_array_decl"></block>
+        <block type="knex_array_set"></block>
+        <block type="knex_array_get"></block>
+        <block type="knex_switch_case"></block>
+        <block type="knex_if_variable"></block>
+        <block type="knex_if_boolean"></block>
+        <block type="controls_if"></block>
+        <block type="logic_compare"></block>
+        <block type="logic_operation"></block>
+        <block type="logic_boolean"></block>
+      </category>
+      <category name="Math" categorystyle="math_category">
+        <block type="math_number"></block>
+        <block type="math_arithmetic"></block>
+        <block type="math_number_property"></block>
+      </category>
+      <category name="Procedures" colour="#ff6680">
+        <block type="knex_procedure_def"></block>
+        <block type="knex_procedure_call"></block>
+      </category>
+    </xml>`;
+
+  workspace = Blockly.inject(workspaceElement, {
+    toolbox: Blockly.utils.xml.textToDom(toolbox),
+    scrollbars: true,
+    trashcan: true,
+    sounds: false,
+    zoom: {
+      controls: true,
+      wheel: true,
+      startScale: 0.9,
+      maxScale: 1.4,
+      minScale: 0.5,
+      scaleSpeed: 1.1
+    }
+  });
+  window.addEventListener('resize', scheduleWorkspaceResize);
+  scheduleWorkspaceResize();
+
+  const starterProgram = `
+    <xml xmlns="https://developers.google.com/blockly/xml">
+      <block type="knex_start" x="30" y="30">
+        <statement name="DO">
+          <block type="knex_motor_run">
+            <field name="MOTOR">A</field>
+            <field name="DIRECTION">fwd</field>
+            <field name="SPEED">30</field>
+            <next>
+              <block type="knex_wait">
+                <field name="SECONDS">1</field>
+                <next>
+                  <block type="knex_stop_motors"></block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </statement>
+      </block>
+    </xml>`;
+  Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(starterProgram), workspace);
+  textEditor.value = [
+    'motor A forward 30',
+    'wait 1',
+    'stop'
+  ].join('\n');
+  setEditorMode('text', false);
+  updateCodeGutter();
+
+  function renderSfcPreview() {
+    sfcPreviewFlow.replaceChildren();
+    if (typeof KnexSfcModel === 'undefined' || typeof KnexSfcView === 'undefined') return;
+    const topBlocks = workspace.getTopBlocks(true);
+    const model = KnexSfcModel.buildSfcModel(topBlocks);
+    KnexSfcView.render(model, sfcPreviewFlow, sfcPreviewStatus);
+  }
+
+  workspace.addChangeListener(() => {
+    if (editorMode === 'sfc') renderSfcPreview();
+  });
+
+  function setProgramStatus(message, tone = 'normal') {
+    status.textContent = message;
+    status.classList.remove('text-rose-400', 'text-amber-300', 'text-emerald-300');
+    if (tone === 'error') status.classList.add('text-rose-400');
+    if (tone === 'warning') status.classList.add('text-amber-300');
+    if (tone === 'success') status.classList.add('text-emerald-300');
+  }
+
+  function readSavedPrograms() {
+    if (typeof KnexProgramRepository !== 'undefined' && KnexProgramRepository.readSavedPrograms) {
+      return KnexProgramRepository.readSavedPrograms();
+    }
+    const stored = window.localStorage.getItem(PROGRAM_STORAGE_KEY);
+    if (!stored) return [];
+    const programs = JSON.parse(stored);
+    if (!Array.isArray(programs) || programs.some(program => {
+      if (!program || typeof program.name !== 'string' ||
+          typeof program.updatedAt !== 'string' ||
+          (program.sourceText !== undefined && typeof program.sourceText !== 'string') ||
+          (program.editorMode !== undefined && !['blocks', 'text'].includes(program.editorMode))) {
+        return true;
+      }
+      const textDraft = program.editorMode === 'text' && typeof program.sourceText === 'string';
+      return typeof program.xml !== 'string' && !textDraft;
+    })) {
+      throw new Error('Saved program data is invalid. Export anything important before clearing browser storage.');
+    }
+    return programs;
+  }
+
+  function refreshSavedPrograms(selectedName = savedProgramSelect.value) {
+    const programs = readSavedPrograms().sort((a, b) => a.name.localeCompare(b.name));
+    savedProgramSelect.replaceChildren(new Option('Select a saved program', ''));
+    programs.forEach(program => {
+      savedProgramSelect.add(new Option(program.name, program.name));
+    });
+    if (programs.some(program => program.name === selectedName)) {
+      savedProgramSelect.value = selectedName;
+    }
+    loadProgramButton.disabled = !savedProgramSelect.value;
+    duplicateProgramButton.disabled = !savedProgramSelect.value;
+    deleteProgramButton.disabled = !savedProgramSelect.value;
+  }
+
+  function workspaceToText(sourceWorkspace = workspace) {
+    if (window.KnexTextXmlCompiler && typeof window.KnexTextXmlCompiler.workspaceToText === 'function') {
+      return window.KnexTextXmlCompiler.workspaceToText(sourceWorkspace);
+    }
+    if (window.KnexTextProgramming && typeof window.KnexTextProgramming.workspaceToText === 'function') {
+      return window.KnexTextProgramming.workspaceToText(sourceWorkspace);
+    }
+    throw new Error('KnexTextXmlCompiler is required to decompile workspace to text.');
+  }
+
+  function workspaceXmlToText(xmlDom) {
+    if (window.KnexTextXmlCompiler && typeof window.KnexTextXmlCompiler.workspaceXmlToText === 'function') {
+      return window.KnexTextXmlCompiler.workspaceXmlToText(xmlDom);
+    }
+    if (window.KnexTextProgramming && typeof window.KnexTextProgramming.workspaceXmlToText === 'function') {
+      return window.KnexTextProgramming.workspaceXmlToText(xmlDom);
+    }
+    throw new Error('KnexTextXmlCompiler is required to decompile workspace XML to text.');
+  }
+
+  function getCurrentWorkspaceXml() {
+    if (editorMode === 'text') {
+      return KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(textEditor.value));
+    }
+    return Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
+  }
+
+  function validateTextProgram() {
+    textDiagnostics.classList.remove('text-rose-400', 'text-emerald-300');
+    try {
+      const program = KnexTextProgramming.parse(textEditor.value);
+      const commandCount = program.filter(node => node.type !== 'procedure-definition').length;
+      function containsBrowserColourPredicate(nodes) {
+        return nodes.some(node =>
+          node.type === 'runtime-if-color' ||
+          node.type === 'runtime-if-light' ||
+          /\b(?:color|colour)\s*\(/i.test(node.source || '') ||
+          containsBrowserColourPredicate(node.body || []) ||
+          containsBrowserColourPredicate(node.thenBody || []) ||
+          containsBrowserColourPredicate(node.elseBody || [])
+        );
+      }
+      const browserColourPredicate = containsBrowserColourPredicate(program);
+      textDiagnostics.textContent = browserColourPredicate
+        ? `Valid program · ${commandCount} top-level command(s). Browser-calibrated colour/light predicates require a connected controller; package uploads reject them.`
+        : `Valid program · ${commandCount} top-level command(s). Supported commands only; execution uses the same Blockly/compiler pipeline.`;
+      textDiagnostics.classList.add('text-emerald-300');
+      return true;
+    } catch (error) {
+      textDiagnostics.textContent = error.message;
+      textDiagnostics.classList.add('text-rose-400');
+      return false;
+    }
+  }
+
+  function getCurrentLineRange() {
+    const start = textEditor.value.lastIndexOf('\n', textEditor.selectionStart - 1) + 1;
+    const endIndex = textEditor.value.indexOf('\n', textEditor.selectionStart);
+    return { start, end: endIndex === -1 ? textEditor.value.length : endIndex };
+  }
+
+  function renderCompletions() {
+    completionList.classList.remove('hidden');
+    const { start } = getCurrentLineRange();
+    const line = textEditor.value.slice(start, textEditor.selectionStart);
+    let suggestions = KnexTextProgramming.getCompletions(line);
+    if (!suggestions.length && (completionActive || !line.trim())) {
+      suggestions = KnexTextProgramming.getCompletions('');
+    }
+    const displaySuggestions = suggestions.slice(0, 30);
+    completionList.replaceChildren();
+    selectedCompletion = -1;
+    textEditor.removeAttribute('aria-activedescendant');
+    if (!displaySuggestions.length) {
+      const emptyState = document.createElement('p');
+      emptyState.className = 'px-2 py-2 text-xs text-slate-500';
+      emptyState.textContent = line.trim()
+        ? 'No matching command suggestions.'
+        : 'No suggestions available.';
+      completionList.append(emptyState);
+      return;
+    }
+    displaySuggestions.forEach((suggestion, index) => {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.id = `text-completion-${index}`;
+      option.className = 'block w-full rounded px-2 py-1.5 text-left font-mono text-xs text-slate-200 hover:bg-slate-800 focus:bg-slate-800';
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', 'false');
+      option.textContent = suggestion;
+      option.addEventListener('mousedown', event => event.preventDefault());
+      option.addEventListener('click', () => {
+        completionActive = false;
+        completionActivateButton.setAttribute('aria-pressed', 'false');
+        applyCompletion(suggestion);
+      });
+      completionList.append(option);
+    });
+  }
+
+  function selectCompletion(index) {
+    const options = Array.from(completionList.querySelectorAll('[role="option"]'));
+    if (index < 0 || index >= options.length) return;
+    selectedCompletion = index;
+    options.forEach((option, optionIndex) => {
+      const selected = optionIndex === selectedCompletion;
+      option.setAttribute('aria-selected', String(selected));
+      option.classList.toggle('bg-slate-800', selected);
+    });
+    textEditor.setAttribute('aria-activedescendant', options[selectedCompletion].id);
+    if (typeof options[selectedCompletion].scrollIntoView === 'function') {
+      options[selectedCompletion].scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function activateCompletions() {
+    completionActive = true;
+    completionActivateButton.setAttribute('aria-pressed', 'true');
+    completionList.classList.remove('hidden');
+    renderCompletions();
+    selectCompletion(0);
+  }
+
+  completionActivateButton.addEventListener('click', () => {
+    textEditor.focus();
+    activateCompletions();
+  });
+
+  function applyCompletion(suggestion) {
+    const { start, end } = getCurrentLineRange();
+    const currentLine = textEditor.value.slice(start, end);
+    const lineStart = textEditor.value.slice(start, textEditor.selectionStart);
+    const indent = lineStart.match(/^\s*/)[0];
+
+    // If the line already has content that is not a prefix of the suggestion,
+    // and the cursor is at the end of the line, append as a new line!
+    if (currentLine.trim() && !suggestion.toLowerCase().startsWith(currentLine.trim().toLowerCase()) && textEditor.selectionStart === end) {
+      const replacement = `\n${indent}${suggestion}`;
+      textEditor.setRangeText(replacement, end, end, 'end');
+    } else {
+      const replacement = `${indent}${suggestion}`;
+      textEditor.setRangeText(replacement, start, end, 'end');
+    }
+
+    textEditor.dispatchEvent(new Event('input', { bubbles: true }));
+    textEditor.focus();
+  }
+
+  textEditor.addEventListener('input', () => {
+    validateTextProgram();
+    updateCodeGutter();
+    completionActive = false;
+    completionActivateButton.setAttribute('aria-pressed', 'false');
+    renderCompletions();
+    scheduleTextDraftRecovery();
+  });
+
+  function showTextDraftRecovery(draft) {
+    textDraftRecoverySummary.textContent =
+      `A local recovery copy${draft.programName ? ` for "${draft.programName}"` : ''} was saved ${new Date(draft.updatedAt).toLocaleString()}.`;
+    textDraftRecoveryPanel.hidden = false;
+  }
+
+  function saveTextDraftRecovery() {
+    textDraftRecoveryTimer = null;
+    const draft = KnexTextDraftRecovery.createDraft(
+      textEditor.value,
+      programNameInput.value.trim()
+    );
+    window.localStorage.setItem(TEXT_DRAFT_RECOVERY_KEY, JSON.stringify(draft));
+    showTextDraftRecovery(draft);
+  }
+
+  function scheduleTextDraftRecovery() {
+    window.clearTimeout(textDraftRecoveryTimer);
+    textDraftRecoveryTimer = window.setTimeout(() => {
+      try {
+        saveTextDraftRecovery();
+      } catch (error) {
+        setProgramStatus(`Could not save local text recovery copy: ${error.message}`, 'error');
+      }
+    }, 400);
+  }
+
+  try {
+    const storedDraft = window.localStorage.getItem(TEXT_DRAFT_RECOVERY_KEY);
+    if (storedDraft) showTextDraftRecovery(KnexTextDraftRecovery.parseDraft(storedDraft));
+  } catch (error) {
+    setProgramStatus(`Could not read local text recovery copy: ${error.message}`, 'error');
+  }
+
+  restoreTextDraftButton.addEventListener('click', () => {
+    try {
+      const storedDraft = window.localStorage.getItem(TEXT_DRAFT_RECOVERY_KEY);
+      if (!storedDraft) throw new Error('The local recovery copy is no longer available.');
+      const draft = KnexTextDraftRecovery.parseDraft(storedDraft);
+      textEditor.value = draft.sourceText;
+      if (draft.programName) programNameInput.value = draft.programName;
+      setEditorMode('text', false);
+      textEditor.focus();
+      validateTextProgram();
+      setProgramStatus('Restored the local text recovery copy. It has not been run or uploaded.', 'success');
+    } catch (error) {
+      setProgramStatus(`Could not restore local text recovery copy: ${error.message}`, 'error');
+    }
+  });
+
+  discardTextDraftButton.addEventListener('click', () => {
+    try {
+      window.localStorage.removeItem(TEXT_DRAFT_RECOVERY_KEY);
+      window.clearTimeout(textDraftRecoveryTimer);
+      textDraftRecoveryTimer = null;
+      textDraftRecoveryPanel.hidden = true;
+      setProgramStatus('Discarded the local text recovery copy.', 'success');
+    } catch (error) {
+      setProgramStatus(`Could not discard local text recovery copy: ${error.message}`, 'error');
+    }
+  });
+
+  window.addEventListener('pagehide', () => {
+    if (textDraftRecoveryTimer !== null) {
+      window.clearTimeout(textDraftRecoveryTimer);
+      try {
+        saveTextDraftRecovery();
+      } catch (error) {
+        setProgramStatus(`Could not save local text recovery copy: ${error.message}`, 'error');
+      }
+    }
+  });
+  textEditor.addEventListener('click', () => {
+    if (!completionActive) renderCompletions();
+  });
+  textEditor.addEventListener('keyup', () => {
+    if (!completionActive) renderCompletions();
+  });
+  textEditor.addEventListener('keydown', event => {
+    const options = Array.from(completionList.querySelectorAll('[role="option"]'));
+    if (event.altKey && !event.ctrlKey && !event.metaKey &&
+        (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      event.preventDefault();
+      const result = KnexTextEditorHelpers.moveSelectedLines(
+        textEditor.value,
+        textEditor.selectionStart,
+        textEditor.selectionEnd,
+        event.key === 'ArrowUp' ? -1 : 1
+      );
+      if (result.text !== textEditor.value) {
+        textEditor.value = result.text;
+        textEditor.setSelectionRange(result.selectionStart, result.selectionEnd);
+        textEditor.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key === '/') {
+      event.preventDefault();
+      const result = KnexTextEditorHelpers.toggleLineComments(
+        textEditor.value,
+        textEditor.selectionStart,
+        textEditor.selectionEnd
+      );
+      textEditor.value = result.text;
+      textEditor.setSelectionRange(result.selectionStart, result.selectionEnd);
+      textEditor.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) &&
+        (event.key === ' ' || event.key === 'Spacebar' || event.code === 'Space')) {
+      event.preventDefault();
+      event.stopPropagation();
+      activateCompletions();
+      return;
+    }
+    if (event.key === 'Escape') {
+      completionActive = false;
+      completionActivateButton.setAttribute('aria-pressed', 'false');
+      selectedCompletion = -1;
+      textEditor.removeAttribute('aria-activedescendant');
+      options.forEach(option => {
+        option.setAttribute('aria-selected', 'false');
+        option.classList.remove('bg-slate-800');
+      });
+      return;
+    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (!completionActive || !options.length) return;
+      event.preventDefault();
+      const nextIndex = selectedCompletion < 0
+        ? (event.key === 'ArrowDown' ? 0 : options.length - 1)
+        : (selectedCompletion + (event.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length;
+      selectCompletion(nextIndex);
+      return;
+    }
+    if (event.key === 'Tab' && completionActive && options.length) {
+      event.preventDefault();
+      const index = selectedCompletion < 0 ? 0 : selectedCompletion;
+      completionActive = false;
+      completionActivateButton.setAttribute('aria-pressed', 'false');
+      applyCompletion(options[index].textContent);
+      return;
+    }
+    if (event.key === 'Enter' && completionActive && options.length) {
+      event.preventDefault();
+      const index = selectedCompletion < 0 ? 0 : selectedCompletion;
+      completionActive = false;
+      completionActivateButton.setAttribute('aria-pressed', 'false');
+      applyCompletion(options[index].textContent);
+      return;
+    }
+    if (event.key === 'Enter') {
+      completionActive = false;
+      completionActivateButton.setAttribute('aria-pressed', 'false');
+      if (textEditor.selectionStart === textEditor.selectionEnd) {
+        const cursor = textEditor.selectionStart;
+        const lineStart = textEditor.value.lastIndexOf('\n', cursor - 1) + 1;
+        const lineEndIndex = textEditor.value.indexOf('\n', cursor);
+        const lineEnd = lineEndIndex === -1 ? textEditor.value.length : lineEndIndex;
+        const linePrefix = textEditor.value.slice(lineStart, cursor);
+        const lineSuffix = textEditor.value.slice(cursor, lineEnd);
+        if (!lineSuffix.trim()) {
+          event.preventDefault();
+          const indentation = KnexTextEditorHelpers.getNewlineIndent(textEditor.value, cursor);
+          const terminator = KnexTextEditorHelpers.getExplicitBlockTerminator(linePrefix);
+          if (terminator) {
+            const currentIndent = linePrefix.match(/^[ \t]*/)[0];
+            const insertion = `\n${indentation}\n${currentIndent}${terminator}`;
+            textEditor.setRangeText(insertion, cursor, cursor, 'end');
+            textEditor.setSelectionRange(cursor + 1 + indentation.length, cursor + 1 + indentation.length);
+          } else {
+            textEditor.setRangeText(`\n${indentation}`, cursor, cursor, 'end');
+          }
+          textEditor.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      }
+    }
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      const start = textEditor.selectionStart;
+      const end = textEditor.selectionEnd;
+      if (event.shiftKey || start !== end) {
+        const result = KnexTextEditorHelpers.changeLineIndentation(
+          textEditor.value,
+          start,
+          end,
+          event.shiftKey
+        );
+        textEditor.value = result.text;
+        textEditor.setSelectionRange(result.selectionStart, result.selectionEnd);
+      } else {
+        textEditor.setRangeText('    ', start, end, 'end');
+      }
+      textEditor.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+
+  function validateProgramXml(xmlText) {
+    if (typeof xmlText !== 'string' || xmlText.length === 0 || xmlText.length > 1024 * 1024) {
+      throw new Error('Program XML must be present and smaller than 1 MB.');
+    }
+    const xmlDom = Blockly.utils.xml.textToDom(xmlText);
+    if (xmlDom.tagName.toLowerCase() !== 'xml') {
+      throw new Error('The selected file is not a Blockly XML program.');
+    }
+
+    const stagingWorkspace = new Blockly.Workspace();
+    try {
+      Blockly.Xml.domToWorkspace(xmlDom, stagingWorkspace);
+    } finally {
+      stagingWorkspace.dispose();
+    }
+    return xmlDom;
+  }
+
+  function saveProgram(name, xml, overwrite = false, source = null) {
+    if (typeof KnexProgramRepository !== 'undefined' && KnexProgramRepository.saveProgram) {
+      const saved = KnexProgramRepository.saveProgram(name, xml, overwrite, source);
+      if (saved) refreshSavedPrograms(name);
+      return saved;
+    }
+    const programs = readSavedPrograms();
+    const existingIndex = programs.findIndex(program => program.name === name);
+    if (existingIndex !== -1 && !overwrite && !window.confirm(`Replace saved program "${name}"?`)) {
+      return false;
+    }
+    const entry = {
+      name,
+      xml,
+      updatedAt: new Date().toISOString(),
+      editorMode: source === null ? 'blocks' : 'text',
+      ...(source === null ? {} : { sourceText: source })
+    };
+    if (existingIndex === -1) programs.push(entry);
+    else programs[existingIndex] = entry;
+    window.localStorage.setItem(PROGRAM_STORAGE_KEY, JSON.stringify(programs));
+    refreshSavedPrograms(name);
+    return true;
+  }
+
+  try {
+    refreshSavedPrograms('');
+  } catch (error) {
+    setProgramStatus(`Could not read saved programs: ${error.message}`, 'error');
+  }
+
+  savedProgramSelect.addEventListener('change', () => {
+    loadProgramButton.disabled = !savedProgramSelect.value;
+    duplicateProgramButton.disabled = !savedProgramSelect.value;
+    deleteProgramButton.disabled = !savedProgramSelect.value;
+    if (savedProgramSelect.value) programNameInput.value = savedProgramSelect.value;
+  });
+
+  duplicateProgramButton.addEventListener('click', () => {
+    const name = savedProgramSelect.value;
+    if (!name) return;
+    try {
+      if (typeof KnexProgramRepository !== 'undefined' && KnexProgramRepository.duplicateProgram) {
+        const duplicate = KnexProgramRepository.duplicateProgram(name);
+        refreshSavedPrograms(duplicate.name);
+        setProgramStatus(`Created "${duplicate.name}" as a copy of "${name}". Load it to edit; the original is unchanged.`, 'success');
+      } else {
+        const programs = readSavedPrograms();
+        const program = programs.find(item => item.name === name);
+        if (!program) throw new Error('The selected saved program was not found.');
+        const duplicateName = KnexProgramLibraryBackup.createDuplicateName(
+          program.name,
+          programs.map(item => item.name)
+        );
+        programs.push({ ...program, name: duplicateName, updatedAt: new Date().toISOString() });
+        window.localStorage.setItem(PROGRAM_STORAGE_KEY, JSON.stringify(programs));
+        refreshSavedPrograms(duplicateName);
+        setProgramStatus(`Created "${duplicateName}" as a copy of "${name}". Load it to edit; the original is unchanged.`, 'success');
+      }
+    } catch (error) {
+      setProgramStatus(`Could not duplicate program: ${error.message}`, 'error');
+    }
+  });
+
+  saveProgramButton.addEventListener('click', () => {
+    const name = programNameInput.value.trim();
+    if (!name) {
+      setProgramStatus('Enter a name before saving the program.', 'warning');
+      programNameInput.focus();
+      return;
+    }
+    try {
+      let source = editorMode === 'text' ? textEditor.value : null;
+      let xml;
+      let draftError = null;
+      if (source === null) {
+        try {
+          source = workspaceToText();
+          xml = KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(source));
+        } catch (error) {
+          source = null;
+          draftError = error;
+          xml = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
+        }
+      } else {
+        try {
+          xml = getCurrentWorkspaceXml();
+        } catch (error) {
+          if (!(error instanceof SyntaxError || error instanceof RangeError)) throw error;
+          xml = '';
+          draftError = error;
+        }
+      }
+      if (saveProgram(name, xml, false, source)) {
+        if (draftError) {
+          setProgramStatus(
+            source === null
+              ? `Saved "${name}" as a Blocks-only program; it cannot yet be represented in the text language: ${draftError.message}`
+              : `Saved "${name}" as a text draft. Fix the syntax before running or uploading: ${draftError.message}`,
+            'warning'
+          );
+        } else {
+          setProgramStatus(`Saved "${name}" with text as its source in this browser.`, 'success');
+        }
+      }
+    } catch (error) {
+      setProgramStatus(`Could not save program: ${error.message}`, 'error');
+    }
+  });
+
+  loadProgramButton.addEventListener('click', () => {
+    const name = savedProgramSelect.value;
+    if (!name) return;
+    try {
+      const program = readSavedPrograms().find(item => item.name === name);
+      if (!program) throw new Error('The selected saved program was not found.');
+      if (program.editorMode === 'text' && typeof program.sourceText === 'string') {
+        textEditor.value = program.sourceText;
+        setEditorMode('text', false);
+        programNameInput.value = name;
+        setProgramStatus(`Loaded "${name}" in the text editor.`, 'success');
+        return;
+      }
+      const xmlDom = validateProgramXml(program.xml);
+      let sourceText = null;
+      let conversionError = null;
+      try {
+        sourceText = workspaceXmlToText(xmlDom);
+      } catch (error) {
+        conversionError = error;
+      }
+      if (sourceText !== null) {
+        textEditor.value = sourceText;
+        const canonicalXml = KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(sourceText));
+        workspace.clear();
+        Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(canonicalXml), workspace);
+        setEditorMode('text', false);
+      } else {
+        textEditor.value = '';
+        setEditorMode('blocks', false);
+        workspace.clear();
+        Blockly.Xml.domToWorkspace(xmlDom, workspace);
+      }
+      programNameInput.value = name;
+      setProgramStatus(
+        sourceText !== null
+          ? `Loaded "${name}" in Text mode. Its Blocks view is generated from the text source.`
+          : `Loaded "${name}" in Blocks mode; text conversion is not yet supported: ${conversionError.message}`,
+        sourceText !== null ? 'success' : 'warning'
+      );
+      scheduleWorkspaceResize();
+    } catch (error) {
+      setProgramStatus(`Could not load program: ${error.message}`, 'error');
+    }
+  });
+
+  deleteProgramButton.addEventListener('click', () => {
+    const name = savedProgramSelect.value;
+    if (!name || !window.confirm(`Delete saved program "${name}"?`)) return;
+    try {
+      if (typeof KnexProgramRepository !== 'undefined' && KnexProgramRepository.deleteProgram) {
+        KnexProgramRepository.deleteProgram(name);
+      } else {
+        const programs = readSavedPrograms().filter(program => program.name !== name);
+        window.localStorage.setItem(PROGRAM_STORAGE_KEY, JSON.stringify(programs));
+      }
+      refreshSavedPrograms('');
+      if (programNameInput.value.trim() === name) programNameInput.value = '';
+      setProgramStatus(`Deleted "${name}".`, 'success');
+    } catch (error) {
+      setProgramStatus(`Could not delete program: ${error.message}`, 'error');
+    }
+  });
+
+  exportProgramButton.addEventListener('click', () => {
+    try {
+      const name = (programNameInput.value.trim() || 'knex-program')
+        .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '-');
+      const blob = new Blob([getCurrentWorkspaceXml()], { type: 'application/xml' });
+      const url = URL.createObjectURL(blob);
+      const download = document.createElement('a');
+      download.href = url;
+      download.download = `${name}.xml`;
+      download.click();
+      URL.revokeObjectURL(url);
+      setProgramStatus(`Exported "${name}.xml".`, 'success');
+    } catch (error) {
+      setProgramStatus(`Could not export program: ${error.message}`, 'error');
+    }
+  });
+
+  importProgramButton.addEventListener('click', () => importProgramFile.click());
+  importProgramFile.addEventListener('change', async () => {
+    const file = importProgramFile.files[0];
+    importProgramFile.value = '';
+    if (!file) return;
+
+    try {
+      const xmlText = await file.text();
+      const xmlDom = validateProgramXml(xmlText);
+      const fallbackName = file.name.replace(/\.xml$/i, '').slice(0, 60);
+      const name = (programNameInput.value.trim() || fallbackName).trim();
+      if (!name) throw new Error('Enter a name for the imported program.');
+      let sourceText = null;
+      let conversionError = null;
+      try {
+        sourceText = workspaceXmlToText(xmlDom);
+      } catch (error) {
+        conversionError = error;
+      }
+      const importedXml = sourceText === null
+        ? Blockly.Xml.domToText(xmlDom)
+        : KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(sourceText));
+      if (!saveProgram(name, importedXml, false, sourceText)) return;
+      if (sourceText !== null) {
+        textEditor.value = sourceText;
+        workspace.clear();
+        Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(importedXml), workspace);
+        setEditorMode('text', false);
+      } else {
+        textEditor.value = '';
+        setEditorMode('blocks', false);
+        workspace.clear();
+        Blockly.Xml.domToWorkspace(xmlDom, workspace);
+      }
+      programNameInput.value = name;
+      setProgramStatus(
+        sourceText !== null
+          ? `Imported "${name}" into Text mode. Its Blocks view is generated from the text source.`
+          : `Imported "${name}" in Blocks mode; text conversion is not yet supported: ${conversionError.message}`,
+        sourceText !== null ? 'success' : 'warning'
+      );
+      scheduleWorkspaceResize();
+    } catch (error) {
+      setProgramStatus(`Could not import program: ${error.message}`, 'error');
+    }
+  });
+
+  backupProgramLibraryButton.addEventListener('click', () => {
+    try {
+      const backup = KnexProgramLibraryBackup.createBackup(readSavedPrograms());
+      const date = new Date().toISOString().slice(0, 10);
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const download = document.createElement('a');
+      download.href = url;
+      download.download = `knexflow-library-${date}.json`;
+      download.click();
+      URL.revokeObjectURL(url);
+      setProgramStatus(`Backed up ${backup.programs.length} saved program${backup.programs.length === 1 ? '' : 's'}.`, 'success');
+    } catch (error) {
+      setProgramStatus(`Could not back up program library: ${error.message}`, 'error');
+    }
+  });
+
+  restoreProgramLibraryButton.addEventListener('click', () => restoreProgramLibraryFile.click());
+  restoreProgramLibraryFile.addEventListener('change', async () => {
+    const file = restoreProgramLibraryFile.files[0];
+    restoreProgramLibraryFile.value = '';
+    if (!file) return;
+
+    try {
+      if (file.size > 10 * 1024 * 1024) {
+        throw new Error('Library backup must be smaller than 10 MB.');
+      }
+      const backup = KnexProgramLibraryBackup.parseBackup(JSON.parse(await file.text()));
+      backup.forEach(program => {
+        if (program.xml) validateProgramXml(program.xml);
+      });
+
+      const currentPrograms = readSavedPrograms();
+      if (!window.confirm(
+        `Restore ${backup.length} saved program${backup.length === 1 ? '' : 's'}? ` +
+        `This will replace the current library of ${currentPrograms.length}.`
+      )) return;
+
+      if (typeof KnexProgramRepository !== 'undefined' && KnexProgramRepository.restorePrograms) {
+        KnexProgramRepository.restorePrograms(backup);
+      } else {
+        window.localStorage.setItem(PROGRAM_STORAGE_KEY, JSON.stringify(backup));
+      }
+      refreshSavedPrograms('');
+      setProgramStatus(`Restored ${backup.length} saved program${backup.length === 1 ? '' : 's'} from "${file.name}".`, 'success');
+    } catch (error) {
+      setProgramStatus(`Could not restore program library: ${error.message}`, 'error');
+    }
+  });
+
+  function setUploadStatus(message, tone = 'normal') {
+    programUploadStatus.textContent = message;
+    programUploadStatus.classList.remove('text-rose-400', 'text-amber-300', 'text-emerald-300', 'text-slate-400');
+    const toneClass = {
+      error: 'text-rose-400',
+      warning: 'text-amber-300',
+      success: 'text-emerald-300',
+      normal: 'text-slate-400'
+    }[tone];
+    programUploadStatus.classList.add(toneClass);
+  }
+
+  function getUploadFailureMessage(error) {
+    const message = error && error.message ? error.message : String(error);
+    if (/acknowledgement timed out|received a non-success controller response/i.test(message)) {
+      return `Transfer interrupted (${message}). The program area may contain a partial transfer; do not run it. Reconnect and verify the target before trying again.`;
+    }
+    if (/Controller (?:did not report a program stored|returned incomplete .* metadata|reports .* in slot)/i.test(message)) {
+      return `Upload could not be verified (${message}). Do not run the slot; check its contents on the controller before retrying.`;
+    }
+    return message;
+  }
+
+  uploadProgramButton.addEventListener('click', () => {
+    if (!window.knexRobot || !window.knexRobot.isReady()) {
+      setUploadStatus('Connect the physical controller before uploading a program.', 'warning');
+      return;
+    }
+    compiledProgramFile.click();
+  });
+
+  stageDevelopmentProgramButton.addEventListener('click', () => {
+    if (!window.knexRobot || !window.knexRobot.isPhysicalControllerConnected()) {
+      setUploadStatus('Connect the physical controller over USB before staging a development program.', 'warning');
+      return;
+    }
+    developmentProgramFile.click();
+  });
+
+  compileUploadProgramButton.addEventListener('click', async () => {
+    if (!window.knexRobot || !window.knexRobot.isPhysicalControllerConnected()) {
+      setUploadStatus('Connect the physical controller over USB before compiling and uploading.', 'warning');
+      return;
+    }
+
+    const slot = Number(programUploadSlot.value);
+    const name = (programNameInput.value.trim() || 'Blockly Program').slice(0, 25);
+    if (!window.confirm(`Compile "${name}" using the local official compiler and upload it to slot ${slot}? Any existing program in this slot will be replaced. The program will not start.`)) {
+      setUploadStatus('Compile and upload cancelled; controller slot was not changed.', 'warning');
+      return;
+    }
+
+    compileUploadProgramButton.disabled = true;
+    uploadProgramButton.disabled = true;
+    setUploadStatus(`Compiling supported ${editorMode === 'text' ? 'text commands' : 'Blockly blocks'} with the local official compiler...`);
+    try {
+      const manifest = await window.knexRobot.compileBlocklyWorkspace(getCurrentWorkspaceXml(), name);
+      const prepared = window.knexRobot.prepareCompiledProgramPackage(manifest, slot);
+      setUploadStatus(`Compiler succeeded. Uploading "${prepared.name}" to slot ${prepared.slot}...`);
+      const result = await window.knexRobot.storeCompiledProgram(
+        prepared.slot,
+        prepared.compiledProgram
+      );
+      const soundNote = prepared.soundCount > 0 ? ` (${prepared.soundCount} ISD2130 sound asset(s))` : '';
+      setUploadStatus(
+        `Compiled, uploaded, and verified "${prepared.name}" in slot ${result.slot}${soundNote}${result.nameVerified ? '' : ' (controller confirmed slot presence; name metadata was incomplete)'}. Start the program on the Control Box to run it.`,
+        'success'
+      );
+    } catch (error) {
+      setUploadStatus(`Compile/upload failed: ${getUploadFailureMessage(error)}`, 'error');
+    } finally {
+      compileUploadProgramButton.disabled = false;
+      uploadProgramButton.disabled = false;
+    }
+  });
+
+  if (runDevelopmentProgramButton) {
+    runDevelopmentProgramButton.addEventListener('click', async () => {
+      if (!window.knexRobot || !window.knexRobot.isPhysicalControllerConnected()) {
+        setUploadStatus('Connect the physical controller over USB before running on the brick.', 'warning');
+        return;
+      }
+
+      const name = (programNameInput.value.trim() || 'Blockly Program').slice(0, 25);
+      runDevelopmentProgramButton.disabled = true;
+      setUploadStatus(`Compiling "${name}" with ISD2130 audio for direct hardware execution...`);
+      try {
+        const manifest = await window.knexRobot.compileBlocklyWorkspace(getCurrentWorkspaceXml(), name);
+        const prepared = window.knexRobot.prepareCompiledProgramPackage(manifest, -1);
+        setUploadStatus(`Uploading to Development Slot 255 (${prepared.soundCount} sound asset(s))...`);
+        const result = await window.knexRobot.runDevelopmentProgram(prepared.compiledProgram);
+        const soundMsg = prepared.soundCount > 0 ? ` with ${prepared.soundCount} sound asset(s)` : '';
+        setUploadStatus(
+          `Executing "${prepared.name}" on Control Box (Slot 255)${soundMsg}! Audio playing on onboard speaker.`,
+          'success'
+        );
+        if (packageDropdownMenu) packageDropdownMenu.classList.add('hidden');
+      } catch (error) {
+        setUploadStatus(`Hardware execution failed: ${getUploadFailureMessage(error)}`, 'error');
+      } finally {
+        runDevelopmentProgramButton.disabled = false;
+      }
+    });
+  }
+
+  compiledProgramFile.addEventListener('change', async () => {
+    const file = compiledProgramFile.files && compiledProgramFile.files[0];
+    compiledProgramFile.value = '';
+    if (!file) return;
+
+    uploadProgramButton.disabled = true;
+    setUploadStatus(`Validating compiler package "${file.name}"...`);
+    try {
+      const manifest = JSON.parse(await file.text());
+      const prepared = window.knexRobot.prepareCompiledProgramPackage(
+        manifest,
+        Number(programUploadSlot.value)
+      );
+      const confirmation = `Upload "${prepared.name}" to controller slot ${prepared.slot}? Any existing program in this slot will be replaced. The program will not start automatically.`;
+      if (!window.confirm(confirmation)) {
+        setUploadStatus('Upload cancelled; controller slot was not changed.', 'warning');
+        return;
+      }
+
+      setUploadStatus(`Uploading "${prepared.name}" to slot ${prepared.slot}...`);
+      const result = await window.knexRobot.storeCompiledProgram(
+        prepared.slot,
+        prepared.compiledProgram
+      );
+      setUploadStatus(
+        `Uploaded and verified "${prepared.name}" in slot ${result.slot} (${prepared.soundCount} sound asset(s))${result.nameVerified ? '' : ' (controller confirmed slot presence; name metadata was incomplete)'}. It is stored, not started.`,
+        'success'
+      );
+    } catch (error) {
+      setUploadStatus(`Upload failed: ${getUploadFailureMessage(error)}`, 'error');
+    } finally {
+      uploadProgramButton.disabled = false;
+    }
+  });
+
+  developmentProgramFile.addEventListener('change', async () => {
+    const file = developmentProgramFile.files && developmentProgramFile.files[0];
+    developmentProgramFile.value = '';
+    if (!file) return;
+
+    stageDevelopmentProgramButton.disabled = true;
+    setUploadStatus(`Validating development-program package "${file.name}"...`);
+    try {
+      const manifest = JSON.parse(await file.text());
+      const prepared = window.knexRobot.prepareCompiledProgramPackage(manifest, -1);
+      if (!window.confirm(
+        `Stage "${prepared.name}" in the controller's temporary development-program area? This replaces that area, does not alter stored slots 0–9, and will not start the program. The controller must report its interpreter stopped.`
+      )) {
+        setUploadStatus('Development-program staging cancelled; controller memory was not changed.', 'warning');
+        return;
+      }
+
+      setUploadStatus(`Staging "${prepared.name}" in the development-program area. This does not start it...`);
+      const result = await window.knexRobot.stageDevelopmentProgram(prepared.compiledProgram);
+      stagedDevelopmentStartProfile = result.startProfile;
+      setUploadStatus(
+        `Staged "${prepared.name}" in the development-program area (${result.soundLength} sound bytes). The controller did not provide readback verification, and the program was not started.`,
+        'success'
+      );
+      startStagedDevelopmentProgramButton.classList.remove('hidden');
+    } catch (error) {
+      setUploadStatus(`Development-program staging failed: ${getUploadFailureMessage(error)}`, 'error');
+    } finally {
+      stageDevelopmentProgramButton.disabled = false;
+    }
+  });
+
+  startStagedDevelopmentProgramButton.addEventListener('click', async () => {
+    if (!window.knexRobot || !window.knexRobot.isPhysicalControllerConnected()) {
+      setUploadStatus('Reconnect the physical controller and stage the development package again before starting.', 'warning');
+      startStagedDevelopmentProgramButton.classList.add('hidden');
+      return;
+    }
+    const confirmation = stagedDevelopmentStartProfile === 'ab-fixture-diagnostic'
+      ? 'Start the exact, hash-verified A/B fixture diagnostic once? Confirm motors A and B are fixed to a stable fixture, have bare unloaded shafts, and can move only in the clear area; ports C and D are disconnected. The program commands A and B forward at 40% for 1 second, then sends stop-all. A controller stall could prevent that stop; keep the physical power switch accessible. Program contents cannot be read back. Do not retry if acknowledgment is uncertain.'
+      : 'Start the staged development program exactly once? Confirm every motor is physically unplugged. This starts execution and cannot verify the program contents by readback. Do not retry if the acknowledgment times out.';
+    if (!window.confirm(confirmation)) {
+      setUploadStatus('One-time development-program start cancelled; the program was not started.', 'warning');
+      return;
+    }
+
+    startStagedDevelopmentProgramButton.disabled = true;
+    try {
+      const result = await window.knexRobot.startStagedDevelopmentProgramOnce();
+      stagedDevelopmentStartProfile = null;
+      setUploadStatus(
+        `The controller acknowledged one start request for "${result.name}". Execution and physical motor behavior are not independently verified; no further start or resume was sent.`,
+        'warning'
+      );
+    } catch (error) {
+      setUploadStatus(
+        error.startRequestSent === false
+          ? `Start command was not sent (${error.message}). Restage and reconfirm before any new attempt.`
+          : `One-time start was not confirmed (${error.message}). Treat execution as uncertain; do not retry.`,
+        'error'
+      );
+    } finally {
+      stagedDevelopmentStartProfile = null;
+      startStagedDevelopmentProgramButton.classList.add('hidden');
+      startStagedDevelopmentProgramButton.disabled = false;
+    }
+  });
+
+  let activeController = null;
+  let runningProgram = null;
+
+  function waitProgram(seconds, signal) {
+    if (signal.aborted) return Promise.reject(new Error('Program stopped.'));
+    return new Promise((resolve, reject) => {
+      const timer = window.setTimeout(() => {
+        signal.removeEventListener('abort', handleAbort);
+        resolve();
+      }, seconds * 1000);
+      function handleAbort() {
+        window.clearTimeout(timer);
+        signal.removeEventListener('abort', handleAbort);
+        reject(new Error('Program stopped.'));
+      }
+      signal.addEventListener('abort', handleAbort, { once: true });
+    });
+  }
+
+  runButton.addEventListener('click', async () => {
+    if (!window.knexRobot || !window.knexRobot.isReady()) {
+      status.textContent = 'Connect using USB HID or enable the simulator before running a program.';
+      status.classList.add('text-amber-300');
+      return;
+    }
+
+    let executionWorkspace = workspace;
+    let temporaryWorkspace = null;
+    if (editorMode === 'text') {
+      try {
+        const textXml = Blockly.utils.xml.textToDom(getCurrentWorkspaceXml());
+        temporaryWorkspace = new Blockly.Workspace();
+        Blockly.Xml.domToWorkspace(textXml, temporaryWorkspace);
+        executionWorkspace = temporaryWorkspace;
+      } catch (error) {
+        setProgramStatus(`Text program error: ${error.message}`, 'error');
+        return;
+      }
+    }
+
+    const hasAudioSynthBlocks = executionWorkspace.getAllBlocks(false).some(block =>
+      ['knex_play_note', 'knex_tone', 'knex_play_synth', 'knex_synth_custom', 'knex_play_melody'].includes(block.type)
+    );
+    const code = Blockly.JavaScript.workspaceToCode(executionWorkspace);
+    if (temporaryWorkspace) temporaryWorkspace.dispose();
+    if (!code.trim()) {
+      status.textContent = 'Add a "when program starts" block and connect blocks beneath it.';
+      status.classList.add('text-amber-300');
+      return;
+    }
+
+    activeController = new AbortController();
+    const signal = activeController.signal;
+    runButton.disabled = true;
+    stopButton.disabled = false;
+    status.classList.remove('text-rose-400', 'text-amber-300');
+    status.textContent = hasAudioSynthBlocks && window.knexRobot.isPhysicalControllerConnected && window.knexRobot.isPhysicalControllerConnected()
+      ? 'Program running (audio previews in browser; use Compile & Upload for physical Control Box speaker)...'
+      : 'Program running...';
+
+    const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+    const execute = new AsyncFunction(
+      'knexRobot',
+      'waitProgram',
+      'signal',
+      'evaluateNumericExpression',
+      'evaluateRuntimeCondition',
+      code
+    );
+    runningProgram = execute(
+      window.knexRobot,
+      waitProgram,
+      signal,
+      KnexTextProgramming.evaluateRuntimeExpression,
+      KnexTextProgramming.evaluateRuntimeCondition
+    );
+
+    try {
+      await runningProgram;
+      status.textContent = hasAudioSynthBlocks && window.knexRobot.isPhysicalControllerConnected && window.knexRobot.isPhysicalControllerConnected()
+        ? 'Program finished. Use "Compile & Upload" below to flash audio to the Control Box speaker.'
+        : 'Program finished.';
+    } catch (error) {
+      if (signal.aborted) {
+        status.textContent = 'Program stopped.';
+      } else {
+        status.textContent = `Program error: ${error.message}`;
+        status.classList.add('text-rose-400');
+      }
+    } finally {
+      try {
+        await window.knexRobot.stopAll();
+      } catch (error) {
+        status.textContent = `Could not stop motors: ${error.message}`;
+        status.classList.add('text-rose-400');
+      }
+      activeController = null;
+      runningProgram = null;
+      runButton.disabled = false;
+      stopButton.disabled = true;
+    }
+  });
+
+  stopButton.addEventListener('click', () => {
+    if (activeController) activeController.abort();
+  });
+
+  window.addEventListener('knex:emergency-stop', () => {
+    if (activeController) activeController.abort();
+  });
+
+  clearButton.addEventListener('click', () => {
+    if (activeController) activeController.abort();
+    if (editorMode === 'text') {
+      textEditor.value = '';
+      workspace.clear();
+      validateTextProgram();
+      completionList.classList.remove('hidden');
+      renderCompletions();
+    } else {
+      workspace.clear();
+    }
+    status.classList.remove('text-rose-400', 'text-amber-300');
+    status.textContent = 'Workspace cleared.';
+  });
+
+  if (typeof window !== 'undefined') {
+    window.__knexSfcPreview = renderSfcPreview;
+    window.getCurrentWorkspaceXml = getCurrentWorkspaceXml;
+  }
+});

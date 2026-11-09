@@ -1,0 +1,62 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const KnexTextXmlCompiler = require('../js/text-xml-compiler.js');
+
+test('KnexTextXmlCompiler toBlocklyXml lowers AST nodes', () => {
+  const ast = [
+    { type: 'motor', motor: 'A', direction: 'forward', speed: 50 },
+    { type: 'wait', seconds: 1 },
+    { type: 'stop', motor: 'all' }
+  ];
+
+  const xml = KnexTextXmlCompiler.toBlocklyXml(ast);
+  assert.ok(xml.startsWith('<xml xmlns="https://developers.google.com/blockly/xml">'));
+  assert.ok(xml.includes('<block type="knex_motor_run">'));
+  assert.ok(xml.includes('<field name="MOTOR">A</field>'));
+  assert.ok(xml.includes('<field name="DIRECTION">forward</field>'));
+  assert.ok(xml.includes('<field name="SPEED">50</field>'));
+  assert.ok(xml.includes('<block type="knex_wait">'));
+  assert.ok(xml.includes('<field name="SECONDS">1</field>'));
+  assert.ok(xml.includes('<block type="knex_stop_motors">'));
+});
+
+test('KnexTextXmlCompiler blockChainToText with DOM nodes', () => {
+  const createMockNode = (type, fields = {}, statement = null, next = null) => {
+    const children = [
+      ...Object.entries(fields).map(([name, text]) => ({
+        nodeType: 1,
+        tagName: 'FIELD',
+        getAttribute: (attr) => attr === 'name' ? name : null,
+        textContent: String(text)
+      })),
+      ...(statement ? [{
+        nodeType: 1,
+        tagName: 'STATEMENT',
+        getAttribute: (attr) => attr === 'name' ? 'DO' : null,
+        children: [statement]
+      }] : []),
+      ...(next ? [{
+        nodeType: 1,
+        tagName: 'NEXT',
+        getAttribute: () => null,
+        children: [next]
+      }] : [])
+    ];
+
+    return {
+      tagName: 'BLOCK',
+      getAttribute: (attr) => attr === 'type' ? type : null,
+      children,
+      childNodes: children
+    };
+  };
+
+  const blockWait = createMockNode('knex_wait', { SECONDS: '2' });
+  const blockMotor = createMockNode('knex_motor_run', { MOTOR: 'B', DIRECTION: 'rev', SPEED: '40' }, null, blockWait);
+
+  const textLines = KnexTextXmlCompiler.blockChainToText(blockMotor);
+  assert.ok(textLines.some(line => line.includes('motor B reverse 40')));
+  assert.ok(textLines.some(line => line.includes('wait 2')));
+});

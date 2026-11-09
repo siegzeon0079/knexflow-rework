@@ -1,0 +1,336 @@
+# K'NEX Flow — Project Status, Safety Constraints & Roadmap
+
+Status updated: 2026-11-08 18:02
+
+---
+
+## 1. Current Capabilities & Architecture Summary
+
+- **Cross-Language Programming Suite (KinexBasic, Visual Blockly, Python SDK & IEC 61131-3 SFC):**
+  - **KinexBasic (`.kbas`):** Modularized text language (`js/text-programming.js`, `js/text-lexer.js`, `js/text-xml-compiler.js`, `js/text-runtime.js`, `python/knexflow_library/parser.py`). Supports Python-style 4-space indentation or BASIC-style explicit block terminators (cannot be mixed in one file). Includes runtime variables, arithmetic expressions, math primitives (`abs`, `min`, `max`, `clamp`, `%`), constants, parameterized procedures (`def proc(a, b)` / `call proc(10, 20)`), early `return`, `Switch`/`Case`, `wait until <cond> timeout <sec> [else ...]`, bounded loops (`for`, `repeat`, `while`), unbounded `loop:`, `break`/`continue`, event handlers (`when started:`, `when button(P) pressed:`, `when distance(P) < T:`, `every S seconds:`), thread synchronization (`wait for thread <name>`), fixed-size arrays (`N <= 8` dynamic indexing on brick; unbounded in Tethered RPC mode), in-code `drivetrain` geometry configuration, `follow_line` macros, motor/drivetrain commands, ISD2130 audio, and LCD output.
+  - **Visual Blocks (Blockly):** 51 custom blocks (`js/blocks.js`) and 51 runtime JavaScript code generators (`js/generators.js`) organized across 9 robotics domain categories, with full bidirectional decompilation (`blockChainToText` / `workspaceToText` in `js/text-xml-compiler.js`).
+  - **Python SDK (`KnexBox` & `knexflow_library.devices`):** Fluent builder API (`python/knexflow_library/box.py`, `builder.py`, `kinematics.py`, `media.py`) and VEX-style classroom abstraction layer (`Brain`, `Drivetrain`, `Motor`, `Bumper`, `DistanceSensor`, `TouchLED` in `devices.py`).
+  - **Sequential Function Chart (SFC) Preview:** Read-only IEC 61131-3 visual state chart model (`js/sfc-model.js`) and DOM renderer (`js/sfc-view.js`) displaying branches, cyclic loop feedback paths, procedure charts, concurrent thread AND-divergence/convergence (`===`), and live Packet 3 active thread badges. The preview does not execute or upload programs.
+
+- **Pure-Python Bytecode Compiler, Symbolic IR & Smart Lowering:**
+  - Modular stdlib-only compiler (`compiler.py`, `compiler_blocks.py`, `compiler_expressions.py`, `compiler_flow.py`, `compiler_charts.py`), typed symbolic IR (`ir.py`), two-pass label-resolving assembler (`codegen.py`), bytecode disassembler (`disassembler.py`), and compile-time control-flow graph validator (`validate_bytecode_cfg`).
+  - Matches all 57 official vendor `.knexpackage` fixtures byte-for-byte across linear, conditional, while-loop, procedure, and 16-thread concurrent charts without requiring the vendor GUI or 32-bit .NET DLLs.
+  - Supports the complete PIC16F1527 RPN token set (`distance`, `button`, `light`, `light2`, `lightdiff`, `color`, `color2`, `color_range`, `sound`, `mic()`, `motor_speed`, `motor_dir`, `output_color`, `elapsed_time()`, `random()`).
+  - Bridges high-level constructs to standalone PIC hardware without custom firmware opcodes via **Compiler Smart Lowering**: inline decision trees for math primitives, static float register allocation (`var5`..`var15`) for procedure parameters, synthetic completion variables for thread joins, optical channel sampling ladders for line following, and nested `if/else` switch ladders for dynamic array indexing (`N <= 8`).
+
+- **USB HID Tethered Hardware RPC Execution (`box.run_tethered()`):**
+  - Executes unconstrained Python host logic (unbounded arrays, 64-bit float math, deep recursion) while streaming 50 Hz control packets (`0x49 0x49 SetMotorValue`, `0x49 0x4A SetOutputValue`) and reading 50 Hz sensor telemetry over USB HID (`python/knexflow_library/box.py`, `transport.py`).
+
+- **1-Click Remote Execution & Audio Playback on Physical Brick (Development Slot 255):**
+  - Compiles control bytecode and ISD2130 ADPCM sound assets, stages them into volatile Development Slot 255 (`0xFF`), and dispatches opcode `'CA'` (`CP_Start`) over USB HID in a single action without requiring manual membrane keypad slot selection.
+  - Integrated across Web Studio (`RUN ON BRICK (WITH AUDIO)`), Studio Server API (`POST /api/run-dev`), Python SDK (`box.run()`, `box.play_on_hardware()`), and CLI (`knexflow run <script>`).
+
+- **Interactive 2D Virtual Robot Arena & Non-Blocking Browser Execution Engine:**
+  - **2D Physics Digital Twin (`js/virtual-arena.js`):** 60 FPS differential drive and 4-motor quad drive simulation (Ports A–D with independent rotation accumulators) calibrated to physical K'NEX geometry (54 mm wheels, 135 mm track width, 220 mm/s linear velocity). Features ultrasonic raycasting, underside dual optical reflectance sensing, tactile bumper collision physics, pointer drag-and-drop repositioning, 5 classroom map presets (Open Field, Obstacle Slalom, Oval Track, Figure-8, Color Zones), and live synchronization with USB HID Packet 2 motor telemetry.
+  - **Asynchronous Browser Runner (`js/generators.js`, `js/app.js`):** Non-blocking `AbortController`-wired promises for motor rotations, drivetrain distances/turns, relative Cartesian waypoint pursuit, real-time virtual LCD text updates, and async procedures with instant Spacebar E-STOP cancellation. Simulator behavior is for visualization and classroom rehearsal, not physical firmware evidence.
+
+- **Web Studio 2.0 IDE, Live Hardware Dock & Offline Vendoring:**
+  - **Modular Frontend (`js/app.js`, `js/web-audio-runtime.js`, `js/debugger-ui.js`, `js/telemetry-ui.js`, `js/direct-control-ui.js`):** Split-pane workbench with compact IDE Action Bar (`Library` and `Package & Flash` menus), line-numbered code gutter (`#textCodeGutter`), command autocomplete, and collapsible **Live Hardware & Telemetry Dock** (`#liveHardwareDock`).
+  - **Center-Zero Bidirectional Motor Gauges & Virtual Control Box:** Calibrated center-zero motor gauges (`◄ REV | FWD ►`) with distinct port accent colors (A: orange, B: amber, C: blue, D: cyan), 128×64 monochrome virtual LCD canvas (`#virtualLcdCanvas`) with acoustic note banners, interactive 4-button membrane keypad preview (`data[54] ^ 0x0F`), and first-class in-flight debugger panel (`CD`/`CE`/`CC`/`CB` + `var5`..`var15` RAM watch and `'CG'` injection).
+  - **Hardened Offline Server (`python/knexflow_library/studio.py`, `vendor/`):** Loopback-hardened HTTP/SSE server (`Host`/`Origin` DNS-rebinding guards, strict payload validation, `_POST_ROUTES` dispatch table) serving locally vendored assets (`blockly@11.2.2`, `lucide@1.70.0`, `tailwindcss@3.4.17`, local fonts) with zero external CDN dependencies.
+
+- **Audio Synthesis & Nuvoton ISD2130 ADPCM Hardware Pipeline:**
+  - Procedural 8-bit synthesizer (`synth.py`, `js/audio-synth.js`), 12-TET musical note/RTTTL generator (`audio.py`), acoustic male lion roar vocalization model (`generate_lion_roar_wav()`), and automated tone-to-ADPCM compiler (`audio_compiler.py`, `audio_pipeline.py`) packing 131,072-byte `soundArea` partitions with 24-bit checksums and emitting native Opcode `0x0A OUTPUT_SOUND`.
+
+- **128×64 Monochrome Graphic LCD & Procedural Animation Engine:**
+  - Page-based bitmap encoder (`image.py`, 8 bands × 128 columns = 1,024 bytes/frame, up to 32 frames in 32 KB `imageArea`), Floyd-Steinberg GIF dithering, procedural animations (Official Lion Mascot 🦁, OIIA Spinning Cat, Radar Sweep, Robot Eyes, Diagnostic Dashboard, Reaction Stopwatch), and Opcode `0x0B OUTPUT_IMAGE` compilation.
+
+- **Autonomous Navigation, CAD Kinematics & ROS 2 Educational Bridge:**
+  - **Waypoint Navigation (`knexflow_library.navigation`):** 2D PID controller with shortest-arc heading wrapping in $[-\pi, \pi]$, two-phase rotate/transit maneuvers, ultrasonic obstacle hold (< 15 cm), and Motor Action 4 (`RotationsResetPosition`) closed-loop encoder origin homing.
+  - **ROS 2 Bridge (`knexflow_library.ros`):** Standalone pure-Python and native `rclpy` bridge publishing `/odom`, `/tf`, `/range`, `/battery_state`, and `/diagnostics`, subscribing to `/cmd_vel` with 250 ms deadman watchdog and RViz2/Foxglove config exporters.
+  - **3D CAD Integration (`knexflow_library.cad`):** Parses K'NEX Studio `.json` chassis models, computes BOM and mass, and extracts wheelbase/drivetrain geometry.
+  - **Classroom Curriculum (`docs/curriculum/`, `examples/notebooks/`):** 5 student labs with automated Jupyter notebook execution tests (`tests/python/test_curriculum_notebooks.py`).
+
+- **USB HID Protocol, Factory Diagnostics & Hardware Baseline:**
+  - Demuxed USB HID transport (`DemuxedTransport` in `transport.py` separating 50 Hz `0xFF 0x00..0x03` telemetry from `0x01 0x4F` command ACKs) supporting both `hidapi` and native Windows `PyWinUsbTransport`.
+  - Supports Stored Slot upload (`Slots 0–9`), volatile Dev Slot staging (`Slot 255`), In-Flight Debugger opcodes (`CA`–`CH`), Motor Action 4 homing, 50 Hz Port 7 microphone (`data[50..51]`) and membrane keypad (`data[54] ^ 0x0F`) streaming, and factory production commands (`'XC'` serial string, `'XD'`/`'XE'` flash & mic self-tests, `'XH'` 128-byte ultrasonic sensor EEPROM calibration read).
+  - Board hardware documentation confirms a dual-MCU architecture (Main Microchip PIC16F1527 MCU + Slave sensor/audio MCU), MCP6004 quad op-amp, Nuvoton ISD2130YYI voice/audio IC, and ULN2003A driver IC.
+
+---
+
+## 2. Active Roadmap (Milestone 54 / Phase 11 — Planned)
+
+### Milestone 54 (Phase 11) — Smart Lowering Part 2, Resource Profiling, Tethered Studio Tracing & Arena Auto-Grader
+
+- **`[PLANNED]` Task 11.1 — Repository & Documentation Hygiene (`PROJECT_ANALYSIS.md`, `future_refactor`, `scratch/`, `examples/`):**
+  - **Subtask 11.1.1 — Architecture Analysis Synchronization (`PROJECT_ANALYSIS.md`):** Rewrite the outdated 2026-11-04 project analysis to reflect the completed 7-phase modularization (`compiler*.py`, `box.py` + sub-services, `js/*.js` modules), the corrected RPN/opcode disassembler (`disassembler.py`), the hardware ISD2130 ADPCM tone synthesis pipeline (`audio_pipeline.py`), volatile Dev Slot 255 execution, USB Tethered RPC, the 2D Virtual Arena, and the 591-test unified verification suite.
+  - **Subtask 11.1.2 — Redundant File Removal:** Delete the duplicate extensionless `future_refactor` file while retaining the canonical `future_refactor.md`.
+  - **Subtask 11.1.3 — Root Directory Organization (`scratch/ps1_probes/`, `examples/legacy_knex/`):** Move root-level ad-hoc PowerShell hardware scripts (`test_*.ps1`, `temp-*.ps1`, `run_real_hue.ps1`, `calib_out.txt`) into `scratch/ps1_probes/` and legacy sample `.KNEX` files (`Airplane.knex`, `Car-Bot.KNEX`, `Guard-Dog.KNEX`, `Hungry-Dog.KNEX`, `Stryder-6.KNEX`, `imagge test.KNEX`, `sound test.KNEX`) into `examples/legacy_knex/`, updating any test references if applicable.
+  - **Verification:** Confirm clean root directory layout and 100% test pass rate via `python tools/test_all.py`.
+
+- **`[PLANNED]` Task 11.2 — Compiler Smart Lowering Part 2: Discrete Trigonometry (`sin`, `cos`) & Tail-Call Optimization (TCO):**
+  - **Subtask 11.2.1 — Compile-Time Constant Folding (`js/text-lexer.js`, `python/knexflow_library/compiler_expressions.py`, `python/knexflow_library/parser.py`):** Fold literal degree expressions `sin(<deg>)` and `cos(<deg>)` (e.g., `sin(90)` → `1.0`, `cos(180)` → `-1.0`, `sin(30)` → `0.5`) at compile time with clean float rounding (`round(val, 6)`) across both JavaScript and Python compilers.
+  - **Subtask 11.2.2 — Standalone Brick Discrete Trig LUT Lowering (`js/text-programming.js`, `python/knexflow_library/parser.py`, `python/knexflow_library/box.py`):** Lower runtime variable assignments `set y = sin(angle_var)` and `set x = cos(angle_var)` into discrete precomputed lookup / quadrant decision ladders (`0°..360°` at `15°`/`30°` steps with cardinal exactness at `0°, 30°, 45°, 60°, 90°, 180°, 270°`) using native `0x0E DECISION` branches on the PIC16F1527 microcontroller without requiring firmware trig opcodes.
+  - **Subtask 11.2.3 — Live Browser & USB Tethered RPC Runtime Trig (`js/text-runtime.js`, `python/knexflow_library/box.py`):** Evaluate `sin(deg)` and `cos(deg)` using full 64-bit IEEE 754 `Math.sin(deg * Math.PI / 180)` and `math.sin(math.radians(deg))` in the browser simulator and `box.run_tethered()`.
+  - **Subtask 11.2.4 — Self-Tail-Call Optimization (TCO) (`js/text-programming.js`, `python/knexflow_library/parser.py`, `python/knexflow_library/builder.py`):** Detect self-tail-recursive procedures where the terminal action in a `def <name>(...)` body (or terminal branch of an `if/else` inside the procedure) is `call <name>(...)`. Automatically transpile the tail-recursive procedure body into a bounded iterative `while` loop (`max_iterations=50`) that updates the parameter registers (`__arg_<proc>_<param>`) and repeats without emitting nested `0x05 GOSUB` instructions, preventing PIC hardware call-stack overflow.
+  - **Verification:** Add unit tests in `tests/text-programming.test.js` and `tests/python/test_text_parser.py` verifying constant folding, runtime LUT lowering, bytecode CFG validity, and TCO loop transpilation.
+
+- **`[PLANNED]` Task 11.3 — Bytecode Static Resource Profiler & Hardware Memory Gauge (`python/knexflow_library/compiler.py`, `python/knexflow_library/__main__.py`, `python/knexflow_library/studio.py`, `index.html`, `js/app.js`, `js/programming.js`):**
+  - **Subtask 11.3.1 — Compiler Resource Profiler Engine (`python/knexflow_library/compiler.py`, `compiler_blocks.py`):** Implement `profile_program_resources(program_or_manifest)` and attach a `resourceProfile` dictionary to `CompiledProgram` manifests tracking:
+    - `registersUsed` / `registersMax` (`16` float registers `var0`..`var15`), categorized into `userVariables`, `procedureArgs` (`__arg_*`), `threadSyncFlags` (`__th_*`), and `arraySlots`.
+    - `threadsUsed` / `threadsMax` (`16` round-robin thread entry slots in header `control[0:32]`).
+    - `bytecodeBytes` / `bytecodeMax` (executable control program bytes vs. `16,384`-byte Flash slot budget, plus `headerBytes = 136`).
+    - `soundClipsUsed` / `soundBytesUsed` / `soundBytesMax` (compressed ISD2130 ADPCM sound entries and byte usage vs. `131,072`-byte partition limit).
+    - `imageFramesUsed` / `imageBytesUsed` / `imageBytesMax` (`128×64` LCD frames vs. `32` frames / `32,768`-byte partition limit).
+    - `warnings`: Actionable utilization warnings when registers (`>= 14/16`), bytecode (`>= 80%`), or sound flash (`>= 85%`) approach hardware limits.
+  - **Subtask 11.3.2 — CLI Subcommand (`python/knexflow_library/__main__.py`):** Add `knexflow profile <input>` supporting `.kbas`, `.xml`, `.knex`, and `.knexpackage` inputs with formatted terminal progress bars and `--json` output.
+  - **Subtask 11.3.3 — Web Studio Resource Gauge UI (`index.html`, `js/programming.js`, `js/app.js`):** Add a compact hardware resource gauge pill bar (`RAM: x/16 | Threads: y/16 | Flash: z B | Audio: w KB`) in the IDE workbench header that updates automatically on compile/inspection and highlights warnings when approaching brick limits.
+  - **Verification:** Add unit tests in `tests/python/test_knexflow_cli.py`, `tests/python/test_portable_packages.py`, and `tests/webpage-integration.test.js`.
+
+- **`[PLANNED]` Task 11.4 — Web Studio USB Tethered RPC Mode & Step-by-Step Execution Highlighting (`js/generators.js`, `js/text-programming.js`, `js/programming.js`, `js/app.js`, `index.html`, `css/custom.css`):**
+  - **Subtask 11.4.1 — Live Step-by-Step Blockly & KinexBasic Execution Tracing (`js/generators.js`, `js/text-programming.js`, `js/programming.js`, `js/app.js`):**
+    - Instrument Blockly JavaScript code generators (`js/generators.js`) and KinexBasic statement execution (`js/text-programming.js`) to invoke `await knexRobot.traceStep({ blockId, line })`.
+    - Highlight the currently executing Blockly block on the workspace (`workspace.highlightBlock(blockId)`) and apply an active execution highlight class (`.active-exec-line`) to the corresponding line in `#textCodeGutter` / `#textProgramEditor`, clearing cleanly upon completion or E-STOP.
+  - **Subtask 11.4.2 — Browser USB Tethered Live Link Mode (`js/app.js`, `index.html`):**
+    - Add a **USB Tethered Mode** toggle (`#tetheredModeToggle`) in the IDE Action Bar.
+    - When enabled while connected to physical hardware (via WebHID or Studio Proxy), `window.knexRobot` actuation calls (`runMotor`, `rotateMotor`, `rotateMotorPair`, `stopMotor`, `setOutput`, `displayText`, `displayClear`) simultaneously dispatch live 50 Hz USB HID control packets (`0x49 0x49 SetMotorValue`, `0x49 0x4A SetOutputValue`) to the physical Control Box while reading live physical sensor telemetry (`state.sensorValues`) into running conditions and expressions.
+  - **Verification:** Add unit and integration tests in `tests/blocks-and-generators.test.js` and `tests/webpage-integration.test.js` verifying trace callbacks, line/block highlighting cleanup, and tethered packet forwarding.
+
+- **`[PLANNED]` Task 11.5 — Interactive Classroom Challenges & Auto-Grader in the 2D Virtual Arena (`js/virtual-arena.js`, `js/app.js`, `index.html`, `css/custom.css`, `tests/virtual-arena.test.js`):**
+  - **Subtask 11.5.1 — Challenge Mission Engine (`js/virtual-arena.js`):** Add built-in classroom missions to `KnexVirtualArena` with declarative goal zones, checkpoints, collision rules, and evaluation state (`IDLE`, `ACTIVE`, `PASSED`, `FAILED`):
+    1. **Mission 1 — Parking Bay Precision:** Drive forward from start and come to a full stop (`v = 0`) inside the target green parking zone `(x, y, radius)` with `0` wall collisions.
+    2. **Mission 2 — Obstacle Slalom:** Navigate past central obstacle pillars and reach the goal beacon without triggering front bumper collisions (`collisions == 0`).
+    3. **Mission 3 — Oval Track Lap Patrol:** Follow the oval black reflectance track through all 4 quadrant checkpoints in sequence and return to the start/finish line.
+    4. **Mission 4 — Color Zone Explorer:** Visit the Red, Green, and Blue floor zones in order to collect all 3 color beacons.
+  - **Subtask 11.5.2 — Canvas Goal Rendering & Auto-Grader HUD (`js/virtual-arena.js`, `index.html`, `js/app.js`):** Render visual checkpoint rings, goal flags, and live mission progress banner (`Checkpoints: k/N | Collisions: c | Time: t.s | Status: PASSED ★`) on the 2D Arena canvas and Dock toolbar (`#arenaChallengeSelect`).
+  - **Verification:** Add unit tests in `tests/virtual-arena.test.js` simulating robot trajectories across all 4 classroom challenges and verifying checkpoint progression, collision failure detection, and mission completion grading.
+
+---
+
+## 3. Open Investigations & On-Hold Items
+
+- **`[ON HOLD — Awaiting OTG Cable]` Milestone 49 — ESP32 Wireless / Serial Bridge & Co-Processor Connection (`js/esp32-client.js`, `python/knexflow_library/esp32.py`, `firmware/esp32_knex_bridge/`):**
+  - **Task 49.1 — Multi-Transport ESP32 Browser Client (`js/esp32-client.js`):** Connect to an ESP32 / ESP32-S3 wireless bridge from Web Studio over Wi-Fi WebSocket/HTTP (`ws://<esp32-host>/ws`) and Web Serial (`115200 bps`), streaming 50 Hz Packet 0–3 telemetry and expansion sensor channels (IMU, I2C ToF, GPIO) into `KnexTelemetryUi`.
+  - **Task 49.2 — Python SDK & Studio ESP32 Bridge (`python/knexflow_library/esp32.py`, `studio.py`):** Implement `Esp32Transport`, `KnexEsp32Bridge`, CLI `knexflow esp32` (`status`, `monitor`, `drive`, `bridge`), and Studio `/api/esp32/*` proxy endpoints.
+  - **Task 49.3 — Reference ESP32 Firmware (`firmware/esp32_knex_bridge/`):** Provide Arduino C++ (`.ino`) and MicroPython (`main.py`) firmware implementing USB-Host/UART K'NEX Control Box bridging, Wi-Fi WebSocket server, mDNS (`knex-esp32.local`), and deadman motor watchdog.
+  - **Task 49.4 — Automated Verification (`tests/esp32-client.test.js`, `tests/python/test_esp32.py`):** Unit tests covering WebSerial framing, WebSocket streaming, deadman timeout, and teleop dispatch.
+
+- **`[INVESTIGATION — Mitigated]` Motor A Incident:**
+  - Mitigated via mandatory preflight checks and explicit motor safety stops; hardware root cause remains unconfirmed. See [`MOTOR_A_INCIDENT_INVESTIGATION.md`](./MOTOR_A_INCIDENT_INVESTIGATION.md) for evidence, five authorized diagnostic runs, and operational constraints.
+
+- **`[INVESTIGATION — Requires Authorization]` ISD2130 Single-Entry Historical Payload:**
+  - Automated multi-note and multi-asset ISD2130 ADPCM sound banks are verified working on physical hardware (Milestones 54, 56, 57, 20, 52). For the historical repeated-A4 fixture (41,045 bytes; SHA-256 `3674CA2FECF8C87E8FD90574239F386443C789B0E1B165ABC0F441E13540EF25`), ID 0 playback succeeded in a two-entry development program while an earlier single-entry run was inconclusive. Any further raw payload A/B testing requires separate hardware authorization.
+
+- **`[INVESTIGATION — Unverified on Hardware]` Disconnected Ultrasonic Sensor Behavior:**
+  - Physical firmware behavior when querying an unplugged ultrasonic distance port in standalone bytecode remains unverified. Browser simulator disconnection supports software UI checks only, not firmware conclusions.
+
+- **`[BLOCKED — Protocol Unsupported]` Stored-Program Bytecode Readback (`Slots 0–9`):**
+  - Vendor decompilation and firmware inspection confirmed only slot metadata query (`CP_GetCurrentDownload` / `'MG'`) and host-to-controller upload (`CP_Download_ControlProgram` / `'MC'` + `'MD'`). No stored-bytecode readback opcode exists in main MCU firmware. Unknown `'MD'` phases must never be probed against physical hardware.
+
+- **`[ARCHIVED — Branch `origin/feat/studio-field-teleop`]` Standalone Studio Field Teleop Prototype:**
+  - Implemented and tested on `origin/feat/studio-field-teleop` (commits `68bf8bb`, `acfda72`), then superseded on `main` by the integrated Dock **2D Virtual Robot Arena** (`js/virtual-arena.js`, Milestone 50) and CAD library (`knexflow_library.cad`).
+
+- **`[EXPLORATORY]` Ladder Diagram (LD) & Rich Code Editor Evaluation:**
+  - Ladder Diagram (LD) representation would require formal scan-cycle, coil-latching, and ordered-action semantics; IEC 61131-3 SFC better matches the controller's flowchart execution model.
+  - Evaluate Monaco/CodeMirror integration only if classroom editing needs outweigh zero-dependency simplicity and bundle size.
+
+---
+
+## 4. Hardware Safety Constraints
+
+- **Stored Slot Execution (`Slots 0–9`):** Programs uploaded to non-volatile EEPROM/Flash slots `0–9` are started manually by the user on the Control Box membrane keypad. Host start commands (`'CA'`) do not take a slot index and must never be dispatched automatically after a stored-slot upload.
+- **Volatile Development Slot Execution (`Slot 255 / 0xFF`):** Interactive 1-click execution and remote audio playback use volatile Development Slot `255` (`upload_dev()`), which stages bytecode and ISD2130 sound data into scratch memory and issues `'CA'` (`CP_Start`) without modifying stored slots `0–9`.
+- **Predictable Motion & Preflight Guards:** Physical motor tests require fresh `Stopped` interpreter telemetry and healthy battery voltage (`> 7.0V`) prior to actuation. Compiler passes automatically emit terminal motor safety stops when explicit stop-all blocks are omitted.
+- **Loop Bounds & Active Collision Veto:** Bounded loop defaults prevent accidental infinite lockups for novice students. Interactive teleoperation (`knexflow drive`) and the ROS 2 bridge enforce an active ultrasonic collision auto-brake (`< 15.0 cm`) that halts forward velocity while permitting reverse and spin clearance.
+- **Bootloader & Production Command Policy:** Main (`'XA'`, `'YA'`, `'YB'`, `'YC'`) and Slave (`'PA'`, `'PB'`) firmware bootloader opcodes and destructive production erase/write commands (`'XB'`, `'XF'`, `'XG'`, `'XI'`, `'XJ'`, `'XK'`, `'XL'`) are documented strictly for architectural reference and must never be transmitted during normal operation or testing.
+
+---
+
+## 5. Validation & Test Health
+
+- **Unified Automated Test Suite (`python tools/test_all.py`):** **591 / 591 tests passing (100% pass rate)**
+  - **Node.js Test Suite (`node --test`):** **233 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime, SFC model/view, 2D virtual arena, debugger/telemetry/direct-control UIs, webpage integration, and cross-language DSL conformance.
+  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **358 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, 128×64 LCD graphics, hardware visualizers, in-flight debugger, autonomous navigation, CAD, ROS 2 bridge, curriculum notebooks, Dev Slot 255 execution, and USB Tethered RPC.
+- **Official Vendor Fixture Parity:** **57 / 57 official `.knexpackage` fixtures** matched byte-for-byte (`tests/fixtures/compiler/`).
+- **Physical Hardware Verification Matrix (`VID: 0x2A3A, PID: 0x03E8`):**
+  - **Stored Slot 0:** Verified `motor_ab_test`, `closed_loop_button_test`, `obstacle_avoidance_test`, `sound_motion_test`, `sound_obstacle_avoidance`, `lion_mascot`, `WaypointPath`, and `PatrolHoming` (Motor Action 4 origin tare + multi-loop ultrasonic waypoint patrol).
+  - **Stored Slot 1:** Verified `motor_rotation_test` (closed-loop 2.0-rotation encoder positioning on Motors A & B with zero overshoot).
+  - **Stored Slot 2:** Verified `variable_state_machine` and `AsciiRobotFace` (multi-branch conditional convergence inside continuous loops).
+  - **Stored Slot 3:** Verified `OiiaOiiaCat` (16-frame 3D LCD animation + 150 BPM audio + Motor A turntable + TriLED beat pulse).
+  - **Stored Slot 4:** Verified `LcdDashboard` (4-screen diagnostic telemetry dashboard with single-button cyclic navigation).
+  - **Stored Slot 5:** Verified `ReactionBench` (hardware timer `0x06 0xFA` + PRNG `0x06 0xFB` reaction stopwatch with false-start detection).
+  - **Volatile Dev Slot 255 (`0xFF`):** Verified 1-click staging and `'CA'` remote start, ISD2130 speaker playback, hardware breakpoint trapping (`'CF'`/`'CH'`) into `Paused` state (`state=2`), Packet 3 thread PC reporting, single-stepping (`'CC'`), live RAM variable injection (`'CG'`), resume (`'CE'`), and halt (`'CB'`).
+  - **Passive & Factory Probes:** Verified 50 Hz Port 7 microphone (`data[50..51]`), 4-button membrane keypad (`data[54] ^ 0x0F`), `'XC'` serial query, `'XD'`/`'XE'` self-tests, and `'XH'` Port 2 ultrasonic EEPROM calibration table extraction.
+
+---
+
+## 6. Architectural Reference: Standalone Smart Lowering vs. USB Tethered Mode
+
+While the standalone PIC16F1527 microcontroller has fixed architectural constraints (16 float variable registers, shallow call stack, and no pointer indirection opcodes), K'NEX Flow unlocks advanced programming features through **USB Tethered Hardware Mode (`box.run_tethered()`)** and **Compiler Smart Lowering**:
+
+| Language Feature | Standalone Brick Hardware Limit | Execution in USB Tethered RPC Mode | Execution on Standalone Brick via Smart Lowering |
+| :--- | :--- | :--- | :--- |
+| **Dynamic Array Indexing (`arr[i]`)** | Fixed 4-bit register addressing; no pointer indirection opcodes. | **Host RAM Execution:** Unbounded arrays, 2D grids, and pathfinding queues live in host memory while streaming 50 Hz motor/LED packets over USB. | **Switch-Ladder Lowering (`Task 10.8`):** For arrays $N \le 8$, the compiler synthesizes a nested `if/else` decision dispatch tree across indices $0 \dots N-1$. |
+| **String Variables & Formatting** | Registers are strictly 32-bit IEEE 754 floats; no string heap. | **Real-Time LCD Streaming:** Host formats dynamic strings and streams `'HA'`..`'HD'` LCD packets to the physical screen. | **Tokenized LCD Buffers (`Task 86.1`):** Compiler embeds formatted string templates using native firmware sensor tokens (`{distance(1)}`, `{var5}`). |
+| **Trigonometry (`sin`, `cos`, `atan2`)** | Firmware RPN evaluator lacks trig opcodes; Taylor series overflows stack. | **Host 64-Bit Float Math:** Host computes exact IEEE 754 trig (`atan2`, `hypot`, PID odometry) and streams wheel velocity vectors $(v_L, v_R)$. | **Constant Folding & LUT Lowering (`Task 11.2`):** Compile-time evaluation for literal angles; discrete precomputed lookup table lowered to switch cases for runtime angles. |
+| **Recursive Procedures (`def fn(n):`)** | Shallow hardware subroutine return stack without stack frames. | **Host Call Stack:** Arbitrary recursion executes on the host CPU while interacting with physical actuators and sensors at each step. | **Tail-Call Optimization (`Task 11.2`):** Self-tail-recursive procedures transpile into bounded iterative `while` loops with parameter register updates. |
+
+---
+
+## 7. Completed Milestone Log
+
+### 7.1 Foundation: Official Fixture Capture & Pure-Python Compiler Parity (Steps 1–57)
+
+1. **`[DONE]` Step 1 — Motor-Free Wait Fixture Capture:** Captured official `program start → wait 1 → stop` fixture and verified deterministic bytecode outside volatile timestamp offsets `65–70` ([`tests/fixtures/compiler/README.md`](./tests/fixtures/compiler/README.md)).
+2. **`[DONE]` Step 2 — Fixture Manifest & Digest Assertions:** Added official fixture metadata, timestamp notes, header assertions, and SHA-256 bytecode digest verification.
+3. **`[DONE]` Step 3 — Linear Wait Bytecode Emission:** Implemented 136-byte header construction, float wait RPN emission, reverse compile IDs, optional stop-all, and normal-stop emission.
+4. **`[DONE]` Step 4 — Initial Subset Parity & Input Validation:** Verified exact byte parity with official wait fixture and explicit rejection of unsupported blocks, XML DTD/entities, and invalid expressions.
+5. **`[DONE]` Step 5 — Constant-Speed Motor Forward Fixture (`Port A, 30%`):** Captured official fixture and implemented Opcode `0x09 SET_MOTORS` constant-speed encoding and motor header requirement bits.
+6. **`[DONE]` Step 6 — Constant-Speed Motor Reverse Fixture (`Port D, 55%`):** Captured and verified byte-exact parity for reverse direction and Port D header flags.
+7. **`[DONE]` Step 7 — Motor Port & Speed Boundary Fixtures (`Port B 1%`, `Port C 100%`):** Verified all motor ports and speed endpoints (`1–100%`) with rejection tests for out-of-range speeds (`0`, `101`) and invalid ports.
+8. **`[DONE]` Step 8 — RPN Arithmetic Expression Compiler:** Captured official arithmetic fixture and implemented `+`, `-`, `*`, `/`, unary minus, and parentheses matching decompiled vendor precedence rules.
+9. **`[DONE]` Step 9 — Single-Motor Encoder Rotations (`Port A Reverse, 2 Rotations`):** Captured official fixture and implemented rotation action (`3`), completion wait mask, and compiler-inserted terminal safety stops.
+10. **`[DONE]` Step 10 — Coordinated Motor Pairs (`A+D Rotations`, `B+C Continuous`):** Captured official fixtures and implemented independent pair directions/speeds, dual completion masks, and distinct-port validation.
+11. **`[DONE]` Step 11 — Bounded Repeat Loop Expansion (`knex_repeat`):** Captured repeat-2 fixture and implemented linear body unrolling prior to reverse compile ID assignment (capped at `1–100` repeats, depth `8`, `250` max blocks).
+12. **`[DONE]` Step 12 — Numeric Conditional Branching (`knex_if_variable`):** Captured 5 official fixtures covering `then`-only, `then`/`else`, implicit false paths, shared continuations, and motor branches with explicit stop-all continuations.
+13. **`[DONE]` Step 13 — Runtime Variable Assignment & Conditional Read:** Captured official fixture for `MAKE` (`0x0D`) variable assignment followed by conditional comparison.
+14. **`[DONE]` Step 14 — Multi-Variable Allocation & Reassignment:** Captured and matched fixtures for multiple distinct variables and same-variable overwrite.
+15. **`[DONE]` Step 15 — Variable Arithmetic & Self-Increment (`count = count + 1`):** Captured and matched fixtures for two-variable comparisons and arithmetic variable reads.
+16. **`[DONE]` Step 16 — Ultrasonic Distance Sensor Conditional (`Port 1`):** Captured official distance predicate fixture (`0x08`, `port - 1`), sensor ID `1` header byte (`offset 31 + port`), and `0–2500 mm` range check.
+17. **`[DONE]` Step 17 — Distance Predicate with Arithmetic Threshold (`Port 4, >= 100 + 20`):** Verified multi-port indexing, `>=` operator enum, and arithmetic threshold expressions.
+18. **`[DONE]` Step 18 — Distance Predicate with Variable Threshold (`Port 2, limit`):** Verified variable reads inside sensor threshold expressions.
+19. **`[DONE]` Step 19 — Distance Upper-Bound & Port 6 Fixture (`Port 6, <= 2500`):** Verified maximum sensor port index and `<=` comparison enum.
+20. **`[DONE]` Step 20 — Distance Inequality Fixture (`Port 3, != 0`):** Verified `!=` comparison operator and Port 3 encoding.
+21. **`[DONE]` Step 21 — Distance Equality Fixture (`Port 1, ==`):** Verified `==` comparison operator enum.
+22. **`[DONE]` Step 22 — Distance Greater-Than Fixture (`Port 5, >`):** Verified Port 5 sensor metadata and `>` operator.
+23. **`[DONE]` Step 23 — Distance Variable-Plus-Offset Fixture (`Port 2, limit + 20`):** Verified compound variable arithmetic in sensor thresholds.
+24. **`[DONE]` Step 24 — Distance Shared Continuation Layout (`Port 3`):** Verified branch convergence and forward jump fixups for sensor conditionals.
+25. **`[DONE]` Step 25 — Distance Conditional with Constant-Speed Motor Branch:** Verified combined motor + sensor header metadata and mandatory terminal stop-all enforcement.
+26. **`[DONE]` Step 26 — Distance Conditional with Then-Branch Motor Rotation:** Verified per-port rotation completion masks inside conditional `then` branches.
+27. **`[DONE]` Step 27 — Distance Conditional with Else-Branch Motor Rotation (`Port D`):** Verified `else`-branch rotation encoding and Port D metadata.
+28. **`[DONE]` Step 28 — Distance Conditional with Coordinated Pair Rotations (`A+D`):** Verified dual-motor completion bits inside conditional branches.
+29. **`[DONE]` Step 29 — Distance Conditional with Continuous Coordinated Pair (`B+C`):** Verified continuous pair branch linking to shared stop-all continuation.
+30. **`[DONE]` Step 30 — Distance Conditional with Rotation Followed by Wait (`Port B`):** Verified multi-step branch chaining after rotation completion.
+31. **`[DONE]` Step 31 — Dual-Branch Single-Motor Rotations Fixture:** Verified independent motor rotations in both `then` and `else` branches.
+32. **`[DONE]` Step 32 — Coordinated Rotations Branch Parity Verification:** Confirmed exact byte parity for dual-port power and completion masks.
+33. **`[DONE]` Step 33 — Continuous Coordinated Branch Safety Verification:** Confirmed shared stop-all continuation requirements for continuous pair branches.
+34. **`[DONE]` Step 34 — Intra-Branch Post-Rotation Link Verification:** Confirmed instruction linking between rotations and subsequent branch actions.
+35. **`[DONE]` Step 35 — Conditional Motor Rejection & Metadata Suite:** Added full rejection test coverage for missing terminal stop-all and duplicate motor pair ports across conditional fixtures.
+36. **`[DONE]` Step 36 — Push-Button Sensor Predicate Support (`knex_if_boolean`):** Captured and matched 4 official fixtures for `button(1..6) == / != 0|1` (`0x08` with `0x60 + port - 1` and sensor ID `3` header metadata).
+37. **`[DONE]` Step 37 — TriLED Output Channel Support (`knex_output_value`):** Captured and matched 4 official fixtures for channels `0` and `1` (`off`, `red`, `green`, `yellow`, `notset`, Opcode `0x08` SetOutputs, and header bytes `48 + ch = 0x20`).
+38. **`[DONE]` Step 38 — Optical Sensor LED & Gain Configuration (`knex_sensor_led`, `knex_sensor_gain`):** Captured and matched 4 official fixtures for ports `1–6` (`gains 0..2` in bits `0–1`, `LED ON/OFF` in bit `7` at header `56 + port - 1`, sensor ID `2` at `31 + port`, zero bytecode opcodes emitted).
+39. **`[DONE]` Step 39 — 4-Line LCD Text Display & Clear (`knex_display_text`, `knex_display_clear`):** Captured and matched 4 official fixtures for Opcode `0x0F` (`0x00` clear, `0x04` line count with UTF-16BE string segments up to 120 chars) and added `box.display_text()` / `box.display_clear()`.
+40. **`[DONE]` Step 40 — Bounded Flowchart While Loops (`knex_while`):** Captured and matched 4 official fixtures modeling vendor Pass 2 `CompileImage.cs` expansion (`0x0E DECISION` + `0x89` false-branch exit safety stop goto fixups) and added `box.while_loop()`.
+41. **`[DONE]` Step 41 — Multi-Chart Named Procedures (`knex_procedure_def`, `knex_procedure_call`):** Captured and matched 4 official fixtures for `0x02 PROCEDURE_START`, `0x06 RETURN_FROM_SUB`, and `0x05 GOSUB` with 16-bit target address fixups and repeat expressions; added `box.procedure()` and `box.call()`. Completed 100% block coverage of official vendor `supportedBlocks`.
+42. **`[DONE]` Step 42 — Hardware Digital Twin Visual Submodule (`knexflow_library.visual`):** Added zero-dependency SVG (`render_svg`), standalone HTML5 (`render_html`), and ANSI/Unicode terminal dashboard (`render_dashboard`) representations of the Control Box, 4 motors, 2 TriLEDs, 4-line LCD, and 6 sensors.
+43. **`[DONE]` Step 43 — Sound Directory Packaging & Interactive HTML5 Timeline Player (`packages.py`, `visual/timeline.py`):** Implemented 131,072-byte `soundArea` builder/parser with 24-bit checksum parity (`0x1D8A`) and stepped execution timeline simulation with interactive browser scrubber.
+44. **`[DONE]` Step 44 — `.knexsound` Archive Bundles & USB HID Telemetry Replay Bridge (`visual/telemetry_replay.py`):** Added SHA-256 verified `.knexsound` zip bundles and `TelemetryDecoder` decoding USB HID Packet types `0–3` into replayable `Timeline` sessions.
+45. **`[DONE]` Step 45 — Automated Telemetry Anomaly & Diagnostic Report Generator (`visual/diagnostics.py`):** Added offline Markdown, ASCII, and HTML5 diagnostic reporting detecting motor stalls, low battery (`< 7.0V`), power drops, and non-zero interpreter stop codes.
+46. **`[DONE]` Step 46 — 12-TET Tone Synthesis, Web Audio Preview & Bytecode Disassembler (`audio.py`, `disassembler.py`):** Added 12-TET note/melody WAV generation, Web Audio timeline synthesizer, and p-code bytecode disassembler (`disassemble_bytecode`, `disassemble_program`).
+47. **`[DONE]` Step 47 — Modular CLI Dispatcher (`python -m knexflow_library` / `knexflow`):** Added `disasm`, `sounds`, `visualize`, `diagnostics`, `backup`, and `upload` CLI subcommands with unit tests in `tests/python/test_knexflow_cli.py`.
+48. **`[DONE]` Step 48 — Safe Passive Hardware Probe (`probe.py`, `knexflow probe`):** Implemented read-only USB HID telemetry probe (`0x49 0x42 0x01` stream enable → capture presence/battery/state → `0x49 0x42 0x00` disable) without starting programs or actuating motors.
+49. **`[DONE]` Step 49 — Native Windows `PyWinUsbTransport` & Physical Motor A+B Preflight Validation:** Implemented `pywinusb` fallback transport and physically validated `examples/motor_ab_test.py` on Stored Slot 0 (paired Motors A+B at 30% for 1.0s + LCD status banners).
+50. **`[DONE]` Step 50 — Physical Validation of Closed-Loop Encoder Motor Rotations (`Slot 1`):** Uploaded `examples/motor_rotation_test.py` to Stored Slot 1 and verified exact 2.0-rotation positioning on Motors A and B with zero overshoot.
+51. **`[DONE]` Step 51 — Real-Time Live Sensor Monitor (`monitor.py`, `knexflow monitor`):** Added live sensor streaming with calibrated active-low push button (`< 32768 = PRESSED`), ultrasonic mm interpolation (`173–14251 raw → 30–2500 mm`), and light %; physically validated with push button on Port 1.
+52. **`[DONE]` Step 52 — Physical Validation of Reactive Closed-Loop Button Trigger (`Slot 0`):** Uploaded `examples/closed_loop_button_test.py` and verified physical Port 1 button wait, LCD transition, and sequential 2-rotation motor actuation.
+53. **`[DONE]` Step 53 — Physical Validation of Continuous Ultrasonic Obstacle Avoidance (`Slot 0`):** Uploaded `examples/obstacle_avoidance_test.py` and verified native backward-goto (`0x80`) loop execution, `< 200 mm` Port 2 ultrasonic obstacle detection, 1.5-rotation reverse maneuver, and Port 1 push-button safety halt.
+54. **`[DONE]` Step 54 — Physical Validation of Onboard ISD2130 Speaker Audio + Synchronized Motion (`Slot 0`):** Uploaded `examples/sound_motion_test.py` (41,085-byte compressed sound area + Opcode `0x0A OUTPUT_SOUND`) and verified melodic chime playback through the physical Control Box speaker followed by synchronized 2.0-rotation motor motion.
+55. **`[DONE]` Step 55 — Interactive Keyboard Teleoperation CLI (`drive.py`, `knexflow drive`):** Added low-latency `W/A/S/D/Space` terminal driving over USB HID (`0x49 0x49 SetMotorValue`) with live ASCII HUD, battery voltage, and sensor readouts.
+56. **`[DONE]` Step 56 — Physical Validation of Multi-Sound Ultrasonic Obstacle Avoidance (`Slot 0`):** Uploaded `examples/sound_obstacle_avoidance.py` (`robot_sounds.knexsound`, 3,804 bytes) and verified startup chime (Sound 1) and obstacle alert chime (Sound 0) during autonomous roaming on hardware.
+57. **`[DONE]` Step 57 — Automated Tone-to-ISD2130 ADPCM Hardware Compilation Pipeline (`audio_compiler.py`):** Automated synthesis of `box.play_note()`, `box.tone()`, `box.beep()`, and `box.play_melody()` into cached 8 kHz WAVs, Nuvoton ISD2130 ADPCM compression, 131,072-byte `soundArea` assembly, and native Opcode `0x0A` emission via `box.compile(hardware_sound=True)`.
+
+### 7.2 Ecosystem, Hardware Frontiers, Architecture Refactoring & Language Evolution (Milestones 1–53)
+
+1. **`[DONE]` Milestone 1 — Active Ultrasonic Collision Auto-Brake in `knexflow drive` (`drive.py`):** Added real-time Port 2 proximity guard (`< 15.0 cm` default) automatically intercepting forward drive while permitting reverse/spin clearance, `[B]` toggle, and `[T]` TriLED cycling (`0x49 0x4A SetOutputValue`). Commit `834873f`.
+2. **`[DONE]` Milestone 2 — Multi-Mode Interactive Robot Menu on Hardware (`examples/multi_mode_menu.py`):** Built and verified a 3-mode embedded application (Roam, Sentry Guard, Dance Jukebox) with 6 ISD2130 sound assets and single-button LCD menu cycling on physical hardware. Commit `ff5c7fc`.
+3. **`[DONE]` Milestone 3 — Unified Continuous Loop & Reactive Sensor Context Managers (`box.py`, `compiler.py`):** Added `with box.loop_forever():`, `if_distance()`, `if_button()`, `if_condition()`, `else_branch()`, `break_loop()`, and `continue_loop()` compiling to native `0x80` back-edges without bounded unrolling.
+4. **`[DONE]` Milestone 4 — 16-Thread Parallel Flowchart Support (`box.thread()`, `compiler_charts.py`):** Reverse-engineered the 32-byte thread entry table (`control[0:32]`) and implemented `0x01 THREAD_START`, `0x03 STOP_THREAD`, and `0x04 STOP_ALL_THREADS` across compiler and disassembler (`examples/multithread_patrol_robot.py`).
+5. **`[DONE]` Milestone 5 — Runtime Variable Arithmetic & Sensor Math (`box.set_var()`, `inc_var()`, `dec_var()`):** Enabled sensor reads (`distance(P)`, `button(P)`) inside general RPN arithmetic and `0x0D MAKE` assignments across all chart modes (`examples/variable_state_machine.py`).
+6. **`[DONE]` Milestone 6 — Hardware Runtime Timer (`0x06 0xFA`) & PRNG (`0x06 0xFB`) Tokens:** Implemented `elapsed_time()` / `timer()` and `random()` in expressions, disassembler, and `KnexBox` (`reset_timer`, `if_timer`, `set_random`, `if_random`); verified on physical Slot 2.
+7. **`[DONE]` Milestone 7 — 128×64 Monochrome Graphic LCD & GIF Animation Pipeline (`image.py`, `knexflow anim`):** Implemented 8-band × 128-column bitmap encoding (32 frames in 32 KB `imageArea`), Floyd-Steinberg GIF dithering, procedural drawing, and Opcode `0x0B OUTPUT_IMAGE`. Commit `50d700b`.
+8. **`[DONE]` Milestone 8 — Expressive ASCII Robot Face & Compiler CFG Convergence Fix (`compiler.py`):** Fixed duplicate convergence-node compilation in `_compile_while_chart` that caused dangling `0x0000` jumps (`Stop Code 6`) on sequential `if` blocks inside loops; verified on physical Slot 2. Commit `db26f28`.
+9. **`[DONE]` Milestone 9 — OIIA Spinning Cat 3D LCD Animation & Synced Audio (`examples/oiia_spinning_cat.py`):** Implemented 16-frame 3D rotating cat head generator and 150 BPM melody hook synced with Motor A turntable and TriLED beat pulse on physical Slot 3. Commit `3df2f18`.
+10. **`[DONE]` Milestone 10 — 4-Screen LCD Telemetry & Diagnostic Dashboard (`examples/lcd_dashboard.py`):** Built 4-page graphical diagnostic dashboard (Battery, Radar Scope, Motor Quadrant Test, Mascot) on physical Slot 4. Commit `304aead`.
+11. **`[DONE]` Milestone 11 — Hardware Precision Stopwatch & Reaction Benchmark (`examples/reaction_stopwatch.py`):** Built millisecond reaction benchmark using `0x06 0xFA` timer and `0x06 0xFB` random countdown with false-start detection on physical Slot 5. Commit `28ea3ca`.
+12. **`[DONE]` Milestone 12 — Standalone Python Text Parser & CLI Compiler (`parser.py`, `knexflow compile`):** Added pure-Python text DSL parser (`KnexBox.from_text()`, `parse_text()`, `compile_text()`) with 4-space indentation, procedures, threads, loops, sound, and LCD commands. Commits `a27493e`, `80a2bbe`, `e71a0ff`.
+13. **`[DONE]` Milestone 13 — Cross-Platform Local Web Studio Server (`studio.py`, `knexflow studio`):** Replaced legacy Windows-only `server.ps1` with a zero-dependency Python HTTP and SSE telemetry server (`/api/compile`, `/api/status`, `/api/telemetry`, `/api/upload`, `/api/ping`, `/api/emergency-stop`, `/api/info`).
+14. **`[DONE]` Milestone 14 — Dual-Mode WebHID / Studio Proxy Client & Gamepad Teleop (`js/studio-client.js`, `js/teleop-controller.js`):** Connected Web Studio to `/api/telemetry` SSE and `/api/drive` with automatic fallback from WebHID to Studio HTTP proxy and added HTML5 Gamepad/D-pad teleop overlay.
+15. **`[DONE]` Milestone 15 — Visual Waveform Synthesizer & Retro Sound Effect Studio (`synth.py`, `js/audio-synth.js`, `knexflow synth`):** Built ADSR/LFO/bitcrushing procedural 8-bit synthesizer with 8 retro presets, ASCII/Canvas oscilloscope and FFT spectrogram visualizers, `.knexsound` bank export, and 1-click slot flash.
+16. **`[DONE]` Milestone 16 — High-Level Differential Navigation & Control Structure Parity (`kinematics.py`, `parser.py`):** Added `wait_until`, `repeat_until`, `elif`, `for_range`, `switch/case`, BASIC-to-indentation normalizer, universal comments (`#`, `//`, `'`, `REM`), `drive_distance`, `turn_degrees`, `pivot_turn`, `steer`, `line_follower`, `wall_follower`, and `obstacle_avoidance`.
+17. **`[DONE]` Milestone 17 — VEX-Aligned Event-Driven Programming (`when_started`, `when_button_pressed`, `when_distance_less_than`, `every`):** Added decorator and context-manager event handlers across Python SDK and JS/Python text compilers lowering to debounced concurrent background threads.
+18. **`[DONE]` Milestone 18 — Educational Robotics Device Abstraction Layer (`knexflow_library.devices`):** Added isolated `Brain`, `Drivetrain`, `Motor`, `Bumper`, `DistanceSensor`, and `TouchLED` classes with metric/imperial unit support (`MM`, `CM`, `INCHES`, `DEGREES`, `TURNS`).
+19. **`[DONE]` Milestone 19 — Blockly Visual Toolbox Expansion & Kinematic Lowering (`js/blocks.js`, `compiler.py`):** Added drivetrain (`knex_drive_distance`, `knex_turn_degrees`), concurrency (`knex_thread_def`, `knex_stop_thread`, `knex_stop_all_threads`), loop (`knex_loop_forever`, `knex_loop_break`, `knex_loop_continue`), LCD image, and sound output blocks across 9 color-coded toolbox categories.
+20. **`[DONE]` Milestone 20 — Official K'NEX Flow Feline Mascot: The Lion 🦁 (`image.py`, `audio.py`, `knexflow mascot`):** Designed 128×64 procedural Lion Mascot portrait and 16-frame roaring animation paired with a multi-harmonic vocal-fold acoustic lion roar model (`generate_lion_roar_wav()`) compiled to ISD2130 ADPCM and verified on physical Slot 0.
+21. **`[DONE]` Milestone 21 — Blockly Visual Audio Synth & Hardware ISD2130 Sound Compilation (`audio_pipeline.py`):** Added `knex_play_synth`, `knex_synth_custom`, `knex_play_note`, `knex_tone`, and `knex_play_melody` Blockly blocks with automatic ADPCM compilation into `soundArea` and Opcode `0x0A` lowering.
+22. **`[DONE]` Milestone 22 — IEC 61131-3 SFC Simultaneous Divergence & Cyclic Loop Tracks (`js/sfc-model.js`, `js/sfc-view.js`):** Upgraded SFC diagrams with `===` AND-divergence/convergence bars for parallel threads, `.sfc-loop-track` loopback indicators, and category-themed step cards.
+23. **`[DONE]` Milestone 23 — Architecture Refactoring Phase 1: SFC Decoupling, Audio Pipeline & Shared Mock DOM:**
+    - **Task 1.1 (`tests/helpers/mock-dom.js`):** Consolidated shared DOM mock harness across Node.js test suites.
+    - **Task 1.2 (`python/knexflow_library/audio_pipeline.py`):** Extracted audio synth preprocessing and `soundArea` packaging out of `compiler.py`.
+    - **Task 1.3–1.5 (`js/sfc-model.js`, `js/sfc-view.js`, `tests/sfc-model.test.js`):** Decoupled pure IEC 61131-3 graph generation from DOM rendering, removing 901 lines from `js/programming.js`.
+24. **`[DONE]` Milestone 24 — Architecture Refactoring Phase 2: Symbolic Compiler IR & Two-Pass Assembler:**
+    - **Task 2.1 (`python/knexflow_library/ir.py`):** Implemented `Opcode`, `Label`, `Instruction`, and `ProgramIR`.
+    - **Task 2.2 (`python/knexflow_library/codegen.py`):** Implemented two-pass label-resolving assembler (`assemble_ir`, `build_control_program`).
+    - **Task 2.3–2.4 (`compiler.py`, `tests/python/test_compiler_ir.py`):** Refactored `_compile_numeric_if_chart` to symbolic IR with 100% fixture parity.
+25. **`[DONE]` Milestone 25 — Architecture Refactoring Phase 3: Blockly & Storage Repository Decomposition:**
+    - **Task 3.1 (`js/blocks.js`):** Extracted custom Blockly block definitions out of `js/programming.js`.
+    - **Task 3.2 (`js/generators.js`):** Extracted Blockly JavaScript runtime code generators.
+    - **Task 3.3–3.5 (`js/program-repository.js`, `tests/program-repository.test.js`):** Extracted pure LocalStorage CRUD, draft recovery, and backup validation into `KnexProgramRepository`.
+26. **`[DONE]` Milestone 26 — Architecture Refactoring Phase 4: KnexBox Sub-Services & Cross-Language EBNF Conformance:**
+    - **Task 4.1 (`python/knexflow_library/builder.py`):** Extracted AST nodes and 14 control-flow/thread/procedure/event context managers from `box.py`.
+    - **Task 4.2 (`python/knexflow_library/kinematics.py`):** Extracted differential drive kinematics and dual-channel optical reflectance line following (`light`, `light2`, `lightdiff`, LED, gain `S0`–`S3`).
+    - **Task 4.3 (`python/knexflow_library/media.py`):** Extracted LCD animation, mascot, and RTTTL audio helpers from `box.py`.
+    - **Task 4.4 (`docs/grammar_text_dsl.ebnf`, `tests/fixtures/dsl_corpus/conformance.json`):** Authored formal EBNF grammar and shared JSON conformance test corpus run identically by Node.js and Python.
+27. **`[DONE]` Milestone 27 — Single-Motor Stop & Multi-Stop Compiler Fix (`compiler_blocks.py`):** Generalized `_normalize_stop_target` to support individual motor stops (`stop motor A..D`) and multiple mid-chart stops across all 5 chart compilers.
+28. **`[DONE]` Milestone 28 — KinexBasic Language Identity & Navigation/Audio Grammar (`js/text-programming.js`, `parser.py`):** Established **KinexBasic** (`.kbas`) identity and unified high-level `drive`, `turn`, `play note`, `play synth`, `tone`, and `play melody` syntax across JS and Python.
+29. **`[DONE]` Milestone 29 — 100% Cross-Language Parity (Sensors in Expressions, Semantic Aliases, Arrays & Switch/Case):**
+    - **Task 29.1:** Enabled sensor/token reads (`distance`, `button`, `light`, `light2`, `lightdiff`, `timer()`, `random()`) inside variable assignments, arithmetic expressions, LCD `{...}` string interpolation, and Blockly value blocks.
+    - **Task 29.2:** Added natural output/sensor aliases (`set LED output 1 to YELLOW`, `set sensor led 3 to on`, `set sensor-gain 3 to S2`).
+    - **Task 29.3:** Added fixed-size array blocks (`knex_array_decl`, `knex_array_set`, `knex_array_get`) and SDK methods (`box.array_decl`, `array_set`, `array_get`).
+    - **Task 29.4:** Added multi-way `knex_switch_case` block, SFC 3-way decision tree rendering, and compiler lowering.
+    - **Task 29.5:** Completed full round-trip decompilation (`blockChainToText`) for loops, breaks, continues, drivetrain, threads, and LCD images.
+30. **`[DONE]` Milestone 30 — ROS 2 & micro-ROS Educational Bridge (`knexflow_library.ros`, `knexflow ros`):** Implemented isolated ROS 2 message dataclasses, differential drive forward/inverse kinematics, 2nd-order Runge-Kutta midpoint odometry tracker, 250 ms `/cmd_vel` watchdog, `< 15 cm` collision veto, optional native `rclpy` node, and RViz2/Foxglove exporters (`docs/ROS2_EDUCATIONAL_BRIDGE.md`).
+31. **`[DONE]` Milestone 31 — K'NEX Studio 3D CAD Integration (`knexflow_library.cad`, `knexflow cad`):** Implemented digital `.json` chassis parser, Bill of Materials (BOM) and mass calculator, automatic wheel/track/port geometry extractor, and classroom CAD templates (`docs/KNEX_STUDIO_CAD_INTEGRATION.md`).
+32. **`[DONE]` Milestone 32 — Autonomous Waypoint Navigation & 2D PID Path Following (`knexflow_library.navigation`):** Implemented shortest-arc $[-\pi, \pi]$ PID heading controller, `PathNavigator`, `box.navigate_to(x, y)`, `box.follow_path()`, KinexBasic `navigate to x <X> y <Y>`, and Blockly `knex_navigate_waypoint` (`docs/AUTONOMOUS_NAVIGATION.md`).
+33. **`[DONE]` Milestone 33 — Studio Field Teleop Prototype Evaluation (`origin/feat/studio-field-teleop`):** Evaluated standalone field teleop prototype on branch `feat/studio-field-teleop` and archived branch in favor of the integrated Dock 2D Virtual Robot Arena (Milestone 50).
+34. **`[DONE]` Milestone 34 — Port 7 Onboard Microphone & 50 Hz Membrane Keypad Telemetry (`telemetry_replay.py`, `monitor.py`):** Decoded 16-bit Big-Endian electret microphone ADC at Packet 1 offsets `50..51` and 4-button membrane keypad state at offset `54` (`raw ^ 0x0F`: `START=0x01`, `STOP=0x02`, `UP=0x04`, `DOWN=0x08`); verified on hardware with `examples/keypad_motor_macro_controller.py` and `examples/test_waypoint_navigation.py`.
+35. **`[DONE]` Milestone 35 — Embedded Bytecode Microphone (`0x08 0x76`) & Special RPN Token Probing (`examples/probe_firmware_frontiers.py`):** Verified on physical PIC hardware that Opcode `0x08 0x76` (`mic()`) and `0x06 0xFB` (`random()`) execute cleanly and terminate with Stop Code 1 (`Finished normally`).
+36. **`[DONE]` Milestone 36 — Remote In-Flight Debugging Protocol (`CA`–`CH`) & Demuxed USB HID Transport (`debugger.py`, `transport.py`):** Implemented `DemuxedTransport` eliminating telemetry/ACK race conditions and `ControllerDebugger` supporting `Start` (`CA`), `Stop` (`CB`), `SingleStep` (`CC`), `Pause` (`CD`), `Resume` (`CE`), `SetBreakPoints` (`CF`), `SetVariable` (`CG`), and `RunUntilThread` (`CH`); verified live on physical hardware (`examples/test_live_debugger.py`).
+37. **`[DONE]` Milestone 37 — Motor Action 4 (`RotationsResetPosition`) Protocol & Hardware Validation (`drive.py`):** Implemented generalized 64-byte `0x49 0x49` motor action reports (Actions `1–4`) and physically verified Action 4 zero-speed encoder origin reset and bounded closed-loop rotation on Motor A (`examples/verify_frontier2_hardware.py`).
+38. **`[DONE]` Milestone 38 — Frontier Release Consolidation (`v0.9.0-frontiers-verified`):** Merged hardware-verified Milestones 34–37 into `main` with 483/483 passing tests.
+39. **`[DONE]` Milestone 39 — Web Studio In-Flight Debugger & Live PIC RAM Variable Watch (`js/debugger-ui.js`):** Added browser toolbar controls for Pause (`CD`), Resume (`CE`), Single Step (`CC`), and Stop (`CB`), Packet 3 16-thread PC tracker, and live `var5`..`var15` RAM table with real-time `'CG'` float injection; verified on physical hardware (`examples/verify_studio_debugger_hardware.py`).
+40. **`[DONE]` Milestone 40 — Precision Autonomous Waypoint Patrol with Action 4 Homing (`navigation/autonomous.py`):** Combined Action 4 encoder origin taring (`calibrate_origin()`) with multi-loop 4-waypoint planar patrol and closed-loop ultrasonic obstacle hold; verified on physical Stored Slot 0 (`PatrolHoming`).
+41. **`[DONE]` Milestone 41 — Complete Firmware RPN Input Token Mapping (`compiler_expressions.py`, `disassembler.py`):** Probed and mapped all remaining PIC firmware input tokens (`0x08 0x76` `mic()`, `0x08 0x90` `motor_speed()`, `0x08 0xA0` `motor_dir()`, `0x08 0xB0` `output_color()`, `0x08 0x50` `light_diff()`, `0x08 0xC0` `color_range()`, `0x06 0xFC` `token_fc()`) across compiler, disassembler, KinexBasic, and `KnexBox`.
+42. **`[DONE]` Milestone 42 — Hardware Breakpoint Traps (`'CF'`/`'CH'`), Dev Slot 255 Staging & Dual-MCU Firmware Analysis (`debugger.py`, `transport.py`):** Implemented bidirectional `DebugSymbol` PC address mapping, volatile Dev Slot 255 (`0xFF`) upload (`upload_dev()`), and physical hardware breakpoint trapping at exact 16-bit PC addresses; documented dual-MCU (Main + Slave) bootloader and service opcodes from read-only binary inspection.
+43. **`[DONE]` Milestone 43 — Architecture Refactoring Phase 5: Compiler 5-Module Split, CFG Validator, Studio Security & Offline Vendoring:**
+    - **Task 5.1 (`compiler.py`, `compiler_blocks.py`, `compiler_expressions.py`, `compiler_flow.py`, `compiler_charts.py`):** Split 3,799-line `compiler.py` into 5 focused modules and unified `_build_program_manifest()`.
+    - **Task 5.2 (`validate_bytecode_cfg`):** Added compile-time bytecode disassembly and jump-target boundary validator to `_finalize_manifest()`.
+    - **Task 5.3 (`studio.py`, `vendor/`, `tools/test_all.py`, `.gitattributes`):** Hardened loopback CORS/`Host`/`Origin` security, replaced `do_POST` if-chain with `_POST_ROUTES`, vendored all web assets locally in `vendor/`, normalized LF line endings, and added unified test runner `tools/test_all.py`.
+44. **`[DONE]` Milestone 44 — Factory Production Diagnostics & Sensor EEPROM Protocol (`production.py`, `knexflow probe --factory --eeprom`):** Implemented and verified `'XC'` electronic serial number query, `'XD'`/`'XE'` flash and microphone self-tests, and `'XH'` 128-byte ultrasonic sensor EEPROM distance calibration table reader on physical hardware.
+45. **`[DONE]` Milestone 45 — Architecture Refactoring Phase 6: `js/app.js` Decomposition (2,601L → 5 Modules):**
+    - **Task 6.1 (`js/web-audio-runtime.js`):** Extracted 12-TET note frequencies, melodies, and Web Audio synthesis runtime.
+    - **Task 6.2 (`js/debugger-ui.js`):** Extracted in-flight hardware debugger UI, Packet 3 thread PC grid, and `'CG'` variable watch.
+    - **Task 6.3 (`js/telemetry-ui.js`):** Extracted 50 Hz sensor cards, Port 7 mic VU meter, battery badge, and oscilloscope canvas.
+    - **Task 6.4 (`js/direct-control-ui.js`):** Extracted manual motor sliders, sync drive, motion macros, and slot flash modal.
+    - **Task 6.5 (`js/app.js`):** Slimmed application coordinator and added 4 dedicated unit test suites.
+46. **`[DONE]` Milestone 46 — Architecture Refactoring Phase 7: `js/text-programming.js` & Decompiler Decomposition (2,107L → 4 Modules):**
+    - **Task 7.1 (`js/text-lexer.js`):** Extracted KinexBasic indentation normalizer, tokenizer, expression evaluator, and condition parser.
+    - **Task 7.2 (`js/text-xml-compiler.js`):** Extracted AST-to-Blockly XML compiler and decoupled the `blockChainToText` / `workspaceToText` decompiler from `js/programming.js` (reducing `programming.js` to 1,260 lines).
+    - **Task 7.3–7.5 (`js/text-runtime.js`, `js/text-programming.js`):** Extracted autocomplete dictionary and runtime evaluator, slimmed `text-programming.js` facade, and added 3 dedicated unit test suites.
+47. **`[DONE]` Milestone 47 — Interactive Classroom Curriculum, Lab Notebooks & WebHID UI Fixes (`docs/curriculum/`, `examples/notebooks/`):** Authored 5 comprehensive Markdown/Jupyter student labs with automated cell-execution verification (`tests/python/test_curriculum_notebooks.py`) and resolved WebHID picker cancellation and sensor card rendering edge cases (`tests/webpage-integration.test.js`).
+48. **`[DONE]` Milestone 48 — K'NEX Flow Studio 2.0 Graphical Interface Overhaul (`index.html`, `css/custom.css`):** Delivered 2-tier responsive telemetry ribbon, collapsible Live Hardware Dock (`#liveHardwareDock`), interactive Virtual Control Box preview (`#virtualControlBoxPreview`), compact single-row IDE Action Bar (`#ideActionBar`), line-numbered code gutter (`#textCodeGutter`), and first-class In-Flight Debugger workbench tab.
+49. **`[ON HOLD — See Section 3]` Milestone 49 — ESP32 Wireless / Serial Bridge & Co-Processor Connection:** Tracked under Section 3 (awaiting OTG cable for hardware verification).
+50. **`[DONE]` Milestone 50 — Interactive 2D Virtual Robot Arena & Physics Digital Twin (Phase 8, `js/virtual-arena.js`):**
+    - **Task 8.1–8.2:** Implemented 60 FPS differential drive simulator with ultrasonic raycasting, optical reflectance, tactile bumpers, 5 classroom map presets, drag-and-drop placement, and Studio Dock view toggle.
+    - **Task 8.3–8.4:** Wired bidirectional 50 Hz Packet 2 motor telemetry synchronization and added 11 unit tests (`tests/virtual-arena.test.js`).
+    - **Task 8.5–8.6:** Isolated CSS stacking contexts (`z-index`) for `#ideActionBar` dropdown menus and expanded multi-word `stop all motors` grammar.
+51. **`[DONE]` Milestone 51 — 4-Motor Quad Drive, Non-Blocking Browser Runner & Bidirectional Motor Gauges (Phase 9):**
+    - **Task 9.1 (`js/virtual-arena.js`):** Extended 2D arena kinematics to 4-motor quad drive (Ports A–D) with independent rotation accumulators and HUD readouts.
+    - **Task 9.2–9.5 (`js/generators.js`, `js/app.js`):** Wired non-blocking async promises for motor rotations, drivetrain distances/turns, relative waypoint navigation, live virtual LCD rendering, and procedures with full unit test coverage.
+    - **Task 9.6–9.7 (`js/telemetry-ui.js`, `css/custom.css`):** Re-architected Live Dock motor bars into calibrated center-zero bidirectional gauges (`◄ REV | FWD ►`) with explicit port colors and virtual LCD acoustic note banners.
+52. **`[DONE]` Milestone 52 — 1-Click Remote Hardware Execution & Audio Playback via Dev Slot 255 (Task 9.8):**
+    - Wired end-to-end volatile Development Slot 255 (`0xFF`) staging (control program + ISD2130 ADPCM sound area) followed by automatic `'CA'` (`CP_Start`) trigger across Web Studio (`RUN ON BRICK (WITH AUDIO)`), Studio API (`POST /api/run-dev`), Python SDK (`box.run()`), and CLI (`knexflow run`).
+53. **`[DONE]` Milestone 53 — Language Evolution & Robotics DSL Expansion (Phase 10):**
+    - **Task 10.1 — Math Primitives & Modulo (`abs`, `min`, `max`, `clamp`, `%`):** Compile-time constant folding and runtime lowering to native `0x0E DECISION` trees and bounded `knex_while` loops. Commit `1335d80`.
+    - **Task 10.2 — Wait-Until with Timeout (`wait until <cond> timeout <sec> [else ...]`):** Hardware timer (`0x06 0xFA`) bounded waiting with optional timeout `else` branch. Commit `5641405`.
+    - **Task 10.3 — Parameterized Procedures (`def proc(a, b):` / `call proc(10, 20)`):** Static float register allocation (`var5`..`var15`) with pre-call argument assignment injection before `0x05 GOSUB`. Commit `0220006`.
+    - **Task 10.4 — Procedure Early Return (`return`):** Early exit inside procedures emitting Opcode `0x06 RETURN_FROM_SUB`; rejected outside procedures. Commit `70f2ff7`.
+    - **Task 10.5 — In-Code Drivetrain Geometry Configuration (`drivetrain left=... right=... wheel_diameter=... track_width=...`):** Per-program chassis calibration for distance and turn lowering. Commit `579e563`.
+    - **Task 10.6 — High-Level Line Following Macro (`follow_line sensor 3 threshold 50 speed 40 iterations 10`):** Lowered to optical channel sampling (`light`, `light2`) and native `0x0E DECISION` ladders. Commit `663de8b`.
+    - **Task 10.7 — Thread Synchronization & Join (`wait for thread <name>` / `knex_thread_join`):** Lowered to compiler-managed `__th_<name>_done` completion variable and bounded polling loop (Blockly total: 51 blocks, 51 generators). Commit `22d043d`.
+    - **Task 10.8 — Bounded Array Dynamic Indexing (`arr[i]`, $N \le 8$):** Lowered dynamic array reads and writes (`knex_array_get_dyn`, `knex_array_set_dyn`) into nested `if/else` switch ladders on the standalone brick. Commit `efd6fda`.
+    - **Task 10.9 — USB HID Tethered Hardware RPC Engine (`box.run_tethered()`):** Host-side Python execution streaming 50 Hz motor/LED commands and reading 50 Hz sensor telemetry over USB HID (`tests/python/test_tethered_rpc.py`). Commit `cfe945a`.

@@ -1,0 +1,207 @@
+"""Audio synthesis preprocessing and soundArea asset packaging for K'NEX Flow.
+
+Extracts visual audio synth blocks from Blockly XML workspaces, generates
+synthesized PCM/WAV data, compresses them into ISD2130 ADPCM payloads, and
+attaches the resulting soundArea to compiled controller program packages.
+"""
+
+from __future__ import annotations
+
+import base64
+from typing import Any
+import xml.etree.ElementTree as ET
+
+
+def _local_name(tag: str) -> str:
+    """Return XML element tag without namespace prefix."""
+    return tag.split("}")[-1] if "}" in tag else tag
+
+
+def _field(block: ET.Element, name: str, default: str) -> str:
+    """Extract named field text from block element."""
+    for child in block:
+        if _local_name(child.tag) == "field" and child.get("name") == name:
+            return (child.text or "").strip()
+    return default
+
+
+def preprocess_audio_synth_blocks(root: ET.Element) -> list[bytes]:
+    """Synthesize ISD2130 ADPCM sound assets for Blockly audio synth blocks in-place.
+
+    Rewrites knex_play_note, knex_tone, knex_play_synth, knex_synth_custom, and
+    knex_play_melody blocks into knex_sound_output blocks referencing sequential
+    sound indices (0, 1, ...) and returns the list of compressed ISD2130 payloads.
+    Falls back to knex_wait if audio compiler is unavailable.
+    """
+    audio_types = {
+        "knex_play_note",
+        "knex_tone",
+        "knex_play_synth",
+        "knex_synth_effect",
+        "knex_synth_custom",
+        "knex_play_melody",
+    }
+    audio_blocks = [
+        el for el in root.iter()
+        if _local_name(el.tag) == "block" and el.get("type") in audio_types
+    ]
+    if not audio_blocks:
+        return []
+
+    from .audio_compiler import (
+        compile_tone_payload,
+        compile_wav_payload,
+        get_lion_roar_sound_payload,
+        is_audio_compiler_available,
+    )
+    if not is_audio_compiler_available():
+        return []
+
+    from .audio import generate_melody_wav, parse_note_frequency, parse_rtttl
+    from .synth import RETRO_PRESETS, SynthParams, synthesize_wav
+
+    payloads: list[bytes] = []
+    key_to_index: dict[str, int] = {}
+
+    def _set_block_fields(el: ET.Element, new_type: str, fields: list[tuple[str, str]]) -> None:
+        el.set("type", new_type)
+        old_fields = [c for c in list(el) if _local_name(c.tag) == "field"]
+        for c in old_fields:
+            el.remove(c)
+        for idx, (k, v) in enumerate(fields):
+            f_el = ET.Element("field", {"name": k})
+            f_el.text = v
+            el.insert(idx, f_el)
+
+    for el in audio_blocks:
+        btype = el.get("type", "")
+        vol = _field(el, "VOLUME", "100")
+
+        if btype == "knex_play_note":
+            note_str = _field(el, "NOTE", "C4").strip()
+            try:
+                dur = max(0.05, float(_field(el, "DURATION", "0.5")))
+            except (ValueError, TypeError):
+                dur = 0.5
+            try:
+                freq = parse_note_frequency(note_str)
+            except ValueError:
+                freq = 261.63
+            if freq <= 0.0:
+                _set_block_fields(el, "knex_wait", [("SECONDS", str(dur))])
+                continue
+            key = f"tone:{freq:.2f}:{dur:.3f}"
+            if key not in key_to_index:
+                key_to_index[key] = len(payloads)
+                payloads.append(compile_tone_payload(freq, dur))
+            s_idx = key_to_index[key]
+            _set_block_fields(
+                el,
+                "knex_sound_output",
+                [("SOUND_INDEX", str(s_idx)), ("ACTION", "1"), ("VOLUME", vol)],
+            )
+
+        elif btype == "knex_tone":
+            try:
+                freq = max(20.0, min(20000.0, float(_field(el, "FREQ", "440"))))
+            except (ValueError, TypeError):
+                freq = 440.0
+            try:
+                dur = max(0.05, float(_field(el, "DURATION", "0.5")))
+            except (ValueError, TypeError):
+                dur = 0.5
+            key = f"tone:{freq:.2f}:{dur:.3f}"
+            if key not in key_to_index:
+                key_to_index[key] = len(payloads)
+                payloads.append(compile_tone_payload(freq, dur))
+            s_idx = key_to_index[key]
+            _set_block_fields(
+                el,
+                "knex_sound_output",
+                [("SOUND_INDEX", str(s_idx)), ("ACTION", "1"), ("VOLUME", vol)],
+            )
+
+        elif btype in ("knex_play_synth", "knex_synth_effect"):
+            effect = _field(el, "EFFECT", "lion_roar").strip().lower()
+            key = f"synth:{effect}"
+            if key not in key_to_index:
+                key_to_index[key] = len(payloads)
+                if effect == "lion_roar":
+                    payloads.append(get_lion_roar_sound_payload())
+                else:
+                    patch = RETRO_PRESETS.get(effect, RETRO_PRESETS["jump"])
+                    payloads.append(compile_wav_payload(synthesize_wav(patch)))
+            s_idx = key_to_index[key]
+            _set_block_fields(
+                el,
+                "knex_sound_output",
+                [("SOUND_INDEX", str(s_idx)), ("ACTION", "1"), ("VOLUME", vol)],
+            )
+
+        elif btype == "knex_synth_custom":
+            wf = _field(el, "WAVEFORM", "square").strip().lower()
+            try:
+                sf = max(20.0, min(10000.0, float(_field(el, "START_FREQ", "150"))))
+            except (ValueError, TypeError):
+                sf = 150.0
+            try:
+                ef = max(20.0, min(10000.0, float(_field(el, "END_FREQ", "600"))))
+            except (ValueError, TypeError):
+                ef = 600.0
+            try:
+                dur = max(0.05, min(5.0, float(_field(el, "DURATION", "0.25"))))
+            except (ValueError, TypeError):
+                dur = 0.25
+            key = f"custom:{wf}:{sf:.1f}:{ef:.1f}:{dur:.3f}"
+            if key not in key_to_index:
+                key_to_index[key] = len(payloads)
+                patch = SynthParams(
+                    name="custom",
+                    waveform=wf,
+                    start_freq=sf,
+                    end_freq=ef,
+                    duration=dur,
+                )
+                payloads.append(compile_wav_payload(synthesize_wav(patch)))
+            s_idx = key_to_index[key]
+            _set_block_fields(
+                el,
+                "knex_sound_output",
+                [("SOUND_INDEX", str(s_idx)), ("ACTION", "1"), ("VOLUME", vol)],
+            )
+
+        elif btype == "knex_play_melody":
+            melody = _field(el, "MELODY", "lion_fanfare").strip().lower()
+            key = f"melody:{melody}"
+            if key not in key_to_index:
+                key_to_index[key] = len(payloads)
+                if melody == "lion_roar":
+                    payloads.append(get_lion_roar_sound_payload())
+                else:
+                    try:
+                        _, raw_notes = parse_rtttl(melody)
+                    except ValueError:
+                        _, raw_notes = parse_rtttl("lion_fanfare")
+                    notes = [(f, d) for f, d, _ in raw_notes]
+                    payloads.append(compile_wav_payload(generate_melody_wav(notes)))
+            s_idx = key_to_index[key]
+            _set_block_fields(
+                el,
+                "knex_sound_output",
+                [("SOUND_INDEX", str(s_idx)), ("ACTION", "1"), ("VOLUME", vol)],
+            )
+
+    return payloads
+
+
+def attach_auto_sounds(manifest: dict[str, Any], auto_sounds: list[bytes]) -> dict[str, Any]:
+    """Attach synthesized ISD2130 ADPCM sound payloads to a compiled manifest."""
+    if not auto_sounds:
+        return manifest
+    from .packages import build_sound_area
+    sound_area, sound_length, sound_checksum = build_sound_area(auto_sounds)
+    manifest["soundArea"] = base64.b64encode(sound_area).decode("ascii")
+    manifest["soundLength"] = sound_length
+    manifest["soundChecksum"] = sound_checksum
+    return manifest
+

@@ -1,0 +1,22 @@
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="knex_start">
+    <statement name="DO">
+      <block type="knex_while">
+        <field name="CONDITION">1 &lt; 2</field>
+        <field name="MAX_ITERATIONS">2</field>
+        <statement name="DO">
+          <block type="knex_motor_run">
+            <field name="MOTOR">A</field>
+            <field name="DIRECTION">fwd</field>
+            <field name="SPEED">40</field>
+            <next>
+              <block type="knex_wait">
+                <field name="SECONDS">1</field>
+              </block>
+            </next>
+          </block>
+        </statement>
+      </block>
+    </statement>
+  </block>
+</xml>

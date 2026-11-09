@@ -1,0 +1,31 @@
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="knex_start">
+    <statement name="DO">
+      <block type="knex_output_value">
+        <field name="OUTPUT">0</field>
+        <field name="VALUE">yellow</field>
+        <next>
+          <block type="knex_output_value">
+            <field name="OUTPUT">1</field>
+            <field name="VALUE">off</field>
+            <next>
+              <block type="knex_output_value">
+                <field name="OUTPUT">0</field>
+                <field name="VALUE">green</field>
+                <next>
+                  <block type="knex_output_value">
+                    <field name="OUTPUT">1</field>
+                    <field name="VALUE">red</field>
+                    <next>
+                      <block type="knex_wait"><field name="SECONDS">1</field></block>
+                    </next>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </next>
+      </block>
+    </statement>
+  </block>
+</xml>

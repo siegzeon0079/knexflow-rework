@@ -1,0 +1,25 @@
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="knex_start">
+    <statement name="DO">
+      <block type="knex_if_sensor_distance">
+        <field name="PORT">2</field>
+        <field name="OPERATOR">&lt;</field>
+        <field name="THRESHOLD">100</field>
+        <statement name="DO">
+          <block type="knex_motor_rotations">
+            <field name="MOTOR">A</field>
+            <field name="DIRECTION">rev</field>
+            <field name="ROTATIONS">2</field>
+            <field name="SPEED">40</field>
+          </block>
+        </statement>
+        <statement name="ELSE">
+          <block type="knex_wait"><field name="SECONDS">1</field></block>
+        </statement>
+        <next>
+          <block type="knex_stop_motors"><field name="MOTOR">all</field></block>
+        </next>
+      </block>
+    </statement>
+  </block>
+</xml>

@@ -1,0 +1,21 @@
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="knex_start">
+    <statement name="DO">
+      <block type="knex_sensor_led">
+        <field name="PORT">1</field>
+        <field name="STATE">ON</field>
+        <next>
+          <block type="knex_sensor_gain">
+            <field name="PORT">1</field>
+            <field name="GAIN">0</field>
+            <next>
+              <block type="knex_wait">
+                <field name="SECONDS">1</field>
+              </block>
+            </next>
+          </block>
+        </next>
+      </block>
+    </statement>
+  </block>
+</xml>

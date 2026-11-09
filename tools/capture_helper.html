@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>View Capture Helper</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #020617;
+    }
+    iframe {
+      width: 100vw;
+      height: 100vh;
+      border: 0;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <iframe id="appFrame" src="../index.html"></iframe>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('tab') || 'programming';
+    const mode = params.get('mode') || 'text';
+    const dock = params.get('dock') || 'open';
+    const dockView = params.get('dockView') || 'brick';
+    const frame = document.getElementById('appFrame');
+
+    frame.onload = async () => {
+      const doc = frame.contentDocument;
+      await new Promise(r => setTimeout(r, 250));
+
+      if (tab === 'programming') {
+        const pTab = doc.getElementById('programmingTab');
+        if (pTab) pTab.click();
+      } else if (tab === 'direct') {
+        const dTab = doc.getElementById('directTab');
+        if (dTab) dTab.click();
+      }
+      await new Promise(r => setTimeout(r, 150));
+
+      if (tab === 'programming') {
+        const userCode = params.get('code');
+        if (userCode) {
+          const textEditor = doc.getElementById('textProgramEditor');
+          if (textEditor) {
+            textEditor.value = decodeURIComponent(userCode);
+            textEditor.dispatchEvent(new Event('input'));
+          }
+        }
+
+        if (mode === 'text') {
+          const textBtn = doc.getElementById('textModeBtn');
+          if (textBtn) textBtn.click();
+        } else if (mode === 'debugger') {
+          const dbgBtn = doc.getElementById('debuggerModeBtn');
+          if (dbgBtn) dbgBtn.click();
+        } else if (mode === 'blocks') {
+          const bBtn = doc.getElementById('blocksModeBtn');
+          if (bBtn) bBtn.click();
+        } else if (mode === 'sfc') {
+          const sfcBtn = doc.getElementById('sfcModeBtn');
+          if (sfcBtn) sfcBtn.click();
+        }
+        await new Promise(r => setTimeout(r, 150));
+
+        if (dock === 'closed') {
+          const dockToggleBtn = doc.getElementById('toggleHardwareDockBtn');
+          if (dockToggleBtn) dockToggleBtn.click();
+        } else if (dockView === 'arena') {
+          const arenaTab = doc.getElementById('dockTabArena');
+          if (arenaTab) arenaTab.click();
+        }
+
+        const dropdown = params.get('dropdown');
+        if (dropdown === 'package') {
+          const pBtn = doc.getElementById('packageDropdownBtn');
+          if (pBtn) pBtn.click();
+        } else if (dropdown === 'library') {
+          const lBtn = doc.getElementById('libraryDropdownBtn');
+          if (lBtn) lBtn.click();
+        }
+
+        const motorsParam = params.get('motors');
+        if (motorsParam) {
+          const speeds = motorsParam.split(',').map(Number);
+          const simToggle = doc.getElementById('simulatorToggle');
+          if (simToggle && !simToggle.checked) {
+            simToggle.click();
+            await new Promise(r => setTimeout(r, 200));
+          }
+          const win = frame.contentWindow;
+          if (win.knexRobot) {
+            if (speeds[0]) await win.knexRobot.setMotor('A', speeds[0] >= 0 ? 'fwd' : 'rev', Math.abs(speeds[0]));
+            if (speeds[1]) await win.knexRobot.setMotor('B', speeds[1] >= 0 ? 'fwd' : 'rev', Math.abs(speeds[1]));
+            if (speeds[2]) await win.knexRobot.setMotor('C', speeds[2] >= 0 ? 'fwd' : 'rev', Math.abs(speeds[2]));
+            if (speeds[3]) await win.knexRobot.setMotor('D', speeds[3] >= 0 ? 'fwd' : 'rev', Math.abs(speeds[3]));
+          }
+          await new Promise(r => setTimeout(r, 350));
+        }
+      }
+      await new Promise(r => setTimeout(r, 250));
+      window.__CAPTURE_READY__ = true;
+    };
+  </script>
+</body>
+</html>
+

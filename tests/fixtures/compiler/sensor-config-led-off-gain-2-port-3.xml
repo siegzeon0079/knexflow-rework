@@ -1,0 +1,23 @@
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="knex_start">
+    <statement name="DO">
+      <block type="knex_sensor_led">
+        <field name="PORT">3</field>
+        <field name="STATE">OFF</field>
+        <next>
+          <block type="knex_sensor_gain">
+            <field name="PORT">3</field>
+            <field name="GAIN">2</field>
+            <next>
+              <block type="knex_motor_run">
+                <field name="MOTOR">A</field>
+                <field name="DIRECTION">fwd</field>
+                <field name="SPEED">50</field>
+              </block>
+            </next>
+          </block>
+        </next>
+      </block>
+    </statement>
+  </block>
+</xml>

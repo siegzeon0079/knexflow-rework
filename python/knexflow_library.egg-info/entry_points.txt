@@ -1,0 +1,2 @@
+[console_scripts]
+knexflow = knexflow_library.__main__:main

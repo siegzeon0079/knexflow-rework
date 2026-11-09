@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+<body>
+<iframe id="testFrame" src="file:///C:/Users/Dell/knexflow_lib/index.html"></iframe>
+<div id="output">Testing...</div>
+<script>
+  const frame = document.getElementById('testFrame');
+  frame.onload = () => {
+    try {
+      const doc = frame.contentDocument;
+      const title = doc.querySelector('h1').textContent;
+      document.getElementById('output').textContent = 'SUCCESS: ' + title.trim();
+    } catch (e) {
+      document.getElementById('output').textContent = 'ERROR: ' + e.message;
+    }
+  };
+</script>
+</body>
+</html>

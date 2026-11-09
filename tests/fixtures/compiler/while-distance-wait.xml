@@ -1,0 +1,15 @@
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="knex_start">
+    <statement name="DO">
+      <block type="knex_while">
+        <field name="CONDITION">distance(1) &gt; 100</field>
+        <field name="MAX_ITERATIONS">2</field>
+        <statement name="DO">
+          <block type="knex_wait">
+            <field name="SECONDS">1</field>
+          </block>
+        </statement>
+      </block>
+    </statement>
+  </block>
+</xml>

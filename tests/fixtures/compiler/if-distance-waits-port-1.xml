@@ -1,0 +1,21 @@
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="knex_start">
+    <statement name="DO">
+      <block type="knex_if_sensor_distance">
+        <field name="PORT">1</field>
+        <field name="OPERATOR">&lt;</field>
+        <field name="THRESHOLD">100</field>
+        <statement name="DO">
+          <block type="knex_wait">
+            <field name="SECONDS">1</field>
+          </block>
+        </statement>
+        <statement name="ELSE">
+          <block type="knex_wait">
+            <field name="SECONDS">2</field>
+          </block>
+        </statement>
+      </block>
+    </statement>
+  </block>
+</xml>

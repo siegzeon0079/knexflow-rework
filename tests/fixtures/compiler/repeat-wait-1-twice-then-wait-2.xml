@@ -1,0 +1,19 @@
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="knex_start">
+    <statement name="DO">
+      <block type="knex_repeat">
+        <field name="TIMES">2</field>
+        <statement name="DO">
+          <block type="knex_wait">
+            <field name="SECONDS">1</field>
+          </block>
+        </statement>
+        <next>
+          <block type="knex_wait">
+            <field name="SECONDS">2</field>
+          </block>
+        </next>
+      </block>
+    </statement>
+  </block>
+</xml>
