@@ -25,6 +25,7 @@ Welcome to the **K'NEX Flow Robotics Engineering Curriculum**. This five-lab seq
 | **Lab 3** | **Procedural Audio Synthesis & ADPCM Sound Compression** | 12-TET equal temperament ($440 \cdot 2^{(n-69)/12}$), harmonic waveforms, ADSR envelopes, Nuvoton ISD2130 4-bit ADPCM flash compilation | [Lab 3 Guide](./lab_03_procedural_audio_synthesis.md) | [`lab_03_procedural_audio_synthesis.ipynb`](../../examples/notebooks/lab_03_procedural_audio_synthesis.ipynb) |
 | **Lab 4** | **Dead-Reckoning Odometry & Midpoint Integration** | 2D pose $(x, y, \theta)$, midpoint Euler integration, polar waypoint navigation (`WaypointNavigator`), trajectory drift & error analysis | [Lab 4 Guide](./lab_04_dead_reckoning_odometry.md) | [`lab_04_dead_reckoning_odometry.ipynb`](../../examples/notebooks/lab_04_dead_reckoning_odometry.ipynb) |
 | **Lab 5** | **ROS 2 Topics, Safety Watchdogs & RViz2 Digital Twin** | Unicycle twist $(v_x, \omega_z)$ to wheel speeds, `/cmd_vel`, `/odom`, `/scan`, `tf2` frames, 500 ms command timeout watchdog, URDF generation | [Lab 5 Guide](./lab_05_ros2_digital_twin.md) | [`lab_05_ros2_digital_twin.ipynb`](../../examples/notebooks/lab_05_ros2_digital_twin.ipynb) |
+| **Lab 6** | **Industrial Mechatronics & IEC 61131-3 Ladder Logic** | PLC scan cycles, 3-wire seal-in motor latch, TON/CTU blocks, fail-safe drop-out, KinexBasic/Bytecode lowering | [Lab 6 Guide](./lab_06_industrial_ladder_logic.md) | [`lab_06_industrial_ladder_logic.ipynb`](../../examples/notebooks/lab_06_industrial_ladder_logic.ipynb) |
 
 ---
 

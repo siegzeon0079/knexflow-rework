@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-08 22:50
+Status updated: 2026-11-09 10:15
 
 ---
 
@@ -55,8 +55,8 @@ Status updated: 2026-11-08 22:50
 
 ## 2. Active Roadmap
 
-### Phase 13 — Industrial Mechatronics: IEC 61131-3 Ladder Diagram (LD) Integration & PLC Automation (Milestones 57–60)
-*Evaluated and planned to bridge educational robotics with Career and Technical Education (CTE) industrial automation and PLC mechatronics standards.*
+### Phase 13 — Industrial Mechatronics: IEC 61131-3 Ladder Diagram (LD) Integration & PLC Automation (Milestones 57–60) [COMPLETED]
+*Evaluated and delivered to bridge educational robotics with Career and Technical Education (CTE) industrial automation and PLC mechatronics standards.*
 
 - **`[COMPLETED]` Milestone 57: IEC 61131-3 Ladder Diagram (LD) Core Graph Model & Scan-Cycle Evaluator (`js/ld-model.js`, `python/knexflow_library/ld_model.py`):**
   - **Task 13.1 — Pure LD Data Model (`js/ld-model.js`):** Construct DOM-independent graph representations of Left/Right power rails, sequential rungs, Normally Open (NO `--[ ]--`) and Normally Closed (NC `--[/]--`) contacts, edge detection (Positive `--[P]--` and Negative `--[N]--` transition contacts), normal `--( )--`, Negated `--(/)--`, Set/Latch `--(S)--`, and Reset/Unlatch `--(R)--` coils, parallel OR branches, and function blocks (TON on-delay timer, TOF off-delay timer, CTU count-up counter, CMP comparison block).
@@ -72,9 +72,9 @@ Status updated: 2026-11-08 22:50
   - **Task 13.7 — Program Transpiler (`js/ld-transpiler.js`, `python/knexflow_library/ld_transpiler.py`):** Bidirectional conversion between KinexBasic/Blockly conditional statements (e.g., `when button(1) pressed: motor A fwd 100`, seal-in latch patterns) and equivalent industrial ladder rungs with contacts, parallel branches, normal/negated/set/reset coils, and timer/counter function blocks.
   - **Task 13.8 — Bytecode Lowering for Standalone Hardware (`compile_ld_to_bytecode`):** Compile LD rungs into native PIC16F1527 scan-cycle infinite loops with state latching registers, automatic coil drop-out de-energization on rung continuity loss, and direct standalone 32 KB controller firmware compilation. Web Studio "Lower to Code" integration.
 
-- **Milestone 60: Industrial PLC Classroom Curriculum & Automated Verification (`docs/curriculum/`, `tests/`):**
-  - **Task 13.9 — Classroom Lab 06 (`docs/curriculum/lab_06_industrial_ladder_logic.md`, `examples/notebooks/lab_06_industrial_ladder_logic.ipynb`):** Student lab covering classical 3-wire start/stop motor seal-in latching, ultrasonic bin sortation, and safety e-stop interlocks.
-  - **Task 13.10 — Cross-Language Test Suite (`tests/ld-model.test.js`, `tests/ld-view.test.js`, `tests/python/test_ld_model.py`):** Automated test coverage verifying model continuity, SVG layout, scan-cycle determinism, and bytecode compile parity.
+- **`[COMPLETED]` Milestone 60: Industrial PLC Classroom Curriculum & Automated Verification (`docs/curriculum/`, `tests/`):**
+  - **Task 13.9 — Classroom Lab 06 (`docs/curriculum/lab_06_industrial_ladder_logic.md`, `examples/notebooks/lab_06_industrial_ladder_logic.ipynb`):** Student lab covering classical 3-wire start/stop motor seal-in latching, ultrasonic bin sortation, and safety e-stop interlocks. Includes companion Jupyter Notebook test with pre-computed outputs and curriculum index entry in `docs/curriculum/README.md`.
+  - **Task 13.10 — Cross-Language Test Suite (`tests/ld-model.test.js`, `tests/ld-view.test.js`, `tests/ld-transpiler.test.js`, `tests/python/test_ld_model.py`, `tests/python/test_ld_transpiler.py`, `tests/python/test_curriculum_notebooks.py`):** Automated test coverage verifying model continuity, SVG layout, scan-cycle determinism, KinexBasic/Blockly transpilation, and bytecode compile parity across 674 passing unit and regression tests.
 
 ---
 
@@ -336,4 +336,4 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
 57. **`[DONE]` Milestone 57 — IEC 61131-3 Ladder Diagram (LD) Core Graph Model & Scan-Cycle Evaluator (Phase 13, `js/ld-model.js`, `python/knexflow_library/ld_model.py`):** Pure graph model (rails, rungs, NO/NC contacts, coils, latching, parallel OR branches, function blocks) and deterministic scan-cycle engine. Commit `60c60a2`.
 58. **`[DONE]` Milestone 58 — Visual Ladder Diagram SVG/DOM Renderer & Live Telemetry Power-Flow (Phase 13, `js/ld-view.js`, `index.html`, `css/custom.css`, `js/programming.js`):** Responsive industrial schematic renderer with dual power rails (L1/L2), series/parallel conduction paths, contacts, coils, timers (TON/TOF), counters (CTU), Web Studio `#ldModeBtn` tab, interactive contact toggling, I/O process image table (`%I`/`%Q`/`%M`), and real-time 50 Hz power-flow illumination (emerald green `#10b981` conduction glow).
 59. **`[DONE]` Milestone 59 — Dual-Mode LD Transpiler & Standalone Scan-Cycle Lowering (Phase 13, `js/ld-transpiler.js`, `python/knexflow_library/ld_transpiler.py`):** Bidirectional transpiler between IEC 61131-3 Ladder Diagrams and structured KinexBasic / Blockly XML scan loops, edge detection registers, Set/Reset latches, and direct 32 KB controller firmware bytecode lowering (`compile_ld_to_bytecode`).
-60. **`[PLANNED]` Milestone 60 — Industrial PLC Classroom Curriculum & Automated Verification (Phase 13, `docs/curriculum/`, `tests/`):** Lab 06 Mechatronics Sorting Cell, 3-wire seal-in circuits, and automated cross-language unit test suite.
+60. **`[DONE]` Milestone 60 — Industrial PLC Classroom Curriculum & Automated Verification (Phase 13, `docs/curriculum/`, `tests/`):** Lab 06 Mechatronics Sorting Cell, 3-wire seal-in circuits, companion Jupyter Notebook, and automated cross-language test suite.

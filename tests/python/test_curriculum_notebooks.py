@@ -22,6 +22,7 @@ EXPECTED_LABS = [
     "lab_03_procedural_audio_synthesis",
     "lab_04_dead_reckoning_odometry",
     "lab_05_ros2_digital_twin",
+    "lab_06_industrial_ladder_logic",
 ]
 
 
