@@ -1304,3 +1304,51 @@ input[type="range"]::-webkit-slider-thumb:hover {
   box-shadow: 0 0 6px rgba(6, 182, 212, 0.5);
 }
 
+/* ==========================================================================
+   128x64 LCD Canvas & Sprite Studio (Phase 15 / Milestone 64)
+   ========================================================================== */
+
+.lcd-pixel-canvas {
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: block;
+}
+
+.lcd-tool-btn {
+  background-color: #0f172a;
+  border: 1px solid #1e293b;
+  color: #94a3b8;
+}
+
+.lcd-tool-btn:hover {
+  background-color: #1e293b;
+  color: #f1f5f9;
+}
+
+.lcd-tool-btn.active {
+  background-color: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.6);
+  color: #fbbf24;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.2);
+}
+
+.lcd-canvas-bezel.theme-green {
+  border-color: rgba(16, 185, 129, 0.6);
+  background-color: #022c22;
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.2);
+}
+
+.lcd-canvas-bezel.theme-amber {
+  border-color: rgba(245, 158, 11, 0.6);
+  background-color: #1a1200;
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.2);
+}
+
+.lcd-canvas-bezel.theme-mono {
+  border-color: rgba(100, 116, 139, 0.6);
+  background-color: #0f172a;
+  box-shadow: 0 0 24px rgba(100, 116, 139, 0.2);
+}
+
+

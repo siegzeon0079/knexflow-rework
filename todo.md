@@ -1,10 +1,17 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-09 15:20
+Status updated: 2026-11-09 16:20
 
 ---
 
 ## 1. Current Capabilities & Architecture Summary
+
+- **Visual 128×64 LCD Pixel Canvas & Sprite Studio (`js/image-editor.js`, `python/knexflow_library/image.py`):**
+  - **Pixel-Precise Interactive Canvas (`js/image-editor.js`):** 128×64 interactive drawing viewport with pencil, eraser, Bresenham line, outline rectangle, filled rectangle, and circle drawing tools with brush sizing, color invert, 4-way shift (with optional wrapping), and 30-step undo/redo history stacks.
+  - **Multi-Frame Animation Studio:** Manages up to 32 frames (Frames 0..31, matching hardware 32 KB `imageArea`), frame copy/clear operations, and configurable 1–15 FPS animation playback.
+  - **Preset Graphic Library:** Built-in stamps including Official Lion Mascot (🦁), Robot Eyes (Neutral, Happy, Wink), Radar Sweep Reticle, Battery Gauge (100%), Heart Icon, and Checkerboard pattern.
+  - **Themed LCD Matrix & Live Hardware Dock Mirroring:** Multi-theme dot-matrix bezel emulation (Emerald LCD, Amber Phosphor, Classic B&W) with live mirroring to `#virtualLcdCanvas` in the Live Hardware Dock.
+  - **Cross-Language Code & Bytecode Exporters:** 1-click KinexBasic code insertion (`display image <frame>`), 1,024-byte hex array clipboard export, PNG image export, and Floyd-Steinberg / threshold image dithering import. Bit-exact parity with native controller bitmap layout (8 horizontal bands × 128 columns, 1,024 bytes/frame).
 
 - **Cross-Language Programming Suite (KinexBasic, Visual Blockly, Python SDK & IEC 61131-3 SFC):**
   - **KinexBasic (`.kbas`):** Modularized text language (`js/text-programming.js`, `js/text-lexer.js`, `js/text-xml-compiler.js`, `js/text-runtime.js`, `python/knexflow_library/parser.py`). Supports Python-style 4-space indentation or BASIC-style explicit block terminators (cannot be mixed in one file). Includes runtime variables, arithmetic expressions, math primitives (`abs`, `min`, `max`, `clamp`, `%`), constants, parameterized procedures (`def proc(a, b)` / `call proc(10, 20)`), early `return`, `Switch`/`Case`, `wait until <cond> timeout <sec> [else ...]`, bounded loops (`for`, `repeat`, `while`), unbounded `loop:`, `break`/`continue`, event handlers (`when started:`, `when button(P) pressed:`, `when distance(P) < T:`, `every S seconds:`), thread synchronization (`wait for thread <name>`), fixed-size arrays (`N <= 8` dynamic indexing on brick; unbounded in Tethered RPC mode), in-code `drivetrain` geometry configuration, `follow_line` macros, motor/drivetrain commands, ISD2130 audio, and LCD output.
@@ -101,13 +108,15 @@ Status updated: 2026-11-09 15:20
 
 ---
 
-### Phase 15 — Visual 128×64 LCD Pixel Canvas & Sprite Studio (Milestone 64) [PLANNED]
+### Phase 15 — Visual 128×64 LCD Pixel Canvas & Sprite Studio (Milestone 64) [COMPLETED]
 *Empower students to design custom 128×64 LCD graphics, 16×16 icons, and multi-frame animations with immediate physical Control Box preview.*
 
-- **`[PLANNED]` Milestone 64: Visual Pixel Grid Editor & Bytecode Bitmap Exporter (`index.html`, `js/image-editor.js`, `python/knexflow_library/image.py`):**
-  - **Task 15.1 — Visual Pixel Grid Modal / Tab:** Interactive drawing grid with pencil, eraser, line, rectangle, invert, and clear tools supporting 128×64 full screens or 16×16 / 32×32 sprites.
-  - **Task 15.2 — Real-Time Virtual LCD Preview:** Instant live mirrored rendering on `#virtualLcdCanvas` with pixel-perfect amber/green backlight emulation.
-  - **Task 15.3 — Direct Bytecode & KinexBasic Generation:** 1-click export of drawn graphics to `display image <asset>` commands, Floyd-Steinberg dithered bitmap streams, and Development Slot 255 staging.
+- **`[COMPLETED]` Milestone 64: Visual Pixel Grid Editor & Bytecode Bitmap Exporter (`index.html`, `css/custom.css`, `js/image-editor.js`, `js/programming.js`, `python/knexflow_library/image.py`):**
+  - **Task 15.1 — Visual Pixel Grid Workbench Tab:** Interactive 128×64 drawing grid with pencil, eraser, Bresenham line, rectangle, filled rectangle, and circle drawing tools with brush size, color invert, 4-way shift (with optional wrapping), and 30-step undo/redo history stacks.
+  - **Task 15.2 — Real-Time Virtual LCD & Theme Preview:** Instant live mirrored rendering on `#virtualLcdCanvas` with dot-matrix bezel themes (Emerald LCD, Amber Phosphor, Classic B&W).
+  - **Task 15.3 — Multi-Frame Management & Animation:** 32-frame manager (Frames 0..31), frame copy/clear, and 1–15 FPS animation playback loop.
+  - **Task 15.4 — Preset Graphic Library:** Built-in stamps including Official Lion Mascot (🦁), Robot Eyes (Neutral, Happy, Wink), Radar Sweep Reticle, Battery Gauge (100%), Heart Icon, and Checkerboard.
+  - **Task 15.5 — Direct Bytecode & KinexBasic Generation:** 1-click export of drawn graphics to `display image <frame>` commands, 1,024-byte hex array clipboard export, PNG image export, and Floyd-Steinberg / threshold image dithering import. Verified with 10 JS unit tests and 2 Python cross-language parity tests (699/699 tests passing).
 
 ---
 

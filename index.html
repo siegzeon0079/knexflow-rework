@@ -1079,6 +1079,10 @@
             <button id="blocksModeBtn" type="button" class="editor-mode-button rounded px-2.5 py-1 text-xs font-bold" aria-pressed="false">Blocks</button>
             <button id="textModeBtn" type="button" class="editor-mode-button active rounded px-2.5 py-1 text-xs font-bold" aria-pressed="true">KinexBasic</button>
             <button id="sfcModeBtn" type="button" class="editor-mode-button rounded px-2.5 py-1 text-xs font-bold" aria-pressed="false">SFC</button>
+            <button id="lcdModeBtn" type="button" class="editor-mode-button rounded px-2.5 py-1 text-xs font-bold text-amber-300 flex items-center gap-1" aria-pressed="false" title="Visual 128x64 LCD Pixel Canvas &amp; Sprite Studio">
+              <i data-lucide="image" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span>LCD Studio</span>
+            </button>
             <button id="debuggerModeBtn" type="button" class="editor-mode-button rounded px-2.5 py-1 text-xs font-bold text-cyan-300 flex items-center gap-1" aria-pressed="false">
               <i data-lucide="cpu" class="w-3.5 h-3.5 text-cyan-400"></i>
               <span>Debug</span>
@@ -1191,7 +1195,151 @@
         <div id="sfcPreviewFlow" class="sfc-preview-flow" aria-label="Program sequence diagram"></div>
       </section>
 
-      <!-- 4. First-Class Hardware In-Flight Debugger Workbench (Studio 2.0 Pillar 4) -->
+      <!-- 4. Visual 128x64 LCD Pixel Canvas & Sprite Studio (Phase 15 / Milestone 64) -->
+      <section id="lcdStudioPanel" class="program-editor-content hidden rounded-lg border border-slate-800 bg-slate-950/80 p-4 space-y-4" aria-label="Visual 128x64 LCD Pixel Canvas &amp; Sprite Studio">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-mono font-bold uppercase tracking-wide text-amber-300 flex items-center gap-1.5">
+              <i data-lucide="image" class="w-4 h-4 text-amber-400"></i>
+              128×64 LCD Canvas &amp; Sprite Studio
+            </span>
+            <span id="lcdCoordinatesBadge" class="text-[10px] font-mono text-slate-400 bg-slate-900 border border-slate-800 px-2 py-0.5 rounded">X: --, Y: --</span>
+          </div>
+
+          <!-- Quick Palette / Theme & Presets -->
+          <div class="flex flex-wrap items-center gap-1.5 font-mono text-xs">
+            <label class="text-[11px] text-slate-400 font-bold flex items-center gap-1">
+              <span>PRESET:</span>
+              <select id="lcdPresetSelect" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-amber-200">
+                <option value="">Choose preset stamp...</option>
+                <option value="robot_eyes_neutral">Robot Eyes (Neutral)</option>
+                <option value="robot_eyes_happy">Robot Eyes (Happy)</option>
+                <option value="robot_eyes_wink">Robot Eyes (Wink)</option>
+                <option value="radar">Radar Sweep Reticle</option>
+                <option value="battery_gauge">Battery Gauge (100%)</option>
+                <option value="heart">Heart Icon</option>
+                <option value="lion_mascot">Official Lion Mascot</option>
+                <option value="checkerboard">Checkerboard Pattern</option>
+                <option value="blank">Blank (Clear)</option>
+              </select>
+            </label>
+
+            <label class="text-[11px] text-slate-400 font-bold flex items-center gap-1">
+              <span>COLOR:</span>
+              <select id="lcdThemeSelect" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200">
+                <option value="green">Emerald LCD</option>
+                <option value="amber">Amber Phosphor</option>
+                <option value="mono">Classic B&amp;W</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <!-- Frame Management Strip (Frames 0..31) -->
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 border border-slate-800 rounded-lg p-2 font-mono text-xs">
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400 font-bold text-[11px]">ACTIVE FRAME:</span>
+            <div class="flex items-center gap-1">
+              <button id="lcdPrevFrameBtn" type="button" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs" title="Previous Frame">◀</button>
+              <select id="lcdFrameSelect" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs font-bold text-amber-300">
+                <!-- Dynamically populated or 0..31 options -->
+              </select>
+              <button id="lcdNextFrameBtn" type="button" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs" title="Next Frame">▶</button>
+            </div>
+            <button id="lcdCopyFrameBtn" type="button" class="px-2 py-1 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs" title="Copy current frame to another frame slot">Copy Frame</button>
+            <button id="lcdClearFrameBtn" type="button" class="px-2 py-1 rounded border border-rose-900 bg-rose-950/60 hover:bg-rose-900 text-rose-200 text-xs font-bold" title="Clear current frame">Clear</button>
+          </div>
+
+          <!-- Animation Controls -->
+          <div class="flex items-center gap-2">
+            <button id="lcdPlayAnimBtn" type="button" class="px-3 py-1 rounded border border-emerald-700 bg-emerald-950/70 hover:bg-emerald-900 text-emerald-200 font-bold text-xs flex items-center gap-1">
+              <i data-lucide="play" class="w-3.5 h-3.5"></i>
+              <span>PLAY ANIMATION</span>
+            </button>
+            <label class="text-[11px] text-slate-400 flex items-center gap-1">
+              <span>FPS:</span>
+              <input id="lcdFpsInput" type="number" min="1" max="15" value="4" class="w-12 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-center text-xs text-slate-200">
+            </label>
+          </div>
+        </div>
+
+        <!-- Canvas & Tool Bar Split -->
+        <div class="flex flex-col lg:flex-row gap-4 items-start">
+          <!-- Drawing Tools Sidebar -->
+          <div class="flex lg:flex-col flex-wrap gap-1.5 p-2 bg-slate-900/90 border border-slate-800 rounded-lg shrink-0 font-mono text-xs">
+            <button id="lcdToolPencil" type="button" class="lcd-tool-btn active px-3 py-1.5 rounded text-left font-bold transition flex items-center gap-1.5" data-tool="pencil">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              <span>Pencil</span>
+            </button>
+            <button id="lcdToolEraser" type="button" class="lcd-tool-btn px-3 py-1.5 rounded text-left font-bold transition flex items-center gap-1.5" data-tool="eraser">
+              <i data-lucide="eraser" class="w-3.5 h-3.5"></i>
+              <span>Eraser</span>
+            </button>
+            <button id="lcdToolLine" type="button" class="lcd-tool-btn px-3 py-1.5 rounded text-left font-bold transition flex items-center gap-1.5" data-tool="line">
+              <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+              <span>Line</span>
+            </button>
+            <button id="lcdToolRect" type="button" class="lcd-tool-btn px-3 py-1.5 rounded text-left font-bold transition flex items-center gap-1.5" data-tool="rect">
+              <i data-lucide="square" class="w-3.5 h-3.5"></i>
+              <span>Rect</span>
+            </button>
+            <button id="lcdToolRectFill" type="button" class="lcd-tool-btn px-3 py-1.5 rounded text-left font-bold transition flex items-center gap-1.5" data-tool="rect_fill">
+              <i data-lucide="box" class="w-3.5 h-3.5"></i>
+              <span>Fill Rect</span>
+            </button>
+            <button id="lcdToolCircle" type="button" class="lcd-tool-btn px-3 py-1.5 rounded text-left font-bold transition flex items-center gap-1.5" data-tool="circle">
+              <i data-lucide="circle" class="w-3.5 h-3.5"></i>
+              <span>Circle</span>
+            </button>
+
+            <div class="h-[1px] w-full bg-slate-800 my-1"></div>
+
+            <button id="lcdInvertBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[11px] text-center" title="Invert Colors">INVERT</button>
+            <div class="grid grid-cols-2 gap-1 text-[11px]">
+              <button id="lcdShiftUpBtn" type="button" class="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold" title="Shift Up">▲</button>
+              <button id="lcdShiftDownBtn" type="button" class="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold" title="Shift Down">▼</button>
+              <button id="lcdShiftLeftBtn" type="button" class="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold" title="Shift Left">◄</button>
+              <button id="lcdShiftRightBtn" type="button" class="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold" title="Shift Right">►</button>
+            </div>
+
+            <div class="h-[1px] w-full bg-slate-800 my-1"></div>
+
+            <div class="flex gap-1">
+              <button id="lcdUndoBtn" type="button" class="flex-1 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[11px]" title="Undo (Ctrl+Z)">Undo</button>
+              <button id="lcdRedoBtn" type="button" class="flex-1 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[11px]" title="Redo (Ctrl+Y)">Redo</button>
+            </div>
+          </div>
+
+          <!-- The Interactive Pixel Grid Canvas Viewport -->
+          <div class="flex-1 flex flex-col items-center justify-center p-3 bg-slate-900/60 border border-slate-800 rounded-xl overflow-hidden w-full">
+            <div id="lcdCanvasBezel" class="lcd-canvas-bezel p-3 rounded-lg border-2 border-emerald-900/70 bg-emerald-950/80 shadow-2xl relative">
+              <canvas id="lcdPixelCanvas" width="512" height="256" class="lcd-pixel-canvas block rounded cursor-crosshair"></canvas>
+            </div>
+            <p class="mt-2 text-[10px] font-mono text-slate-400">128 × 64 pixels | Native 1,024-byte Controller Frame (8 bands × 128 cols)</p>
+          </div>
+        </div>
+
+        <!-- Code & Bytecode Export Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3 font-mono text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="lcdInsertCodeBtn" type="button" class="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white font-bold text-xs flex items-center gap-1 shadow-sm transition" title="Insert 'display image <frame>' into KinexBasic">
+              <i data-lucide="code" class="w-3.5 h-3.5"></i>
+              <span>Insert into KinexBasic</span>
+            </button>
+            <button id="lcdCopyHexBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs" title="Copy 1,024-byte Hex Array">Copy Hex</button>
+            <button id="lcdDownloadPngBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs" title="Download PNG of active frame">Export PNG</button>
+            <label class="px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs cursor-pointer flex items-center gap-1">
+              <i data-lucide="upload" class="w-3.5 h-3.5 text-cyan-400"></i>
+              <span>Import Image</span>
+              <input id="lcdImportImageInput" type="file" accept="image/*" class="hidden">
+            </label>
+          </div>
+
+          <p id="lcdStudioStatus" class="text-xs font-mono text-slate-400" role="status" aria-live="polite">Ready to draw.</p>
+        </div>
+      </section>
+
+      <!-- 5. First-Class Hardware In-Flight Debugger Workbench (Studio 2.0 Pillar 4) -->
       <section id="inFlightDebuggerPanel" class="program-editor-content hidden rounded-lg border border-slate-800 bg-slate-950/70 p-4" aria-label="Hardware In-Flight Debugger Workbench">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-800">
           <div class="flex items-center gap-2">
@@ -1851,6 +1999,7 @@
   <script src="js/protocol-knex.js?v=20261109a"></script>
   <script src="js/mock-controller.js?v=20261109a"></script>
   <script src="js/virtual-arena.js?v=20261109a"></script>
+  <script src="js/image-editor.js?v=20261109a"></script>
   <script src="js/browser-tone.js?v=20261109a"></script>
   <script src="js/text-lexer.js?v=20261109a"></script>
   <script src="js/text-formatter.js?v=20261109a"></script>
