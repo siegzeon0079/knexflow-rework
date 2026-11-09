@@ -1201,15 +1201,12 @@
           <div class="flex items-center gap-2">
             <span class="text-sm font-mono font-bold uppercase tracking-wide text-emerald-300 flex items-center gap-1.5">
               <i data-lucide="git-merge" class="w-4 h-4 text-emerald-400"></i>
-              IEC 61131-3 Ladder Diagram (LD) Studio
+              IEC 61131-3 Ladder Diagram (LD) Preview &amp; Simulator
             </span>
             <span id="ldScanRateBadge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-400 border border-emerald-800">SCAN: 50 Hz</span>
+            <span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700" title="Read-only preview generated from active program. Does not modify Blockly or KinexBasic code.">READ-ONLY PREVIEW</span>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button id="ldAddRungBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-mono font-bold transition flex items-center gap-1" title="Add new blank rung to Ladder Diagram">
-              <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-emerald-400"></i>
-              <span>Add Rung</span>
-            </button>
             <button id="ldCycleStepBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-mono font-bold transition flex items-center gap-1" title="Single step scan cycle (20ms)">
               <i data-lucide="step-forward" class="w-3.5 h-3.5 text-cyan-400"></i>
               <span>Step Cycle</span>
@@ -1222,16 +1219,12 @@
               <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-slate-400"></i>
               <span>Reset</span>
             </button>
-            <button id="ldTranspileBtn" type="button" class="px-2.5 py-1 rounded bg-cyan-600/30 hover:bg-cyan-600/40 text-cyan-300 border border-cyan-500/50 text-xs font-mono font-bold transition flex items-center gap-1" title="Transpile Ladder Diagram to KinexBasic PLC scan code and load into Text Editor">
-              <i data-lucide="code" class="w-3.5 h-3.5 text-cyan-400"></i>
-              <span>Lower to Code</span>
-            </button>
           </div>
         </div>
 
-        <div class="mb-3 text-xs text-slate-400">
-          Interactive IEC 61131-3 Ladder Diagram simulation. Click on contacts to toggle digital input states, watch power flow propagate through rungs in real-time at 50 Hz scan-cycle evaluation.
-        </div>
+        <p class="mb-3 text-xs text-slate-400">
+          Read-only Ladder Diagram preview and interactive simulation. Rungs are derived directly from your active Blockly or KinexBasic program. You can toggle input contacts and run scan cycles in the simulator without modifying your underlying program.
+        </p>
 
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
           <!-- Schematic Diagram (3 cols on lg) -->
