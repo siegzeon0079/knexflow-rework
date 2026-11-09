@@ -221,6 +221,17 @@ class StudioRequestHandler(SimpleHTTPRequestHandler):
             else:
                 compiled = compile_text(str(source_text), name=program_name)
                 manifest = compiled.to_manifest()
+            image_area = payload.get("imageArea")
+            image_length = payload.get("imageLength")
+            if image_area:
+                manifest["imageArea"] = str(image_area)
+                if image_length is not None:
+                    manifest["imageLength"] = int(image_length)
+                else:
+                    try:
+                        manifest["imageLength"] = len(base64.b64decode(str(image_area)))
+                    except Exception:
+                        manifest["imageLength"] = 32768
             self._send_json(HTTPStatus.OK, manifest)
         except Exception as err:
             self._send_json(HTTPStatus.UNPROCESSABLE_ENTITY, {"error": str(err)})

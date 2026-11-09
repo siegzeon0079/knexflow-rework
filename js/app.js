@@ -1584,9 +1584,19 @@ document.addEventListener('DOMContentLoaded', () => {
         );
       }
 
-      const imageArea = manifest.imageArea === undefined
+      let imageArea = manifest.imageArea === undefined
         ? new Uint8Array()
         : decodeBase64(manifest.imageArea, 'imageArea');
+      let imageLength = Number(manifest.imageLength || 0);
+
+      if ((!imageArea || imageArea.length === 0 || imageLength === 0) && typeof window !== 'undefined' && window.__knexLcdStudio && typeof window.__knexLcdStudio.buildImageArea === 'function') {
+        const studioImg = window.__knexLcdStudio.buildImageArea();
+        if (studioImg && studioImg.usableLength > 0) {
+          imageArea = studioImg.area;
+          imageLength = studioImg.usableLength;
+        }
+      }
+
       if (imageArea.length !== 0 && imageArea.length !== 32768) {
         throw new RangeError('imageArea must decode to exactly 32768 bytes when provided.');
       }
@@ -1600,7 +1610,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!Number.isInteger(controlProgramLength) || controlProgramLength < 1 || controlProgramLength > 32768) {
         throw new RangeError('controlProgramLength must be an integer from 1 to 32768.');
       }
-      const imageLength = Number(manifest.imageLength || 0);
       if (!Number.isInteger(imageLength) || imageLength < 0 || imageLength > imageArea.length) {
         throw new RangeError('imageLength must be an integer within the supplied image area.');
       }
@@ -1627,14 +1636,28 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       return preparedResult;
     },
-    compileBlocklyWorkspace: async (workspaceXml, programName) => {
+    compileBlocklyWorkspace: async (workspaceXml, programName, options = {}) => {
       if (typeof workspaceXml !== 'string' || workspaceXml.length === 0 || workspaceXml.length > 1024 * 1024) {
         throw new TypeError('Blockly workspace XML must be present and smaller than 1 MB.');
+      }
+      let imageArea = options && options.imageArea;
+      let imageLength = options && options.imageLength;
+      if (!imageArea && typeof window !== 'undefined' && window.__knexLcdStudio && typeof window.__knexLcdStudio.getImageAreaBase64 === 'function') {
+        const studioImg = window.__knexLcdStudio.getImageAreaBase64();
+        if (studioImg) {
+          imageArea = studioImg.imageArea;
+          imageLength = studioImg.imageLength;
+        }
+      }
+      const requestPayload = { workspaceXml, programName };
+      if (imageArea) {
+        requestPayload.imageArea = imageArea;
+        requestPayload.imageLength = imageLength;
       }
       const response = await fetch('/api/compile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workspaceXml, programName })
+        body: JSON.stringify(requestPayload)
       });
       let result;
       try {
@@ -1646,6 +1669,10 @@ document.addEventListener('DOMContentLoaded', () => {
         throw new Error(result && typeof result.error === 'string'
           ? result.error
           : `Compiler service failed (HTTP ${response.status}).`);
+      }
+      if (imageArea && (!result.imageArea || result.imageLength === 0)) {
+        result.imageArea = imageArea;
+        result.imageLength = imageLength || 32768;
       }
       if (result && result.resourceProfile) {
         renderResourceProfileBar(result.resourceProfile);

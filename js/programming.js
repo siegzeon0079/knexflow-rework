@@ -915,13 +915,22 @@ document.addEventListener('DOMContentLoaded', () => {
     if (insertCodeBtn) {
       insertCodeBtn.addEventListener('click', () => {
         if (!lcdStudioEditor) return;
-        const snippet = `\ndisplay image ${lcdStudioEditor.activeFrameIndex}\n`;
+        const frameIndex = lcdStudioEditor.activeFrameIndex;
+        const snippet = `\ndisplay image ${frameIndex}\n`;
+
+        // Switch to KinexBasic text mode first so the workspace synchronizes cleanly
+        setEditorMode('text');
+
         if (textEditor) {
-          const pos = textEditor.selectionStart || textEditor.value.length;
+          const pos = textEditor.selectionStart !== undefined ? textEditor.selectionStart : textEditor.value.length;
           textEditor.value = textEditor.value.slice(0, pos) + snippet + textEditor.value.slice(pos);
+          textEditor.selectionStart = textEditor.selectionEnd = pos + snippet.length;
+          textEditor.focus();
           validateTextProgram();
+          updateCodeGutter();
         }
-        setLcdStudioStatus(`Inserted 'display image ${lcdStudioEditor.activeFrameIndex}' into program.`);
+        setProgramStatus(`Inserted 'display image ${frameIndex}' into KinexBasic code.`, 'success');
+        setLcdStudioStatus(`Inserted 'display image ${frameIndex}' into program.`);
       });
     }
 
@@ -2251,7 +2260,19 @@ document.addEventListener('DOMContentLoaded', () => {
       getEditor: () => lcdStudioEditor,
       render: renderLcdCanvas,
       mirror: mirrorToVirtualLcd,
-      init: initLcdStudio
+      init: initLcdStudio,
+      buildImageArea: () => {
+        if (!lcdStudioEditor || typeof lcdStudioEditor.buildImageArea !== 'function') return null;
+        return lcdStudioEditor.buildImageArea();
+      },
+      getImageAreaBase64: () => {
+        if (!lcdStudioEditor || typeof lcdStudioEditor.buildImageArea !== 'function') return null;
+        const res = lcdStudioEditor.buildImageArea();
+        if (!res || res.usableLength === 0) return null;
+        let binary = '';
+        for (let i = 0; i < res.area.byteLength; i++) binary += String.fromCharCode(res.area[i]);
+        return { imageArea: btoa(binary), imageLength: res.usableLength };
+      }
     };
     window.getCurrentWorkspaceXml = getCurrentWorkspaceXml;
   }

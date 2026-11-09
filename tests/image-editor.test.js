@@ -197,3 +197,21 @@ test('KnexImageEditor Floyd-Steinberg and threshold dithering from ImageData', (
   assert.equal(editor.getPixel(10, 10), 1);
   assert.equal(editor.getPixel(80, 10), 0);
 });
+
+test('KnexImageEditor buildImageArea assembles 32 KB partition correctly', () => {
+  const editor = new KnexImageEditor();
+  editor.clear(0);
+  editor.setPixel(0, 0, 1);
+
+  const { area, usableLength } = editor.buildImageArea();
+  assert.equal(area.length, 32768, 'imageArea must be exactly 32768 bytes (32 KB)');
+  assert.equal(usableLength, 1024, '1 frame with pixels gives 1024 bytes usableLength');
+  assert.equal(area[0], 0x80, 'Top-left pixel sets bit 7 of byte 0');
+
+  // Multi-frame test
+  editor.setActiveFrame(2);
+  editor.setPixel(1, 0, 1);
+  const multi = editor.buildImageArea();
+  assert.equal(multi.area.length, 32768);
+  assert.equal(multi.usableLength, 3 * 1024, 'Up to frame 2 with data gives 3072 bytes usableLength');
+});

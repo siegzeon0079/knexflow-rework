@@ -541,6 +541,21 @@
       return `display image ${this.activeFrameIndex}`;
     }
 
+    buildImageArea() {
+      const area = new Uint8Array(MAX_FRAMES * FRAME_BYTES);
+      let maxFrameWithData = -1;
+      for (let i = 0; i < MAX_FRAMES; i++) {
+        const grid = this.frames[i];
+        if (grid && grid.some(row => row && row.some(p => p !== 0))) {
+          maxFrameWithData = i;
+        }
+        const frameBytes = encodeBitmapFrame(grid || createBlankGrid(0));
+        area.set(frameBytes, i * FRAME_BYTES);
+      }
+      const usableLength = (maxFrameWithData >= 0) ? (maxFrameWithData + 1) * FRAME_BYTES : 0;
+      return { area, usableLength };
+    }
+
     toPython() {
       return `# K'NEX Flow LCD Frame ${this.activeFrameIndex}\n` +
              `from knexflow_library.image import decode_bitmap_frame\n` +
@@ -640,6 +655,25 @@
   KnexImageEditor.drawRect = drawRectOnGrid;
   KnexImageEditor.drawCircle = drawCircleOnGrid;
   KnexImageEditor.PRESETS = PRESETS;
+  KnexImageEditor.buildImageArea = (frames) => {
+    const area = new Uint8Array(MAX_FRAMES * FRAME_BYTES);
+    if (!Array.isArray(frames)) return { area, usableLength: 0 };
+    let maxIndex = -1;
+    for (let i = 0; i < Math.min(frames.length, MAX_FRAMES); i++) {
+      const item = frames[i];
+      let bytes = null;
+      if (item instanceof Uint8Array && item.length === FRAME_BYTES) {
+        bytes = item;
+      } else if (Array.isArray(item)) {
+        bytes = encodeBitmapFrame(item);
+      }
+      if (bytes) {
+        area.set(bytes, i * FRAME_BYTES);
+        if (bytes.some(b => b !== 0)) maxIndex = i;
+      }
+    }
+    return { area, usableLength: maxIndex >= 0 ? (maxIndex + 1) * FRAME_BYTES : 0 };
+  };
 
   return KnexImageEditor;
 });
