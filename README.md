@@ -328,14 +328,14 @@ Comprehensive unit and cross-language integration test suites:
 python tools/test_all.py
 
 # Or run individual test suites:
-# Run 358 Python unit, CLI, CAD, disassembler, ROS bridge, navigation, tethered RPC, and IR tests
+# Run 411 Python unit, CLI, CAD, disassembler, ROS bridge, navigation, tethered RPC, and IR tests
 python -m unittest discover -s tests\python -v
 
-# Run 233 Node.js protocol, compiler, virtual arena, and DSL conformance tests
+# Run 306 Node.js protocol, compiler, virtual arena, and DSL conformance tests
 node --test
 ```
 
-Total: **591 / 591 tests passing (100% pass rate)**.
+Total: **717 / 717 tests passing (100% pass rate)**.
 
 ---
 
@@ -344,3 +344,12 @@ Total: **591 / 591 tests passing (100% pass rate)**.
 1. **Hardware START/RESUME**: Stored programs in slots 0–9 are launched via the physical keypad on the Control Box brick. Interactive development, audio playback, and diagnostic tests can be executed remotely via volatile Development Slot 255 without touching stored slots 0–9.
 2. **Predictable Motion**: Motor routines include safe preflight validation, 150ms flash commit delays, and automatic compiler-generated stop blocks.
 3. **Brownout Prevention**: Live battery monitoring warns if battery voltage drops below 7.0V.
+
+---
+
+## License
+
+K'NEX Flow uses a tiered open-source licensing model designed to keep the core educational environment open while empowering flexible robotics and classroom integration:
+
+* **Web Studio IDE & Compiler Toolchain**: Licensed under the **GNU General Public License v3.0 (GPL-3.0)** ([LICENSE](LICENSE)). Any distribution, fork, or derivative work of the Web Studio frontend, offline server, or compiler tooling must remain free and open-source under GPL-3.0.
+* **Python SDK & ROS 2 Bridge (`knexflow-library`)**: Licensed under the **Apache License, Version 2.0** ([python/LICENSE](python/LICENSE)). Students, teachers, robotics clubs, and research labs can freely import (`import knexflow_library`), subclass, and embed the Python client library and ROS 2 nodes into classroom curriculum, competition robots, or third-party frameworks without copyleft restrictions.
