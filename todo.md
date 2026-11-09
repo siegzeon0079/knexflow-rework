@@ -93,7 +93,7 @@ Status updated: 2026-11-08 22:50
     - Task 49.4 — Automated Verification (`tests/esp32-client.test.js`, `tests/python/test_esp32.py`)
 
 - **`[INVESTIGATION — Mitigated]` Motor A Incident:**
-  - Mitigated via mandatory preflight checks and explicit motor safety stops; hardware root cause remains unconfirmed. See [`MOTOR_A_INCIDENT_INVESTIGATION.md`](./MOTOR_A_INCIDENT_INVESTIGATION.md) for evidence, five authorized diagnostic runs, and operational constraints.
+  - Mitigated via mandatory preflight checks and explicit motor safety stops; hardware root cause remains unconfirmed (see Milestone 49 physical validation and operational constraints).
 
 - **`[INVESTIGATION — Requires Authorization]` ISD2130 Single-Entry Historical Payload:**
   - Automated multi-note and multi-asset ISD2130 ADPCM sound banks are verified working on physical hardware (Milestones 54, 56, 57, 20, 52). For the historical repeated-A4 fixture (41,045 bytes; SHA-256 `3674CA2FECF8C87E8FD90574239F386443C789B0E1B165ABC0F441E13540EF25`), ID 0 playback succeeded in a two-entry development program while an earlier single-entry run was inconclusive. Any further raw payload A/B testing requires separate hardware authorization.
