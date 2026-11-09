@@ -126,6 +126,23 @@ from .tui import (
     render_line_graph,
     run_tui,
 )
+from .ld_model import (
+    BlockType,
+    Coil,
+    CoilType,
+    Contact,
+    ContactType,
+    ElementType,
+    FunctionBlock,
+    LadderDiagram,
+    ParallelBranch,
+    Rung,
+    create_3wire_motor_starter,
+    create_timer_delayed_start,
+    evaluate_scan_cycle,
+    read_tag_value,
+    write_tag_value,
+)
 
 FORMAT = "knexflow-program-library"
 VERSION = 1
@@ -550,4 +567,19 @@ __all__ = [
     "lint_kinexbasic",
     "highlight_kinexbasic",
     "LintDiagnostic",
+    "BlockType",
+    "Coil",
+    "CoilType",
+    "Contact",
+    "ContactType",
+    "ElementType",
+    "FunctionBlock",
+    "LadderDiagram",
+    "ParallelBranch",
+    "Rung",
+    "create_3wire_motor_starter",
+    "create_timer_delayed_start",
+    "evaluate_scan_cycle",
+    "read_tag_value",
+    "write_tag_value",
 ]
