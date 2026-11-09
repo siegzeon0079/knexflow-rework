@@ -902,9 +902,10 @@ def _cmd_mascot(args: argparse.Namespace) -> int:
 def _cmd_studio(args: argparse.Namespace) -> int:
     """Launch local web studio and live telemetry dashboard."""
     from .studio import run_studio
+    port = args.port_pos if getattr(args, "port_pos", None) is not None else args.port
     return run_studio(
         host=args.host,
-        port=args.port,
+        port=port,
         open_browser=not args.no_browser,
         doc_root=args.dir,
     )
@@ -1243,6 +1244,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # studio / server / web
     p_studio = subparsers.add_parser("studio", aliases=["server", "web"], help="Launch local web studio & live telemetry dashboard")
+    p_studio.add_argument("port_pos", nargs="?", type=int, help="Optional port number (e.g. 8080)")
     p_studio.add_argument("-p", "--port", type=int, default=8080, help="Port to listen on (default: 8080)")
     p_studio.add_argument("-H", "--host", type=str, default="localhost", help="Host interface to bind (default: localhost)")
     p_studio.add_argument("--no-browser", action="store_true", help="Do not automatically launch web browser")
