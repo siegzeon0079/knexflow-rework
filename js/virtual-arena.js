@@ -173,9 +173,19 @@
         reason: '',
         summaryText: 'Select a classroom mission to activate auto-grading.'
       };
+      // Dirty flag to avoid unnecessary redraws when idle
+      this.needsRender = true;
+
       if (options.challenge) {
         this.startChallenge(options.challenge);
       }
+    }
+
+    /**
+     * Request a canvas redraw on next frame
+     */
+    requestRender() {
+      this.needsRender = true;
     }
 
     /**
@@ -202,6 +212,7 @@
         reason: '',
         summaryText: `Checkpoints: 0/${def.checkpoints.length} | Collisions: 0 | Time: 0.0s | Status: ACTIVE`
       };
+      this.needsRender = true;
       return this.getChallengeStatus();
     }
 
@@ -223,6 +234,7 @@
         reason: '',
         summaryText: 'Select a classroom mission to activate auto-grading.'
       };
+      this.needsRender = true;
       return this.getChallengeStatus();
     }
 
@@ -296,6 +308,7 @@
       this.lineSegments = [];
       this.colorZones = [];
       this.robot.trail = [];
+      this.needsRender = true;
 
       switch (presetName) {
         case 'open':
@@ -411,6 +424,7 @@
       this.robot.rotationsC = 0;
       this.robot.rotationsD = 0;
       this.robot.trail = [];
+      this.needsRender = true;
       this._updateSensors();
     }
 
@@ -428,6 +442,10 @@
         ? (dir === 'fwd' ? 1 : dir === 'rev' ? 2 : 0)
         : (dir === 1 ? 1 : dir === 2 ? 2 : 0);
       const normalizedSpeed = Math.max(0, Math.min(100, Number(speed) || 0));
+
+      if (this.robot.motors[port].dir !== normalizedDir || this.robot.motors[port].speed !== normalizedSpeed) {
+        this.needsRender = true;
+      }
 
       this.robot.motors[port] = { dir: normalizedDir, speed: normalizedSpeed };
       if (port === 'A') this.robot.leftMotor = this.robot.motors.A;
@@ -582,6 +600,13 @@
             this.robot.trail.shift();
           }
         }
+      }
+
+      if (Math.abs(linearV) > 0.001 || Math.abs(angularW) > 0.001 || this.isDraggingRobot || Boolean(this.selectedObstacle)) {
+        this.needsRender = true;
+      }
+      if (this.challenge && this.challenge.state === 'ACTIVE') {
+        this.needsRender = true;
       }
 
       // Update synthetic sensor raycasting & surface sampling
@@ -969,7 +994,11 @@
       // Chassis Main Body
       ctx.fillStyle = '#0f172a';
       ctx.beginPath();
-      ctx.roundRect(-chassisL / 2, -chassisW / 2, chassisL, chassisW, 8);
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(-chassisL / 2, -chassisW / 2, chassisL, chassisW, 8);
+      } else {
+        ctx.rect(-chassisL / 2, -chassisW / 2, chassisL, chassisW);
+      }
       ctx.fill();
       ctx.strokeStyle = this.sensors.bumperLeft || this.sensors.bumperRight ? '#ef4444' : '#38bdf8';
       ctx.lineWidth = 2;
@@ -1025,6 +1054,7 @@
 
       ctx.fillText(`${poseStr} | ${distStr} | ${lightStr} | ${rotStr}`, 18, canvas.height - 14);
 
+      this.needsRender = false;
       ctx.restore();
     }
 
@@ -1040,6 +1070,7 @@
       if (distToRobot < CHASSIS_WIDTH_MM / 1.5) {
         this.isDraggingRobot = true;
         this.dragOffset = { x: worldX - this.robot.x, y: worldY - this.robot.y };
+        this.needsRender = true;
         return { target: 'robot' };
       }
 
@@ -1051,12 +1082,14 @@
               worldY >= obs.y && worldY <= obs.y + obs.height) {
             this.selectedObstacle = obs;
             this.dragOffset = { x: worldX - obs.x, y: worldY - obs.y };
+            this.needsRender = true;
             return { target: 'obstacle', obstacle: obs };
           }
         } else if (obs.type === 'circle') {
           if (Math.hypot(worldX - obs.x, worldY - obs.y) <= obs.radius) {
             this.selectedObstacle = obs;
             this.dragOffset = { x: worldX - obs.x, y: worldY - obs.y };
+            this.needsRender = true;
             return { target: 'obstacle', obstacle: obs };
           }
         }
@@ -1075,6 +1108,7 @@
         this.robot.y = Math.max(80, Math.min(this.heightMm - 80, worldY - this.dragOffset.y));
         this._updateSensors();
         if (this.boundController) this._syncToController();
+        this.needsRender = true;
         return true;
       }
 
@@ -1088,6 +1122,7 @@
         }
         this._updateSensors();
         if (this.boundController) this._syncToController();
+        this.needsRender = true;
         return true;
       }
 
@@ -1095,6 +1130,9 @@
     }
 
     handlePointerUp() {
+      if (this.isDraggingRobot || this.selectedObstacle) {
+        this.needsRender = true;
+      }
       this.isDraggingRobot = false;
       this.selectedObstacle = null;
     }

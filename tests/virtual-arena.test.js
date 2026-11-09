@@ -363,3 +363,84 @@ test('KnexVirtualArena auto-grades all 4 classroom challenges and detects collis
   assert.equal(idle.state, 'IDLE');
 });
 
+test('KnexVirtualArena tracks needsRender dirty-flag lifecycle and throttling correctly', () => {
+  const arena = new KnexVirtualArena({ preset: 'open' });
+  assert.equal(arena.needsRender, true, 'Initially needsRender should be true');
+
+  const mockCtx = {
+    save() {},
+    restore() {},
+    clearRect() {},
+    fillRect() {},
+    strokeRect() {},
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+    stroke() {},
+    fill() {},
+    arc() {},
+    closePath() {},
+    setLineDash() {},
+    translate() {},
+    rotate() {},
+    roundRect() {},
+    fillText() {}
+  };
+  const mockCanvas = { width: 800, height: 560 };
+
+  // Render should clear the dirty flag
+  arena.render(mockCanvas, mockCtx);
+  assert.equal(arena.needsRender, false, 'After render, needsRender should be false');
+
+  // Explicit requestRender
+  arena.requestRender();
+  assert.equal(arena.needsRender, true, 'requestRender() should set needsRender to true');
+  arena.render(mockCanvas, mockCtx);
+  assert.equal(arena.needsRender, false);
+
+  // setMotor should set needsRender when changed
+  arena.setMotor('A', 'fwd', 75);
+  assert.equal(arena.needsRender, true, 'setMotor change should set needsRender');
+  arena.render(mockCanvas, mockCtx);
+  assert.equal(arena.needsRender, false);
+
+  // update() with active motors should set needsRender
+  arena.update(0.016);
+  assert.equal(arena.needsRender, true, 'update() with motor motion should set needsRender');
+  arena.render(mockCanvas, mockCtx);
+  assert.equal(arena.needsRender, false);
+
+  // Stop motors and update
+  arena.setMotor('A', 'stop', 0);
+  arena.render(mockCanvas, mockCtx);
+  assert.equal(arena.needsRender, false);
+  arena.update(0.016);
+  assert.equal(arena.needsRender, false, 'update() with stationary robot should not trigger needsRender');
+
+  // resetRobot should trigger needsRender
+  arena.resetRobot(300, 300, 0);
+  assert.equal(arena.needsRender, true, 'resetRobot should set needsRender');
+  arena.render(mockCanvas, mockCtx);
+  assert.equal(arena.needsRender, false);
+
+  // loadPreset should trigger needsRender
+  arena.loadPreset('colors');
+  assert.equal(arena.needsRender, true, 'loadPreset should set needsRender');
+  arena.render(mockCanvas, mockCtx);
+  assert.equal(arena.needsRender, false);
+
+  // Pointer drag interaction triggers needsRender
+  const clickResult = arena.handlePointerDown(200 * (800 / 1000), 350 * (560 / 700), 800, 560);
+  assert.equal(clickResult && clickResult.target, 'robot');
+  assert.equal(arena.needsRender, true, 'handlePointerDown on robot should set needsRender');
+  arena.render(mockCanvas, mockCtx);
+
+  arena.handlePointerMove(250 * (800 / 1000), 350 * (560 / 700), 800, 560);
+  assert.equal(arena.needsRender, true, 'handlePointerMove while dragging should set needsRender');
+  arena.render(mockCanvas, mockCtx);
+
+  arena.handlePointerUp();
+  assert.equal(arena.needsRender, true, 'handlePointerUp after drag should set needsRender');
+});
+
+

@@ -2398,6 +2398,7 @@ document.addEventListener('DOMContentLoaded', () => {
         dockTabArena.classList.add('active');
         dockTabArena.setAttribute('aria-selected', 'true');
       }
+      if (virtualArena) virtualArena.requestRender();
       renderArena();
     } else {
       isArenaActive = false;
@@ -2538,7 +2539,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('touchend', onPointerUp);
   }
 
-  // 60 Hz Physics & Animation Loop for Virtual Arena
+  // 60 Hz Physics & Animation Loop for Virtual Arena with Visibility & Throttling
   let lastPhysicsTime = (typeof performance !== 'undefined' ? performance.now() : Date.now());
   let arenaLoopDepth = 0;
   function arenaPhysicsLoop() {
@@ -2546,13 +2547,19 @@ document.addEventListener('DOMContentLoaded', () => {
     arenaLoopDepth++;
     try {
       const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-      const dt = Math.min(0.1, Math.max(0.001, (now - lastPhysicsTime) / 1000.0));
+      const rawDt = (now - lastPhysicsTime) / 1000.0;
+      const dt = Math.min(0.1, Math.max(0.001, rawDt));
       lastPhysicsTime = now;
-      if (virtualArena) {
+
+      const isDocHidden = typeof document !== 'undefined' && Boolean(document.hidden);
+      const liveHardwareDock = typeof document !== 'undefined' ? document.getElementById('liveHardwareDock') : null;
+      const isDockOpen = !liveHardwareDock || !liveHardwareDock.classList.contains('hidden');
+
+      if (virtualArena && !isDocHidden) {
         const hasMotorMotion = virtualArena.robot.leftMotor.dir !== 0 || virtualArena.robot.rightMotor.dir !== 0;
         if (state.simulated || hasMotorMotion || isArenaActive) {
           virtualArena.update(dt);
-          if (isArenaActive) {
+          if (isArenaActive && isDockOpen && virtualArena.needsRender !== false) {
             renderArena();
           }
         }
@@ -2566,6 +2573,19 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   if (typeof requestAnimationFrame === 'function') {
     requestAnimationFrame(arenaPhysicsLoop);
+  }
+
+  // Page Visibility API lifecycle hooks - pause canvas rendering and prevent dt spikes
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', () => {
+      lastPhysicsTime = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      if (!document.hidden && virtualArena) {
+        virtualArena.requestRender();
+        if (isArenaActive) {
+          renderArena();
+        }
+      }
+    });
   }
 
   // Check for already-paired HID devices on initial page load

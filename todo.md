@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-09 14:32
+Status updated: 2026-11-09 14:58
 
 ---
 
@@ -89,10 +89,10 @@ Status updated: 2026-11-09 14:32
   - **Task 14.2 — Purge Orphaned Ladder CSS Classes:** Removed residual `.ld-*` styling declarations from [`css/custom.css`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/css/custom.css).
   - **Task 14.3 — Asset Load & Regression Audit:** Verified with unified test runner (`python tools/test_all.py`): all 685/685 unit and regression tests pass with clean DOM environment initialization.
 
-- **`[TODO]` Milestone 62: Virtual Arena 60 FPS Canvas Throttling & Visibility Lifecycle (`js/virtual-arena.js`, `js/telemetry-ui.js`):**
-  - **Task 14.4 — Dock Collapse Frame Throttling:** Detect when `#liveHardwareDock` is collapsed or hidden and pause the `requestAnimationFrame` loop in [`js/virtual-arena.js`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/js/virtual-arena.js) to drop idle CPU/GPU consumption to near zero.
-  - **Task 14.5 — Page Visibility API Integration:** Hook `document.addEventListener('visibilitychange')` to halt arena simulation ticks and animation frames when the browser tab is in the background or minimized.
-  - **Task 14.6 — Dirty-Flag Rendering Optimization:** Avoid repainting static arena grid elements when the robot is stationary, obstacles are unmanipulated, and no telemetry packets have arrived.
+- **`[COMPLETED]` Milestone 62: Virtual Arena 60 FPS Canvas Throttling & Visibility Lifecycle (`js/virtual-arena.js`, `js/app.js`, `tests/virtual-arena.test.js`):**
+  - **Task 14.4 — Dock Collapse Frame Throttling:** Detect when `#liveHardwareDock` is collapsed (`.hidden`) or tab view is inactive and gate `renderArena()` to drop idle CPU/GPU consumption to near zero.
+  - **Task 14.5 — Page Visibility API Integration:** Hook `document.addEventListener('visibilitychange')` to reset simulation clock timing and pause animation frames when the browser tab is minimized or hidden.
+  - **Task 14.6 — Dirty-Flag Rendering Optimization:** Implemented `needsRender` tracking and `requestRender()` lifecycle in `KnexVirtualArena`; avoids repainting static canvas when robot is stationary, with comprehensive unit test coverage (14/14 arena tests pass).
 
 - **`[TODO]` Milestone 63: 50 Hz Telemetry DOM Batching & Code Editor Scroll/Gutter Synchronization (`js/telemetry-ui.js`, `js/programming.js`, `css/custom.css`):**
   - **Task 14.7 — 50 Hz Telemetry Mutation Batching:** Batch high-frequency USB HID Packet 0/1/2 DOM mutations in [`js/telemetry-ui.js`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/js/telemetry-ui.js) using `requestAnimationFrame` scheduling to prevent style recalculation and layout thrashing.
