@@ -55,26 +55,29 @@ Status updated: 2026-11-09 10:15
 
 ## 2. Active Roadmap
 
-### Phase 13 — Industrial Mechatronics: IEC 61131-3 Ladder Diagram (LD) Integration & PLC Automation (Milestones 57–60) [COMPLETED]
-*Evaluated and delivered to bridge educational robotics with Career and Technical Education (CTE) industrial automation and PLC mechatronics standards.*
+### Phase 13 — Industrial Mechatronics: IEC 61131-3 Ladder Diagram (LD) Integration & PLC Automation (Milestones 57–60) [DEFERRED / SHELVED — NOT VIABLE / NOT CURRENTLY NEEDED]
+*Evaluated and delivered headless libraries and unit test coverage. Full interactive Studio UI integration and reverse transpilation were shelved and removed from Web Studio because cyclic PLC scan loops impedance-mismatched with sequential KinexBasic/Blockly programs, causing unintended code mutations.*
 
-- **`[COMPLETED]` Milestone 57: IEC 61131-3 Ladder Diagram (LD) Core Graph Model & Scan-Cycle Evaluator (`js/ld-model.js`, `python/knexflow_library/ld_model.py`):**
+> [!NOTE]
+> **Status:** Not viable / Not currently needed in Web Studio IDE. The visual Ladder Diagram UI workbench (`#ldModeBtn`, `#ldWorkbenchPanel`) and reverse-transpilation hooks (`ldToKinexBasic`, `ldToBlocklyXml`) have been removed from the front-end to protect user KinexBasic and Blockly source integrity. The underlying headless core models (`js/ld-model.js`, `python/knexflow_library/ld_model.py`), compilers (`js/ld-transpiler.js`, `python/knexflow_library/ld_transpiler.py`), and test suites remain in the codebase and test harness (685/685 tests passing) for reference or future offline batch tooling.
+
+- **`[COMPLETED — Headless Core / UI Shelved]` Milestone 57: IEC 61131-3 Ladder Diagram (LD) Core Graph Model & Scan-Cycle Evaluator (`js/ld-model.js`, `python/knexflow_library/ld_model.py`):**
   - **Task 13.1 — Pure LD Data Model (`js/ld-model.js`):** Construct DOM-independent graph representations of Left/Right power rails, sequential rungs, Normally Open (NO `--[ ]--`) and Normally Closed (NC `--[/]--`) contacts, edge detection (Positive `--[P]--` and Negative `--[N]--` transition contacts), normal `--( )--`, Negated `--(/)--`, Set/Latch `--(S)--`, and Reset/Unlatch `--(R)--` coils, parallel OR branches, and function blocks (TON on-delay timer, TOF off-delay timer, CTU count-up counter, CMP comparison block).
   - **Task 13.2 — Scan-Cycle Simulation Engine:** Implement deterministic PLC scan-cycle evaluation (Input Scan -> Logic Solve -> Output Update) with boolean power continuity propagation across rungs and address mapping (%I1..%I6 sensors, %Q0..%Q3 motor channels, %M memory, %T timers, %C counters). Includes classical 3-wire seal-in and timer delay factory helpers.
   - **Task 13.3 — Python Core Model Parity (`python/knexflow_library/ld_model.py`):** Author stdlib-only Python representation with JSON schema serialization, round-trip parity, and scan-cycle simulation for offline compiler integration. Verified with 10 JS unit tests and 10 Python unit tests (654/654 suite passing).
 
-- **`[COMPLETED]` Milestone 58: Visual Ladder Diagram SVG/DOM Renderer & Live Telemetry Power-Flow (`js/ld-view.js`, `index.html`, `css/custom.css`, `js/programming.js`):**
+- **`[SHELVED — UI Removed]` Milestone 58: Visual Ladder Diagram SVG/DOM Renderer & Live Telemetry Power-Flow (`js/ld-view.js`, `index.html`, `css/custom.css`, `js/programming.js`):**
   - **Task 13.4 — Responsive Industrial Schematic Renderer (`js/ld-view.js`):** SVG/DOM schematic layout engine rendering dual vertical power rails, numbered rungs, standard IEC contact/coil glyphs, and editable symbolic tag labels (e.g., `%I1.1 "StartPB"`, `%Q0.0 "ConveyorA"`).
-  - **Task 13.5 — Web Studio Workbench Tab (`index.html`, `js/app.js`, `js/programming.js`):** Add `Ladder` (`#ldModeBtn`) alongside `Blocks`, `KinexBasic`, `SFC`, and `Debug`, with interactive input contact toggling, I/O process image table, single-step scan cycles, and continuous 50 Hz loop execution.
-  - **Task 13.6 — Real-Time 50 Hz Power-Flow Visualization:** Animate active rungs, conducting contacts, and energized coils in bright emerald green (`#10b981`) driven in real time by 50 Hz Packet 0/1/2 USB HID telemetry and virtual arena signals. Commit `e547baf`.
+  - **Task 13.5 — Web Studio Workbench Tab (`index.html`, `js/app.js`, `js/programming.js`):** Evaluated and subsequently removed from active UI. Bidirectional synchronization conflicted with user code.
+  - **Task 13.6 — Real-Time 50 Hz Power-Flow Visualization:** Animate active rungs, conducting contacts, and energized coils in bright emerald green (`#10b981`) driven in real time by 50 Hz Packet 0/1/2 USB HID telemetry and virtual arena signals. (Retained in headless/renderer modules; disabled in main UI).
 
-- **`[COMPLETED]` Milestone 59: Dual-Mode LD Compiler & KinexBasic / Blockly Transpiler (`js/ld-transpiler.js`, `python/knexflow_library/ld_transpiler.py`):**
-  - **Task 13.7 — Program Transpiler (`js/ld-transpiler.js`, `python/knexflow_library/ld_transpiler.py`):** Bidirectional conversion between KinexBasic/Blockly conditional statements (e.g., `when button(1) pressed: motor A fwd 100`, seal-in latch patterns) and equivalent industrial ladder rungs with contacts, parallel branches, normal/negated/set/reset coils, and timer/counter function blocks.
-  - **Task 13.8 — Bytecode Lowering for Standalone Hardware (`compile_ld_to_bytecode`):** Compile LD rungs into native PIC16F1527 scan-cycle infinite loops with state latching registers, automatic coil drop-out de-energization on rung continuity loss, and direct standalone 32 KB controller firmware compilation. Web Studio "Lower to Code" integration.
+- **`[SHELVED — Reverse Transpiler Removed]` Milestone 59: Dual-Mode LD Compiler & KinexBasic / Blockly Transpiler (`js/ld-transpiler.js`, `python/knexflow_library/ld_transpiler.py`):**
+  - **Task 13.7 — Program Transpiler (`js/ld-transpiler.js`, `python/knexflow_library/ld_transpiler.py`):** Bidirectional conversion between KinexBasic/Blockly conditional statements and industrial ladder rungs. Reverse-transpilation into KinexBasic/Blockly was removed from Web Studio to prevent destructive overwriting of user code.
+  - **Task 13.8 — Bytecode Lowering for Standalone Hardware (`compile_ld_to_bytecode`):** Compile LD rungs into native PIC16F1527 scan-cycle infinite loops with state latching registers, automatic coil drop-out de-energization on rung continuity loss, and direct standalone 32 KB controller firmware compilation. Available as offline Python/JS compiler API.
 
-- **`[COMPLETED]` Milestone 60: Industrial PLC Classroom Curriculum & Automated Verification (`docs/curriculum/`, `tests/`):**
+- **`[COMPLETED — Documentation & Tests Retained]` Milestone 60: Industrial PLC Classroom Curriculum & Automated Verification (`docs/curriculum/`, `tests/`):**
   - **Task 13.9 — Classroom Lab 06 (`docs/curriculum/lab_06_industrial_ladder_logic.md`, `examples/notebooks/lab_06_industrial_ladder_logic.ipynb`):** Student lab covering classical 3-wire start/stop motor seal-in latching, ultrasonic bin sortation, and safety e-stop interlocks. Includes companion Jupyter Notebook test with pre-computed outputs and curriculum index entry in `docs/curriculum/README.md`.
-  - **Task 13.10 — Cross-Language Test Suite (`tests/ld-model.test.js`, `tests/ld-view.test.js`, `tests/ld-transpiler.test.js`, `tests/python/test_ld_model.py`, `tests/python/test_ld_transpiler.py`, `tests/python/test_curriculum_notebooks.py`):** Automated test coverage verifying model continuity, SVG layout, scan-cycle determinism, KinexBasic/Blockly transpilation, and bytecode compile parity across 674 passing unit and regression tests.
+  - **Task 13.10 — Cross-Language Test Suite (`tests/ld-model.test.js`, `tests/ld-view.test.js`, `tests/ld-transpiler.test.js`, `tests/python/test_ld_model.py`, `tests/python/test_ld_transpiler.py`, `tests/python/test_curriculum_notebooks.py`):** Automated test coverage verifying model continuity, SVG layout, scan-cycle determinism, KinexBasic/Blockly transpilation, and bytecode compile parity across 685 passing unit and regression tests.
 
 ---
 
@@ -107,8 +110,12 @@ Status updated: 2026-11-09 10:15
 - **`[ARCHIVED — Branch `origin/feat/studio-field-teleop`]` Standalone Studio Field Teleop Prototype:**
   - Implemented and tested on `origin/feat/studio-field-teleop` (commits `68bf8bb`, `acfda72`), then superseded on `main` by the integrated Dock **2D Virtual Robot Arena** (`js/virtual-arena.js`, Milestone 50) and CAD library (`knexflow_library.cad`).
 
-- **`[EVALUATION COMPLETED — Promoted to Phase 13]` IEC 61131-3 Ladder Diagram (LD) Mechatronics Integration:**
-  - Evaluated LD scan-cycle execution and circuit-emulation semantics against PIC16F1527 infinite loop bytecode (`0x80` back-edges). Concluded that lowering PLC rungs to top-to-bottom decision scans provides high educational value for mechatronics/CTE curricula while executing deterministically on standalone hardware. Promoted to Phase 13 (Milestones 57–60).
+- **`[SHELVED — Feature Not Viable / Not Currently Needed]` IEC 61131-3 Ladder Diagram (LD) Web Studio UI & Live Transpilation:**
+  - **Status:** Shelved per user feedback; UI components and reverse-transpilation hooks removed from Web Studio.
+  - **Findings & Technical Impedance:**
+    - *Impedance Mismatch:* IEC 61131-3 Ladder Diagrams evaluate cyclic, top-to-bottom scan loops ($50\text{ Hz}$ continuous execution) with latching/unlatching coils and contacts. KinexBasic and Blockly are sequential, event-driven, and procedural (`wait`, `when button pressed`, etc.).
+    - *Source Code Mutation Conflict:* Attempting reverse-decompilation and bidirectional synchronization between sequential programs and ladder rungs led to synthetic artifacts (`loop:`, `_alwaystrue == 1` rungs) that clobbered user-authored Blockly and KinexBasic code when switching tabs or loading preset circuits.
+    - *Current Resolution:* Ladder Diagram UI (`#ldModeBtn`, `#ldWorkbenchPanel`) and transpilation hooks were completely removed from [`index.html`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/index.html) and [`js/programming.js`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/js/programming.js). Headless modules (`js/ld-model.js`, `python/knexflow_library/ld_model.py`, `js/ld-transpiler.js`, etc.) and automated test fixtures (`tests/ld-model.test.js`, `tests/python/test_ld_model.py`, etc.) are retained for regression verification.
 
 - **`[EXPLORATORY]` Rich Code Editor (Monaco / CodeMirror) Evaluation:**
   - Evaluate Monaco/CodeMirror integration only if advanced classroom editing needs outweigh zero-dependency offline simplicity and bundle size.
@@ -127,9 +134,9 @@ Status updated: 2026-11-09 10:15
 
 ## 5. Validation & Test Health
 
-- **Unified Automated Test Suite (`python tools/test_all.py`):** **625 / 625 tests passing (100% pass rate)**
-  - **Node.js Test Suite (`node --test`):** **247 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, SFC model/view, 2D virtual arena, debugger/telemetry/direct-control UIs, webpage integration, and cross-language DSL conformance.
-  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **378 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, 128×64 LCD graphics, hardware visualizers, in-flight debugger, autonomous navigation, CAD, ROS 2 bridge, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, and formatter/linter CLI.
+- **Unified Automated Test Suite (`python tools/test_all.py`):** **685 / 685 tests passing (100% pass rate)**
+  - **Node.js Test Suite (`node --test`):** **280 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, SFC model/view, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control UIs, webpage integration, and cross-language DSL conformance.
+  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **405 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, 128×64 LCD graphics, hardware visualizers, in-flight debugger, autonomous navigation, CAD, ROS 2 bridge, LD core/transpiler, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, and formatter/linter CLI.
 - **Official Vendor Fixture Parity:** **57 / 57 official `.knexpackage` fixtures** matched byte-for-byte (`tests/fixtures/compiler/`).
 - **Physical Hardware Verification Matrix (`VID: 0x2A3A, PID: 0x03E8`):**
   - **Stored Slot 0:** Verified `motor_ab_test`, `closed_loop_button_test`, `obstacle_avoidance_test`, `sound_motion_test`, `sound_obstacle_avoidance`, `lion_mascot`, `WaypointPath`, and `PatrolHoming` (Motor Action 4 origin tare + multi-loop ultrasonic waypoint patrol).
