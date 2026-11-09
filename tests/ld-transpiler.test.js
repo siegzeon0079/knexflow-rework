@@ -187,3 +187,34 @@ test('KnexLdTranspiler: reverse transpiles event-driven and while statements to 
   assert.ok(rung2.elements[0].label.includes('< 25mm'));
   assert.equal(rung2.elements[1].tag, '%Q0.1');
 });
+
+test('KnexLdTranspiler: decompiles standalone top-level statements with %AlwaysTrue contacts', () => {
+  const kbas = [
+    'motor A forward 30',
+    'wait 1',
+    'stop motor A'
+  ].join('\n');
+
+  const diagram = KnexLdTranspiler.kinexBasicToLd(kbas, { name: 'Linear Program' });
+  assert.equal(diagram.rungs.length, 2);
+
+  // Rung 0: Run Motor A
+  const rung0 = diagram.rungs[0];
+  assert.equal(rung0.elements[0].type, 'contact');
+  assert.equal(rung0.elements[0].tag, '%AlwaysTrue');
+  assert.equal(rung0.elements[1].type, 'coil');
+  assert.equal(rung0.elements[1].tag, '%Q0.0');
+  assert.equal(rung0.elements[1].coilType, CoilType.NORMAL);
+
+  // Rung 1: Stop Motor A (Reset)
+  const rung1 = diagram.rungs[1];
+  assert.equal(rung1.elements[0].type, 'contact');
+  assert.equal(rung1.elements[0].tag, '%AlwaysTrue');
+  assert.equal(rung1.elements[1].type, 'coil');
+  assert.equal(rung1.elements[1].tag, '%Q0.0');
+  assert.equal(rung1.elements[1].coilType, CoilType.RESET);
+
+  // Verify %AlwaysTrue contact evaluates to 1 in simulation
+  const tagVal = KnexLdModel.readTagValue({}, '%AlwaysTrue');
+  assert.equal(tagVal, 1, '%AlwaysTrue tag should evaluate to 1 (true)');
+});

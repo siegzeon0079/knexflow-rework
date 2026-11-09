@@ -385,10 +385,17 @@
     if (!source || typeof source !== 'string') return diagram;
 
     const lines = source.split(/\r?\n/).map(l => l.trim());
+    const hasLoopInDoc = lines.some(l => l.match(/^loop\s*:$/i));
+    let inLoop = false;
     let rungCount = 0;
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
+      if (line.match(/^loop\s*:$/i)) {
+        inLoop = true;
+        continue;
+      }
+
       let condStr = null;
 
       const mIf = line.match(/^if\s+(.+)\s*:$/i);
@@ -415,10 +422,10 @@
         let coilTag = '%Q0.0';
 
         let j = i + 1;
-        while (j < lines.length && !lines[j].match(/^(?:else|elif|endif|endwhen|endwhile|when|if|while|wait)\b/i)) {
+        while (j < lines.length && !lines[j].match(/^(?:else|elif|endif|endwhen|endwhile|when|if|while|wait|loop)\b/i)) {
           const actLine = lines[j];
           const mMotor = actLine.match(/^motor\s+([A-D])\s+(?:forward|reverse)/i);
-          const mStop = actLine.match(/^(?:stop\s+motor\s+([A-D])|motor\s+([A-D])\s+stop)/i);
+          const mStop = actLine.match(/^(?:stop\s+motor\s+([A-D])|motor\s+([A-D])\s+stop|stop(?:\s+all)?)/i);
           const mSetVar = actLine.match(/^set\s+([a-zA-Z0-9_]+)\s*=\s*([01])/i);
 
           if (mMotor) {
@@ -427,7 +434,7 @@
             coilTag = `%Q0.${portIdx}`;
             isSet = true;
           } else if (mStop) {
-            motorPort = (mStop[1] || mStop[2]).toUpperCase();
+            motorPort = (mStop[1] || mStop[2] || 'A').toUpperCase();
             const portIdx = motorPort.charCodeAt(0) - 'A'.charCodeAt(0);
             coilTag = `%Q0.${portIdx}`;
             isReset = true;
@@ -442,14 +449,31 @@
         // Check if there is an else branch with opposite action -> Normal Coil
         let hasElse = false;
         let k = j;
+        let endIdx = j;
         while (k < lines.length) {
           if (lines[k].match(/^else\s*:$/i)) {
             hasElse = true;
+            let e = k + 1;
+            while (e < lines.length && !lines[e].match(/^(?:if|when|while|loop|endwhen|endwhile|endif)\b/i)) {
+              e++;
+            }
+            endIdx = e;
             break;
           }
-          if (lines[k].match(/^(?:if|when|while|loop|endwhen|endwhile|endif)\b/i)) break;
+          if (lines[k].match(/^(?:if|when|while|loop|endwhen|endwhile|endif)\b/i)) {
+            endIdx = k;
+            break;
+          }
           k++;
+          endIdx = k;
         }
+
+        if (endIdx < lines.length && lines[endIdx].match(/^(?:endwhen|endwhile|endif)\b/i)) {
+          endIdx++;
+        }
+
+        // Advance outer loop index to endIdx - 1
+        i = endIdx - 1;
 
         let coilType = CoilType.NORMAL;
         if (!hasElse) {
@@ -468,6 +492,40 @@
           tag: coilTag,
           label: motorPort ? `Motor ${motorPort}` : coilTag
         }));
+      } else {
+        if (hasLoopInDoc && !inLoop) {
+          continue;
+        }
+        if (!line.match(/^(?:else|elif|endif|endwhen|endwhile|loop|wait|set\s+scan_active|#|\/\/)\b/i) && line.length > 0) {
+          if (line.match(/^set\s+(?:[a-zA-Z0-9_]+_(?:prev|et|q|running)|motor_[a-d]|scan_active)\b/i)) {
+            continue;
+          }
+          // Standalone motor command or variable assignment outside conditional block
+          const mMotor = line.match(/^motor\s+([A-D])\s+(?:forward|reverse)/i);
+          const mStop = line.match(/^(?:stop\s+motor\s+([A-D])|motor\s+([A-D])\s+stop|stop(?:\s+all)?)/i);
+          const mSetVar = line.match(/^set\s+([a-zA-Z0-9_]+)\s*=\s*([01])/i);
+          if (mMotor) {
+            const motorPort = mMotor[1].toUpperCase();
+            const portIdx = motorPort.charCodeAt(0) - 'A'.charCodeAt(0);
+            const coilTag = `%Q0.${portIdx}`;
+            const rung = diagram.addRung(`Rung ${rungCount++}: Run Motor ${motorPort}`);
+            rung.addElement(new Contact({ contactType: ContactType.NO, tag: '%AlwaysTrue', label: 'Always ON' }));
+            rung.addElement(new Coil({ coilType: CoilType.NORMAL, tag: coilTag, label: `Motor ${motorPort}` }));
+          } else if (mStop) {
+            const motorPort = (mStop[1] || mStop[2] || 'A').toUpperCase();
+            const portIdx = motorPort.charCodeAt(0) - 'A'.charCodeAt(0);
+            const coilTag = `%Q0.${portIdx}`;
+            const rung = diagram.addRung(`Rung ${rungCount++}: Stop Motor ${motorPort}`);
+            rung.addElement(new Contact({ contactType: ContactType.NO, tag: '%AlwaysTrue', label: 'Always ON' }));
+            rung.addElement(new Coil({ coilType: CoilType.RESET, tag: coilTag, label: `Motor ${motorPort}` }));
+          } else if (mSetVar) {
+            const varTag = mSetVar[1];
+            const isHigh = mSetVar[2] === '1';
+            const rung = diagram.addRung(`Rung ${rungCount++}: Set ${varTag}`);
+            rung.addElement(new Contact({ contactType: ContactType.NO, tag: '%AlwaysTrue', label: 'Always ON' }));
+            rung.addElement(new Coil({ coilType: isHigh ? CoilType.SET : CoilType.RESET, tag: varTag, label: varTag }));
+          }
+        }
       }
     }
 

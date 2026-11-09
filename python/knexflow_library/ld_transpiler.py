@@ -512,11 +512,18 @@ def kinexbasic_to_ld(
         return diagram
 
     lines = [l.strip() for l in source.splitlines()]
+    has_loop_in_doc = any(re.match(r"^loop\s*:$", l, re.IGNORECASE) for l in lines)
+    in_loop = False
     rung_count = 0
 
     i = 0
     while i < len(lines):
         line = lines[i]
+        if re.match(r"^loop\s*:$", line, re.IGNORECASE):
+            in_loop = True
+            i += 1
+            continue
+
         cond_str: Optional[str] = None
 
         m_if = re.match(r"^if\s+(.+)\s*:$", line, re.IGNORECASE)
@@ -541,10 +548,10 @@ def kinexbasic_to_ld(
             coil_tag = "%Q0.0"
 
             j = i + 1
-            while j < len(lines) and not re.match(r"^(?:else|elif|endif|endwhen|endwhile|when|if|while|wait)\b", lines[j], re.IGNORECASE):
+            while j < len(lines) and not re.match(r"^(?:else|elif|endif|endwhen|endwhile|when|if|while|wait|loop)\b", lines[j], re.IGNORECASE):
                 act_line = lines[j]
                 m_motor = re.match(r"^motor\s+([A-D])\s+(?:forward|reverse)", act_line, re.IGNORECASE)
-                m_stop = re.match(r"^(?:stop\s+motor\s+([A-D])|motor\s+([A-D])\s+stop)", act_line, re.IGNORECASE)
+                m_stop = re.match(r"^(?:stop\s+motor\s+([A-D])|motor\s+([A-D])\s+stop|stop(?:\s+all)?)", act_line, re.IGNORECASE)
                 m_set_var = re.match(r"^set\s+([a-zA-Z0-9_]+)\s*=\s*([01])", act_line, re.IGNORECASE)
 
                 if m_motor:
@@ -553,7 +560,7 @@ def kinexbasic_to_ld(
                     coil_tag = f"%Q0.{port_idx}"
                     is_set = True
                 elif m_stop:
-                    motor_port = (m_stop.group(1) or m_stop.group(2)).upper()
+                    motor_port = (m_stop.group(1) or m_stop.group(2) or "A").upper()
                     port_idx = ord(motor_port) - ord("A")
                     coil_tag = f"%Q0.{port_idx}"
                     is_reset = True
@@ -567,13 +574,23 @@ def kinexbasic_to_ld(
 
             has_else = False
             k = j
+            end_idx = j
             while k < len(lines):
                 if re.match(r"^else\s*:$", lines[k], re.IGNORECASE):
                     has_else = True
+                    e = k + 1
+                    while e < len(lines) and not re.match(r"^(?:if|when|while|loop|endwhen|endwhile|endif)\b", lines[e], re.IGNORECASE):
+                        e += 1
+                    end_idx = e
                     break
                 if re.match(r"^(?:if|when|while|loop|endwhen|endwhile|endif)\b", lines[k], re.IGNORECASE):
+                    end_idx = k
                     break
                 k += 1
+                end_idx = k
+
+            if end_idx < len(lines) and re.match(r"^(?:endwhen|endwhile|endif)\b", lines[end_idx], re.IGNORECASE):
+                end_idx += 1
 
             coil_type = CoilType.NORMAL
             if not has_else:
@@ -592,6 +609,43 @@ def kinexbasic_to_ld(
                 tag=coil_tag,
                 label=f"Motor {motor_port}" if motor_port else coil_tag,
             ))
+            i = end_idx
+            continue
+
+        if has_loop_in_doc and not in_loop:
+            i += 1
+            continue
+
+        if not re.match(r"^(?:else|elif|endif|endwhen|endwhile|loop|wait|set\s+scan_active|#|//)\b", line, re.IGNORECASE) and len(line) > 0:
+            if re.match(r"^set\s+(?:[a-zA-Z0-9_]+_(?:prev|et|q|running)|motor_[a-d]|scan_active)\b", line, re.IGNORECASE):
+                i += 1
+                continue
+            m_motor = re.match(r"^motor\s+([A-D])\s+(?:forward|reverse)", line, re.IGNORECASE)
+            m_stop = re.match(r"^(?:stop\s+motor\s+([A-D])|motor\s+([A-D])\s+stop|stop(?:\s+all)?)", line, re.IGNORECASE)
+            m_set_var = re.match(r"^set\s+([a-zA-Z0-9_]+)\s*=\s*([01])", line, re.IGNORECASE)
+            if m_motor:
+                motor_port = m_motor.group(1).upper()
+                port_idx = ord(motor_port) - ord("A")
+                coil_tag = f"%Q0.{port_idx}"
+                rung = diagram.add_rung(f"Rung {rung_count}: Run Motor {motor_port}")
+                rung_count += 1
+                rung.add_element(Contact(contact_type=ContactType.NO, tag="%AlwaysTrue", label="Always ON"))
+                rung.add_element(Coil(coil_type=CoilType.NORMAL, tag=coil_tag, label=f"Motor {motor_port}"))
+            elif m_stop:
+                motor_port = (m_stop.group(1) or m_stop.group(2) or "A").upper()
+                port_idx = ord(motor_port) - ord("A")
+                coil_tag = f"%Q0.{port_idx}"
+                rung = diagram.add_rung(f"Rung {rung_count}: Stop Motor {motor_port}")
+                rung_count += 1
+                rung.add_element(Contact(contact_type=ContactType.NO, tag="%AlwaysTrue", label="Always ON"))
+                rung.add_element(Coil(coil_type=CoilType.RESET, tag=coil_tag, label=f"Motor {motor_port}"))
+            elif m_set_var:
+                var_tag = m_set_var.group(1)
+                is_high = m_set_var.group(2) == "1"
+                rung = diagram.add_rung(f"Rung {rung_count}: Set {var_tag}")
+                rung_count += 1
+                rung.add_element(Contact(contact_type=ContactType.NO, tag="%AlwaysTrue", label="Always ON"))
+                rung.add_element(Coil(coil_type=CoilType.SET if is_high else CoilType.RESET, tag=var_tag, label=var_tag))
         i += 1
 
     return diagram

@@ -473,6 +473,8 @@ class LadderDiagram:
 def read_tag_value(state: Dict[str, Any], tag: str, diagram: Optional[LadderDiagram] = None) -> Any:
     if not state or tag is None:
         return 0
+    if tag in ("%AlwaysTrue", "TRUE", "1"):
+        return 1
 
     if tag in state:
         return state[tag]

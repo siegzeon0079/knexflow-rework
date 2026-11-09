@@ -188,6 +188,32 @@ loop:
         self.assertIn("< 25mm", rung2.elements[0].label)
         self.assertEqual(rung2.elements[1].tag, "%Q0.1")
 
+    def test_reverse_transpile_standalone_statements(self):
+        kbas = "\n".join([
+            "motor A forward 30",
+            "wait 1",
+            "stop motor A",
+        ])
+
+        diagram = kinexbasic_to_ld(kbas, title="Linear Program")
+        self.assertEqual(len(diagram.rungs), 2)
+
+        # Rung 0: Run Motor A
+        rung0 = diagram.rungs[0]
+        self.assertEqual(rung0.elements[0].type, "contact")
+        self.assertEqual(rung0.elements[0].tag, "%AlwaysTrue")
+        self.assertEqual(rung0.elements[1].type, "coil")
+        self.assertEqual(rung0.elements[1].tag, "%Q0.0")
+        self.assertEqual(rung0.elements[1].coil_type, CoilType.NORMAL)
+
+        # Rung 1: Stop Motor A (Reset)
+        rung1 = diagram.rungs[1]
+        self.assertEqual(rung1.elements[0].type, "contact")
+        self.assertEqual(rung1.elements[0].tag, "%AlwaysTrue")
+        self.assertEqual(rung1.elements[1].type, "coil")
+        self.assertEqual(rung1.elements[1].tag, "%Q0.0")
+        self.assertEqual(rung1.elements[1].coil_type, CoilType.RESET)
+
 
 if __name__ == "__main__":
     unittest.main()

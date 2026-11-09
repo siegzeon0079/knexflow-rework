@@ -496,6 +496,7 @@
    */
   function readTagValue(state, tag, diagram = null) {
     if (!state || tag === undefined || tag === null) return 0;
+    if (tag === '%AlwaysTrue' || tag === 'TRUE' || tag === '1') return 1;
 
     // Check direct match in state
     if (tag in state) {
