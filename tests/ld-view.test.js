@@ -136,3 +136,44 @@ test('KnexLdView: renders IO process image table', () => {
   // 1 header row + 3 tag rows = 4 rows
   assert.equal(rows.length, 4, 'Should render 1 header row and 3 tag rows');
 });
+
+test('KnexLdView: triggers onDeleteRung, onCycleContactType, and onCycleCoilType callbacks', () => {
+  const doc = createMockDocument();
+  const container = doc.createElement('div');
+
+  let deletedRung = null;
+  let deletedIdx = null;
+  let cycledContact = null;
+  let cycledCoil = null;
+
+  const diagram = create3WireMotorStarter();
+  KnexLdView.render(diagram, container, {
+    doc,
+    onDeleteRung: (rung, idx) => {
+      deletedRung = rung;
+      deletedIdx = idx;
+    },
+    onCycleContactType: (contact) => {
+      cycledContact = contact;
+    },
+    onCycleCoilType: (coil) => {
+      cycledCoil = coil;
+    }
+  });
+
+  const deleteBtn = container.querySelector('.ld-rung-delete');
+  assert.ok(deleteBtn, 'Should render delete rung button');
+  deleteBtn.dispatchEvent({ type: 'click', preventDefault: () => {} });
+  assert.equal(deletedIdx, 0);
+  assert.ok(deletedRung);
+
+  const contactEl = container.querySelector('.ld-contact');
+  assert.ok(contactEl, 'Should find contact element');
+  contactEl.dispatchEvent({ type: 'contextmenu', preventDefault: () => {} });
+  assert.ok(cycledContact);
+
+  const coilEl = container.querySelector('.ld-coil');
+  assert.ok(coilEl, 'Should find coil element');
+  coilEl.dispatchEvent({ type: 'contextmenu', preventDefault: () => {} });
+  assert.ok(cycledCoil);
+});

@@ -389,21 +389,36 @@
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      const mIf = line.match(/^if\s+(.+)\s*:$/i);
-      if (mIf) {
-        const condStr = mIf[1].trim();
+      let condStr = null;
 
-        // Peek next line to find motor action or variable assignment
+      const mIf = line.match(/^if\s+(.+)\s*:$/i);
+      const mWhile = line.match(/^while\s+(.+)\s*:$/i);
+      const mWhenBtn = line.match(/^when\s+button\s*\(\s*(\d+)\s*\)\s*(pressed|released)\s*:$/i);
+      const mWhenDist = line.match(/^when\s+distance\s*\(\s*(\d+)\s*\)\s*(<|<=|>|>=)\s*(\d+)\s*:$/i);
+
+      if (mIf) {
+        condStr = mIf[1].trim();
+      } else if (mWhile) {
+        condStr = mWhile[1].trim();
+      } else if (mWhenBtn) {
+        const edge = mWhenBtn[2].toLowerCase();
+        condStr = `button(${mWhenBtn[1]}) ${edge}`;
+      } else if (mWhenDist) {
+        condStr = `distance(${mWhenDist[1]}) ${mWhenDist[2]} ${mWhenDist[3]}`;
+      }
+
+      if (condStr) {
+        // Peek next lines to find motor action or variable assignment
         let motorPort = null;
         let isSet = false;
         let isReset = false;
         let coilTag = '%Q0.0';
 
         let j = i + 1;
-        while (j < lines.length && !lines[j].match(/^(?:else|elif|endif|wait)\b/i)) {
+        while (j < lines.length && !lines[j].match(/^(?:else|elif|endif|endwhen|endwhile|when|if|while|wait)\b/i)) {
           const actLine = lines[j];
-          const mMotor = actLine.match(/^motor\s+([A-D])\s+forward/i);
-          const mStop = actLine.match(/^stop\s+motor\s+([A-D])/i);
+          const mMotor = actLine.match(/^motor\s+([A-D])\s+(?:forward|reverse)/i);
+          const mStop = actLine.match(/^(?:stop\s+motor\s+([A-D])|motor\s+([A-D])\s+stop)/i);
           const mSetVar = actLine.match(/^set\s+([a-zA-Z0-9_]+)\s*=\s*([01])/i);
 
           if (mMotor) {
@@ -412,7 +427,7 @@
             coilTag = `%Q0.${portIdx}`;
             isSet = true;
           } else if (mStop) {
-            motorPort = mStop[1].toUpperCase();
+            motorPort = (mStop[1] || mStop[2]).toUpperCase();
             const portIdx = motorPort.charCodeAt(0) - 'A'.charCodeAt(0);
             coilTag = `%Q0.${portIdx}`;
             isReset = true;
@@ -426,13 +441,14 @@
 
         // Check if there is an else branch with opposite action -> Normal Coil
         let hasElse = false;
-        while (j < lines.length) {
-          if (lines[j].match(/^else\s*:$/i)) {
+        let k = j;
+        while (k < lines.length) {
+          if (lines[k].match(/^else\s*:$/i)) {
             hasElse = true;
             break;
           }
-          if (lines[j].match(/^(?:if|loop|wait)\b/i)) break;
-          j++;
+          if (lines[k].match(/^(?:if|when|while|loop|endwhen|endwhile|endif)\b/i)) break;
+          k++;
         }
 
         let coilType = CoilType.NORMAL;
@@ -501,6 +517,19 @@
       clean = clean.slice(1, -1).trim();
     }
 
+    // Match button(N) pressed/rising or released/falling
+    const mBtnEdge = clean.match(/^button\s*\(\s*(\d+)\s*\)\s*(pressed|rising|released|falling)$/i);
+    if (mBtnEdge) {
+      const port = mBtnEdge[1];
+      const edge = mBtnEdge[2].toLowerCase();
+      const isRising = edge === 'pressed' || edge === 'rising';
+      return new Contact({
+        contactType: isRising ? ContactType.RISING : ContactType.FALLING,
+        tag: `%I1.${port}`,
+        label: `Button ${port} ${isRising ? 'Rising' : 'Falling'}`
+      });
+    }
+
     // Match button(N) == 1 (NO) or == 0 (NC)
     const mBtn = clean.match(/^button\s*\(\s*(\d+)\s*\)\s*(==|!=)\s*([01])$/i);
     if (mBtn) {
@@ -515,6 +544,31 @@
       });
     }
 
+    // Match short button(N) or not button(N)
+    const mBtnShort = clean.match(/^(?:not\s+|!)?button\s*\(\s*(\d+)\s*\)$/i);
+    if (mBtnShort) {
+      const isNeg = /^(?:not\s+|!)/i.test(clean);
+      const port = mBtnShort[1];
+      return new Contact({
+        contactType: isNeg ? ContactType.NC : ContactType.NO,
+        tag: `%I1.${port}`,
+        label: `Button ${port}`
+      });
+    }
+
+    // Match distance(N) < T, <= T, > T, >= T
+    const mDist = clean.match(/^distance\s*\(\s*(\d+)\s*\)\s*(<|<=|>|>=|==)\s*(\d+)$/i);
+    if (mDist) {
+      const port = mDist[1];
+      const cmpOp = mDist[2];
+      const thresh = mDist[3];
+      return new Contact({
+        contactType: ContactType.NO,
+        tag: `%I2.${port}`,
+        label: `Dist ${port} ${cmpOp} ${thresh}mm`
+      });
+    }
+
     // Match motor_X == 1 (NO) or == 0 (NC)
     const mMotor = clean.match(/^motor_([a-d])\s*(==|!=)\s*([01])$/i);
     if (mMotor) {
@@ -525,6 +579,19 @@
       const isNO = (op === '==' && val === '1') || (op === '!=' && val === '0');
       return new Contact({
         contactType: isNO ? ContactType.NO : ContactType.NC,
+        tag: `%Q0.${portIdx}`,
+        label: `Motor ${portLetter} Aux`
+      });
+    }
+
+    // Match short not motor_X
+    const mMotorShort = clean.match(/^(?:not\s+|!)?motor_([a-d])$/i);
+    if (mMotorShort) {
+      const isNeg = /^(?:not\s+|!)/i.test(clean);
+      const portLetter = mMotorShort[1].toUpperCase();
+      const portIdx = portLetter.charCodeAt(0) - 'A'.charCodeAt(0);
+      return new Contact({
+        contactType: isNeg ? ContactType.NC : ContactType.NO,
         tag: `%Q0.${portIdx}`,
         label: `Motor ${portLetter} Aux`
       });

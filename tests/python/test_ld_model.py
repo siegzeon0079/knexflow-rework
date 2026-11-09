@@ -21,6 +21,9 @@ from knexflow_library.ld_model import (
     Rung,
     create_3wire_motor_starter,
     create_timer_delayed_start,
+    create_conveyor_counter,
+    create_sorting_cell_interlock,
+    create_two_hand_safety,
     evaluate_scan_cycle,
 )
 
@@ -247,6 +250,59 @@ class TestLadderDiagramModel(unittest.TestCase):
         reconstructed = LadderDiagram.from_json(json_str)
         self.assertEqual(len(reconstructed.rungs), 1)
         self.assertEqual(reconstructed.rungs[0].elements[2].tag, "%Q0.0")
+
+    def test_conveyor_counter_preset(self) -> None:
+        diagram = create_conveyor_counter(target_count=3)
+        self.assertEqual(len(diagram.rungs), 3)
+
+        state = {"%I1.1": False, "%I1.2": False, "%Q0.1": False}
+        res = evaluate_scan_cycle(diagram, state)
+        self.assertFalse(res["state"]["%Q0.1"])
+
+        for _ in range(3):
+            state = {**res["state"], "%I1.1": True}
+            res = evaluate_scan_cycle(diagram, state)
+            state = {**res["state"], "%I1.1": False}
+            res = evaluate_scan_cycle(diagram, state)
+
+        self.assertTrue(res["state"]["%Q0.1"])
+
+        state = {**res["state"], "%I1.2": True}
+        res = evaluate_scan_cycle(diagram, state)
+        self.assertFalse(res["state"]["%Q0.1"])
+
+    def test_sorting_cell_interlock_preset(self) -> None:
+        diagram = create_sorting_cell_interlock()
+        self.assertEqual(len(diagram.rungs), 2)
+
+        state = {"%I1.1": True, "%I1.2": False, "%I1.3": False, "%I2.1": False, "%Q0.0": False, "%Q0.2": False}
+        res = evaluate_scan_cycle(diagram, state)
+        self.assertTrue(res["state"]["%Q0.0"])
+
+        state = {**res["state"], "%I1.1": False}
+        res = evaluate_scan_cycle(diagram, state)
+        self.assertTrue(res["state"]["%Q0.0"])
+
+        state = {**res["state"], "%I2.1": True}
+        res = evaluate_scan_cycle(diagram, state)
+        self.assertTrue(res["state"]["%Q0.2"])
+
+        state = {**res["state"], "%I1.3": True}
+        res = evaluate_scan_cycle(diagram, state)
+        self.assertFalse(res["state"]["%Q0.0"])
+        self.assertFalse(res["state"]["%Q0.2"])
+
+    def test_two_hand_safety_preset(self) -> None:
+        diagram = create_two_hand_safety()
+        self.assertEqual(len(diagram.rungs), 1)
+
+        state = {"%I1.1": True, "%I1.2": True, "%Q0.0": False}
+        res = evaluate_scan_cycle(diagram, state)
+        self.assertTrue(res["state"]["%Q0.0"])
+
+        state = {**res["state"], "%I1.1": False}
+        res = evaluate_scan_cycle(diagram, state)
+        self.assertFalse(res["state"]["%Q0.0"])
 
 
 if __name__ == "__main__":

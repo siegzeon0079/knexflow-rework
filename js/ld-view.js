@@ -137,6 +137,20 @@
     commentSpan.textContent = rung.comment || '';
 
     rungHeader.append(indexBadge, commentSpan);
+
+    if (typeof options.onDeleteRung === 'function') {
+      const delBtn = doc.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'ld-rung-delete text-[10px] text-slate-500 hover:text-rose-400 hover:bg-slate-800 px-1.5 py-0.5 rounded transition font-mono ml-auto';
+      delBtn.textContent = '✕ Delete Rung';
+      delBtn.title = 'Delete this rung';
+      delBtn.addEventListener('click', (e) => {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        options.onDeleteRung(rung, index);
+      });
+      rungHeader.append(delBtn);
+    }
+
     rungContainer.append(rungHeader);
 
     // Conductor Line & Elements Row
@@ -209,7 +223,7 @@
     btn.setAttribute('data-element-id', contact.id);
     btn.setAttribute('data-tag', contact.tag);
     btn.setAttribute('data-contact-type', contact.contactType);
-    btn.setAttribute('title', `${contact.label || contact.tag} (${contact.contactType}) — Click to toggle simulation`);
+    btn.setAttribute('title', `${contact.label || contact.tag} (${contact.contactType}) — Click to toggle simulation · Shift-click or Right-click to change type (NO/NC/P/N)`);
 
     // Top: Tag name & Address badge
     const tagLabel = doc.createElement('span');
@@ -235,9 +249,20 @@
 
     // Interactive toggle handler
     btn.addEventListener('click', (e) => {
-      e.preventDefault();
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      if (e && e.shiftKey && typeof options.onCycleContactType === 'function') {
+        options.onCycleContactType(contact);
+        return;
+      }
       if (typeof options.onToggleTag === 'function') {
         options.onToggleTag(contact.tag, contact);
+      }
+    });
+
+    btn.addEventListener('contextmenu', (e) => {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      if (typeof options.onCycleContactType === 'function') {
+        options.onCycleContactType(contact);
       }
     });
 
@@ -253,12 +278,26 @@
    */
   function renderCoil(coil, diagram, options, doc) {
     const node = doc.createElement('div');
-    node.className = 'ld-element ld-coil flex flex-col items-center gap-0.5 px-2 py-1 rounded bg-slate-900 border border-slate-700/80 transition-all text-xs shadow-sm';
+    node.className = 'ld-element ld-coil flex flex-col items-center gap-0.5 px-2 py-1 rounded bg-slate-900 border border-slate-700/80 hover:border-slate-500 transition-all text-xs shadow-sm cursor-pointer';
     node.id = `ld_elem_${coil.id}`;
     node.setAttribute('data-element-id', coil.id);
     node.setAttribute('data-tag', coil.tag);
     node.setAttribute('data-coil-type', coil.coilType);
-    node.setAttribute('title', `${coil.label || coil.tag} (${coil.coilType} Coil)`);
+    node.setAttribute('title', `${coil.label || coil.tag} (${coil.coilType} Coil) — Shift-click or Right-click to change type (NORMAL/NEGATED/SET/RESET)`);
+
+    node.addEventListener('click', (e) => {
+      if (e && e.shiftKey && typeof options.onCycleCoilType === 'function') {
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        options.onCycleCoilType(coil);
+      }
+    });
+
+    node.addEventListener('contextmenu', (e) => {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      if (typeof options.onCycleCoilType === 'function') {
+        options.onCycleCoilType(coil);
+      }
+    });
 
     const tagLabel = doc.createElement('span');
     tagLabel.className = 'ld-element-tag font-bold font-mono text-[11px] text-amber-300';

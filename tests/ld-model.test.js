@@ -14,7 +14,10 @@ const {
   LadderDiagram,
   evaluateScanCycle,
   create3WireMotorStarter,
-  createTimerDelayedStart
+  createTimerDelayedStart,
+  createConveyorCounter,
+  createSortingCellInterlock,
+  createTwoHandSafety
 } = KnexLdModel;
 
 test('KnexLdModel: creates diagram with contacts, coils, and rungs', () => {
@@ -342,4 +345,72 @@ test('KnexLdModel: round-trips serialization and deserialization via JSON', () =
 
   const cloned = original.clone();
   assert.deepEqual(cloned.toJSON(), original.toJSON());
+});
+
+test('KnexLdModel: creates and evaluates conveyor part counter preset', () => {
+  const diagram = createConveyorCounter({ targetCount: 3 });
+  assert.equal(diagram.rungs.length, 3);
+
+  // Initial state: part count 0, diverter gate OFF
+  let state = { '%I1.1': false, '%I1.2': false, '%Q0.1': false };
+  let res = evaluateScanCycle(diagram, state);
+  assert.equal(res.state['%Q0.1'], false, 'Diverter gate initially inactive');
+
+  // Pulse part sensor 3 times
+  for (let i = 0; i < 3; i++) {
+    state = Object.assign({}, res.state, { '%I1.1': true });
+    res = evaluateScanCycle(diagram, state);
+    state = Object.assign({}, res.state, { '%I1.1': false });
+    res = evaluateScanCycle(diagram, state);
+  }
+
+  // Diverter gate should be energized by Set coil
+  assert.equal(res.state['%Q0.1'], true, 'Diverter gate energizes when target count reached');
+
+  // Pulse reset PB
+  state = Object.assign({}, res.state, { '%I1.2': true });
+  res = evaluateScanCycle(diagram, state);
+  assert.equal(res.state['%Q0.1'], false, 'Diverter gate resets on reset PB');
+});
+
+test('KnexLdModel: creates and evaluates Lab 06 sorting cell interlock preset', () => {
+  const diagram = createSortingCellInterlock();
+  assert.equal(diagram.rungs.length, 2);
+
+  // Normal idle state: StopPB is unpressed (false), EStop is unpressed (false) -> NC contacts conduct!
+  // Press StartPB (true)
+  let state = { '%I1.1': true, '%I1.2': false, '%I1.3': false, '%I2.1': false, '%Q0.0': false, '%Q0.2': false };
+  let res = evaluateScanCycle(diagram, state);
+  assert.equal(res.state['%Q0.0'], true, 'Conveyor starts on StartPB when Stop and EStop are unpressed');
+
+  // Release StartPB -> Seal-in keeps conveyor running
+  state = Object.assign({}, res.state, { '%I1.1': false });
+  res = evaluateScanCycle(diagram, state);
+  assert.equal(res.state['%Q0.0'], true, 'Conveyor remains sealed-in');
+
+  // Bin full proximity sensor detects bin -> Diverter C activates
+  state = Object.assign({}, res.state, { '%I2.1': true });
+  res = evaluateScanCycle(diagram, state);
+  assert.equal(res.state['%Q0.2'], true, 'Diverter C activates on bin full while conveyor is active');
+
+  // Safety E-Stop is pressed / tripped (estopTag = true) -> NC contact opens, conveyor stops immediately!
+  state = Object.assign({}, res.state, { '%I1.3': true });
+  res = evaluateScanCycle(diagram, state);
+  assert.equal(res.state['%Q0.0'], false, 'Conveyor immediately halts on E-Stop trip');
+  assert.equal(res.state['%Q0.2'], false, 'Diverter also de-energizes when conveyor halts');
+});
+
+test('KnexLdModel: creates and evaluates two-hand safety press preset', () => {
+  const diagram = createTwoHandSafety();
+  assert.equal(diagram.rungs.length, 1);
+
+  // Both hands pressed simultaneously
+  let state = { '%I1.1': true, '%I1.2': true, '%Q0.0': false };
+  let res = evaluateScanCycle(diagram, state);
+  assert.equal(res.state['%Q0.0'], true, 'Press motor energizes when both buttons pressed');
+
+  // One hand released -> press stops immediately
+  state = Object.assign({}, res.state, { '%I1.1': false });
+  res = evaluateScanCycle(diagram, state);
+  assert.equal(res.state['%Q0.0'], false, 'Press motor halts if either hand is released');
 });

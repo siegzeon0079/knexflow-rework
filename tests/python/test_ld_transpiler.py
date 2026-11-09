@@ -155,6 +155,39 @@ loop:
         self.assertIsInstance(bytecode, bytes)
         self.assertEqual(len(bytecode), 32768)
 
+    def test_reverse_transpile_events_and_while(self):
+        kbas = "\n".join([
+            "when button(1) pressed:",
+            "  motor A forward 100",
+            "endwhen",
+            "when button(2) released:",
+            "  motor A stop",
+            "endwhen",
+            "when distance(1) < 25:",
+            "  motor B reverse 80",
+            "endwhen",
+        ])
+
+        diagram = kinexbasic_to_ld(kbas, title="Event Driven System")
+        self.assertEqual(len(diagram.rungs), 3)
+
+        rung0 = diagram.rungs[0]
+        self.assertEqual(rung0.elements[0].type, "contact")
+        self.assertEqual(rung0.elements[0].contact_type, ContactType.RISING)
+        self.assertEqual(rung0.elements[0].tag, "%I1.1")
+        self.assertEqual(rung0.elements[1].tag, "%Q0.0")
+
+        rung1 = diagram.rungs[1]
+        self.assertEqual(rung1.elements[0].contact_type, ContactType.FALLING)
+        self.assertEqual(rung1.elements[0].tag, "%I1.2")
+        self.assertEqual(rung1.elements[1].coil_type, CoilType.RESET)
+
+        rung2 = diagram.rungs[2]
+        self.assertEqual(rung2.elements[0].type, "contact")
+        self.assertEqual(rung2.elements[0].tag, "%I2.1")
+        self.assertIn("< 25mm", rung2.elements[0].label)
+        self.assertEqual(rung2.elements[1].tag, "%Q0.1")
+
 
 if __name__ == "__main__":
     unittest.main()

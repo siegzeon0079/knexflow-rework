@@ -98,28 +98,64 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (synchronize && mode !== editorMode && workspace) {
       try {
+        const transpiler = window.KnexLdTranspiler || (typeof KnexLdTranspiler !== 'undefined' ? KnexLdTranspiler : null);
         if (mode === 'text') {
-          const currentXml = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
-          if (textWorkspaceSnapshot !== null && currentXml === textWorkspaceSnapshot) {
-            textEditor.value = textSourceSnapshot;
+          if (editorMode === 'ladder' && activeLdDiagram && transpiler) {
+            textEditor.value = transpiler.ldToKinexBasic(activeLdDiagram, { scanRateHz: 50, speed: 100 });
+            textSourceSnapshot = null;
+            textWorkspaceSnapshot = null;
           } else {
-            textEditor.value = workspaceToText();
+            const currentXml = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
+            if (textWorkspaceSnapshot !== null && currentXml === textWorkspaceSnapshot) {
+              textEditor.value = textSourceSnapshot;
+            } else {
+              textEditor.value = workspaceToText();
+            }
+            textSourceSnapshot = null;
+            textWorkspaceSnapshot = null;
           }
-          textSourceSnapshot = null;
-          textWorkspaceSnapshot = null;
         } else if (editorMode === 'text') {
           const sourceText = textEditor.value;
-          const xml = KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(sourceText));
-          const stagedWorkspace = new Blockly.Workspace();
-          try {
-            Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xml), stagedWorkspace);
-          } finally {
-            stagedWorkspace.dispose();
+          if (mode === 'ladder') {
+            if (transpiler) {
+              const decompiled = transpiler.kinexBasicToLd(sourceText, { name: 'Synchronized Diagram' });
+              if (decompiled && decompiled.rungs && decompiled.rungs.length > 0) {
+                activeLdDiagram = decompiled;
+                if (ldCircuitSelector) ldCircuitSelector.value = 'custom';
+              }
+            }
+          } else {
+            const xml = KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(sourceText));
+            const stagedWorkspace = new Blockly.Workspace();
+            try {
+              Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xml), stagedWorkspace);
+            } finally {
+              stagedWorkspace.dispose();
+            }
+            workspace.clear();
+            Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xml), workspace);
+            textSourceSnapshot = sourceText;
+            textWorkspaceSnapshot = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
           }
-          workspace.clear();
-          Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xml), workspace);
-          textSourceSnapshot = sourceText;
-          textWorkspaceSnapshot = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
+        } else if (editorMode === 'ladder') {
+          if (activeLdDiagram && transpiler) {
+            const xml = transpiler.ldToBlocklyXml(activeLdDiagram, { scanRateHz: 50, speed: 100 });
+            workspace.clear();
+            Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xml), workspace);
+          }
+        } else if (mode === 'ladder') {
+          if (transpiler) {
+            try {
+              const source = workspaceToText();
+              const decompiled = transpiler.kinexBasicToLd(source, { name: 'Synchronized Diagram' });
+              if (decompiled && decompiled.rungs && decompiled.rungs.length > 0) {
+                activeLdDiagram = decompiled;
+                if (ldCircuitSelector) ldCircuitSelector.value = 'custom';
+              }
+            } catch (err) {
+              // Non-fatal if workspace is empty
+            }
+          }
         }
       } catch (error) {
         setProgramStatus(`Cannot switch editor modes: ${error.message}`, 'warning');
@@ -532,7 +568,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!window.knexRobot || typeof window.knexRobot.updateResourceProfile !== 'function') return;
     try {
       let xmlText = '';
-      if (editorMode === 'text') {
+      if (editorMode === 'ladder' && activeLdDiagram) {
+        const transpiler = window.KnexLdTranspiler || (typeof KnexLdTranspiler !== 'undefined' ? KnexLdTranspiler : null);
+        xmlText = transpiler ? transpiler.ldToBlocklyXml(activeLdDiagram, { scanRateHz: 50, speed: 100 }) : '';
+      } else if (editorMode === 'text') {
         const parsed = KnexTextProgramming.parse(textEditor.value);
         xmlText = KnexTextProgramming.toBlocklyXml(parsed);
       } else {
@@ -596,6 +635,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (presetName === 'timer-delay') {
       activeLdDiagram = KnexLdModel.createTimerDelayedStart({ delayMs: 1500 });
       ldSimState = { '%I1.1': false, '%Q0.0': false, StartPB: false, MotorA: false };
+    } else if (presetName === 'counter-station') {
+      activeLdDiagram = KnexLdModel.createConveyorCounter({ targetCount: 5 });
+      ldSimState = { '%I1.1': false, '%I1.2': false, '%Q0.0': false, '%Q0.1': false, PartSensor: false, ResetPB: false, ConveyorM: false, GateSolenoid: false };
+    } else if (presetName === 'sorting-cell') {
+      activeLdDiagram = KnexLdModel.createSortingCellInterlock();
+      ldSimState = { '%I1.1': false, '%I1.2': false, '%I1.3': false, '%I1.4': false, '%Q0.0': false, '%Q0.1': false, EStopPB: true, StartPB: false, PartSensor: false, DefectSensor: false, FeedMtr: false, DivertSol: false };
+    } else if (presetName === 'two-hand-safety') {
+      activeLdDiagram = KnexLdModel.createTwoHandSafety({ maxDiscrepancyMs: 500 });
+      ldSimState = { '%I1.1': false, '%I1.2': false, '%Q0.0': false, LeftPB: false, RightPB: false, PressMtr: false };
     } else {
       activeLdDiagram = KnexLdModel.create3WireMotorStarter();
       ldSimState = { '%I1.1': false, '%I1.2': false, '%Q0.0': false, StartPB: false, StopPB: false, MotorA: false };
@@ -610,11 +658,34 @@ document.addEventListener('DOMContentLoaded', () => {
       onToggleTag: (tag) => {
         toggleTagInState(tag);
         stepLdScanCycle(0);
+      },
+      onDeleteRung: (rung, index) => {
+        if (!activeLdDiagram || !activeLdDiagram.rungs) return;
+        activeLdDiagram.rungs.splice(index, 1);
+        if (ldCircuitSelector) ldCircuitSelector.value = 'custom';
+        renderLdWorkbench();
+      },
+      onCycleContactType: (contact) => {
+        const order = ['NO', 'NC', 'RISING', 'FALLING'];
+        const currentIdx = order.indexOf(contact.type || 'NO');
+        contact.type = order[(currentIdx + 1) % order.length];
+        if (ldCircuitSelector) ldCircuitSelector.value = 'custom';
+        stepLdScanCycle(0);
+        renderLdWorkbench();
+      },
+      onCycleCoilType: (coil) => {
+        const order = ['NORMAL', 'NEGATED', 'SET', 'RESET'];
+        const currentIdx = order.indexOf(coil.type || 'NORMAL');
+        coil.type = order[(currentIdx + 1) % order.length];
+        if (ldCircuitSelector) ldCircuitSelector.value = 'custom';
+        stepLdScanCycle(0);
+        renderLdWorkbench();
       }
     });
     if (ldIoTableContainer) {
       KnexLdView.renderIoTable(activeLdDiagram, ldSimState, ldIoTableContainer);
     }
+    updateWorkspaceResourceEstimate();
   }
 
   function toggleTagInState(tag) {
@@ -699,6 +770,22 @@ document.addEventListener('DOMContentLoaded', () => {
   if (ldCircuitSelector) {
     ldCircuitSelector.addEventListener('change', (e) => loadLdCircuitPreset(e.target.value));
   }
+  const ldAddRungBtn = document.getElementById('ldAddRungBtn');
+  if (ldAddRungBtn) {
+    ldAddRungBtn.addEventListener('click', () => {
+      if (!activeLdDiagram || typeof KnexLdModel === 'undefined') return;
+      const rungNum = (activeLdDiagram.rungs ? activeLdDiagram.rungs.length : 0) + 1;
+      const newRung = KnexLdModel.createRung(
+        `Rung ${rungNum}: User Logic`,
+        [KnexLdModel.createSeriesBranch([KnexLdModel.createContact('%I1.1', 'NO', 'Input 1')])],
+        [KnexLdModel.createCoil('%Q0.0', 'NORMAL', 'Output 1')]
+      );
+      if (!activeLdDiagram.rungs) activeLdDiagram.rungs = [];
+      activeLdDiagram.rungs.push(newRung);
+      if (ldCircuitSelector) ldCircuitSelector.value = 'custom';
+      renderLdWorkbench();
+    });
+  }
   if (ldCycleStepBtn) {
     ldCycleStepBtn.addEventListener('click', () => {
       stopLdScanLoop();
@@ -717,8 +804,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!activeLdDiagram || !transpiler) return;
       stopLdScanLoop();
       const kbas = transpiler.ldToKinexBasic(activeLdDiagram, { scanRateHz: 50, speed: 100 });
-      if (textCode) {
-        textCode.value = kbas;
+      if (textEditor) {
+        textEditor.value = kbas;
       }
       setEditorMode('text');
       setProgramStatus('Transpiled IEC 61131-3 Ladder Diagram to KinexBasic PLC scan code.', 'success');
@@ -795,6 +882,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function getCurrentWorkspaceXml() {
+    if (editorMode === 'ladder' && activeLdDiagram) {
+      const transpiler = window.KnexLdTranspiler || (typeof KnexLdTranspiler !== 'undefined' ? KnexLdTranspiler : null);
+      if (transpiler) {
+        return transpiler.ldToBlocklyXml(activeLdDiagram, { scanRateHz: 50, speed: 100 });
+      }
+    }
     if (editorMode === 'text') {
       return KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(textEditor.value));
     }
@@ -1219,7 +1312,11 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     try {
-      let source = editorMode === 'text' ? textEditor.value : null;
+      let source = editorMode === 'text'
+        ? textEditor.value
+        : (editorMode === 'ladder' && activeLdDiagram && (window.KnexLdTranspiler || typeof KnexLdTranspiler !== 'undefined')
+            ? (window.KnexLdTranspiler || KnexLdTranspiler).ldToKinexBasic(activeLdDiagram, { scanRateHz: 50, speed: 100 })
+            : null);
       let xml;
       let draftError = null;
       if (source === null) {
@@ -1674,28 +1771,30 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let executionWorkspace = workspace;
     let temporaryWorkspace = null;
-    if (editorMode === 'text') {
+    if (editorMode === 'text' || editorMode === 'ladder') {
       try {
         const textXml = Blockly.utils.xml.textToDom(getCurrentWorkspaceXml());
         temporaryWorkspace = new Blockly.Workspace();
         Blockly.Xml.domToWorkspace(textXml, temporaryWorkspace);
         executionWorkspace = temporaryWorkspace;
-        const sourceLines = (textEditor.value || '').split('\n');
-        const activeLineNums = [];
-        sourceLines.forEach((rawLine, idx) => {
-          const trimmed = rawLine.trim();
-          if (trimmed && !trimmed.startsWith('#') && !trimmed.startsWith('//') && !/^(?:endif|endwhile|endfor|endrepeat|endswitch|else)\b/i.test(trimmed)) {
-            activeLineNums.push(idx + 1);
-          }
-        });
-        const execBlocks = executionWorkspace.getAllBlocks(true).filter(b => b.type !== 'knex_start');
-        execBlocks.forEach((blk, idx) => {
-          if (idx < activeLineNums.length) {
-            blk.lineNumber = activeLineNums[idx];
-          }
-        });
+        if (editorMode === 'text') {
+          const sourceLines = (textEditor.value || '').split('\n');
+          const activeLineNums = [];
+          sourceLines.forEach((rawLine, idx) => {
+            const trimmed = rawLine.trim();
+            if (trimmed && !trimmed.startsWith('#') && !trimmed.startsWith('//') && !/^(?:endif|endwhile|endfor|endrepeat|endswitch|else)\b/i.test(trimmed)) {
+              activeLineNums.push(idx + 1);
+            }
+          });
+          const execBlocks = executionWorkspace.getAllBlocks(true).filter(b => b.type !== 'knex_start');
+          execBlocks.forEach((blk, idx) => {
+            if (idx < activeLineNums.length) {
+              blk.lineNumber = activeLineNums[idx];
+            }
+          });
+        }
       } catch (error) {
-        setProgramStatus(`Text program error: ${error.message}`, 'error');
+        setProgramStatus(`${editorMode === 'ladder' ? 'Ladder diagram' : 'Text program'} error: ${error.message}`, 'error');
         return;
       }
     }
@@ -1741,6 +1840,10 @@ document.addEventListener('DOMContentLoaded', () => {
       KnexTextProgramming.evaluateRuntimeCondition
     );
 
+    if (editorMode === 'ladder') {
+      startLdScanLoop();
+    }
+
     try {
       await runningProgram;
       status.textContent = hasAudioSynthBlocks && window.knexRobot.isPhysicalControllerConnected && window.knexRobot.isPhysicalControllerConnected()
@@ -1754,6 +1857,9 @@ document.addEventListener('DOMContentLoaded', () => {
         status.classList.add('text-rose-400');
       }
     } finally {
+      if (editorMode === 'ladder') {
+        stopLdScanLoop();
+      }
       if (window.knexRobot && typeof window.knexRobot.clearTrace === 'function') {
         window.knexRobot.clearTrace();
       }
@@ -1780,7 +1886,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   clearButton.addEventListener('click', () => {
     if (activeController) activeController.abort();
-    if (editorMode === 'text') {
+    if (editorMode === 'ladder') {
+      stopLdScanLoop();
+      if (activeLdDiagram) {
+        activeLdDiagram.rungs = [];
+        if (ldCircuitSelector) ldCircuitSelector.value = 'custom';
+        renderLdWorkbench();
+      }
+      workspace.clear();
+    } else if (editorMode === 'text') {
       textEditor.value = '';
       workspace.clear();
       validateTextProgram();
@@ -1791,6 +1905,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     status.classList.remove('text-rose-400', 'text-amber-300');
     status.textContent = 'Workspace cleared.';
+    updateWorkspaceResourceEstimate();
   });
 
   if (typeof window !== 'undefined') {

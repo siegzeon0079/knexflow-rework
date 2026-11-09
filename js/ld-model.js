@@ -968,6 +968,121 @@
     return diagram;
   }
 
+  /**
+   * Creates an industrial Conveyor Part Counter station using a CTU counter block.
+   */
+  function createConveyorCounter({
+    partSensorTag = '%I1.1',
+    resetTag = '%I1.2',
+    diverterTag = '%Q0.1',
+    targetCount = 5,
+    title = 'Conveyor Part Counter (CTU)'
+  } = {}) {
+    const diagram = new LadderDiagram({
+      title,
+      description: 'Part counting station using IEC 61131-3 CTU counter and diverter gate.'
+    });
+
+    diagram.addTag('PartSensor', partSensorTag, 'BOOL', 'Part detect optical proximity switch');
+    diagram.addTag('ResetPB', resetTag, 'BOOL', 'Counter reset pushbutton');
+    diagram.addTag('DiverterGate', diverterTag, 'BOOL', 'Motor B part diverter gate');
+
+    // Rung 0: PartSensor (Rising Edge) -> CTU C1
+    const rung0 = diagram.addRung('Rung 0: Optical part sensor pulses counter C1');
+    rung0.addElement(new Contact({ contactType: ContactType.RISING, tag: partSensorTag, label: 'Part Sensor' }));
+    rung0.addElement(new FunctionBlock({
+      blockType: BlockType.CTU,
+      tag: 'C1',
+      parameters: { PV: targetCount },
+      label: `CTU PV=${targetCount}`
+    }));
+
+    // Rung 1: C1.Q -> DiverterGate (Set Coil)
+    const rung1 = diagram.addRung(`Rung 1: When count reaches ${targetCount}, energize diverter gate`);
+    rung1.addElement(new Contact({ contactType: ContactType.NO, tag: 'C1.Q', label: 'Batch Complete' }));
+    rung1.addElement(new Coil({ coilType: CoilType.SET, tag: diverterTag, label: 'Diverter Gate' }));
+
+    // Rung 2: ResetPB -> DiverterGate (Reset Coil)
+    const rung2 = diagram.addRung('Rung 2: Reset button clears diverter gate and restarts count');
+    rung2.addElement(new Contact({ contactType: ContactType.NO, tag: resetTag, label: 'Reset PB' }));
+    rung2.addElement(new Coil({ coilType: CoilType.RESET, tag: diverterTag, label: 'Diverter Gate' }));
+
+    return diagram;
+  }
+
+  /**
+   * Creates Mechatronics Sorting Cell with ultrasonic proximity and emergency interlock (Lab 06).
+   */
+  function createSortingCellInterlock({
+    startTag = '%I1.1',
+    stopTag = '%I1.2',
+    estopTag = '%I1.3',
+    binFullTag = '%I2.1',
+    conveyorTag = '%Q0.0',
+    diverterTag = '%Q0.2',
+    title = 'Mechatronics Sorting Cell (Lab 06)'
+  } = {}) {
+    const diagram = new LadderDiagram({
+      title,
+      description: 'Lab 06 industrial sorting cell with 3-wire seal-in, ultrasonic proximity, and E-Stop interlock.'
+    });
+
+    diagram.addTag('StartPB', startTag, 'BOOL', 'Normally-open start pushbutton');
+    diagram.addTag('StopPB', stopTag, 'BOOL', 'Normally-closed stop pushbutton');
+    diagram.addTag('EStop', estopTag, 'BOOL', 'Safety E-Stop barrier contact');
+    diagram.addTag('BinFull', binFullTag, 'BOOL', 'Ultrasonic bin level proximity detector');
+    diagram.addTag('ConveyorA', conveyorTag, 'BOOL', 'Main feed conveyor motor A');
+    diagram.addTag('DiverterC', diverterTag, 'BOOL', 'Pneumatic diverter pusher motor C');
+
+    // Rung 0: (StartPB OR ConveyorAux) AND StopPB AND EStop -> Conveyor Motor A
+    const rung0 = diagram.addRung('Rung 0: 3-wire seal-in feed conveyor with E-Stop interlock');
+    const sealInBranch = new ParallelBranch({
+      branches: [
+        [new Contact({ contactType: ContactType.NO, tag: startTag, label: 'Start PB' })],
+        [new Contact({ contactType: ContactType.NO, tag: conveyorTag, label: 'Conveyor Aux' })]
+      ]
+    });
+    rung0.addElement(sealInBranch);
+    rung0.addElement(new Contact({ contactType: ContactType.NC, tag: stopTag, label: 'Stop PB' }));
+    rung0.addElement(new Contact({ contactType: ContactType.NC, tag: estopTag, label: 'Safety E-Stop' }));
+    rung0.addElement(new Coil({ coilType: CoilType.NORMAL, tag: conveyorTag, label: 'Conveyor A' }));
+
+    // Rung 1: BinFull AND ConveyorAux -> Diverter Motor C
+    const rung1 = diagram.addRung('Rung 1: Ultrasonic bin detect triggers sortation diverter');
+    rung1.addElement(new Contact({ contactType: ContactType.NO, tag: binFullTag, label: 'Bin Full' }));
+    rung1.addElement(new Contact({ contactType: ContactType.NO, tag: conveyorTag, label: 'Conveyor Active' }));
+    rung1.addElement(new Coil({ coilType: CoilType.NORMAL, tag: diverterTag, label: 'Diverter C' }));
+
+    return diagram;
+  }
+
+  /**
+   * Creates a Two-Hand Anti-Tiedown Safety Interlock circuit.
+   */
+  function createTwoHandSafety({
+    hand1Tag = '%I1.1',
+    hand2Tag = '%I1.2',
+    pressTag = '%Q0.0',
+    title = 'Two-Hand Safety Interlock'
+  } = {}) {
+    const diagram = new LadderDiagram({
+      title,
+      description: 'Industrial safety circuit requiring concurrent dual-pushbutton actuation.'
+    });
+
+    diagram.addTag('HandPB1', hand1Tag, 'BOOL', 'Operator left-hand button');
+    diagram.addTag('HandPB2', hand2Tag, 'BOOL', 'Operator right-hand button');
+    diagram.addTag('PressMotor', pressTag, 'BOOL', 'Stamping press actuation motor');
+
+    // Rung 0: HandPB1 AND HandPB2 -> PressMotor
+    const rung0 = diagram.addRung('Rung 0: Dual concurrent hand pushbuttons energize press');
+    rung0.addElement(new Contact({ contactType: ContactType.NO, tag: hand1Tag, label: 'Left Hand PB' }));
+    rung0.addElement(new Contact({ contactType: ContactType.NO, tag: hand2Tag, label: 'Right Hand PB' }));
+    rung0.addElement(new Coil({ coilType: CoilType.NORMAL, tag: pressTag, label: 'Press Motor' }));
+
+    return diagram;
+  }
+
   // --- Export Public API ---
   return {
     ElementType,
@@ -984,6 +1099,9 @@
     writeTagValue,
     evaluateScanCycle,
     create3WireMotorStarter,
-    createTimerDelayedStart
+    createTimerDelayedStart,
+    createConveyorCounter,
+    createSortingCellInterlock,
+    createTwoHandSafety
   };
 });

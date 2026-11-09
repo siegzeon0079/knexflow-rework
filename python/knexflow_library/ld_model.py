@@ -888,3 +888,101 @@ def create_timer_delayed_start(
     rung1.add_element(Contact(tag=f"{timer_tag}.Q", contact_type=ContactType.NO, label="Timer Done"))
     rung1.add_element(Coil(tag=motor_tag, coil_type=CoilType.NORMAL, label="Motor A"))
     return diagram
+
+
+def create_conveyor_counter(
+    part_sensor_tag: str = "%I1.1",
+    reset_tag: str = "%I1.2",
+    diverter_tag: str = "%Q0.1",
+    target_count: int = 5,
+    title: str = "Conveyor Part Counter (CTU)",
+) -> LadderDiagram:
+    """Create a part counting station circuit using CTU counter and diverter gate."""
+    diagram = LadderDiagram(
+        title=title,
+        description="Part counting station using IEC 61131-3 CTU counter and diverter gate.",
+    )
+    diagram.add_tag("PartSensor", part_sensor_tag, "BOOL", "Part detect optical proximity switch")
+    diagram.add_tag("ResetPB", reset_tag, "BOOL", "Counter reset pushbutton")
+    diagram.add_tag("DiverterGate", diverter_tag, "BOOL", "Motor B part diverter gate")
+
+    rung0 = diagram.add_rung("Rung 0: Optical part sensor pulses counter C1")
+    rung0.add_element(Contact(tag=part_sensor_tag, contact_type=ContactType.RISING, label="Part Sensor"))
+    rung0.add_element(FunctionBlock(
+        tag="C1",
+        block_type=BlockType.CTU,
+        parameters={"PV": target_count},
+        label=f"CTU PV={target_count}",
+    ))
+
+    rung1 = diagram.add_rung(f"Rung 1: When count reaches {target_count}, energize diverter gate")
+    rung1.add_element(Contact(tag="C1.Q", contact_type=ContactType.NO, label="Batch Complete"))
+    rung1.add_element(Coil(tag=diverter_tag, coil_type=CoilType.SET, label="Diverter Gate"))
+
+    rung2 = diagram.add_rung("Rung 2: Reset button clears diverter gate and restarts count")
+    rung2.add_element(Contact(tag=reset_tag, contact_type=ContactType.NO, label="Reset PB"))
+    rung2.add_element(Coil(tag=diverter_tag, coil_type=CoilType.RESET, label="Diverter Gate"))
+    return diagram
+
+
+def create_sorting_cell_interlock(
+    start_tag: str = "%I1.1",
+    stop_tag: str = "%I1.2",
+    estop_tag: str = "%I1.3",
+    bin_full_tag: str = "%I2.1",
+    conveyor_tag: str = "%Q0.0",
+    diverter_tag: str = "%Q0.2",
+    title: str = "Mechatronics Sorting Cell (Lab 06)",
+) -> LadderDiagram:
+    """Create Mechatronics Sorting Cell with ultrasonic proximity and emergency interlock."""
+    diagram = LadderDiagram(
+        title=title,
+        description="Lab 06 industrial sorting cell with 3-wire seal-in, ultrasonic proximity, and E-Stop interlock.",
+    )
+    diagram.add_tag("StartPB", start_tag, "BOOL", "Normally-open start pushbutton")
+    diagram.add_tag("StopPB", stop_tag, "BOOL", "Normally-closed stop pushbutton")
+    diagram.add_tag("EStop", estop_tag, "BOOL", "Safety E-Stop barrier contact")
+    diagram.add_tag("BinFull", bin_full_tag, "BOOL", "Ultrasonic bin level proximity detector")
+    diagram.add_tag("ConveyorA", conveyor_tag, "BOOL", "Main feed conveyor motor A")
+    diagram.add_tag("DiverterC", diverter_tag, "BOOL", "Pneumatic diverter pusher motor C")
+
+    rung0 = diagram.add_rung("Rung 0: 3-wire seal-in feed conveyor with E-Stop interlock")
+    seal_in_branch = ParallelBranch(
+        branches=[
+            [Contact(tag=start_tag, contact_type=ContactType.NO, label="Start PB")],
+            [Contact(tag=conveyor_tag, contact_type=ContactType.NO, label="Conveyor Aux")],
+        ]
+    )
+    rung0.add_element(seal_in_branch)
+    rung0.add_element(Contact(tag=stop_tag, contact_type=ContactType.NC, label="Stop PB"))
+    rung0.add_element(Contact(tag=estop_tag, contact_type=ContactType.NC, label="Safety E-Stop"))
+    rung0.add_element(Coil(tag=conveyor_tag, coil_type=CoilType.NORMAL, label="Conveyor A"))
+
+    rung1 = diagram.add_rung("Rung 1: Ultrasonic bin detect triggers sortation diverter")
+    rung1.add_element(Contact(tag=bin_full_tag, contact_type=ContactType.NO, label="Bin Full"))
+    rung1.add_element(Contact(tag=conveyor_tag, contact_type=ContactType.NO, label="Conveyor Active"))
+    rung1.add_element(Coil(tag=diverter_tag, coil_type=CoilType.NORMAL, label="Diverter C"))
+    return diagram
+
+
+def create_two_hand_safety(
+    hand1_tag: str = "%I1.1",
+    hand2_tag: str = "%I1.2",
+    press_tag: str = "%Q0.0",
+    title: str = "Two-Hand Safety Interlock",
+) -> LadderDiagram:
+    """Create a Two-Hand Anti-Tiedown Safety Interlock circuit."""
+    diagram = LadderDiagram(
+        title=title,
+        description="Industrial safety circuit requiring concurrent dual-pushbutton actuation.",
+    )
+    diagram.add_tag("HandPB1", hand1_tag, "BOOL", "Operator left-hand button")
+    diagram.add_tag("HandPB2", hand2_tag, "BOOL", "Operator right-hand button")
+    diagram.add_tag("PressMotor", press_tag, "BOOL", "Stamping press actuation motor")
+
+    rung0 = diagram.add_rung("Rung 0: Dual concurrent hand pushbuttons energize press")
+    rung0.add_element(Contact(tag=hand1_tag, contact_type=ContactType.NO, label="Left Hand PB"))
+    rung0.add_element(Contact(tag=hand2_tag, contact_type=ContactType.NO, label="Right Hand PB"))
+    rung0.add_element(Coil(tag=press_tag, coil_type=CoilType.NORMAL, label="Press Motor"))
+    return diagram
+

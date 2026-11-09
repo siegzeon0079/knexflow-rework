@@ -149,3 +149,41 @@ test('KnexLdTranspiler: tag mapping helpers resolve aliases and addresses', () =
   assert.equal(KnexLdTranspiler.tagToMotorPort('StartPB', diagram), null);
   assert.equal(KnexLdTranspiler.tagToEdgeVar('StartPB', diagram), 'button_3_prev');
 });
+
+test('KnexLdTranspiler: reverse transpiles event-driven and while statements to Ladder Diagram', () => {
+  const kbas = [
+    'when button(1) pressed:',
+    '  motor A forward 100',
+    'endwhen',
+    'when button(2) released:',
+    '  motor A stop',
+    'endwhen',
+    'when distance(1) < 25:',
+    '  motor B reverse 80',
+    'endwhen'
+  ].join('\n');
+
+  const diagram = KnexLdTranspiler.kinexBasicToLd(kbas, { name: 'Event Driven System' });
+  assert.equal(diagram.rungs.length, 3);
+
+  // Rung 0: Rising edge button 1 -> Motor A
+  const rung0 = diagram.rungs[0];
+  assert.equal(rung0.elements[0].type, 'contact');
+  assert.equal(rung0.elements[0].contactType, 'RISING');
+  assert.equal(rung0.elements[0].tag, '%I1.1');
+  assert.equal(rung0.elements[1].type, 'coil');
+  assert.equal(rung0.elements[1].tag, '%Q0.0');
+
+  // Rung 1: Falling edge button 2 -> Motor A stop (Reset coil)
+  const rung1 = diagram.rungs[1];
+  assert.equal(rung1.elements[0].contactType, 'FALLING');
+  assert.equal(rung1.elements[0].tag, '%I1.2');
+  assert.equal(rung1.elements[1].coilType, 'RESET');
+
+  // Rung 2: Distance sensor contact < 25 -> Motor B
+  const rung2 = diagram.rungs[2];
+  assert.equal(rung2.elements[0].type, 'contact');
+  assert.equal(rung2.elements[0].tag, '%I2.1');
+  assert.ok(rung2.elements[0].label.includes('< 25mm'));
+  assert.equal(rung2.elements[1].tag, '%Q0.1');
+});

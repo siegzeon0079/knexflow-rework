@@ -375,6 +375,18 @@ def _parse_contact_token(token: str) -> Optional[Contact]:
     if clean.startswith("(") and clean.endswith(")"):
         clean = clean[1:-1].strip()
 
+    # Match button(N) pressed/rising or released/falling
+    m_btn_edge = re.match(r"^button\s*\(\s*(\d+)\s*\)\s*(pressed|rising|released|falling)$", clean, re.IGNORECASE)
+    if m_btn_edge:
+        port = m_btn_edge.group(1)
+        edge = m_btn_edge.group(2).lower()
+        is_rising = edge in ("pressed", "rising")
+        return Contact(
+            contact_type=ContactType.RISING if is_rising else ContactType.FALLING,
+            tag=f"%I1.{port}",
+            label=f"Button {port} {'Rising' if is_rising else 'Falling'}",
+        )
+
     # Match button(N) == 1 (NO) or == 0 (NC)
     m_btn = re.match(r"^button\s*\(\s*(\d+)\s*\)\s*(==|!=)\s*([01])$", clean, re.IGNORECASE)
     if m_btn:
@@ -388,6 +400,29 @@ def _parse_contact_token(token: str) -> Optional[Contact]:
             label=f"Button {port}",
         )
 
+    # Match short button(N) or not button(N)
+    m_btn_short = re.match(r"^(?:not\s+|!)?button\s*\(\s*(\d+)\s*\)$", clean, re.IGNORECASE)
+    if m_btn_short:
+        is_neg = bool(re.match(r"^(?:not\s+|!)", clean, re.IGNORECASE))
+        port = m_btn_short.group(1)
+        return Contact(
+            contact_type=ContactType.NC if is_neg else ContactType.NO,
+            tag=f"%I1.{port}",
+            label=f"Button {port}",
+        )
+
+    # Match distance(N) < T, <= T, > T, >= T
+    m_dist = re.match(r"^distance\s*\(\s*(\d+)\s*\)\s*(<|<=|>|>=|==)\s*(\d+)$", clean, re.IGNORECASE)
+    if m_dist:
+        port = m_dist.group(1)
+        cmp_op = m_dist.group(2)
+        thresh = m_dist.group(3)
+        return Contact(
+            contact_type=ContactType.NO,
+            tag=f"%I2.{port}",
+            label=f"Dist {port} {cmp_op} {thresh}mm",
+        )
+
     # Match motor_X == 1 (NO) or == 0 (NC)
     m_motor = re.match(r"^motor_([a-d])\s*(==|!=)\s*([01])$", clean, re.IGNORECASE)
     if m_motor:
@@ -398,6 +433,18 @@ def _parse_contact_token(token: str) -> Optional[Contact]:
         is_no = (op == "==" and val == "1") or (op == "!=" and val == "0")
         return Contact(
             contact_type=ContactType.NO if is_no else ContactType.NC,
+            tag=f"%Q0.{port_idx}",
+            label=f"Motor {port_letter} Aux",
+        )
+
+    # Match short not motor_X
+    m_motor_short = re.match(r"^(?:not\s+|!)?motor_([a-d])$", clean, re.IGNORECASE)
+    if m_motor_short:
+        is_neg = bool(re.match(r"^(?:not\s+|!)", clean, re.IGNORECASE))
+        port_letter = m_motor_short.group(1).upper()
+        port_idx = ord(port_letter) - ord("A")
+        return Contact(
+            contact_type=ContactType.NC if is_neg else ContactType.NO,
             tag=f"%Q0.{port_idx}",
             label=f"Motor {port_letter} Aux",
         )
@@ -470,20 +517,34 @@ def kinexbasic_to_ld(
     i = 0
     while i < len(lines):
         line = lines[i]
+        cond_str: Optional[str] = None
+
         m_if = re.match(r"^if\s+(.+)\s*:$", line, re.IGNORECASE)
+        m_while = re.match(r"^while\s+(.+)\s*:$", line, re.IGNORECASE)
+        m_when_btn = re.match(r"^when\s+button\s*\(\s*(\d+)\s*\)\s*(pressed|released)\s*:$", line, re.IGNORECASE)
+        m_when_dist = re.match(r"^when\s+distance\s*\(\s*(\d+)\s*\)\s*(<|<=|>|>=)\s*(\d+)\s*:$", line, re.IGNORECASE)
+
         if m_if:
             cond_str = m_if.group(1).strip()
+        elif m_while:
+            cond_str = m_while.group(1).strip()
+        elif m_when_btn:
+            edge = m_when_btn.group(2).lower()
+            cond_str = f"button({m_when_btn.group(1)}) {edge}"
+        elif m_when_dist:
+            cond_str = f"distance({m_when_dist.group(1)}) {m_when_dist.group(2)} {m_when_dist.group(3)}"
 
+        if cond_str:
             motor_port: Optional[str] = None
             is_set = False
             is_reset = False
             coil_tag = "%Q0.0"
 
             j = i + 1
-            while j < len(lines) and not re.match(r"^(?:else|elif|endif|wait)\b", lines[j], re.IGNORECASE):
+            while j < len(lines) and not re.match(r"^(?:else|elif|endif|endwhen|endwhile|when|if|while|wait)\b", lines[j], re.IGNORECASE):
                 act_line = lines[j]
-                m_motor = re.match(r"^motor\s+([A-D])\s+forward", act_line, re.IGNORECASE)
-                m_stop = re.match(r"^stop\s+motor\s+([A-D])", act_line, re.IGNORECASE)
+                m_motor = re.match(r"^motor\s+([A-D])\s+(?:forward|reverse)", act_line, re.IGNORECASE)
+                m_stop = re.match(r"^(?:stop\s+motor\s+([A-D])|motor\s+([A-D])\s+stop)", act_line, re.IGNORECASE)
                 m_set_var = re.match(r"^set\s+([a-zA-Z0-9_]+)\s*=\s*([01])", act_line, re.IGNORECASE)
 
                 if m_motor:
@@ -492,7 +553,7 @@ def kinexbasic_to_ld(
                     coil_tag = f"%Q0.{port_idx}"
                     is_set = True
                 elif m_stop:
-                    motor_port = m_stop.group(1).upper()
+                    motor_port = (m_stop.group(1) or m_stop.group(2)).upper()
                     port_idx = ord(motor_port) - ord("A")
                     coil_tag = f"%Q0.{port_idx}"
                     is_reset = True
@@ -505,13 +566,14 @@ def kinexbasic_to_ld(
                 j += 1
 
             has_else = False
-            while j < len(lines):
-                if re.match(r"^else\s*:$", lines[j], re.IGNORECASE):
+            k = j
+            while k < len(lines):
+                if re.match(r"^else\s*:$", lines[k], re.IGNORECASE):
                     has_else = True
                     break
-                if re.match(r"^(?:if|loop|wait)\b", lines[j], re.IGNORECASE):
+                if re.match(r"^(?:if|when|while|loop|endwhen|endwhile|endif)\b", lines[k], re.IGNORECASE):
                     break
-                j += 1
+                k += 1
 
             coil_type = CoilType.NORMAL
             if not has_else:
