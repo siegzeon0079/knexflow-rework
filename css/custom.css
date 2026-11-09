@@ -403,14 +403,6 @@ body {
   color: #fdba74 !important;
 }
 
-.text-program-editor {
-  min-height: min(68vh, 680px);
-  resize: vertical;
-  line-height: 1.65;
-  tab-size: 4;
-  white-space: pre;
-}
-
 .text-editor-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 16rem;
@@ -548,9 +540,6 @@ body {
     min-height: 0;
   }
 
-  .text-program-editor {
-    min-height: clamp(480px, calc(100vh - 460px), 760px);
-  }
 }
 
 /* Studio 2.0 Code Gutter & Gutter Numbers */
@@ -691,16 +680,19 @@ body {
 }
 
 .text-program-editor {
-  background: transparent;
+  background: transparent !important;
+  background-color: transparent !important;
   color: transparent !important;
-  caret-color: #22d3ee; /* cyan-400 */
+  -webkit-text-fill-color: transparent !important;
+  caret-color: #22d3ee !important; /* cyan-400 */
   z-index: 2;
   resize: none;
 }
 
 .text-program-editor::selection {
-  background: rgba(34, 211, 238, 0.28);
-  color: transparent;
+  background: rgba(34, 211, 238, 0.28) !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
 }
 
 /* KinexBasic Syntax Theme Tokens */
@@ -850,17 +842,6 @@ body {
   z-index: 100 !important;
   background-color: #0f172a !important;
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(139, 92, 246, 0.35) !important;
-}
-
-/* Text Editor Dark Theme Guarantees (fixes user-agent white textarea) */
-.text-program-editor {
-  background-color: transparent !important;
-  color: #f1f5f9 !important;
-  caret-color: #38bdf8;
-  border: 0;
-  outline: none;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  box-sizing: border-box;
 }
 
 .text-editor-gutter-wrap {

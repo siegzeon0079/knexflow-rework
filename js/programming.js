@@ -1093,6 +1093,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (program.editorMode === 'text' && typeof program.sourceText === 'string') {
         textEditor.value = program.sourceText;
         setEditorMode('text', false);
+        textEditor.dispatchEvent(new Event('input', { bubbles: true }));
         programNameInput.value = name;
         setProgramStatus(`Loaded "${name}" in the text editor.`, 'success');
         return;
@@ -1111,6 +1112,7 @@ document.addEventListener('DOMContentLoaded', () => {
         workspace.clear();
         Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(canonicalXml), workspace);
         setEditorMode('text', false);
+        textEditor.dispatchEvent(new Event('input', { bubbles: true }));
       } else {
         textEditor.value = '';
         setEditorMode('blocks', false);
@@ -1193,6 +1195,7 @@ document.addEventListener('DOMContentLoaded', () => {
         workspace.clear();
         Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(importedXml), workspace);
         setEditorMode('text', false);
+        textEditor.dispatchEvent(new Event('input', { bubbles: true }));
       } else {
         textEditor.value = '';
         setEditorMode('blocks', false);
