@@ -1206,23 +1206,6 @@
             <span id="ldScanRateBadge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-400 border border-emerald-800">SCAN: 50 Hz</span>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <label for="ldCircuitSelector" class="text-xs text-slate-400 font-medium">Circuit:</label>
-            <select id="ldCircuitSelector" class="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-emerald-500 font-mono">
-              <option value="workspace">Current Program (Workspace)</option>
-              <optgroup label="Premade Circuits (Presets)">
-                <option value="motor-starter">3-Wire Motor Starter (Seal-in)</option>
-                <option value="timer-delay">Timer Delayed Start (TON)</option>
-                <option value="sorting-cell">Sorting Cell Interlock (Lab 06)</option>
-                <option value="counter-station">Conveyor Part Counter (CTU)</option>
-                <option value="two-hand-safety">Two-Hand Safety Interlock</option>
-              </optgroup>
-              <option value="custom">Custom Diagram</option>
-            </select>
-            <span id="ldPresetNoticeBadge" class="hidden text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-amber-950/60 text-amber-300 border border-amber-700/60" title="Preset loaded for simulation. Original program from other tabs is preserved.">PRESET PREVIEW</span>
-            <button id="ldApplyToWorkspaceBtn" type="button" class="hidden px-2.5 py-1 rounded bg-amber-600/30 hover:bg-amber-600/40 text-amber-300 border border-amber-500/50 text-xs font-mono font-bold transition flex items-center gap-1" title="Load this premade circuit into your active program (Blocks & Text)">
-              <i data-lucide="import" class="w-3.5 h-3.5 text-amber-400"></i>
-              <span>Load into Program</span>
-            </button>
             <button id="ldAddRungBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-mono font-bold transition flex items-center gap-1" title="Add new blank rung to Ladder Diagram">
               <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-emerald-400"></i>
               <span>Add Rung</span>

@@ -23,7 +23,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const ldWorkbenchPanel = document.getElementById('ldWorkbenchPanel');
   const ldDiagramContainer = document.getElementById('ldDiagramContainer');
   const ldIoTableContainer = document.getElementById('ldIoTableContainer');
-  const ldCircuitSelector = document.getElementById('ldCircuitSelector');
   const ldCycleStepBtn = document.getElementById('ldCycleStepBtn');
   const ldCycleRunBtn = document.getElementById('ldCycleRunBtn');
   const ldResetBtn = document.getElementById('ldResetBtn');
@@ -68,7 +67,6 @@ document.addEventListener('DOMContentLoaded', () => {
   let textSourceSnapshot = null;
   let textWorkspaceSnapshot = null;
   let activeLdDiagram = null;
-  let isLdPreset = false;
   let ldScanInterval = null;
   let ldSimState = {};
 
@@ -102,7 +100,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const transpiler = window.KnexLdTranspiler || (typeof KnexLdTranspiler !== 'undefined' ? KnexLdTranspiler : null);
         if (mode === 'text') {
           if (editorMode === 'ladder') {
-            if (!isLdPreset && activeLdDiagram && transpiler && activeLdDiagram.rungs && activeLdDiagram.rungs.length > 0) {
+            if (activeLdDiagram && transpiler && activeLdDiagram.rungs && activeLdDiagram.rungs.length > 0) {
               textEditor.value = transpiler.ldToKinexBasic(activeLdDiagram, { scanRateHz: 50, speed: 100 });
               textSourceSnapshot = null;
               textWorkspaceSnapshot = null;
@@ -135,7 +133,7 @@ document.addEventListener('DOMContentLoaded', () => {
             textWorkspaceSnapshot = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
           }
         } else if (editorMode === 'ladder') {
-          if (!isLdPreset && activeLdDiagram && transpiler && activeLdDiagram.rungs && activeLdDiagram.rungs.length > 0) {
+          if (activeLdDiagram && transpiler && activeLdDiagram.rungs && activeLdDiagram.rungs.length > 0) {
             const xml = transpiler.ldToBlocklyXml(activeLdDiagram, { scanRateHz: 50, speed: 100 });
             workspace.clear();
             Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xml), workspace);
@@ -554,7 +552,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!window.knexRobot || typeof window.knexRobot.updateResourceProfile !== 'function') return;
     try {
       let xmlText = '';
-      if (editorMode === 'ladder' && activeLdDiagram && !isLdPreset) {
+      if (editorMode === 'ladder' && activeLdDiagram) {
         const transpiler = window.KnexLdTranspiler || (typeof KnexLdTranspiler !== 'undefined' ? KnexLdTranspiler : null);
         xmlText = transpiler ? transpiler.ldToBlocklyXml(activeLdDiagram, { scanRateHz: 50, speed: 100 }) : '';
       } else if (editorMode === 'text') {
@@ -605,15 +603,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // --- IEC 61131-3 Ladder Diagram (LD) Studio Integration ---
-  function updatePresetNoticeUI() {
-    const badge = document.getElementById('ldPresetNoticeBadge');
-    const applyBtn = document.getElementById('ldApplyToWorkspaceBtn');
-    if (badge) badge.classList.toggle('hidden', !isLdPreset);
-    if (applyBtn) applyBtn.classList.toggle('hidden', !isLdPreset);
-  }
-
   function syncLdFromCurrentProgram() {
-    isLdPreset = false;
     stopLdScanLoop();
     const transpiler = window.KnexLdTranspiler || (typeof KnexLdTranspiler !== 'undefined' ? KnexLdTranspiler : null);
     try {
@@ -646,8 +636,6 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
     ldSimState = { '%I1.1': false, '%I1.2': false, '%I1.3': false, '%I1.4': false, '%Q0.0': false, '%Q0.1': false };
-    if (ldCircuitSelector) ldCircuitSelector.value = 'workspace';
-    updatePresetNoticeUI();
     renderLdWorkbench();
   }
 
@@ -657,33 +645,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!activeLdDiagram) {
       syncLdFromCurrentProgram();
     } else {
-      updatePresetNoticeUI();
       renderLdWorkbench();
     }
-  }
-
-  function loadLdCircuitPreset(presetName) {
-    if (typeof KnexLdModel === 'undefined') return;
-    stopLdScanLoop();
-    isLdPreset = true;
-    if (presetName === 'timer-delay') {
-      activeLdDiagram = KnexLdModel.createTimerDelayedStart({ delayMs: 1500 });
-      ldSimState = { '%I1.1': false, '%Q0.0': false, StartPB: false, MotorA: false };
-    } else if (presetName === 'counter-station') {
-      activeLdDiagram = KnexLdModel.createConveyorCounter({ targetCount: 5 });
-      ldSimState = { '%I1.1': false, '%I1.2': false, '%Q0.0': false, '%Q0.1': false, PartSensor: false, ResetPB: false, ConveyorM: false, GateSolenoid: false };
-    } else if (presetName === 'sorting-cell') {
-      activeLdDiagram = KnexLdModel.createSortingCellInterlock();
-      ldSimState = { '%I1.1': false, '%I1.2': false, '%I1.3': false, '%I1.4': false, '%Q0.0': false, '%Q0.1': false, EStopPB: true, StartPB: false, PartSensor: false, DefectSensor: false, FeedMtr: false, DivertSol: false };
-    } else if (presetName === 'two-hand-safety') {
-      activeLdDiagram = KnexLdModel.createTwoHandSafety({ maxDiscrepancyMs: 500 });
-      ldSimState = { '%I1.1': false, '%I1.2': false, '%Q0.0': false, LeftPB: false, RightPB: false, PressMtr: false };
-    } else {
-      activeLdDiagram = KnexLdModel.create3WireMotorStarter();
-      ldSimState = { '%I1.1': false, '%I1.2': false, '%Q0.0': false, StartPB: false, StopPB: false, MotorA: false };
-    }
-    updatePresetNoticeUI();
-    renderLdWorkbench();
   }
 
   function renderLdWorkbench() {
@@ -697,18 +660,12 @@ document.addEventListener('DOMContentLoaded', () => {
       onDeleteRung: (rung, index) => {
         if (!activeLdDiagram || !activeLdDiagram.rungs) return;
         activeLdDiagram.rungs.splice(index, 1);
-        isLdPreset = false;
-        if (ldCircuitSelector) ldCircuitSelector.value = 'custom';
-        updatePresetNoticeUI();
         renderLdWorkbench();
       },
       onCycleContactType: (contact) => {
         const order = ['NO', 'NC', 'RISING', 'FALLING'];
         const currentIdx = order.indexOf(contact.type || 'NO');
         contact.type = order[(currentIdx + 1) % order.length];
-        isLdPreset = false;
-        if (ldCircuitSelector) ldCircuitSelector.value = 'custom';
-        updatePresetNoticeUI();
         stepLdScanCycle(0);
         renderLdWorkbench();
       },
@@ -716,9 +673,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const order = ['NORMAL', 'NEGATED', 'SET', 'RESET'];
         const currentIdx = order.indexOf(coil.type || 'NORMAL');
         coil.type = order[(currentIdx + 1) % order.length];
-        isLdPreset = false;
-        if (ldCircuitSelector) ldCircuitSelector.value = 'custom';
-        updatePresetNoticeUI();
         stepLdScanCycle(0);
         renderLdWorkbench();
       }
@@ -801,74 +755,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function resetLdState() {
     stopLdScanLoop();
-    if (ldCircuitSelector && ldCircuitSelector.value === 'workspace') {
-      syncLdFromCurrentProgram();
-    } else if (ldCircuitSelector && ldCircuitSelector.value !== 'custom') {
-      loadLdCircuitPreset(ldCircuitSelector.value);
-    } else {
-      if (activeLdDiagram) activeLdDiagram.rungs = [];
-      renderLdWorkbench();
-    }
-  }
-
-  if (ldCircuitSelector) {
-    ldCircuitSelector.addEventListener('change', (e) => {
-      const selected = e.target.value;
-      if (selected === 'workspace') {
-        syncLdFromCurrentProgram();
-      } else if (selected === 'custom') {
-        isLdPreset = false;
-        if (!activeLdDiagram) {
-          activeLdDiagram = new KnexLdModel.LadderDiagram({ title: 'Custom Diagram', description: 'User editable ladder logic' });
-        }
-        updatePresetNoticeUI();
-        renderLdWorkbench();
-      } else {
-        loadLdCircuitPreset(selected);
-      }
-    });
-  }
-
-  const ldApplyToWorkspaceBtn = document.getElementById('ldApplyToWorkspaceBtn');
-  if (ldApplyToWorkspaceBtn) {
-    ldApplyToWorkspaceBtn.addEventListener('click', () => {
-      if (!activeLdDiagram) return;
-      const confirmMsg = 'Load this preset into your active program? This will replace the current Blocks / Text code with this ladder circuit.';
-      if (typeof window !== 'undefined' && window.confirm && !window.confirm(confirmMsg)) {
-        return;
-      }
-      isLdPreset = false;
-      const transpiler = window.KnexLdTranspiler || (typeof KnexLdTranspiler !== 'undefined' ? KnexLdTranspiler : null);
-      if (transpiler) {
-        try {
-          const xml = transpiler.ldToBlocklyXml(activeLdDiagram, { scanRateHz: 50, speed: 100 });
-          workspace.clear();
-          const dom = Blockly.Xml.textToDom(xml);
-          Blockly.Xml.domToWorkspace(dom, workspace);
-        } catch (e) {
-          console.warn('Could not load preset into workspace Blockly DOM:', e);
-        }
-        if (textEditor) {
-          try {
-            textEditor.value = transpiler.ldToKinexBasic(activeLdDiagram, { scanRateHz: 50, speed: 100 });
-          } catch (e) {
-            console.warn('Could not update textEditor with preset:', e);
-          }
-        }
-      }
-      if (ldCircuitSelector) {
-        ldCircuitSelector.value = 'workspace';
-      }
-      updatePresetNoticeUI();
-      setProgramStatus('Preset circuit loaded into active program.', 'success');
-    });
+    syncLdFromCurrentProgram();
   }
 
   const ldAddRungBtn = document.getElementById('ldAddRungBtn');
   if (ldAddRungBtn) {
     ldAddRungBtn.addEventListener('click', () => {
       if (!activeLdDiagram || typeof KnexLdModel === 'undefined') return;
-      isLdPreset = false;
       const rungNum = (activeLdDiagram.rungs ? activeLdDiagram.rungs.length : 0) + 1;
       const newRung = KnexLdModel.createRung(
         `Rung ${rungNum}: User Logic`,
@@ -877,8 +770,6 @@ document.addEventListener('DOMContentLoaded', () => {
       );
       if (!activeLdDiagram.rungs) activeLdDiagram.rungs = [];
       activeLdDiagram.rungs.push(newRung);
-      if (ldCircuitSelector) ldCircuitSelector.value = 'custom';
-      updatePresetNoticeUI();
       renderLdWorkbench();
     });
   }
@@ -978,7 +869,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function getCurrentWorkspaceXml() {
-    if (editorMode === 'ladder' && activeLdDiagram && !isLdPreset) {
+    if (editorMode === 'ladder' && activeLdDiagram) {
       const transpiler = window.KnexLdTranspiler || (typeof KnexLdTranspiler !== 'undefined' ? KnexLdTranspiler : null);
       if (transpiler) {
         return transpiler.ldToBlocklyXml(activeLdDiagram, { scanRateHz: 50, speed: 100 });
@@ -1410,7 +1301,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       let source = editorMode === 'text'
         ? textEditor.value
-        : (editorMode === 'ladder' && activeLdDiagram && !isLdPreset && (window.KnexLdTranspiler || typeof KnexLdTranspiler !== 'undefined')
+        : (editorMode === 'ladder' && activeLdDiagram && (window.KnexLdTranspiler || typeof KnexLdTranspiler !== 'undefined')
             ? (window.KnexLdTranspiler || KnexLdTranspiler).ldToKinexBasic(activeLdDiagram, { scanRateHz: 50, speed: 100 })
             : null);
       let xml;
@@ -1984,9 +1875,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (activeController) activeController.abort();
     if (editorMode === 'ladder') {
       stopLdScanLoop();
-      isLdPreset = false;
-      if (ldCircuitSelector) ldCircuitSelector.value = 'workspace';
-      updatePresetNoticeUI();
       if (activeLdDiagram) {
         activeLdDiagram.rungs = [];
         renderLdWorkbench();
@@ -2015,9 +1903,7 @@ document.addEventListener('DOMContentLoaded', () => {
       start: startLdScanLoop,
       stop: stopLdScanLoop,
       reset: resetLdState,
-      loadPreset: loadLdCircuitPreset,
       sync: syncLdFromCurrentProgram,
-      isPreset: () => isLdPreset,
       transpile: (opts) => (window.KnexLdTranspiler && activeLdDiagram) ? window.KnexLdTranspiler.ldToKinexBasic(activeLdDiagram, opts) : null,
       getState: () => ldSimState,
       getDiagram: () => activeLdDiagram
