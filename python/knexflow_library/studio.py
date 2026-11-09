@@ -59,17 +59,22 @@ def _allow_remote(handler: Any) -> bool:
     return bool(getattr(getattr(handler, "server", None), "allow_remote", False))
 
 
-def find_document_root() -> Path:
+def find_document_root(override_dir: Path | str | None = None) -> Path:
     """Find the root directory containing index.html and web assets."""
-    # 1. Check repo root relative to this file: knexflow_lib/python/knexflow_library/studio.py
+    if override_dir:
+        p = Path(override_dir).resolve()
+        if (p / "index.html").exists():
+            return p
+
+    # 1. Check current working directory first (ensures running inside active workspace serves it)
+    cwd = Path.cwd().resolve()
+    if (cwd / "index.html").exists():
+        return cwd
+
+    # 2. Check repo root relative to this file: knexflow_lib/python/knexflow_library/studio.py
     candidate = Path(__file__).resolve().parents[2]
     if (candidate / "index.html").exists():
         return candidate
-
-    # 2. Check current working directory
-    cwd = Path.cwd()
-    if (cwd / "index.html").exists():
-        return cwd
 
     # 3. Check parent of cwd
     if (cwd.parent / "index.html").exists():
@@ -689,8 +694,9 @@ def run_studio(
     doc_root: Path | str | None = None,
 ) -> int:
     """Run K'NEX Flow Local Web Studio interactively until interrupted."""
+    resolved_root = find_document_root(doc_root)
     try:
-        server, url = start_studio_server(host=host, port=port, doc_root=doc_root)
+        server, url = start_studio_server(host=host, port=port, doc_root=resolved_root)
     except OSError as err:
         print(f"Failed to start K'NEX Flow Studio on {host}:{port}: {err}", file=sys.stderr)
         return 1
@@ -699,7 +705,7 @@ def run_studio(
     print("  K'NEX FLOW STUDIO // LOCAL WEB SERIAL & TELEMETRY DASHBOARD")
     print("=" * 64)
     print(f"  URL:         {url}")
-    print(f"  Assets:      {find_document_root()}")
+    print(f"  Assets:      {resolved_root}")
     print("  Compiler:    Pure-Python (Cross-Platform, Zero DLLs)")
     print("  Endpoints:   /api/compile  /api/status  /api/telemetry  /api/upload")
     print("  Press Ctrl+C to stop the local studio server.")
