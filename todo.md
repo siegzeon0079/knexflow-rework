@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-09 14:27
+Status updated: 2026-11-09 14:32
 
 ---
 
@@ -78,6 +78,56 @@ Status updated: 2026-11-09 14:27
 - **`[COMPLETED — Documentation & Tests Retained]` Milestone 60: Industrial PLC Classroom Curriculum & Automated Verification (`docs/curriculum/`, `tests/`):**
   - **Task 13.9 — Classroom Lab 06 (`docs/curriculum/lab_06_industrial_ladder_logic.md`, `examples/notebooks/lab_06_industrial_ladder_logic.ipynb`):** Student lab covering classical 3-wire start/stop motor seal-in latching, ultrasonic bin sortation, and safety e-stop interlocks. Includes companion Jupyter Notebook test with pre-computed outputs and curriculum index entry in `docs/curriculum/README.md`.
   - **Task 13.10 — Cross-Language Test Suite (`tests/ld-model.test.js`, `tests/ld-view.test.js`, `tests/ld-transpiler.test.js`, `tests/python/test_ld_model.py`, `tests/python/test_ld_transpiler.py`, `tests/python/test_curriculum_notebooks.py`):** Automated test coverage verifying model continuity, SVG layout, scan-cycle determinism, KinexBasic/Blockly transpilation, and bytecode compile parity across 685 passing unit and regression tests.
+
+---
+
+### Phase 14 — Web Studio Performance, Asset Hygiene & Runtime Optimization (Milestones 61–63) [ACTIVE]
+*Targeted optimization sprint to minimize memory overhead, eliminate redundant asset loading, optimize 60 FPS canvas loop lifecycle, batch 50 Hz telemetry DOM mutations, and lockstep code editor scrolling.*
+
+- **`[TODO]` Milestone 61: Asset Hygiene & Script Tree Pruning (`index.html`, `css/custom.css`):**
+  - **Task 14.1 — Clean Up Shelved Ladder Diagram Script Tags:** Remove dead `<script>` references (`ld-model.js`, `ld-view.js`, `ld-transpiler.js`) from [`index.html`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/index.html) to prevent unnecessary network requests and memory usage in the browser runtime.
+  - **Task 14.2 — Purge Orphaned Ladder CSS Classes:** Remove residual `.ld-*` styling declarations (lines 1309–1355) from [`css/custom.css`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/css/custom.css).
+  - **Task 14.3 — Asset Load & Regression Audit:** Run full test suite and verify Web Studio initialization with zero console errors or unhandled resource requests.
+
+- **`[TODO]` Milestone 62: Virtual Arena 60 FPS Canvas Throttling & Visibility Lifecycle (`js/virtual-arena.js`, `js/telemetry-ui.js`):**
+  - **Task 14.4 — Dock Collapse Frame Throttling:** Detect when `#liveHardwareDock` is collapsed or hidden and pause the `requestAnimationFrame` loop in [`js/virtual-arena.js`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/js/virtual-arena.js) to drop idle CPU/GPU consumption to near zero.
+  - **Task 14.5 — Page Visibility API Integration:** Hook `document.addEventListener('visibilitychange')` to halt arena simulation ticks and animation frames when the browser tab is in the background or minimized.
+  - **Task 14.6 — Dirty-Flag Rendering Optimization:** Avoid repainting static arena grid elements when the robot is stationary, obstacles are unmanipulated, and no telemetry packets have arrived.
+
+- **`[TODO]` Milestone 63: 50 Hz Telemetry DOM Batching & Code Editor Scroll/Gutter Synchronization (`js/telemetry-ui.js`, `js/programming.js`, `css/custom.css`):**
+  - **Task 14.7 — 50 Hz Telemetry Mutation Batching:** Batch high-frequency USB HID Packet 0/1/2 DOM mutations in [`js/telemetry-ui.js`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/js/telemetry-ui.js) using `requestAnimationFrame` scheduling to prevent style recalculation and layout thrashing.
+  - **Task 14.8 — Lockstep Gutter & Textarea Synchronization:** Synchronize scroll position, line-height geometry, and padding between `#textCodeGutter` and `#textCodeArea` across dynamic window resizing, long scripts, and zoomed displays.
+  - **Task 14.9 — Automated Verification:** Add dedicated unit tests for visibility throttling, batch scheduling, and gutter sync verification.
+
+---
+
+### Phase 15 — Visual 128×64 LCD Pixel Canvas & Sprite Studio (Milestone 64) [PLANNED]
+*Empower students to design custom 128×64 LCD graphics, 16×16 icons, and multi-frame animations with immediate physical Control Box preview.*
+
+- **`[PLANNED]` Milestone 64: Visual Pixel Grid Editor & Bytecode Bitmap Exporter (`index.html`, `js/image-editor.js`, `python/knexflow_library/image.py`):**
+  - **Task 15.1 — Visual Pixel Grid Modal / Tab:** Interactive drawing grid with pencil, eraser, line, rectangle, invert, and clear tools supporting 128×64 full screens or 16×16 / 32×32 sprites.
+  - **Task 15.2 — Real-Time Virtual LCD Preview:** Instant live mirrored rendering on `#virtualLcdCanvas` with pixel-perfect amber/green backlight emulation.
+  - **Task 15.3 — Direct Bytecode & KinexBasic Generation:** 1-click export of drawn graphics to `display image <asset>` commands, Floyd-Steinberg dithered bitmap streams, and Development Slot 255 staging.
+
+---
+
+### Phase 16 — Portable Project Bundler (`.knexproj`) & Classroom Workstation Backup (Milestone 65) [PLANNED]
+*Single-file project packaging for effortless student assignment submission, cloud-free portability, and computer lab workstation transfers.*
+
+- **`[PLANNED]` Milestone 65: Unified Project Archive Architecture (`js/project-bundler.js`, `python/knexflow_library/packages.py`):**
+  - **Task 16.1 — Single-File Archive Format (`.knexproj`):** Pack Blockly XML, KinexBasic source code, custom RTTTL audio banks, LCD bitmaps, arena obstacle coordinates, and robot drivetrain configuration into a portable JSON/ZIP bundle.
+  - **Task 16.2 — Web Studio Export & Import Workflows:** Integrated "Export Project" and "Open Project" actions with schema validation, backward compatibility migration, and auto-restoration of workspace state.
+  - **Task 16.3 — Classroom Workstation Safety:** Checksum validation and local storage snapshots ensuring no student work is lost when switching laptops or clearing browser cookies.
+
+---
+
+### Phase 17 — Interactive SFC State Machine Simulation & Step-by-Step Stepper (Milestone 66) [PLANNED]
+*Turn the read-only Sequential Function Chart preview into an interactive, pedagogical state machine simulator.*
+
+- **`[PLANNED]` Milestone 66: Interactive SFC Simulation & State Stepper (`js/sfc-model.js`, `js/sfc-view.js`):**
+  - **Task 17.1 — Step Token Flow Simulation:** Visual active step tokens advancing across steps, transitions, and parallel branches in response to user clicks or virtual sensor events.
+  - **Task 17.2 — Manual Transition Forcing:** Clickable condition badges allowing students to manually force transitions (e.g., simulate `button(1) == 1` or `distance(2) < 20`) to verify state machine branching logic before physical run.
+  - **Task 17.3 — Step-by-Step Virtual Execution:** Pause, step next, and trace state transitions with real-time motor/LED status cards.
 
 ---
 
