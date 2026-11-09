@@ -144,4 +144,65 @@ test('KnexTelemetryUi updates live dock motor bars and badges for all motors A..
   }
 });
 
+test('KnexTelemetryUi caches DOM elements to eliminate 50 Hz selector thrashing', () => {
+  let queryCount = 0;
+  let getElemCount = 0;
+
+  const createMockNode = () => ({
+    querySelector: () => createMockNode(),
+    textContent: '',
+    className: '',
+    style: {},
+    dataset: {},
+    classList: {
+      add() {},
+      remove() {},
+      toggle() {},
+      contains() { return false; }
+    }
+  });
+
+  const mockItem = createMockNode();
+
+  const origDoc = global.document;
+  global.document = {
+    getElementById: (id) => {
+      getElemCount++;
+      return mockItem;
+    },
+    querySelector: (sel) => {
+      queryCount++;
+      return mockItem;
+    }
+  };
+
+  try {
+    const ui = new KnexTelemetryUi();
+    const packet = {
+      batteryVoltage: 9.2,
+      motors: [{ port: 'A', present: true, speed: 50 }],
+      sensors: [{ port: 1, id: 1, connected: true, value: 25 }]
+    };
+
+    // First render should populate cache
+    ui.renderTelemetry(packet);
+    const queriesAfterFirst = queryCount;
+    const getElemAfterFirst = getElemCount;
+    assert.ok(queriesAfterFirst > 0);
+
+    // Second render should use cached nodes, without redundant document queries
+    ui.renderTelemetry(packet);
+    assert.equal(queryCount, queriesAfterFirst, 'Second render should hit cache and not re-query document');
+    assert.equal(getElemCount, getElemAfterFirst, 'Second render should hit cache and not re-call getElementById');
+
+    // clearDomCache should invalidate
+    ui.clearDomCache();
+    ui.renderTelemetry(packet);
+    assert.ok(queryCount > queriesAfterFirst, 'After cache clear, document should be queried again');
+  } finally {
+    global.document = origDoc;
+  }
+});
+
+
 

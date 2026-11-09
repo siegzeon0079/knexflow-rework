@@ -60,7 +60,40 @@
       this.latestTelemetry = null;
       this.telemetryRenderScheduled = false;
 
+      // Element & Selector Cache to avoid DOM thrashing at 50 Hz
+      this._elemCache = new Map();
+      this._selectorCache = new Map();
+
       this.initOscilloscope();
+    }
+
+    clearDomCache() {
+      if (this._elemCache) this._elemCache.clear();
+      if (this._selectorCache) this._selectorCache.clear();
+    }
+
+    _getElement(id) {
+      if (!this._elemCache) this._elemCache = new Map();
+      let el = this._elemCache.get(id);
+      if (!el || (el.isConnected !== undefined && !el.isConnected)) {
+        if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+          el = document.getElementById(id);
+          if (el) this._elemCache.set(id, el);
+        }
+      }
+      return el;
+    }
+
+    _query(selector) {
+      if (!this._selectorCache) this._selectorCache = new Map();
+      let el = this._selectorCache.get(selector);
+      if (!el || (el.isConnected !== undefined && !el.isConnected)) {
+        if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+          el = document.querySelector(selector);
+          if (el) this._selectorCache.set(selector, el);
+        }
+      }
+      return el;
     }
 
     initOscilloscope() {
@@ -300,7 +333,7 @@
         const motorKeys = ['A', 'B', 'C', 'D'];
         data.motors.forEach((m, idx) => {
           const key = motorKeys[idx];
-          const card = document.querySelector(`.motor-card[data-motor="${key}"]`);
+          const card = this._query(`.motor-card[data-motor="${key}"]`);
           if (card) {
             const presenceBadge = card.querySelector('.motor-presence-badge');
             if (presenceBadge) {
@@ -319,7 +352,7 @@
       // 3. Update Sensor Rows (Ports 1 to 6)
       if (Array.isArray(data.sensors)) {
         data.sensors.forEach((s) => {
-          const row = document.querySelector(`.sensor-row[data-port="${s.port}"]`);
+          const row = this._query(`.sensor-row[data-port="${s.port}"]`);
           if (row) {
             // Sensor Type Badge
             const typeBadge = row.querySelector('.sensor-type-badge');
@@ -348,7 +381,7 @@
             const proxBadge = row.querySelector('.sensor-proximity-badge');
             if (proxBadge) {
               if (s.connected && s.id === 1) {
-                proxBadge.classList.remove('hidden');
+                if (proxBadge.classList) proxBadge.classList.remove('hidden');
                 if (s.value < 15) {
                   proxBadge.className = 'sensor-proximity-badge text-[9px] font-mono px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-700 font-bold animate-pulse';
                   proxBadge.textContent = 'CLOSE (<15cm)';
@@ -360,7 +393,7 @@
                   proxBadge.textContent = 'SAFE';
                 }
               } else {
-                proxBadge.classList.add('hidden');
+                if (proxBadge.classList) proxBadge.classList.add('hidden');
               }
             }
 
@@ -439,7 +472,7 @@
 
           // Update Port 7 Sound Row
           if (s.port === 7) {
-            const p7Row = document.querySelector('div[data-port="7"]');
+            const p7Row = this._query('div[data-port="7"]');
             if (p7Row) {
               const valText = p7Row.querySelector('.sensor-value-text');
               const rawText = p7Row.querySelector('.sensor-raw-text');
@@ -451,11 +484,11 @@
           }
 
           // Colour Sensor Controls & Dual-Chip Telemetry
-          const colorTemplateRow = document.querySelector('.sensor-row[data-port="6"]');
+          const colorTemplateRow = this._query('.sensor-row[data-port="6"]');
           const colorTemplateButton = colorTemplateRow && colorTemplateRow.querySelector('.toggle-color-sensor-led-btn');
           const colorTemplatePanel = colorTemplateRow && colorTemplateRow.querySelector('.sensor-color-panel');
           const colorTemplateBadge = colorTemplateRow && colorTemplateRow.querySelector('.sensor-color-badge');
-          const colorRow = document.querySelector(`.sensor-row[data-port="${s.port}"]`);
+          const colorRow = this._query(`.sensor-row[data-port="${s.port}"]`);
           if (colorRow) {
             const isColorSensor = s.connected && s.id === 2;
             const typeBadge = colorRow.querySelector('.sensor-type-badge');
@@ -491,7 +524,7 @@
             if (ledButton) {
               ledButton.disabled = !isColorSensor;
               ledButton.classList.toggle('hidden', !isColorSensor);
-              const enabled = ledButton.dataset.enabled === 'true';
+              const enabled = ledButton.dataset ? ledButton.dataset.enabled === 'true' : false;
               const dot = ledButton.querySelector('.led-state-dot');
               const text = ledButton.querySelector('.led-btn-text');
               if (text) text.textContent = `WHITE LED: ${enabled ? 'ON' : 'OFF'}`;
@@ -533,7 +566,7 @@
       // 4. Update Virtual Control Box & Live Dock (Studio 2.0)
       this.renderVirtualLcd(data);
 
-      const dockBattery = document.getElementById('dockBatteryText');
+      const dockBattery = this._getElement('dockBatteryText');
       if (dockBattery && typeof data.batteryVoltage === 'number') {
         dockBattery.textContent = `${data.batteryVoltage.toFixed(2)}V`;
       }
@@ -541,7 +574,7 @@
       if (typeof data.keyboardState === 'number') {
         const kb = data.keyboardState;
         for (let k = 1; k <= 4; k++) {
-          const keyEl = document.getElementById(`membraneKey${k}`);
+          const keyEl = this._getElement(`membraneKey${k}`);
           if (keyEl) {
             const isPressed = (kb & (1 << (k - 1))) !== 0;
             keyEl.className = isPressed
@@ -561,7 +594,7 @@
 
         ['A', 'B', 'C', 'D'].forEach((key, idx) => {
           const m = data.motors[idx];
-          const dockMotorRow = document.querySelector(`.dock-motor-item[data-motor="${key}"]`);
+          const dockMotorRow = this._query(`.dock-motor-item[data-motor="${key}"]`);
           if (dockMotorRow && m) {
             const statusBadge = dockMotorRow.querySelector('.dock-motor-status');
             const bar = dockMotorRow.querySelector('.dock-motor-bar');
@@ -617,7 +650,7 @@
 
       if (Array.isArray(data.sensors)) {
         data.sensors.forEach(s => {
-          const dockSensorItem = document.querySelector(`.dock-sensor-item[data-port="${s.port}"]`);
+          const dockSensorItem = this._query(`.dock-sensor-item[data-port="${s.port}"]`);
           if (dockSensorItem) {
             const valEl = dockSensorItem.querySelector('.dock-sensor-val');
             if (valEl) {

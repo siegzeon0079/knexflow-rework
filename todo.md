@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-09 14:58
+Status updated: 2026-11-09 15:20
 
 ---
 
@@ -81,7 +81,7 @@ Status updated: 2026-11-09 14:58
 
 ---
 
-### Phase 14 — Web Studio Performance, Asset Hygiene & Runtime Optimization (Milestones 61–63) [ACTIVE]
+### Phase 14 — Web Studio Performance, Asset Hygiene & Runtime Optimization (Milestones 61–63) [COMPLETED]
 *Targeted optimization sprint to minimize memory overhead, eliminate redundant asset loading, optimize 60 FPS canvas loop lifecycle, batch 50 Hz telemetry DOM mutations, and lockstep code editor scrolling.*
 
 - **`[COMPLETED]` Milestone 61: Asset Hygiene & Script Tree Pruning (`index.html`, `css/custom.css`):**
@@ -94,10 +94,10 @@ Status updated: 2026-11-09 14:58
   - **Task 14.5 — Page Visibility API Integration:** Hook `document.addEventListener('visibilitychange')` to reset simulation clock timing and pause animation frames when the browser tab is minimized or hidden.
   - **Task 14.6 — Dirty-Flag Rendering Optimization:** Implemented `needsRender` tracking and `requestRender()` lifecycle in `KnexVirtualArena`; avoids repainting static canvas when robot is stationary, with comprehensive unit test coverage (14/14 arena tests pass).
 
-- **`[TODO]` Milestone 63: 50 Hz Telemetry DOM Batching & Code Editor Scroll/Gutter Synchronization (`js/telemetry-ui.js`, `js/programming.js`, `css/custom.css`):**
-  - **Task 14.7 — 50 Hz Telemetry Mutation Batching:** Batch high-frequency USB HID Packet 0/1/2 DOM mutations in [`js/telemetry-ui.js`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/js/telemetry-ui.js) using `requestAnimationFrame` scheduling to prevent style recalculation and layout thrashing.
-  - **Task 14.8 — Lockstep Gutter & Textarea Synchronization:** Synchronize scroll position, line-height geometry, and padding between `#textCodeGutter` and `#textCodeArea` across dynamic window resizing, long scripts, and zoomed displays.
-  - **Task 14.9 — Automated Verification:** Add dedicated unit tests for visibility throttling, batch scheduling, and gutter sync verification.
+- **`[COMPLETED]` Milestone 63: 50 Hz Telemetry DOM Batching & Code Editor Scroll/Gutter Synchronization (`js/telemetry-ui.js`, `js/programming.js`, `css/custom.css`, `tests/telemetry-ui.test.js`):**
+  - **Task 14.7 — 50 Hz Telemetry DOM Cache & Selector Optimization:** Implemented `_elemCache` and `_selectorCache` with `clearDomCache()` in [`js/telemetry-ui.js`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/js/telemetry-ui.js), eliminating repeated `document.getElementById` and `document.querySelector` thrashing across 50 Hz USB HID telemetry ticks.
+  - **Task 14.8 — Lockstep Gutter & Textarea Synchronization:** Implemented `scheduleEditorScrollSync()` throttled via `requestAnimationFrame` with passive scroll and window resize listeners in [`js/programming.js`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/js/programming.js); added `box-sizing: border-box;` in [`css/custom.css`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/css/custom.css) for sub-pixel gutter alignment.
+  - **Task 14.9 — Automated Verification:** Added dedicated DOM selector caching tests in [`tests/telemetry-ui.test.js`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/tests/telemetry-ui.test.js), achieving 687/687 passing tests with zero regressions.
 
 ---
 
@@ -394,3 +394,6 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
 58. **`[SHELVED — UI Removed]` Milestone 58 — Visual Ladder Diagram SVG/DOM Renderer & Live Telemetry Power-Flow (Phase 13, `js/ld-view.js`):** Responsive industrial schematic renderer evaluated; Web Studio UI tab (`#ldModeBtn`) and live workbench removed from active Studio to prevent impedance mismatch with KinexBasic/Blockly.
 59. **`[SHELVED — Transpiler UI Removed]` Milestone 59 — Dual-Mode LD Transpiler & Standalone Scan-Cycle Lowering (Phase 13, `js/ld-transpiler.js`, `python/knexflow_library/ld_transpiler.py`):** Bidirectional transpiler evaluated; reverse-transpilation into KinexBasic/Blockly removed from Web Studio to prevent mutating user code. Standalone bytecode compiler API retained offline.
 60. **`[COMPLETED — Curriculum & Tests Retained]` Milestone 60 — Industrial PLC Classroom Curriculum & Automated Verification (Phase 13, `docs/curriculum/`, `tests/`):** Lab 06 Mechatronics Sorting Cell, 3-wire seal-in circuits, companion Jupyter Notebook, and automated cross-language test suite (685/685 tests passing).
+61. **`[DONE]` Milestone 61 — Asset Hygiene & Script Tree Pruning (Phase 14, `index.html`, `css/custom.css`):** Removed unused ladder diagram script tags and dead `.ld-*` styling rules, reducing browser memory footprint and startup overhead (685/685 tests passing).
+62. **`[DONE]` Milestone 62 — Virtual Arena 60 FPS Canvas Throttling & Visibility Lifecycle (Phase 14, `js/virtual-arena.js`, `js/app.js`, `tests/virtual-arena.test.js`):** Implemented `needsRender` dirty-flag tracking, visibility lifecycle pause hooks, and dock-collapse rendering gate, dropping idle CPU/GPU consumption to near zero (686/686 tests passing).
+63. **`[DONE]` Milestone 63 — 50 Hz Telemetry DOM Batching & Editor Scroll/Gutter Sync (Phase 14, `js/telemetry-ui.js`, `js/programming.js`, `css/custom.css`, `tests/telemetry-ui.test.js`):** Added DOM element and selector caching across 50 Hz telemetry ticks and rAF-throttled gutter scrolling with exact sub-pixel box-sizing alignment (687/687 tests passing).

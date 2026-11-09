@@ -557,6 +557,7 @@ body {
   line-height: 1.5rem;
   padding-right: 0.5rem;
   color: #475569;
+  box-sizing: border-box;
 }
 
 .gutter-line.active-line {

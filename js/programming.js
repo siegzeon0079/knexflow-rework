@@ -187,15 +187,28 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentGutterDiagnostics = new Map(); // lineNo -> [{ severity, message }]
   let gutterTooltipEl = null;
 
+  let gutterSyncScheduled = false;
   function syncEditorScroll() {
     if (!textEditor) return;
+    const top = textEditor.scrollTop;
+    const left = textEditor.scrollLeft;
     if (textCodeGutter) {
-      textCodeGutter.scrollTop = textEditor.scrollTop;
+      textCodeGutter.scrollTop = top;
     }
     if (textCodeHighlight) {
-      textCodeHighlight.scrollTop = textEditor.scrollTop;
-      textCodeHighlight.scrollLeft = textEditor.scrollLeft;
+      textCodeHighlight.scrollTop = top;
+      textCodeHighlight.scrollLeft = left;
     }
+  }
+
+  function scheduleEditorScrollSync() {
+    if (gutterSyncScheduled) return;
+    gutterSyncScheduled = true;
+    const scheduleFn = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (cb) => setTimeout(cb, 16);
+    scheduleFn(() => {
+      gutterSyncScheduled = false;
+      syncEditorScroll();
+    });
   }
 
   function updateCodeHighlighting() {
@@ -317,7 +330,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  textEditor.addEventListener('scroll', syncEditorScroll);
+  if (textEditor) {
+    textEditor.addEventListener('scroll', scheduleEditorScrollSync, { passive: true });
+  }
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('resize', scheduleEditorScrollSync, { passive: true });
+  }
 
   const toggleSuggestionsBtn = document.getElementById('toggleSuggestionsBtn');
   const commandSuggestionsPanel = document.getElementById('commandSuggestionsPanel');
