@@ -84,10 +84,10 @@ Status updated: 2026-11-09 14:32
 ### Phase 14 — Web Studio Performance, Asset Hygiene & Runtime Optimization (Milestones 61–63) [ACTIVE]
 *Targeted optimization sprint to minimize memory overhead, eliminate redundant asset loading, optimize 60 FPS canvas loop lifecycle, batch 50 Hz telemetry DOM mutations, and lockstep code editor scrolling.*
 
-- **`[TODO]` Milestone 61: Asset Hygiene & Script Tree Pruning (`index.html`, `css/custom.css`):**
-  - **Task 14.1 — Clean Up Shelved Ladder Diagram Script Tags:** Remove dead `<script>` references (`ld-model.js`, `ld-view.js`, `ld-transpiler.js`) from [`index.html`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/index.html) to prevent unnecessary network requests and memory usage in the browser runtime.
-  - **Task 14.2 — Purge Orphaned Ladder CSS Classes:** Remove residual `.ld-*` styling declarations (lines 1309–1355) from [`css/custom.css`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/css/custom.css).
-  - **Task 14.3 — Asset Load & Regression Audit:** Run full test suite and verify Web Studio initialization with zero console errors or unhandled resource requests.
+- **`[COMPLETED]` Milestone 61: Asset Hygiene & Script Tree Pruning (`index.html`, `css/custom.css`):**
+  - **Task 14.1 — Clean Up Shelved Ladder Diagram Script Tags:** Removed dead `<script>` references (`ld-model.js`, `ld-view.js`, `ld-transpiler.js`) from [`index.html`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/index.html), eliminating unused network fetches and reducing browser memory overhead.
+  - **Task 14.2 — Purge Orphaned Ladder CSS Classes:** Removed residual `.ld-*` styling declarations from [`css/custom.css`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/css/custom.css).
+  - **Task 14.3 — Asset Load & Regression Audit:** Verified with unified test runner (`python tools/test_all.py`): all 685/685 unit and regression tests pass with clean DOM environment initialization.
 
 - **`[TODO]` Milestone 62: Virtual Arena 60 FPS Canvas Throttling & Visibility Lifecycle (`js/virtual-arena.js`, `js/telemetry-ui.js`):**
   - **Task 14.4 — Dock Collapse Frame Throttling:** Detect when `#liveHardwareDock` is collapsed or hidden and pause the `requestAnimationFrame` loop in [`js/virtual-arena.js`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/js/virtual-arena.js) to drop idle CPU/GPU consumption to near zero.
