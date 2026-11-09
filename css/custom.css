@@ -290,6 +290,65 @@ body {
   }
 }
 
+/* --- Interactive SFC State Machine Simulation & Stepper (Phase 17 / Milestone 66) --- */
+.sfc-step-active {
+  border-color: #10b981 !important;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(15, 23, 42, 0.98)) !important;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.5), 0 0 22px rgba(16, 185, 129, 0.35) !important;
+  transform: scale(1.015);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sfc-token-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: #059669;
+  color: #ecfdf5;
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 0.15rem 0.45rem;
+  border-radius: 9999px;
+  letter-spacing: 0.05em;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
+  animation: sfc-token-pulse 1.6s infinite ease-in-out;
+}
+
+@keyframes sfc-token-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(0.96);
+    box-shadow: 0 0 4px rgba(16, 185, 129, 0.3);
+  }
+}
+
+.sfc-preview-transition.sfc-transition-enabled {
+  cursor: pointer;
+}
+
+.sfc-preview-transition.sfc-transition-enabled:hover .sfc-transition-condition {
+  background: rgba(245, 158, 11, 0.25) !important;
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
+}
+
+.sfc-preview-transition.sfc-transition-forced .sfc-transition-condition {
+  background: rgba(6, 182, 212, 0.3) !important;
+  border-color: #06b6d4 !important;
+  color: #67e8f9 !important;
+  box-shadow: 0 0 12px rgba(6, 182, 212, 0.6) !important;
+}
+
+.sfc-preview-step {
+  cursor: pointer;
+  user-select: none;
+}
+
 /* Studio 2.0 Segmented Mode Control Track */
 .program-mode-tabs {
   background-color: #0b1322 !important;

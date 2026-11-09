@@ -1179,9 +1179,61 @@
 
       <!-- 3. Sequential Function Chart (SFC) Preview -->
       <section id="sfcPreviewPanel" class="program-editor-content hidden rounded-lg border border-slate-700 bg-slate-950/80 p-4" aria-label="Sequential Function Chart preview">
-        <div class="mb-4 rounded border border-amber-800/70 bg-amber-950/30 p-3 text-sm text-amber-100">
-          Read-only SFC preview. Decisions, Blockly and K'NEX loops, procedure definitions, and detached value expressions are shown as chart structures; unsupported blocks stop only their chart rather than being flattened. This view does not execute, compile, or upload the program.
+        <div class="mb-4 rounded border border-indigo-800/70 bg-indigo-950/30 p-3 text-sm text-indigo-100">
+          <strong>Interactive SFC State Machine Simulation &amp; Stepper:</strong> IEC 61131-3 Sequential Function Chart simulator. Step token progression visualizes active steps, transitions, and concurrent threads. Click any transition condition to toggle forced triggers (<code class="text-cyan-300 font-bold">[FORCED]</code>) or click a step to navigate manually.
         </div>
+
+        <!-- SFC Interactive Stepper Controls & Telemetry Bar (Milestone 66) -->
+        <div id="sfcSimControls" class="mb-4 rounded-lg border border-indigo-900/60 bg-slate-900/90 p-3 shadow-lg">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-indigo-300 flex items-center gap-1.5">
+                <i data-lucide="play-circle" class="w-4 h-4 text-indigo-400"></i>
+                State Machine Simulator:
+              </span>
+              <span id="sfcSimStateBadge" class="rounded px-2 py-0.5 text-xs font-mono font-bold bg-slate-800 text-slate-300 border border-slate-700">● READY</span>
+              <span id="sfcSimStepCount" class="text-xs font-mono text-slate-400">Step #0</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="sfcSimSpeedSelect" class="text-xs text-slate-400">Speed:</label>
+              <select id="sfcSimSpeedSelect" class="rounded border border-slate-700 bg-slate-800 px-2 py-1 text-xs text-slate-200">
+                <option value="1000" selected>1.0s (Normal)</option>
+                <option value="500">0.5s (Fast)</option>
+                <option value="2000">2.0s (Slow)</option>
+                <option value="manual">Manual Step</option>
+              </select>
+              <button id="sfcSimPlayBtn" type="button" class="rounded border border-emerald-700 bg-emerald-950/80 px-2.5 py-1 text-xs font-bold text-emerald-200 hover:bg-emerald-900" title="Run / Pause state machine auto-stepping">
+                ▶ Run Sim
+              </button>
+              <button id="sfcSimStepBtn" type="button" class="rounded border border-sky-700 bg-sky-950/80 px-2.5 py-1 text-xs font-bold text-sky-200 hover:bg-sky-900" title="Advance tokens by 1 step">
+                ⏭ Step Next
+              </button>
+              <button id="sfcSimResetBtn" type="button" class="rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-bold text-slate-300 hover:bg-slate-700" title="Reset state tokens to initial step">
+                🔄 Reset
+              </button>
+            </div>
+          </div>
+          <!-- Virtual Actuator State Display -->
+          <div id="sfcSimActuatorCard" class="mt-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-800/80 text-xs font-mono">
+            <div class="rounded bg-slate-950/70 p-1.5 border border-slate-800">
+              <span class="text-slate-400 text-[10px] uppercase block font-sans">Motors A / B</span>
+              <span id="sfcActuatorMotorsAB" class="text-slate-200 font-semibold truncate block">A: STOP | B: STOP</span>
+            </div>
+            <div class="rounded bg-slate-950/70 p-1.5 border border-slate-800">
+              <span class="text-slate-400 text-[10px] uppercase block font-sans">Motors C / D</span>
+              <span id="sfcActuatorMotorsCD" class="text-slate-200 font-semibold truncate block">C: STOP | D: STOP</span>
+            </div>
+            <div class="rounded bg-slate-950/70 p-1.5 border border-slate-800">
+              <span class="text-slate-400 text-[10px] uppercase block font-sans">LCD Virtual Display</span>
+              <span id="sfcActuatorLcd" class="text-emerald-300 truncate block">—</span>
+            </div>
+            <div class="rounded bg-slate-950/70 p-1.5 border border-slate-800">
+              <span class="text-slate-400 text-[10px] uppercase block font-sans">Audio / Sound</span>
+              <span id="sfcActuatorSound" class="text-fuchsia-300 truncate block">Silent</span>
+            </div>
+          </div>
+        </div>
+
         <p id="sfcPreviewStatus" class="mb-4 text-sm text-slate-300" role="status" aria-live="polite"></p>
         <div id="sfcThreadTracker" class="mb-4 rounded border border-cyan-800/60 bg-cyan-950/20 p-2.5 text-xs font-mono text-cyan-200">
           <div class="flex items-center justify-between mb-1.5">

@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-09 16:52
+Status updated: 2026-11-09 17:25
 
 ---
 
@@ -23,7 +23,9 @@ Status updated: 2026-11-09 16:52
   - **KinexBasic (`.kbas`):** Modularized text language (`js/text-programming.js`, `js/text-lexer.js`, `js/text-xml-compiler.js`, `js/text-runtime.js`, `python/knexflow_library/parser.py`). Supports Python-style 4-space indentation or BASIC-style explicit block terminators (cannot be mixed in one file). Includes runtime variables, arithmetic expressions, math primitives (`abs`, `min`, `max`, `clamp`, `%`), constants, parameterized procedures (`def proc(a, b)` / `call proc(10, 20)`), early `return`, `Switch`/`Case`, `wait until <cond> timeout <sec> [else ...]`, bounded loops (`for`, `repeat`, `while`), unbounded `loop:`, `break`/`continue`, event handlers (`when started:`, `when button(P) pressed:`, `when distance(P) < T:`, `every S seconds:`), thread synchronization (`wait for thread <name>`), fixed-size arrays (`N <= 8` dynamic indexing on brick; unbounded in Tethered RPC mode), in-code `drivetrain` geometry configuration, `follow_line` macros, motor/drivetrain commands, ISD2130 audio, and LCD output.
   - **Visual Blocks (Blockly):** 51 custom blocks (`js/blocks.js`) and 51 runtime JavaScript code generators (`js/generators.js`) organized across 9 robotics domain categories, with full bidirectional decompilation (`blockChainToText` / `workspaceToText` in `js/text-xml-compiler.js`).
   - **Python SDK (`KnexBox` & `knexflow_library.devices`):** Fluent builder API (`python/knexflow_library/box.py`, `builder.py`, `kinematics.py`, `media.py`) and VEX-style classroom abstraction layer (`Brain`, `Drivetrain`, `Motor`, `Bumper`, `DistanceSensor`, `TouchLED` in `devices.py`).
-  - **Sequential Function Chart (SFC) Preview:** Read-only IEC 61131-3 visual state chart model (`js/sfc-model.js`) and DOM renderer (`js/sfc-view.js`) displaying branches, cyclic loop feedback paths, procedure charts, concurrent thread AND-divergence/convergence (`===`), and live Packet 3 active thread badges. The preview does not execute or upload programs.
+  - **Sequential Function Chart (SFC) State Machine & Interactive Stepper (`js/sfc-model.js`, `js/sfc-view.js`, `tests/sfc-stepper.test.js`):**
+  - **IEC 61131-3 Visual State Chart Model:** Renders sequential steps, transitions, decision branches, cyclic loop feedback paths, procedure subcharts, and concurrent thread AND-divergence/convergence (`===`).
+  - **Interactive State Machine Simulation & Stepper (`KnexSfcStepper`):** Virtual state machine token progression with visual active step badges (`.sfc-step-active`, `.sfc-token-badge`), manual step selection via direct click, clickable condition forcing (`.sfc-transition-forced`), play/pause/reset controls, variable execution speeds (100ms–2000ms), concurrent multi-thread simultaneous token stepping, automatic loopback cycling, and real-time virtual actuator status telemetry (Motors A–D, LCD, Sound).
 
 - **Pure-Python Bytecode Compiler, Symbolic IR & Smart Lowering:**
   - Modular stdlib-only compiler (`compiler.py`, `compiler_blocks.py`, `compiler_expressions.py`, `compiler_flow.py`, `compiler_charts.py`), typed symbolic IR (`ir.py`), two-pass label-resolving assembler (`codegen.py`), bytecode disassembler (`disassembler.py`), and compile-time control-flow graph validator (`validate_bytecode_cfg`).
@@ -136,13 +138,13 @@ Status updated: 2026-11-09 16:52
 
 ---
 
-### Phase 17 — Interactive SFC State Machine Simulation & Step-by-Step Stepper (Milestone 66) [PLANNED]
+### Phase 17 — Interactive SFC State Machine Simulation & Step-by-Step Stepper (Milestone 66) [COMPLETED]
 *Turn the read-only Sequential Function Chart preview into an interactive, pedagogical state machine simulator.*
 
-- **`[PLANNED]` Milestone 66: Interactive SFC Simulation & State Stepper (`js/sfc-model.js`, `js/sfc-view.js`):**
-  - **Task 17.1 — Step Token Flow Simulation:** Visual active step tokens advancing across steps, transitions, and parallel branches in response to user clicks or virtual sensor events.
+- **`[COMPLETED]` Milestone 66: Interactive SFC Simulation & State Stepper (`js/sfc-model.js`, `js/sfc-view.js`, `tests/sfc-stepper.test.js`):**
+  - **Task 17.1 — Step Token Flow Simulation:** Visual active step tokens advancing across steps, transitions, and parallel branches (`.sfc-step-active`, `.sfc-token-badge`) in response to user clicks or virtual simulation ticks.
   - **Task 17.2 — Manual Transition Forcing:** Clickable condition badges allowing students to manually force transitions (e.g., simulate `button(1) == 1` or `distance(2) < 20`) to verify state machine branching logic before physical run.
-  - **Task 17.3 — Step-by-Step Virtual Execution:** Pause, step next, and trace state transitions with real-time motor/LED status cards.
+  - **Task 17.3 — Step-by-Step Virtual Execution & Actuator Telemetry:** Interactive stepper toolbar (`#sfcSimControls`) with pause, play, step next, reset, and speed selection (100ms–2000ms) with real-time virtual actuator status cards for Motors A/B, Motors C/D, LCD display, and sound output. Verified with 9 JS unit tests and full unified regression suite (717/717 tests passing).
 
 ---
 
@@ -199,9 +201,9 @@ Status updated: 2026-11-09 16:52
 
 ## 5. Validation & Test Health
 
-- **Unified Automated Test Suite (`python tools/test_all.py`):** **685 / 685 tests passing (100% pass rate)**
-  - **Node.js Test Suite (`node --test`):** **280 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, SFC model/view, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control UIs, webpage integration, and cross-language DSL conformance.
-  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **405 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, 128×64 LCD graphics, hardware visualizers, in-flight debugger, autonomous navigation, CAD, ROS 2 bridge, LD core/transpiler, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, and formatter/linter CLI.
+- **Unified Automated Test Suite (`python tools/test_all.py`):** **717 / 717 tests passing (100% pass rate)**
+  - **Node.js Test Suite (`node --test`):** **306 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control UIs, LCD pixel editor, project bundler, webpage integration, and cross-language DSL conformance.
+  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **411 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, CAD, ROS 2 bridge, LD core/transpiler, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, and formatter/linter CLI.
 - **Official Vendor Fixture Parity:** **57 / 57 official `.knexpackage` fixtures** matched byte-for-byte (`tests/fixtures/compiler/`).
 - **Physical Hardware Verification Matrix (`VID: 0x2A3A, PID: 0x03E8`):**
   - **Stored Slot 0:** Verified `motor_ab_test`, `closed_loop_button_test`, `obstacle_avoidance_test`, `sound_motion_test`, `sound_obstacle_avoidance`, `lion_mascot`, `WaypointPath`, and `PatrolHoming` (Motor Action 4 origin tare + multi-loop ultrasonic waypoint patrol).
