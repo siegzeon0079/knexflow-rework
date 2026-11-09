@@ -19,6 +19,15 @@ document.addEventListener('DOMContentLoaded', () => {
   const sfcPreviewPanel = document.getElementById('sfcPreviewPanel');
   const sfcPreviewStatus = document.getElementById('sfcPreviewStatus');
   const sfcPreviewFlow = document.getElementById('sfcPreviewFlow');
+  const ldModeButton = document.getElementById('ldModeBtn');
+  const ldWorkbenchPanel = document.getElementById('ldWorkbenchPanel');
+  const ldDiagramContainer = document.getElementById('ldDiagramContainer');
+  const ldIoTableContainer = document.getElementById('ldIoTableContainer');
+  const ldCircuitSelector = document.getElementById('ldCircuitSelector');
+  const ldCycleStepBtn = document.getElementById('ldCycleStepBtn');
+  const ldCycleRunBtn = document.getElementById('ldCycleRunBtn');
+  const ldResetBtn = document.getElementById('ldResetBtn');
+  const ldScanRateBadge = document.getElementById('ldScanRateBadge');
   const runButton = document.getElementById('runProgramBtn');
   const stopButton = document.getElementById('editorStopProgramBtn') || document.getElementById('stopProgramBtn');
   const clearButton = document.getElementById('clearProgramBtn');
@@ -57,6 +66,9 @@ document.addEventListener('DOMContentLoaded', () => {
   let completionActive = false;
   let textSourceSnapshot = null;
   let textWorkspaceSnapshot = null;
+  let activeLdDiagram = null;
+  let ldScanInterval = null;
+  let ldSimState = {};
 
   function scheduleWorkspaceResize() {
     if (!workspace || editorMode !== 'blocks' || programmingPanel.classList.contains('hidden') || resizeFrame !== null) return;
@@ -118,6 +130,7 @@ document.addEventListener('DOMContentLoaded', () => {
     workspaceElement.classList.toggle('hidden', mode !== 'blocks');
     textEditorPanel.classList.toggle('hidden', !textMode);
     sfcPreviewPanel.classList.toggle('hidden', mode !== 'sfc');
+    if (ldWorkbenchPanel) ldWorkbenchPanel.classList.toggle('hidden', mode !== 'ladder');
     const inFlightDebuggerPanel = document.getElementById('inFlightDebuggerPanel');
     const debuggerModeButton = document.getElementById('debuggerModeBtn');
     if (inFlightDebuggerPanel) inFlightDebuggerPanel.classList.toggle('hidden', mode !== 'debugger');
@@ -128,6 +141,10 @@ document.addEventListener('DOMContentLoaded', () => {
     blocksModeButton.classList.toggle('active', mode === 'blocks');
     textModeButton.classList.toggle('active', textMode);
     sfcModeButton.classList.toggle('active', mode === 'sfc');
+    if (ldModeButton) {
+      ldModeButton.classList.toggle('active', mode === 'ladder');
+      ldModeButton.setAttribute('aria-pressed', String(mode === 'ladder'));
+    }
     blocksModeButton.setAttribute('aria-pressed', String(mode === 'blocks'));
     textModeButton.setAttribute('aria-pressed', String(textMode));
     sfcModeButton.setAttribute('aria-pressed', String(mode === 'sfc'));
@@ -135,7 +152,13 @@ document.addEventListener('DOMContentLoaded', () => {
       completionList.classList.add('hidden');
       if (mode === 'blocks') scheduleWorkspaceResize();
       if (mode === 'sfc') renderSfcPreview();
+      if (mode === 'ladder') {
+        initLdWorkbench();
+      } else {
+        stopLdScanLoop();
+      }
     } else {
+      stopLdScanLoop();
       completionList.classList.remove('hidden');
       textEditor.focus();
       validateTextProgram();
@@ -147,6 +170,9 @@ document.addEventListener('DOMContentLoaded', () => {
   blocksModeButton.addEventListener('click', () => setEditorMode('blocks'));
   textModeButton.addEventListener('click', () => setEditorMode('text'));
   sfcModeButton.addEventListener('click', () => setEditorMode('sfc'));
+  if (ldModeButton) {
+    ldModeButton.addEventListener('click', () => setEditorMode('ladder'));
+  }
   const debuggerModeButton = document.getElementById('debuggerModeBtn');
   if (debuggerModeButton) {
     debuggerModeButton.addEventListener('click', () => setEditorMode('debugger'));
@@ -550,6 +576,139 @@ document.addEventListener('DOMContentLoaded', () => {
     const topBlocks = workspace.getTopBlocks(true);
     const model = KnexSfcModel.buildSfcModel(topBlocks);
     KnexSfcView.render(model, sfcPreviewFlow, sfcPreviewStatus);
+  }
+
+  // --- IEC 61131-3 Ladder Diagram (LD) Studio Integration ---
+  function initLdWorkbench() {
+    if (!ldDiagramContainer) return;
+    if (typeof KnexLdModel === 'undefined' || typeof KnexLdView === 'undefined') return;
+    if (!activeLdDiagram) {
+      loadLdCircuitPreset(ldCircuitSelector ? ldCircuitSelector.value : 'motor-starter');
+    } else {
+      renderLdWorkbench();
+    }
+  }
+
+  function loadLdCircuitPreset(presetName) {
+    if (typeof KnexLdModel === 'undefined') return;
+    stopLdScanLoop();
+    if (presetName === 'timer-delay') {
+      activeLdDiagram = KnexLdModel.createTimerDelayedStart({ delayMs: 1500 });
+      ldSimState = { '%I1.1': false, '%Q0.0': false, StartPB: false, MotorA: false };
+    } else {
+      activeLdDiagram = KnexLdModel.create3WireMotorStarter();
+      ldSimState = { '%I1.1': false, '%I1.2': false, '%Q0.0': false, StartPB: false, StopPB: false, MotorA: false };
+    }
+    renderLdWorkbench();
+  }
+
+  function renderLdWorkbench() {
+    if (!ldDiagramContainer || !activeLdDiagram || typeof KnexLdView === 'undefined') return;
+    ldDiagramContainer.replaceChildren();
+    KnexLdView.render(activeLdDiagram, ldDiagramContainer, {
+      onToggleTag: (tag) => {
+        toggleTagInState(tag);
+        stepLdScanCycle(0);
+      }
+    });
+    if (ldIoTableContainer) {
+      KnexLdView.renderIoTable(activeLdDiagram, ldSimState, ldIoTableContainer);
+    }
+  }
+
+  function toggleTagInState(tag) {
+    const nextVal = !Boolean(ldSimState[tag]);
+    ldSimState[tag] = nextVal;
+    if (activeLdDiagram && activeLdDiagram.tags) {
+      for (const [sym, tagDef] of activeLdDiagram.tags.entries()) {
+        if (tagDef.address === tag) {
+          ldSimState[sym] = nextVal;
+        } else if (sym === tag && tagDef.address) {
+          ldSimState[tagDef.address] = nextVal;
+        }
+      }
+    }
+  }
+
+  function stepLdScanCycle(dtMs = 20) {
+    if (!activeLdDiagram || typeof KnexLdModel === 'undefined' || typeof KnexLdView === 'undefined') return;
+    const result = KnexLdModel.evaluateScanCycle(activeLdDiagram, ldSimState, { dtMs });
+    ldSimState = result.state;
+    if (ldDiagramContainer) {
+      KnexLdView.updateTelemetry(ldDiagramContainer, result.telemetry, ldSimState);
+    }
+    if (ldIoTableContainer) {
+      KnexLdView.renderIoTable(activeLdDiagram, ldSimState, ldIoTableContainer);
+    }
+  }
+
+  function startLdScanLoop() {
+    if (ldScanInterval !== null) return;
+    ldScanInterval = setInterval(() => {
+      stepLdScanCycle(20);
+    }, 20);
+    if (ldCycleRunBtn) {
+      ldCycleRunBtn.classList.add('bg-emerald-600', 'text-white');
+      ldCycleRunBtn.classList.remove('bg-emerald-600/30', 'text-emerald-300');
+      ldCycleRunBtn.innerHTML = '<i data-lucide="pause" class="w-3.5 h-3.5 text-white"></i><span>Pause</span>';
+      if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+    }
+    if (ldScanRateBadge) {
+      ldScanRateBadge.textContent = 'SCAN: 50 Hz (RUNNING)';
+      ldScanRateBadge.classList.remove('text-emerald-400');
+      ldScanRateBadge.classList.add('text-emerald-200', 'animate-pulse');
+    }
+  }
+
+  function stopLdScanLoop() {
+    if (ldScanInterval !== null) {
+      clearInterval(ldScanInterval);
+      ldScanInterval = null;
+    }
+    if (ldCycleRunBtn) {
+      ldCycleRunBtn.classList.remove('bg-emerald-600', 'text-white');
+      ldCycleRunBtn.classList.add('bg-emerald-600/30', 'text-emerald-300');
+      ldCycleRunBtn.innerHTML = '<i data-lucide="play" class="w-3.5 h-3.5 text-emerald-400"></i><span>Run (50Hz)</span>';
+      if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+    }
+    if (ldScanRateBadge) {
+      ldScanRateBadge.textContent = 'SCAN: 50 Hz';
+      ldScanRateBadge.classList.remove('text-emerald-200', 'animate-pulse');
+      ldScanRateBadge.classList.add('text-emerald-400');
+    }
+  }
+
+  function toggleLdScanLoop() {
+    if (ldScanInterval !== null) {
+      stopLdScanLoop();
+    } else {
+      startLdScanLoop();
+    }
+  }
+
+  function resetLdState() {
+    stopLdScanLoop();
+    if (ldCircuitSelector) {
+      loadLdCircuitPreset(ldCircuitSelector.value);
+    } else {
+      loadLdCircuitPreset('motor-starter');
+    }
+  }
+
+  if (ldCircuitSelector) {
+    ldCircuitSelector.addEventListener('change', (e) => loadLdCircuitPreset(e.target.value));
+  }
+  if (ldCycleStepBtn) {
+    ldCycleStepBtn.addEventListener('click', () => {
+      stopLdScanLoop();
+      stepLdScanCycle(20);
+    });
+  }
+  if (ldCycleRunBtn) {
+    ldCycleRunBtn.addEventListener('click', () => toggleLdScanLoop());
+  }
+  if (ldResetBtn) {
+    ldResetBtn.addEventListener('click', () => resetLdState());
   }
 
   workspace.addChangeListener(() => {
@@ -1623,6 +1782,16 @@ document.addEventListener('DOMContentLoaded', () => {
   if (typeof window !== 'undefined') {
     window.__knexWorkspace = workspace;
     window.__knexSfcPreview = renderSfcPreview;
+    window.__knexLdWorkbench = {
+      init: initLdWorkbench,
+      step: stepLdScanCycle,
+      start: startLdScanLoop,
+      stop: stopLdScanLoop,
+      reset: resetLdState,
+      loadPreset: loadLdCircuitPreset,
+      getState: () => ldSimState,
+      getDiagram: () => activeLdDiagram
+    };
     window.getCurrentWorkspaceXml = getCurrentWorkspaceXml;
   }
   updateWorkspaceResourceEstimate();

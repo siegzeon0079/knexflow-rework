@@ -1079,6 +1079,10 @@
             <button id="blocksModeBtn" type="button" class="editor-mode-button rounded px-2.5 py-1 text-xs font-bold" aria-pressed="false">Blocks</button>
             <button id="textModeBtn" type="button" class="editor-mode-button active rounded px-2.5 py-1 text-xs font-bold" aria-pressed="true">KinexBasic</button>
             <button id="sfcModeBtn" type="button" class="editor-mode-button rounded px-2.5 py-1 text-xs font-bold" aria-pressed="false">SFC</button>
+            <button id="ldModeBtn" type="button" class="editor-mode-button rounded px-2.5 py-1 text-xs font-bold text-emerald-300 flex items-center gap-1" aria-pressed="false">
+              <i data-lucide="git-merge" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span>Ladder</span>
+            </button>
             <button id="debuggerModeBtn" type="button" class="editor-mode-button rounded px-2.5 py-1 text-xs font-bold text-cyan-300 flex items-center gap-1" aria-pressed="false">
               <i data-lucide="cpu" class="w-3.5 h-3.5 text-cyan-400"></i>
               <span>Debug</span>
@@ -1189,6 +1193,57 @@
           </div>
         </div>
         <div id="sfcPreviewFlow" class="sfc-preview-flow" aria-label="Program sequence diagram"></div>
+      </section>
+
+      <!-- IEC 61131-3 Ladder Diagram (LD) Studio Workbench -->
+      <section id="ldWorkbenchPanel" class="program-editor-content hidden rounded-lg border border-slate-800 bg-slate-950/70 p-4" aria-label="Ladder Diagram Studio">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-800">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-mono font-bold uppercase tracking-wide text-emerald-300 flex items-center gap-1.5">
+              <i data-lucide="git-merge" class="w-4 h-4 text-emerald-400"></i>
+              IEC 61131-3 Ladder Diagram (LD) Studio
+            </span>
+            <span id="ldScanRateBadge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-400 border border-emerald-800">SCAN: 50 Hz</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="ldCircuitSelector" class="text-xs text-slate-400 font-medium">Circuit:</label>
+            <select id="ldCircuitSelector" class="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-emerald-500 font-mono">
+              <option value="motor-starter">3-Wire Motor Starter (Seal-in)</option>
+              <option value="timer-delay">Timer Delayed Start (TON)</option>
+            </select>
+            <button id="ldCycleStepBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-mono font-bold transition flex items-center gap-1" title="Single step scan cycle (20ms)">
+              <i data-lucide="step-forward" class="w-3.5 h-3.5 text-cyan-400"></i>
+              <span>Step Cycle</span>
+            </button>
+            <button id="ldCycleRunBtn" type="button" class="px-2.5 py-1 rounded bg-emerald-600/30 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/50 text-xs font-mono font-bold transition flex items-center gap-1" title="Toggle 50 Hz continuous scan loop">
+              <i data-lucide="play" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span>Run (50Hz)</span>
+            </button>
+            <button id="ldResetBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-mono font-bold transition flex items-center gap-1" title="Reset all coils, timers, and input contacts to default">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-slate-400"></i>
+              <span>Reset</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="mb-3 text-xs text-slate-400">
+          Interactive IEC 61131-3 Ladder Diagram simulation. Click on contacts to toggle digital input states, watch power flow propagate through rungs in real-time at 50 Hz scan-cycle evaluation.
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+          <!-- Schematic Diagram (3 cols on lg) -->
+          <div class="lg:col-span-3 rounded-lg border border-slate-800 bg-slate-900/50 p-2 overflow-x-auto min-h-[350px]">
+            <div id="ldDiagramContainer" class="ld-schematic-wrapper min-w-[500px]"></div>
+          </div>
+          <!-- I/O Process Image Table (1 col on lg) -->
+          <div class="rounded-lg border border-slate-800 bg-slate-900/50 p-3">
+            <h4 class="text-xs font-mono font-bold text-slate-300 mb-2 flex items-center gap-1.5">
+              <i data-lucide="table" class="w-3.5 h-3.5 text-emerald-400"></i>
+              Process Image (%I / %Q / %M)
+            </h4>
+            <div id="ldIoTableContainer" class="overflow-y-auto max-h-[350px]"></div>
+          </div>
+        </div>
       </section>
 
       <!-- 4. First-Class Hardware In-Flight Debugger Workbench (Studio 2.0 Pillar 4) -->
@@ -1873,6 +1928,8 @@
   <script src="js/app.js?v=20261109a"></script>
   <script src="js/sfc-model.js?v=20261109a"></script>
   <script src="js/sfc-view.js?v=20261109a"></script>
+  <script src="js/ld-model.js?v=20261109a"></script>
+  <script src="js/ld-view.js?v=20261109a"></script>
   <script src="js/blocks.js?v=20261109a"></script>
   <script src="js/generators.js?v=20261109a"></script>
   <script src="js/program-repository.js?v=20261109a"></script>

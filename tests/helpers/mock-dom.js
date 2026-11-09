@@ -71,9 +71,52 @@ function createMockElement(tagName = 'div', ownerDocument = null) {
     replaceChildren: (...items) => {
       children.length = 0;
       items.forEach(item => children.push(item));
+    },
+    querySelector: function (selector) {
+      return querySelectorAll(this, selector)[0] || null;
+    },
+    querySelectorAll: function (selector) {
+      return querySelectorAll(this, selector);
     }
   };
   return el;
+}
+
+function querySelectorAll(root, selector) {
+  const matches = [];
+  function matchNode(node) {
+    if (!node || typeof node !== 'object') return false;
+    if (selector.startsWith('.')) {
+      return node.classList && node.classList.contains(selector.slice(1));
+    }
+    if (selector.startsWith('#')) {
+      const id = selector.slice(1);
+      return node.id === id || (node.getAttribute && node.getAttribute('id') === id);
+    }
+    if (selector.startsWith('[') && selector.endsWith(']')) {
+      const inner = selector.slice(1, -1);
+      if (inner.includes('=')) {
+        const [attr, rawVal] = inner.split('=');
+        const val = rawVal.replace(/^["']|["']$/g, '');
+        return node.getAttribute && node.getAttribute(attr.trim()) === val;
+      }
+      return node.getAttribute && node.getAttribute(inner.trim()) !== null;
+    }
+    return node.tagName === selector.toUpperCase();
+  }
+
+  function walk(node) {
+    if (!node || !node.children) return;
+    for (const child of node.children) {
+      if (matchNode(child)) {
+        matches.push(child);
+      }
+      walk(child);
+    }
+  }
+
+  walk(root);
+  return matches;
 }
 
 function createMockDocument(elementRegistry = {}) {
