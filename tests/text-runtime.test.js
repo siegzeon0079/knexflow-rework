@@ -17,6 +17,24 @@ test('KnexTextRuntime autocomplete suggestions', () => {
   const emptyComps = KnexTextRuntime.getCompletions('');
   assert.equal(emptyComps.length, new Set(KnexTextRuntime.completions).size);
 
+  const melodyComps = KnexTextRuntime.getCompletions('play melody');
+  assert.ok(melodyComps.length >= 17);
+  assert.ok(melodyComps.includes('play melody "zelda_secret"'));
+  assert.ok(melodyComps.includes('play melody "megalovania"'));
+  assert.ok(melodyComps.includes('play melody "pink_panther"'));
+  assert.ok(melodyComps.includes('play melody "happy_birthday"'));
+  assert.ok(melodyComps.includes('play melody "axel_f"'));
+
+  const synthComps = KnexTextRuntime.getCompletions('play synth');
+  assert.ok(synthComps.length >= 9);
+  assert.ok(synthComps.includes('play synth laser'));
+  assert.ok(synthComps.includes('play synth explosion'));
+  assert.ok(synthComps.includes('play synth robot_chirp'));
+
+  // Unquoted prefix autocomplete matching
+  const zeldaMatch = KnexTextRuntime.getCompletions('play melody zelda');
+  assert.ok(zeldaMatch.includes('play melody "zelda_secret"'));
+
   const noMatch = KnexTextRuntime.getCompletions('invalid_command_xyz');
   assert.deepEqual(noMatch, []);
 });

@@ -140,9 +140,62 @@
     for (const gain of ['S0', 'S1', 'S2']) completions.push(`sensor-gain ${port} ${gain}`);
   }
 
+  const AVAILABLE_MELODIES = [
+    'lion_fanfare',
+    'lion_roar',
+    'fanfare',
+    'star_wars',
+    'imperial_march',
+    'tetris',
+    'mario',
+    'pacman',
+    'beethoven',
+    'siren',
+    'charge',
+    'oiia_oiia',
+    'zelda_secret',
+    'megalovania',
+    'pink_panther',
+    'happy_birthday',
+    'axel_f'
+  ];
+
+  const AVAILABLE_SYNTHS = [
+    'lion_roar',
+    'jump',
+    'laser',
+    'coin',
+    'alarm',
+    'siren',
+    'robot_chirp',
+    'powerup',
+    'explosion'
+  ];
+
+  for (const m of AVAILABLE_MELODIES) {
+    completions.push(`play melody "${m}"`);
+    completions.push(`melody "${m}"`);
+  }
+  for (const s of AVAILABLE_SYNTHS) {
+    completions.push(`play synth ${s}`);
+    completions.push(`synth ${s}`);
+  }
+  for (const note of ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5']) {
+    completions.push(`play note ${note} for 0.5`);
+  }
+
   function getCompletions(line) {
     const prefix = String(line || '').trim().toLowerCase();
-    return [...new Set(completions.filter(item => !prefix || item.toLowerCase().startsWith(prefix)))];
+    if (!prefix) {
+      return [...new Set(completions)];
+    }
+    const unquotedPrefix = prefix.replace(/"/g, '');
+    return [...new Set(completions.filter(item => {
+      const lower = item.toLowerCase();
+      if (lower.startsWith(prefix)) return true;
+      if (lower.replace(/"/g, '').startsWith(unquotedPrefix)) return true;
+      return false;
+    }))];
   }
 
   function evaluateRuntimeExpression(expression, variables = {}) {
@@ -214,7 +267,9 @@
     completions,
     getCompletions,
     evaluateRuntimeExpression,
-    evaluateRuntimeCondition
+    evaluateRuntimeCondition,
+    AVAILABLE_MELODIES,
+    AVAILABLE_SYNTHS
   };
 });
 

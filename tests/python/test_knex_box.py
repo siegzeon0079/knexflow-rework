@@ -686,6 +686,19 @@ class KnexBoxTests(unittest.TestCase):
             dis_hw = comp_hw.disassemble()
             self.assertIn("OUTPUT_SOUND", dis_hw)
 
+    def test_all_rtttl_presets_parse_cleanly(self):
+        expected_presets = [
+            "star_wars", "imperial_march", "tetris", "mario", "pacman",
+            "beethoven", "fanfare", "siren", "charge", "oiia_oiia",
+            "lion_roar", "lion_fanfare", "zelda_secret", "megalovania",
+            "pink_panther", "happy_birthday", "axel_f"
+        ]
+        for name in expected_presets:
+            self.assertIn(name, library.RTTTL_PRESETS)
+            title, notes = library.parse_rtttl(name)
+            self.assertGreater(len(notes), 0, f"Preset '{name}' should parse into notes")
+            self.assertTrue(all(isinstance(f, (int, float)) and isinstance(d, float) for f, d, _ in notes))
+
     def test_parameterized_procedures(self):
         box = KnexBox("ParamProcTest")
 

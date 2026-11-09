@@ -625,7 +625,12 @@
           ['🎼 Beethoven (Ode to Joy)', 'beethoven'],
           ['🚨 Siren', 'siren'],
           ['🎺 Charge', 'charge'],
-          ['🐱 Oiia Cat', 'oiia_oiia']
+          ['🐱 Oiia Cat', 'oiia_oiia'],
+          ['🗡️ Zelda Secret', 'zelda_secret'],
+          ['💀 Megalovania', 'megalovania'],
+          ['🕵️ Pink Panther', 'pink_panther'],
+          ['🎂 Happy Birthday', 'happy_birthday'],
+          ['🐸 Axel F', 'axel_f']
         ]), 'MELODY');
       this.setPreviousStatement(true);
       this.setNextStatement(true);

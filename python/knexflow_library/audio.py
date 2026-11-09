@@ -58,6 +58,11 @@ RTTTL_PRESETS: dict[str, str] = {
     "oiia_oiia": "OiiaOiia:d=16,o=5,b=150:e,e,e,8f,8e,8d,8d,e,e,e,8f,4e,e,e,e,8f,8e,8d,8d,e,e,e,8f,4e",
     "lion_roar": "LionRoar:d=16,o=3,b=180:c,e,g,8b,4c4,8g,2c",
     "lion_fanfare": "LionFanfare:d=4,o=5,b=140:8c,8e,8g,2c6,8g,8c6,2e6,8d6,8c6,8d6,1c6",
+    "zelda_secret": "ZeldaSecret:d=16,o=5,b=140:g,f#,d#,a4,g#4,e,g#,2c6",
+    "megalovania": "Megalovania:d=16,o=4,b=130:d,d,d5,8a,8g#,8g,8f,d,f,g",
+    "pink_panther": "PinkPanther:d=8,o=4,b=120:16d#,16e,16p,16f#,16g,16p,16d#,16e,16f#,16g,16c5,16b,16d#,16e,16b,2a#",
+    "happy_birthday": "Birthday:d=4,o=4,b=125:8d,8d,e,d,g,2f#,8d,8d,e,d,a,2g,8d,8d,d5,b,g,f#,e,8c5,8c5,b,g,a,2g",
+    "axel_f": "AxelF:d=16,o=4,b=125:f#,8a,f#,f#,b,f#,e,f#,8c#5,f#,f#,d5,c#5,a,f#,c#5,f#5,f#,e,e,c#,g#,2f#",
 }
 
 

@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-08 21:06
+Status updated: 2026-11-08 22:50
 
 ---
 
@@ -304,3 +304,7 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
     - **Task 12.2 — In-Gutter Diagnostic Semantic Linter (`js/text-formatter.js`, `js/programming.js`, `css/custom.css`):** Static semantic checks for motor speed $[-100, 100]$, motor ports $A..D$, sensor ports $1..6$, TriLED channel $0..1$, mixed indentation/terminator syntax, undeclared procedures, and high register pressure ($\ge 14$); real-time 300 ms debounced gutter badges (`.gutter-error`, `.gutter-warning`) and hover popovers.
     - **Task 12.3 — Python CLI & SDK Linter Subcommand (`python/knexflow_library/__main__.py`, `formatter.py`):** Added `knexflow lint <script.kbas> [--format] [--write] [--json]` returning structured diagnostics and formatting options.
     - **Task 12.4 — Automated Cross-Language Test Suite (`tests/text-formatter.test.js`, `tests/python/test_linter.py`):** Node.js and Python test suites verifying formatting and linting across language edge cases with zero bytecode regression across all 57 official fixtures via `tools/test_all.py` (625/625 tests passing).
+56. **`[DONE]` Milestone 56 — Melody Repertoire Expansion & KinexBasic Sound Autocomplete Integration:**
+    - **Task 56.1 — Melodies Expansion (17 Tunes):** Added 5 new educational/robotics classic melodies (`zelda_secret`, `megalovania`, `pink_panther`, `happy_birthday`, `axel_f`) across Python RTTTL engine (`python/knexflow_library/audio.py`), Web Audio procedural runtime (`js/web-audio-runtime.js`), and Blockly dropdowns (`js/blocks.js`), expanding the total melody repertoire to 17 tunes (`lion_fanfare`, `lion_roar`, `fanfare`, `star_wars`, `imperial_march`, `tetris`, `mario`, `pacman`, `beethoven`, `siren`, `charge`, `oiia_oiia`, `zelda_secret`, `megalovania`, `pink_panther`, `happy_birthday`, `axel_f`).
+    - **Task 56.2 — KinexBasic Quick Reference & Autocomplete Integration (`js/text-runtime.js`, `index.html`):** Populated all 17 available melodies and all 9 procedural retro sound effects (`lion_roar`, `jump`, `laser`, `coin`, `alarm`, `siren`, `robot_chirp`, `powerup`, `explosion`) into KinexBasic's suggestions dictionary. Enhanced `getCompletions(line)` with unquoted prefix matching so typing either `play melody "name"` or `play melody name` seamlessly surfaces the desired sound cues.
+    - **Task 56.3 — Automated Verification (`tests/web-audio-runtime.test.js`, `tests/text-runtime.test.js`, `tests/python/test_knex_box.py`):** Added automated tests asserting all 17 RTTTL presets compile to valid WAV audio payloads and match between Web Audio and Python pipelines (634/634 tests passing).

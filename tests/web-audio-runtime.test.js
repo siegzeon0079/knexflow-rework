@@ -15,6 +15,17 @@ test('KnexWebAudioRuntime exports and constants', () => {
   const seq = KnexWebAudioRuntime.getMelody('lion_fanfare');
   assert.ok(Array.isArray(seq));
   assert.ok(seq.length > 5);
+
+  const expectedMelodies = [
+    'lion_fanfare', 'fanfare', 'star_wars', 'imperial_march', 'tetris',
+    'mario', 'pacman', 'beethoven', 'siren', 'charge', 'oiia_oiia',
+    'zelda_secret', 'megalovania', 'pink_panther', 'happy_birthday', 'axel_f'
+  ];
+  for (const m of expectedMelodies) {
+    const melodySeq = KnexWebAudioRuntime.getMelody(m);
+    assert.ok(Array.isArray(melodySeq), `Melody ${m} should be an array`);
+    assert.ok(melodySeq.length > 0, `Melody ${m} should contain notes`);
+  }
 });
 
 test('KnexWebAudioRuntime note playback timing and abortion', async () => {
