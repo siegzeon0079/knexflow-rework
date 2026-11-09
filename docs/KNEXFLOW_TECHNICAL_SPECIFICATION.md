@@ -542,10 +542,10 @@ All numerical values in instruction operands are encoded as postfix RPN byte seq
 
 The compiler avoids fragile byte-offset calculations by operating across three clean compilation stages:
 
-1. **AST Lowering & Block Expansion:** Converts input (Blockly XML or KinexBasic text) into a linear list of symbolic Intermediate Representation (IR) instructions ([`ir.py`](file:///c:/Users/Dell/knexflow_lib/python/knexflow_library/ir.py)). Loops and branches emit symbolic label references (`Label("L_body")`, `Label("L_exit")`).
+1. **AST Lowering & Block Expansion:** Converts input (Blockly XML or KinexBasic text) into a linear list of symbolic Intermediate Representation (IR) instructions ([`ir.py`](../python/knexflow_library/ir.py)). Loops and branches emit symbolic label references (`Label("L_body")`, `Label("L_exit")`).
 2. **First Assembler Pass (Address Assignment):** Emits instruction headers, compile IDs, and operands to calculate exact byte lengths. Records the start address of every labelled block.
 3. **Second Assembler Pass (Target Linking):** Patches branch operands (`false_target` in `DECISION`, jump target in `GOSUB`, and `goto_target` in instructions with bit 7 set) with their 16-bit Big-Endian addresses.
-4. **CFG Validation Pass:** The resulting binary is fed into [`validate_bytecode_cfg()`](file:///c:/Users/Dell/knexflow_lib/python/knexflow_library/compiler.py#L56-L94) before writing to disk, confirming that:
+4. **CFG Validation Pass:** The resulting binary is fed into [`validate_bytecode_cfg()`](../python/knexflow_library/compiler.py) before writing to disk, confirming that:
    - Bytecode disassembles strictly without errors.
    - All 16 thread entry vectors in the 136-byte header point to valid instruction boundaries.
    - Every branch and goto target lands on an instruction boundary.
@@ -852,7 +852,7 @@ identifier          = ( letter | "_" ), { letter | digit | "_" } ;
 
 ## Appendix B: ROS 2 & Educational Robotics Bridge Specification
 
-The ROS 2 bridge ([`knexflow_library.ros`](file:///c:/Users/Dell/knexflow_lib/python/knexflow_library/ros)) provides a standard bridge to ROS 2 (Humble/Iron/Jazzy) and visualization tools (RViz2, Foxglove Studio).
+The ROS 2 bridge ([`knexflow_library.ros`](../python/knexflow_library/ros/)) provides a standard bridge to ROS 2 (Humble/Iron/Jazzy) and visualization tools (RViz2, Foxglove Studio).
 
 ### B.1 Kinematics & 2nd-Order Midpoint Odometry
 

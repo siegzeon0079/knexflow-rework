@@ -2,8 +2,8 @@ import subprocess
 import os
 import time
 
-CHROME_PATH = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
-ARTIFACT_DIR = r"C:\Users\Dell\.gemini\antigravity\brain\45f05044-561d-40ae-a765-951b57fdb58e"
+CHROME_PATH = os.environ.get("CHROME_PATH", r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+ARTIFACT_DIR = os.environ.get("ARTIFACT_DIR", os.path.abspath("artifacts"))
 HELPER_HTML = os.path.abspath("tools/capture_helper.html").replace("\\", "/")
 
 views = [

@@ -47,3 +47,8 @@ scratch/chrome_profile/
 *.bak
 *.tmp
 *.log
+
+# Decompiled vendor binaries and sources
+K'NEX_Control/
+K'NEX_SupportClasses/
+
