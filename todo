@@ -53,38 +53,47 @@ Status updated: 2026-11-08 18:02
 
 ---
 
-## 2. Active Roadmap (Milestone 54 / Phase 11 — Completed)
+## 2. Active Roadmap (Milestone 55 / Phase 12 — In Progress)
 
-### Milestone 54 (Phase 11) — Smart Lowering Part 2, Resource Profiling, Tethered Studio Tracing & Arena Auto-Grader
+### Milestone 55 (Phase 12) — KinexBasic Code Auto-Formatter & In-Editor Semantic Linter
 
-- **`[DONE]` Task 11.1 — Repository & Documentation Hygiene (`PROJECT_ANALYSIS.md`, `future_refactor`, `scratch/`, `examples/`):**
-  - **Subtask 11.1.1 — Architecture Analysis Synchronization (`PROJECT_ANALYSIS.md`):** Rewrote the project analysis to reflect the completed 7-phase modularization (`compiler*.py`, `box.py` + sub-services, `js/*.js` modules), the corrected RPN/opcode disassembler (`disassembler.py`), the hardware ISD2130 ADPCM tone synthesis pipeline (`audio_pipeline.py`), volatile Dev Slot 255 execution, USB Tethered RPC, the 2D Virtual Arena, and the unified verification suite.
-  - **Subtask 11.1.2 — Redundant File Removal:** Archived the duplicate extensionless `future_refactor` file while retaining the canonical `future_refactor.md`.
-  - **Subtask 11.1.3 — Root Directory Organization (`scratch/ps1_probes/`, `examples/legacy_knex/`):** Moved root-level ad-hoc PowerShell hardware scripts (`test_*.ps1`, `temp-*.ps1`, `run_real_hue.ps1`, `calib_out.txt`) into `scratch/ps1_probes/` and legacy sample `.KNEX` files into `examples/legacy_knex/`, plus added `KNEXFLOW_DISABLE_PHYSICAL_HID=1` hardware isolation in automated tests.
-  - **Verification:** Confirmed clean root directory layout and 100% test pass rate via `python tools/test_all.py`.
+- **`[TODO]` Task 12.1 — KinexBasic Code Auto-Formatter (`js/text-lexer.js`, `js/text-programming.js`, `python/knexflow_library/parser.py`, `index.html`, `js/programming.js`):**
+  - **Subtask 12.1.1 — Core Formatter Engine (`js/text-lexer.js`, `python/knexflow_library/parser.py`):**
+    - Implement canonical 4-space indentation for blocks (`def`, `when`, `if`, `else`, `while`, `repeat`, `for`, `loop:`, `switch`, `case`).
+    - Normalize binary operator spacing (`+`, `-`, `*`, `/`, `%`, `==`, `!=`, `<`, `<=`, `>`, `>=`, `=`), comma spacing, and inline comments (`//` / `#`).
+    - Support dual-mode formatting: Pythonic block termination (clean indentation, `:` suffix) or BASIC explicit block termination (`endif`, `wend`, `next`, `enddef`, `endswitch`).
+    - Preserve blank lines cleanly (maximum 1 consecutive blank line).
+  - **Subtask 12.1.2 — Web Studio Code Editor Integration (`index.html`, `js/programming.js`):**
+    - Add `#formatCodeBtn` to the Code Editor action bar with tooltip.
+    - Wire `Shift+Alt+F` (standard code editor format keybinding) to invoke `formatKinexBasic()` and preserve cursor/scroll position.
+  - **Verification:** Unit tests in `tests/text-formatter.test.js` and `tests/python/test_formatter.py` verifying idempotent formatting across all language constructs.
 
-- **`[DONE]` Task 11.2 — Compiler Smart Lowering Part 2: Discrete Trigonometry (`sin`, `cos`) & Tail-Call Optimization (TCO):**
-  - **Subtask 11.2.1 — Compile-Time Constant Folding (`js/text-lexer.js`, `python/knexflow_library/compiler_expressions.py`, `python/knexflow_library/parser.py`):** Folds literal degree expressions `sin(<deg>)` and `cos(<deg>)` (e.g., `sin(90)` → `1.0`, `cos(180)` → `-1.0`, `sin(30)` → `0.5`) at compile time with clean float rounding (`round(val, 6)`) across both JavaScript and Python compilers.
-  - **Subtask 11.2.2 — Standalone Brick Discrete Trig LUT Lowering (`js/text-programming.js`, `python/knexflow_library/parser.py`, `python/knexflow_library/box.py`):** Lowers runtime variable assignments `set y = sin(angle_var)` and `set x = cos(angle_var)` into balanced binary-search decision trees (`0°..360°` cardinal/quadrant LUT, max depth 4) using native `0x0E DECISION` branches on the PIC16F1527 microcontroller without requiring firmware trig opcodes.
-  - **Subtask 11.2.3 — Live Browser & USB Tethered RPC Runtime Trig (`js/text-runtime.js`, `python/knexflow_library/box.py`):** Evaluates `sin(deg)` and `cos(deg)` using full 64-bit IEEE 754 `Math.sin(deg * Math.PI / 180)` and `math.sin(math.radians(deg))` in the browser simulator and `box.run_tethered()`.
-  - **Subtask 11.2.4 — Self-Tail-Call Optimization (TCO) (`js/text-programming.js`, `python/knexflow_library/parser.py`, `python/knexflow_library/builder.py`):** Detects self-tail-recursive procedures with base-case exits and transpiles the tail-recursive procedure body into a bounded iterative `while` loop (`max_iterations=50`) that updates the parameter registers (`__arg_<proc>_<param>`) and repeats without emitting nested `0x05 GOSUB` instructions.
-  - **Verification:** Added unit tests in `tests/text-programming.test.js`, `tests/python/test_text_parser.py`, and `tests/python/test_knex_box.py` verifying constant folding, runtime LUT lowering, bytecode CFG validity, and TCO loop transpilation.
+- **`[TODO]` Task 12.2 — In-Gutter Diagnostic Semantic Linter (`js/text-programming.js`, `js/programming.js`, `css/custom.css`):**
+  - **Subtask 12.2.1 — Static Semantic Diagnostic Rules (`js/text-programming.js`, `python/knexflow_library/parser.py`):**
+    - Static rule validation:
+      - Motor speed out of bounds ($|speed| > 100$).
+      - Invalid motor port ($\notin A..D$) or sensor port ($\notin 1..6$).
+      - TriLED output channel out of bounds ($\notin 0..1$).
+      - Motor action / drive parameters out of range.
+      - Undeclared procedure calls or argument count mismatch (`def proc(a, b)` called with wrong count).
+      - Mixed indentation and explicit block terminators in the same file.
+      - High register allocation pressure warning ($\ge 14$ registers used out of 16).
+      - Unclosed block structures or orphaned `else`/`case`/`end`.
+  - **Subtask 12.2.2 — Gutter Badge Annotation & Hover Tooltips (`js/programming.js`, `css/custom.css`):**
+    - Real-time debounced lint check (300 ms debounce after input).
+    - Annotate `#textCodeGutter` line numbers with `.gutter-error` (red dot/icon) and `.gutter-warning` (amber dot/icon).
+    - Tooltip popover showing diagnostic message on line/gutter hover.
+  - **Verification:** Unit tests in `tests/text-linter.test.js` validating all diagnostic warning and error triggers.
 
-- **`[DONE]` Task 11.3 — Bytecode Static Resource Profiler & Hardware Memory Gauge (`python/knexflow_library/compiler.py`, `python/knexflow_library/__main__.py`, `python/knexflow_library/studio.py`, `index.html`, `js/app.js`, `js/programming.js`):**
-  - **Subtask 11.3.1 — Compiler Resource Profiler Engine (`python/knexflow_library/compiler.py`, `packages.py`):** Implemented `profile_program_resources(program_or_manifest)` and `CompiledProgram.profile_resources()` tracking `registersUsed` / `16` (with `userVariables`, `procedureArgs`, `threadSyncFlags`, `arraySlots` breakdown), `threadsUsed` / `16`, `bytecodeBytes` / `16,384`, `soundBytesUsed` / `131,072`, `imageBytesUsed` / `32,768`, and utilization warnings.
-  - **Subtask 11.3.2 — CLI Subcommand (`python/knexflow_library/__main__.py`):** Added `knexflow profile <input> [--json]` supporting `.kbas`, `.xml`, `.knex`, and `.knexpackage` inputs with formatted terminal progress bars and JSON output.
-  - **Subtask 11.3.3 — Web Studio Resource Gauge UI (`index.html`, `js/programming.js`, `js/app.js`, `js/program-package-inspector.js`):** Added `#resourceProfileBar` (`#resourceRamPill`, `#resourceThreadsPill`, `#resourceFlashPill`, `#resourceAudioPill`, `#resourceProfileWarning`) in the IDE workbench header.
-  - **Verification:** Added unit tests in `tests/python/test_knexflow_cli.py` and `tests/webpage-integration.test.js`.
+- **`[TODO]` Task 12.3 — Python CLI & SDK Linter Subcommand (`python/knexflow_library/__main__.py`, `python/knexflow_library/parser.py`):**
+  - **Subtask 12.3.1 — CLI `knexflow lint` & Format Flag:**
+    - Add `knexflow lint <script.kbas> [--format] [--write] [--json]` returning diagnostic list with line numbers, severity (`error`, `warning`), column/message, and exit codes (0 = clean/warnings, 1 = errors).
+    - Add `--format` / `--write` flag to auto-format script in-place or output formatted source to stdout.
+  - **Verification:** CLI unit tests in `tests/python/test_knexflow_cli.py` and `tests/python/test_linter.py`.
 
-- **`[DONE]` Task 11.4 — Web Studio USB Tethered RPC Mode & Step-by-Step Execution Highlighting (`js/generators.js`, `js/text-programming.js`, `js/programming.js`, `js/app.js`, `index.html`, `css/custom.css`):**
-  - **Subtask 11.4.1 — Live Step-by-Step Blockly & KinexBasic Execution Tracing (`js/generators.js`, `js/programming.js`, `js/app.js`):** Instrumented statement code generators to invoke `await knexRobot.traceStep({ blockId, line }, signal)`, highlighting the active Blockly block (`workspace.highlightBlock`) and applying `.active-exec-line` to `#textCodeGutter`, clearing cleanly upon completion or E-STOP.
-  - **Subtask 11.4.2 — Browser USB Tethered Live Link Mode (`js/app.js`, `index.html`):** Added `#tetheredModeToggle` (`knexRobot.isTetheredMode()` / `knexRobot.setTetheredMode()`) in the IDE Action Bar for streaming live 50 Hz USB HID control commands and reading live hardware sensor telemetry during browser execution.
-  - **Verification:** Added unit and integration tests in `tests/blocks-and-generators.test.js` and `tests/webpage-integration.test.js`.
-
-- **`[DONE]` Task 11.5 — Interactive Classroom Challenges & Auto-Grader in the 2D Virtual Arena (`js/virtual-arena.js`, `js/app.js`, `index.html`, `tests/virtual-arena.test.js`):**
-  - **Subtask 11.5.1 — Challenge Mission Engine (`js/virtual-arena.js`):** Added 4 built-in classroom missions (`parking_bay`, `obstacle_slalom`, `oval_lap`, `color_explorer`) to `KnexVirtualArena` with declarative goal zones, checkpoints, collision limits, and evaluation states (`IDLE`, `ACTIVE`, `PASSED`, `FAILED`).
-  - **Subtask 11.5.2 — Canvas Goal Rendering & Auto-Grader HUD (`js/virtual-arena.js`, `index.html`, `js/app.js`):** Rendered visual checkpoint rings on the 2D Arena canvas and added `#arenaChallengeSelect` + `#arenaChallengeStatus` in the Dock Arena toolbar.
-  - **Verification:** Added unit tests in `tests/virtual-arena.test.js` simulating robot trajectories across all 4 classroom challenges and verifying checkpoint progression, collision failure detection, and mission completion grading.
+- **`[TODO]` Task 12.4 — Automated Cross-Language Test Suite & Fixture Validation:**
+  - Verify formatting and linting against all 57 official fixtures and all sample `.kbas` files in `examples/`.
+  - Ensure zero bytecode regression with `python tools/test_all.py` (597+ passing tests).
 
 ---
 
@@ -320,3 +329,9 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
     - **Task 10.7 — Thread Synchronization & Join (`wait for thread <name>` / `knex_thread_join`):** Lowered to compiler-managed `__th_<name>_done` completion variable and bounded polling loop (Blockly total: 51 blocks, 51 generators). Commit `22d043d`.
     - **Task 10.8 — Bounded Array Dynamic Indexing (`arr[i]`, $N \le 8$):** Lowered dynamic array reads and writes (`knex_array_get_dyn`, `knex_array_set_dyn`) into nested `if/else` switch ladders on the standalone brick. Commit `efd6fda`.
     - **Task 10.9 — USB HID Tethered Hardware RPC Engine (`box.run_tethered()`):** Host-side Python execution streaming 50 Hz motor/LED commands and reading 50 Hz sensor telemetry over USB HID (`tests/python/test_tethered_rpc.py`). Commit `cfe945a`.
+54. **`[DONE]` Milestone 54 — Smart Lowering Part 2, Resource Profiling, Tethered Studio Tracing & Arena Auto-Grader (Phase 11):**
+    - **Task 11.1 — Repository & Documentation Hygiene (`PROJECT_ANALYSIS.md`, `scratch/`, `examples/`):** Synchronized complete architecture analysis, purged redundant tracking files, moved ad-hoc scripts to `scratch/ps1_probes/`, and ensured zero untracked artifacts.
+    - **Task 11.2 — Compiler Smart Lowering Part 2: Discrete Trigonometry (`sin`, `cos`) & Tail-Call Optimization (TCO):** Implemented compile-time constant folding, standalone brick discrete LUT lowering (`0°..360°` binary search), Tethered RPC runtime trig, and self-tail-call optimization (TCO) loop transpilation.
+    - **Task 11.3 — Bytecode Static Resource Profiler & Hardware Memory Gauge:** Implemented `profile_program_resources` tracking registers, threads, flash bytecode, audio, and image memory; added `knexflow profile` CLI subcommand and Web Studio `#resourceProfileBar` HUD gauge.
+    - **Task 11.4 — Web Studio USB Tethered RPC Mode & Step-by-Step Execution Highlighting:** Added statement generator stepping (`traceStep`), active line gutter badge (`.active-exec-line`), and `#tetheredModeToggle` for live hardware streaming during browser execution.
+    - **Task 11.5 — Interactive Classroom Challenges & Auto-Grader in the 2D Virtual Arena:** Added 4 built-in classroom challenges (`parking_bay`, `obstacle_slalom`, `oval_lap`, `color_explorer`) with visual checkpoint rings, collision detection, and automated grading HUD. Commit `0397c3e`, tagged `v0.11.0-phase11-verified`.
