@@ -13,6 +13,32 @@ Originally created by a robotics teacher to rescue neglected classroom robotics 
        +-----------------------------------------------------------+
 ```
 
+```
+┌─────────────────────────────────────────────────────────────┐
+│  K'NEX FLOW OFFICIAL FELINE MASCOT: THE LION 🦁            │
+│  Pride of STEM Robotics & Creative Engineering              │
+└─────────────────────────────────────────────────────────────┘
+                        ▄█▄█ █▄██ █▀ ▄██▄                       
+                       ▄▀ ▀██████ █ ▄█▀ ▀█                      
+                     ▀▄█   ██▄█▀▀▀█▄██   █ ▄▀                   
+                       ██▄██▀       ▀ █▄█▄█                     
+                        ██▄▀         ▀███▀                      
+                         ▀▀▄         ▄▀█▀  ▄                    
+                     ▀▄▄▄█  ▀▀▄   ▄▀▀  █▄█▀                     
+                       ▀▀▀  ▄█▄   ▄█▄  ▀▀                       
+                    ▄▄      ███   ███      ▄▄                   
+                  ▀▀▀▀███▄▄▄ ▀▄▄▄▄▄▀ ▄▄▄▀▀▀▀▀▀▀                 
+                            ▀▀ ▀█▀ ▀▀                           
+                   ▀▀▀▀███▀▀▀   █   ▀▀▀███▀▀▀▀                  
+                     ▄▀▀ █▄▄▀▀▄▄▄▄▄▀▀▄▄█ ▀▀▄                    
+                     ▄▀▀███    ▀█▀    ███▀▀▄                    
+                       █▀▀██    █    ██▀█▄                      
+                     ▄▀  ██▄█▄▄   ▄▄█▀█▄ ▀▄                     
+                        █▀ ██ █▀█▀█▄██ █   ▀                    
+                       ▄  ▄█  █ █ ██▀█  ▀                       
+                          █  █▀ █  █ ▀█                         
+```
+
 ---
 
 ## Features
@@ -32,6 +58,11 @@ Originally created by a robotics teacher to rescue neglected classroom robotics 
   * **Thread Join**: Thread synchronization lowered to synthetic completion variables and bounded polling loops.
   * **Parameterized Procedures**: Argument passing lowered to static variable register allocation with pre-call assignment instructions.
   * **Line Following**: Autonomous line tracking lowered to optical reflectance channel sampling and native decision comparison ladders.
+* **Official Feline Mascot: The Lion 🦁**:
+  Designed to bring identity and pride to STEM robotics classrooms, K'NEX Flow features an official lion mascot portrait and 16-frame animation with synthetic acoustic roar:
+  * **Interactive Terminal Preview**: Run `knexflow mascot` to render the 128×64 LCD dot-matrix portrait in ASCII art.
+  * **1-Click Hardware Upload**: Sequence the roaring lion animation and synthesized audio roar onto the Control Box with `knexflow mascot --roar --animated --upload-slot 0`.
+  * **Python SDK Integration**: Call `box.show_mascot(animated=True, sound=True)` or `brain.show_mascot()`.
 * **Drivetrain Navigation & Retro Audio Synthesizer**:
   Command differential drive robots naturally (`drive forward 20 cm at 40`, `turn right 90 deg`) and compose retro 8-bit sound effects (`play synth lion_roar`, `play note C4 for 0.5`, `tone 440 Hz for 1`) compiled to physical ISD2130 sound memory.
 * **Sensors as General Value Expressions**:
@@ -335,7 +366,7 @@ python -m unittest discover -s tests\python -v
 node --test
 ```
 
-Total: **717 / 717 tests passing (100% pass rate)**.
+Total: **718 / 718 tests passing (100% pass rate)**.
 
 ---
 

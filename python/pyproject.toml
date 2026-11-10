@@ -5,19 +5,33 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "knexflow-library"
 version = "0.2.0"
-description = "Portable K'NEX Flow program library and controller package tools"
-license = { text = "Apache-2.0" }
+description = "Portable K'NEX Flow program library, controller compiler, and robotics SDK"
+readme = "README.md"
+license = "Apache-2.0"
+authors = [
+    { name = "siegzeon0079", email = "davidg0079@gmail.com" }
+]
 classifiers = [
-    "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
     "Topic :: Education",
     "Topic :: Scientific/Engineering :: Robotics",
+    "Intended Audience :: Education",
+    "Intended Audience :: Developers",
 ]
+keywords = ["knex", "robotics", "stem", "education", "usb-hid", "blockly", "compiler"]
 requires-python = ">=3.10"
 dependencies = []
 
 [project.optional-dependencies]
 hid = ["hidapi>=0.14"]
+
+[project.urls]
+Homepage = "https://github.com/siegzeon0079/knexflow-rework"
+Repository = "https://github.com/siegzeon0079/knexflow-rework"
+Issues = "https://github.com/siegzeon0079/knexflow-rework/issues"
 
 [project.scripts]
 knexflow = "knexflow_library.__main__:main"
