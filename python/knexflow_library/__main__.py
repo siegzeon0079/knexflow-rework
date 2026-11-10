@@ -31,6 +31,26 @@ from . import (
     lint_kinexbasic,
 )
 
+# Reconfigure standard streams on Windows / non-UTF8 terminals to prevent UnicodeEncodeError
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(errors="replace")
+        except Exception:
+            pass
+
+
+def _safe_print(*args: Any, file: Any = None, **kwargs: Any) -> None:
+    target = file if file is not None else sys.stdout
+    try:
+        print(*args, file=target, **kwargs)
+    except UnicodeEncodeError:
+        encoding = getattr(target, "encoding", None) or "ascii"
+        safe_args = [
+            str(a).encode(encoding, errors="replace").decode(encoding) for a in args
+        ]
+        print(*safe_args, file=target, **kwargs)
+
 
 def _cmd_compile(args: argparse.Namespace) -> int:
     """Compile a .knex / .txt text script or Blockly XML file to a .knexpackage."""
@@ -135,7 +155,12 @@ def _cmd_lint(args: argparse.Namespace) -> int:
         return 1 if any(d.severity == "error" for d in diagnostics) else 0
 
     if not diagnostics:
-        print(f"✓ {target_path}: No lint issues found.")
+        marker = "✓"
+        try:
+            marker.encode(sys.stdout.encoding or "ascii")
+        except (UnicodeEncodeError, LookupError):
+            marker = "[OK]"
+        _safe_print(f"{marker} {target_path}: No lint issues found.")
         return 0
 
     has_error = False
@@ -434,7 +459,7 @@ def _cmd_visualize(args: argparse.Namespace) -> int:
             timeline = replay_telemetry_to_timeline(data, title=target_path.stem)
             fmt = args.format or "terminal"
             if fmt == "terminal":
-                print(timeline.render_dashboard())
+                _safe_print(timeline.render_dashboard())
             elif fmt in ("html", "timeline"):
                 html_content = timeline.render_html()
                 if args.output:
@@ -456,7 +481,7 @@ def _cmd_visualize(args: argparse.Namespace) -> int:
         fmt = args.format or "terminal"
 
         if fmt == "terminal":
-            print(render_dashboard(state))
+            _safe_print(render_dashboard(state))
         elif fmt == "svg":
             svg_content = render_svg(state)
             if args.output:
@@ -507,7 +532,7 @@ def _cmd_diagnostics(args: argparse.Namespace) -> int:
             title=args.title or f"Diagnostic Report: {target_path.stem}",
         )
         if not args.output:
-            print(report_output)
+            _safe_print(report_output)
         else:
             print(f"Diagnostic report written to {args.output}")
 
@@ -539,7 +564,7 @@ def _cmd_backup(args: argparse.Namespace) -> int:
                 and isinstance(program.get("sourceText"), str)
                 else "Blockly XML"
             )
-            print(f"- {program['name']} [{kind}] — updated {program['updatedAt']}")
+            print(f"- {program['name']} [{kind}] - updated {program['updatedAt']}")
     return 0
 
 
@@ -684,13 +709,13 @@ def _cmd_probe(args: argparse.Namespace) -> int:
             }
         print(json.dumps(data, indent=2))
     else:
-        print(result.format_terminal())
+        _safe_print(result.format_terminal())
         if factory_res is not None:
-            print("\n" + factory_res.format_terminal())
+            _safe_print("\n" + factory_res.format_terminal())
         if eeprom_data is not None:
             from .production import format_eeprom_hexdump
-            print(f"\n--- Port {args.eeprom} Sensor EEPROM Hex Dump (128 bytes) ---")
-            print(format_eeprom_hexdump(eeprom_data))
+            _safe_print(f"\n--- Port {args.eeprom} Sensor EEPROM Hex Dump (128 bytes) ---")
+            _safe_print(format_eeprom_hexdump(eeprom_data))
 
     return 0 if result.connected else 1
 
@@ -706,7 +731,7 @@ def _cmd_ping(args: argparse.Namespace) -> int:
     if args.json:
         print(json.dumps(result.to_dict(), indent=2))
     else:
-        print(result.format_terminal())
+        _safe_print(result.format_terminal())
     return 0 if result.connected else 1
 
 

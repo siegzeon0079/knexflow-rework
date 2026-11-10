@@ -37,7 +37,12 @@ def run_lion_mascot_demo(preview: bool = True, roar_only: bool = False) -> KnexB
     brain = Brain("Lion Mascot")
     
     print("==============================================================")
-    print("  K'NEX FLOW OFFICIAL FELINE MASCOT: THE LION 🦁")
+    lion_emoji = " 🦁"
+    try:
+        lion_emoji.encode(sys.stdout.encoding or "ascii")
+    except (UnicodeEncodeError, LookupError):
+        lion_emoji = ""
+    print(f"  K'NEX FLOW OFFICIAL FELINE MASCOT: THE LION{lion_emoji}")
     print("  Pride of STEM Robotics & Creative Engineering")
     print("==============================================================")
     

@@ -41,8 +41,18 @@ def run_python_tests() -> tuple[bool, int, int, float, str]:
     start = time.perf_counter()
     env = dict(os.environ)
     env["KNEXFLOW_DISABLE_PHYSICAL_HID"] = "1"
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
     cmd = [sys.executable, "-m", "unittest", "discover", "-s", "tests/python", "-v"]
-    proc = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True)
+    proc = subprocess.run(
+        cmd,
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
     duration = time.perf_counter() - start
 
     output = proc.stdout + "\n" + proc.stderr

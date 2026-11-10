@@ -177,12 +177,16 @@ class KinexBasicCliLintTests(unittest.TestCase):
         env = dict(os.environ)
         env["KNEXFLOW_DISABLE_PHYSICAL_HID"] = "1"
         env["PYTHONPATH"] = str(self.python_dir)
+        env["PYTHONUTF8"] = "1"
+        env["PYTHONIOENCODING"] = "utf-8"
         return subprocess.run(
             [sys.executable, "-m", "knexflow_library", *args],
             cwd=self.python_dir,
             env=env,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
 

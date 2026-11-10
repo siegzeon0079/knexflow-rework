@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -95,6 +96,10 @@ class ProgramLibraryTests(unittest.TestCase):
                 json.dumps(library.create_backup(self.programs, "now")),
                 encoding="utf-8",
             )
+            env = dict(os.environ)
+            env["KNEXFLOW_DISABLE_PHYSICAL_HID"] = "1"
+            env["PYTHONUTF8"] = "1"
+            env["PYTHONIOENCODING"] = "utf-8"
             result = subprocess.run(
                 [
                     sys.executable,
@@ -103,8 +108,11 @@ class ProgramLibraryTests(unittest.TestCase):
                     str(backup_path),
                 ],
                 cwd=Path(__file__).resolve().parents[2] / "python",
+                env=env,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 check=False,
             )
         self.assertEqual(result.returncode, 0, result.stderr)

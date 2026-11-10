@@ -24,12 +24,16 @@ class KnexflowCliTests(unittest.TestCase):
     def _run_cli(self, *args: str) -> subprocess.CompletedProcess[str]:
         env = dict(os.environ)
         env["KNEXFLOW_DISABLE_PHYSICAL_HID"] = "1"
+        env["PYTHONUTF8"] = "1"
+        env["PYTHONIOENCODING"] = "utf-8"
         return subprocess.run(
             [sys.executable, "-m", "knexflow_library", *args],
             cwd=self.python_dir,
             env=env,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
 

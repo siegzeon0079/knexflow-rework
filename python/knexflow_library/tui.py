@@ -508,7 +508,12 @@ class TelemetryTui:
 
                 # Render frame
                 frame = self.render_frame()
-                sys.stdout.write(frame)
+                try:
+                    sys.stdout.write(frame)
+                except UnicodeEncodeError:
+                    encoding = sys.stdout.encoding or "ascii"
+                    safe_frame = frame.encode(encoding, errors="replace").decode(encoding)
+                    sys.stdout.write(safe_frame)
                 sys.stdout.flush()
 
                 time.sleep(poll_interval)
