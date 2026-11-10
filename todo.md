@@ -100,8 +100,8 @@ Status updated: 2026-11-09 17:25
 *Targeted optimization sprint to minimize memory overhead, eliminate redundant asset loading, optimize 60 FPS canvas loop lifecycle, batch 50 Hz telemetry DOM mutations, and lockstep code editor scrolling.*
 
 - **`[COMPLETED]` Milestone 61: Asset Hygiene & Script Tree Pruning (`index.html`, `css/custom.css`):**
-  - **Task 14.1 — Clean Up Shelved Ladder Diagram Script Tags:** Removed dead `<script>` references (`ld-model.js`, `ld-view.js`, `ld-transpiler.js`) from [`index.html`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/index.html), eliminating unused network fetches and reducing browser memory overhead.
-  - **Task 14.2 — Purge Orphaned Ladder CSS Classes:** Removed residual `.ld-*` styling declarations from [`css/custom.css`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/css/custom.css).
+  - **Task 14.1 — Clean Up Shelved Ladder Diagram Script Tags:** Removed dead `<script>` references (`ld-model.js`, `ld-view.js`, `ld-transpiler.js`) from [`index.html`](index.html), eliminating unused network fetches and reducing browser memory overhead.
+  - **Task 14.2 — Purge Orphaned Ladder CSS Classes:** Removed residual `.ld-*` styling declarations from [`css/custom.css`](css/custom.css).
   - **Task 14.3 — Asset Load & Regression Audit:** Verified with unified test runner (`python tools/test_all.py`): all 685/685 unit and regression tests pass with clean DOM environment initialization.
 
 - **`[COMPLETED]` Milestone 62: Virtual Arena 60 FPS Canvas Throttling & Visibility Lifecycle (`js/virtual-arena.js`, `js/app.js`, `tests/virtual-arena.test.js`):**
@@ -110,9 +110,9 @@ Status updated: 2026-11-09 17:25
   - **Task 14.6 — Dirty-Flag Rendering Optimization:** Implemented `needsRender` tracking and `requestRender()` lifecycle in `KnexVirtualArena`; avoids repainting static canvas when robot is stationary, with comprehensive unit test coverage (14/14 arena tests pass).
 
 - **`[COMPLETED]` Milestone 63: 50 Hz Telemetry DOM Batching & Code Editor Scroll/Gutter Synchronization (`js/telemetry-ui.js`, `js/programming.js`, `css/custom.css`, `tests/telemetry-ui.test.js`):**
-  - **Task 14.7 — 50 Hz Telemetry DOM Cache & Selector Optimization:** Implemented `_elemCache` and `_selectorCache` with `clearDomCache()` in [`js/telemetry-ui.js`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/js/telemetry-ui.js), eliminating repeated `document.getElementById` and `document.querySelector` thrashing across 50 Hz USB HID telemetry ticks.
-  - **Task 14.8 — Lockstep Gutter & Textarea Synchronization:** Implemented `scheduleEditorScrollSync()` throttled via `requestAnimationFrame` with passive scroll and window resize listeners in [`js/programming.js`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/js/programming.js); added `box-sizing: border-box;` in [`css/custom.css`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/css/custom.css) for sub-pixel gutter alignment.
-  - **Task 14.9 — Automated Verification:** Added dedicated DOM selector caching tests in [`tests/telemetry-ui.test.js`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/tests/telemetry-ui.test.js), achieving 687/687 passing tests with zero regressions.
+  - **Task 14.7 — 50 Hz Telemetry DOM Cache & Selector Optimization:** Implemented `_elemCache` and `_selectorCache` with `clearDomCache()` in [`js/telemetry-ui.js`](js/telemetry-ui.js), eliminating repeated `document.getElementById` and `document.querySelector` thrashing across 50 Hz USB HID telemetry ticks.
+  - **Task 14.8 — Lockstep Gutter & Textarea Synchronization:** Implemented `scheduleEditorScrollSync()` throttled via `requestAnimationFrame` with passive scroll and window resize listeners in [`js/programming.js`](js/programming.js); added `box-sizing: border-box;` in [`css/custom.css`](css/custom.css) for sub-pixel gutter alignment.
+  - **Task 14.9 — Automated Verification:** Added dedicated DOM selector caching tests in [`tests/telemetry-ui.test.js`](tests/telemetry-ui.test.js), achieving 687/687 passing tests with zero regressions.
 
 ---
 
@@ -182,7 +182,7 @@ Status updated: 2026-11-09 17:25
   - **Findings & Technical Impedance:**
     - *Impedance Mismatch:* IEC 61131-3 Ladder Diagrams evaluate cyclic, top-to-bottom scan loops ($50\text{ Hz}$ continuous execution) with latching/unlatching coils and contacts. KinexBasic and Blockly are sequential, event-driven, and procedural (`wait`, `when button pressed`, etc.).
     - *Source Code Mutation Conflict:* Attempting reverse-decompilation and bidirectional synchronization between sequential programs and ladder rungs led to synthetic artifacts (`loop:`, `_alwaystrue == 1` rungs) that clobbered user-authored Blockly and KinexBasic code when switching tabs or loading preset circuits.
-    - *Current Resolution:* Ladder Diagram UI (`#ldModeBtn`, `#ldWorkbenchPanel`) and transpilation hooks were completely removed from [`index.html`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/index.html) and [`js/programming.js`](file:///C:/Users/Dell/knexflow_lib%20-%20Copy/js/programming.js). Headless modules (`js/ld-model.js`, `python/knexflow_library/ld_model.py`, `js/ld-transpiler.js`, etc.) and automated test fixtures (`tests/ld-model.test.js`, `tests/python/test_ld_model.py`, etc.) are retained for regression verification.
+    - *Current Resolution:* Ladder Diagram UI (`#ldModeBtn`, `#ldWorkbenchPanel`) and transpilation hooks were completely removed from [`index.html`](index.html) and [`js/programming.js`](js/programming.js). Headless modules (`js/ld-model.js`, `python/knexflow_library/ld_model.py`, `js/ld-transpiler.js`, etc.) and automated test fixtures (`tests/ld-model.test.js`, `tests/python/test_ld_model.py`, etc.) are retained for regression verification.
 
 - **`[EXPLORATORY]` Rich Code Editor (Monaco / CodeMirror) Evaluation:**
   - Evaluate Monaco/CodeMirror integration only if advanced classroom editing needs outweigh zero-dependency offline simplicity and bundle size.
