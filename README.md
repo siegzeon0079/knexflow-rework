@@ -13,31 +13,11 @@ Originally created by a robotics teacher to rescue neglected classroom robotics 
        +-----------------------------------------------------------+
 ```
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│  K'NEX FLOW OFFICIAL FELINE MASCOT: THE LION 🦁            │
-│  Pride of STEM Robotics & Creative Engineering              │
-└─────────────────────────────────────────────────────────────┘
-                        ▄█▄█ █▄██ █▀ ▄██▄                       
-                       ▄▀ ▀██████ █ ▄█▀ ▀█                      
-                     ▀▄█   ██▄█▀▀▀█▄██   █ ▄▀                   
-                       ██▄██▀       ▀ █▄█▄█                     
-                        ██▄▀         ▀███▀                      
-                         ▀▀▄         ▄▀█▀  ▄                    
-                     ▀▄▄▄█  ▀▀▄   ▄▀▀  █▄█▀                     
-                       ▀▀▀  ▄█▄   ▄█▄  ▀▀                       
-                    ▄▄      ███   ███      ▄▄                   
-                  ▀▀▀▀███▄▄▄ ▀▄▄▄▄▄▀ ▄▄▄▀▀▀▀▀▀▀                 
-                            ▀▀ ▀█▀ ▀▀                           
-                   ▀▀▀▀███▀▀▀   █   ▀▀▀███▀▀▀▀                  
-                     ▄▀▀ █▄▄▀▀▄▄▄▄▄▀▀▄▄█ ▀▀▄                    
-                     ▄▀▀███    ▀█▀    ███▀▀▄                    
-                       █▀▀██    █    ██▀█▄                      
-                     ▄▀  ██▄█▄▄   ▄▄█▀█▄ ▀▄                     
-                        █▀ ██ █▀█▀█▄██ █   ▀                    
-                       ▄  ▄█  █ █ ██▀█  ▀                       
-                          █  █▀ █  █ ▀█                         
-```
+<p align="center">
+  <img src="docs/assets/knexflow_lion_mascot.gif" alt="K'NEX Flow Official Feline Mascot: The Lion" width="580">
+  <br>
+  <sub><strong>K'NEX Flow Official Feline Mascot: The Lion 🦁</strong> — 128×64 Graphic LCD Matrix with dynamic mane animation and synthetic acoustic roar</sub>
+</p>
 
 ---
 
