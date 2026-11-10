@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def run_node_tests() -> tuple[bool, int, int, float, str]:
     """Run Node.js tests via `node --test`."""
     start = time.perf_counter()
-    cmd = ["node", "--test", "tests/*.test.js"]
+    cmd = ["node", "--test"]
     proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     duration = time.perf_counter() - start
 
