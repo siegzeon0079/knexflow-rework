@@ -257,6 +257,25 @@ class StudioHandlerTests(unittest.TestCase):
         h4 = DummyHandler("POST", "/api/compile", headers={"Content-Length": str(11 * 1024 * 1024)})
         self.assertEqual(h4.dispatch()[0], 413)
 
+    def test_fallback_dashboard_when_index_missing(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as empty_dir:
+            handler = DummyHandler("GET", "/")
+            handler.directory = empty_dir
+            status, headers, body = handler.dispatch()
+            self.assertEqual(status, 200)
+            self.assertIn("text/html", headers.get("content-type", ""))
+            self.assertIn(b"K'NEX Flow Studio // Local Server", body)
+            self.assertIn(b"/api/info", body)
+
+    def test_packaged_web_assets_exist(self) -> None:
+        pkg_web = Path(__file__).resolve().parents[2] / "python" / "knexflow_library" / "web"
+        self.assertTrue((pkg_web / "index.html").exists(), "Packaged index.html missing")
+        self.assertTrue((pkg_web / "css" / "custom.css").exists(), "Packaged custom.css missing")
+        self.assertTrue((pkg_web / "vendor" / "tailwind.css").exists(), "Packaged tailwind.css missing")
+        self.assertTrue((pkg_web / "js" / "app.js").exists(), "Packaged app.js missing")
+
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,7 +9,8 @@
     "test:python": "python -m unittest discover -s tests/python -v",
     "build:vendor": "node tools/build-vendor.js",
     "build:css": "tailwindcss -c tailwind.config.js -i css/tailwind.src.css -o vendor/tailwind.css --minify",
-    "build:web": "npm run build:vendor && npm run build:css"
+    "sync:web": "node tools/sync-web-assets.js",
+    "build:web": "npm run build:vendor && npm run build:css && npm run sync:web"
   },
   "keywords": [],
   "author": "",

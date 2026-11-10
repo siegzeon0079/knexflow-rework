@@ -1,0 +1,2090 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>K'NEX Education Robotics // USB Lab Console</title>
+  <!-- Self-hosted fonts and icons (built by `npm run build:web`; no network needed) -->
+  <link rel="stylesheet" href="vendor/fonts/fonts.css">
+  <script src="vendor/lucide/lucide.min.js"></script>
+  <!-- Custom Laboratory CSS -->
+  <link rel="stylesheet" href="css/custom.css?v=20261109a">
+  <!-- Precompiled Tailwind CSS (loaded after custom.css to match the former CDN injection order) -->
+  <link rel="stylesheet" href="vendor/tailwind.css">
+</head>
+<body class="bg-slate-950 text-slate-100 font-tech min-h-screen selection:bg-orange-500 selection:text-black flex flex-col antialiased">
+
+  <!-- Top Header / Navigation Bar -->
+  <header class="app-shell-header border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-y-2 shadow-xl">
+    <div class="flex items-center space-x-3">
+      <!-- K'NEX Gear Emblem -->
+      <div class="relative w-9 h-9 rounded-lg bg-gradient-to-tr from-orange-600 via-amber-500 to-yellow-400 p-[1px] shadow-lg shadow-orange-900/40">
+        <div class="w-full h-full bg-slate-950 rounded-lg flex items-center justify-center">
+          <i data-lucide="cpu" class="w-5 h-5 text-orange-400 animate-pulse"></i>
+        </div>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-lg font-bold tracking-wider text-slate-100 uppercase flex items-center gap-1.5">
+            K'NEX <span class="text-orange-500 font-extrabold">CONTROL BOX</span>
+          </h1>
+          <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-400 font-semibold tracking-normal">ARM9 / USB INTERFACE</span>
+        </div>
+        <p class="text-xs text-slate-400 font-mono flex items-center gap-2">
+          <span>WEB SERIAL CONTROLLER</span>
+          <span class="inline-block w-1 h-1 rounded-full bg-slate-600"></span>
+          <span id="headerClock" class="text-slate-400">00:00:00</span>
+        </p>
+      </div>
+    </div>
+
+    <!-- Center Status Badges (Studio 2.0 Responsive Ribbon) -->
+    <div class="hidden lg:flex flex-wrap items-center gap-2 sm:gap-3 text-xs font-mono">
+      <div class="flex items-center gap-2 bg-slate-950/70 border border-slate-800 px-3 py-1.5 rounded-md">
+        <span class="text-slate-500">COM LINK:</span>
+        <span id="comStatusText" class="text-rose-400 font-bold flex items-center gap-1.5">
+          <span class="relative flex h-2 w-2">
+            <span id="comStatusPing" class="hidden animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span id="comStatusDot" class="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
+          </span>
+          DISCONNECTED
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2 bg-slate-950/70 border border-slate-800 px-3 py-1.5 rounded-md">
+        <span class="text-slate-500">POWER / BATT:</span>
+        <span id="batteryStatusText" class="text-slate-400 font-bold flex items-center gap-1.5">
+          <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-400"></i>
+          <span id="batteryVoltageVal">-- V</span>
+          <span id="powerBandBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-400">OFFLINE</span>
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2 bg-slate-950/70 border border-slate-800 px-3 py-1.5 rounded-md">
+        <span class="text-slate-500">STATE:</span>
+        <span id="ribbonInterpreterStatePill" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800">STOPPED</span>
+      </div>
+
+      <div class="flex items-center gap-2 bg-slate-950/70 border border-slate-800 px-3 py-1.5 rounded-md">
+        <span class="text-slate-500">RATE:</span>
+        <span id="pollStatusBadge" class="text-emerald-400 font-bold text-[10px]">STREAM</span>
+        <span id="fpsCounter" class="text-cyan-400 font-mono">0 Hz</span>
+      </div>
+    </div>
+
+    <!-- Quick Action / Connect Toolbar -->
+    <div class="flex flex-wrap items-center justify-end gap-3">
+      <div class="hidden md:flex items-center gap-2 bg-slate-950/70 border border-slate-800 rounded-lg p-1 shadow-inner">
+        <button id="toneBtn" class="px-2.5 py-1.5 rounded-md bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/40 text-[10px] font-mono font-bold uppercase tracking-wide transition" title="Play a 440 Hz test tone through this browser; no controller command is sent.">PLAY BROWSER TONE</button>
+        <button id="uploadPackageBtn" class="px-2.5 py-1.5 rounded-md bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/40 text-[10px] font-mono font-bold uppercase tracking-wide transition" title="Load a compiler package JSON and upload it to a stored slot. This does not start the program.">UPLOAD PACKAGE</button>
+        <button id="startProgramBtn" class="px-2.5 py-1.5 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-[10px] font-mono font-bold uppercase tracking-wide transition" title="Start control program remotely on the physical Control Box via Slot 255 or in browser simulator.">START PROGRAM</button>
+        <button id="pauseProgramBtn" class="px-2.5 py-1.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-[10px] font-mono font-bold uppercase tracking-wide transition flex items-center gap-1" title="Pause running control program ('CD')"><span>⏸️</span><span>PAUSE</span></button>
+        <button id="resumeProgramBtn" class="px-2.5 py-1.5 rounded-md bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 text-[10px] font-mono font-bold uppercase tracking-wide transition flex items-center gap-1" title="Resume paused control program ('CE')"><span>▶️</span><span>RESUME</span></button>
+        <button id="stepProgramBtn" class="px-2.5 py-1.5 rounded-md bg-blue-500/15 hover:bg-blue-500/25 text-blue-300 border border-blue-500/40 text-[10px] font-mono font-bold uppercase tracking-wide transition flex items-center gap-1" title="Single step active thread by one instruction ('CC')"><span>⏭️</span><span>STEP</span></button>
+        <button id="stopProgramBtn" class="px-2.5 py-1.5 rounded-md bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 text-[10px] font-mono font-bold uppercase tracking-wide transition flex items-center gap-1" title="Stop the control program ('CB') and command motors A-D to zero speed."><span>🛑</span><span>STOP</span></button>
+        <span id="headerInterpreterStatePill" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800" title="Live controller interpreter execution state">STOPPED</span>
+      </div>
+      <input id="soundPackageInput" type="file" accept=".json,application/json" class="hidden">
+
+      <!-- 1-Click Flash via Studio Action -->
+      <div class="flex items-center gap-1.5 bg-slate-950/80 border border-violet-700/60 rounded-lg p-1 shadow-inner">
+        <label for="headerFlashSlotSelect" class="text-[10px] font-mono text-violet-300 font-bold px-1 hidden sm:inline-block">SLOT:</label>
+        <select id="headerFlashSlotSelect" class="bg-slate-900 border border-violet-600/50 rounded px-1.5 py-1 text-xs font-mono text-violet-200 font-bold focus:outline-none focus:border-violet-400">
+          <option value="0">Slot 0</option>
+          <option value="1">Slot 1</option>
+          <option value="2">Slot 2</option>
+          <option value="3">Slot 3</option>
+          <option value="4">Slot 4</option>
+          <option value="5">Slot 5</option>
+          <option value="6">Slot 6</option>
+          <option value="7">Slot 7</option>
+          <option value="8">Slot 8</option>
+          <option value="9">Slot 9</option>
+        </select>
+        <button id="headerFlashBtn" class="px-2.5 py-1.5 rounded-md bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white text-xs font-mono font-bold uppercase tracking-wide transition flex items-center gap-1 shadow-sm active:scale-95" title="Compile current program and flash directly to selected controller slot via Studio uploader">
+          <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-300"></i>
+          <span id="headerFlashBtnText">FLASH</span>
+        </button>
+        <span id="headerFlashStatus" class="hidden text-[10px] font-mono px-2 py-0.5 rounded bg-violet-950/80 text-violet-300 border border-violet-800">READY</span>
+      </div>
+
+      <!-- Teleop / Remote Drive Toggle -->
+      <button id="teleopToggleBtn" title="HTML5 Gamepad & Keyboard Live Teleop" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors flex items-center gap-1 text-xs font-mono">
+        <i data-lucide="gamepad-2" class="w-4 h-4 text-emerald-400"></i>
+        <span class="hidden xl:inline">DRIVE</span>
+      </button>
+
+      <!-- Visual Waveform Synthesizer & Sound Effect Studio Button -->
+      <button id="synthStudioBtn" title="Visual Waveform Synthesizer & Sound Effect Studio" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors flex items-center gap-1 text-xs font-mono">
+        <i data-lucide="music" class="w-4 h-4 text-violet-400"></i>
+        <span class="hidden xl:inline">SYNTH</span>
+      </button>
+
+      <!-- Emergency Stop Button -->
+      <button id="eStopBtn" class="group relative px-4 py-2 rounded-lg bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-bold text-sm tracking-wider shadow-lg shadow-red-950/70 flex items-center gap-2 border border-red-500 active:scale-95 transition-all">
+        <i data-lucide="octagon-alert" class="w-4 h-4 text-white animate-bounce"></i>
+        <span>E-STOP</span>
+        <kbd class="hidden sm:inline-block text-[10px] bg-red-950/80 px-1.5 py-0.5 rounded border border-red-400/40 text-red-200">SPACE</kbd>
+      </button>
+
+      <!-- Connect Button -->
+      <button id="connectBtn" class="px-4 py-2 rounded-lg bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 text-slate-950 font-extrabold text-sm tracking-wide shadow-lg shadow-orange-950/60 flex items-center gap-2 border border-orange-400/60 active:scale-95 transition-all">
+        <i data-lucide="usb" class="w-4 h-4 text-slate-950"></i>
+        <span id="connectBtnText">CONNECT CONTROLLER</span>
+      </button>
+
+      <!-- Settings Dropdown Toggle -->
+      <button id="toggleSettingsBtn" title="Serial & Protocol Settings" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors">
+        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Power Requirement Warning Banner -->
+  <div id="powerWarningBanner" class="bg-amber-950/60 border-b border-amber-700/60 px-4 py-2 text-xs font-mono text-amber-200 flex items-center justify-between shadow-md">
+    <div class="flex items-center gap-2">
+      <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-400 shrink-0"></i>
+      <span><strong>CRITICAL HARDWARE CHECK:</strong> USB 5V powers logic only. <strong>Plug in the 9V DC adapter (or insert 6x AA batteries) and slide the power switch to ON</strong> to deliver voltage to the motor ports.</span>
+    </div>
+    <button id="dismissPowerBanner" class="text-amber-300 hover:text-white px-2 py-0.5 rounded text-[11px] border border-amber-700/80 bg-amber-900/40">DISMISS</button>
+  </div>
+
+  <!-- Connection & Configuration Tray (Collapsed by default in Studio 2.0) -->
+  <section id="settingsTray" class="hidden border-b border-slate-800 bg-slate-900/95 px-6 py-4 shadow-inner transition-all duration-200">
+    <div class="settings-grid max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-5 gap-4 text-xs font-mono">
+      <!-- Transport Mode Selector (WebHID vs Local Studio Proxy vs Web Serial) -->
+      <div class="space-y-1.5">
+        <label class="text-orange-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
+          <i data-lucide="radio" class="w-3.5 h-3.5 text-orange-400"></i> Connection Interface
+        </label>
+        <select id="transportSelect" class="w-full bg-slate-950 border border-orange-500/60 rounded px-2.5 py-1.5 text-orange-200 font-bold focus:outline-none focus:border-orange-400">
+          <option value="hid" selected>USB HID Direct (VID: 2A3A / PID: 03E8) [RECOMMENDED]</option>
+          <option value="studio">Local Python Studio Proxy (/api/telemetry &amp; /api/upload) [DUAL-MODE]</option>
+          <option value="serial">Web Serial COM Port (FTDI / CDC-ACM)</option>
+        </select>
+        <span id="transportModeHint" class="text-[10px] text-slate-400 block">K'NEX Control Box is an official USB HID device</span>
+      </div>
+
+      <!-- HID Output Profile Selector (NEW) -->
+      <div class="space-y-1.5">
+        <label class="text-cyan-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
+          <i data-lucide="layers" class="w-3.5 h-3.5 text-cyan-400"></i> HID Motor Profile
+        </label>
+        <select id="hidProfileSelect" class="w-full bg-slate-950 border border-cyan-500/60 rounded px-2.5 py-1.5 text-cyan-200 font-bold focus:outline-none focus:border-cyan-400">
+          <option value="hid_state" selected>Profile 1: Direct State Vector [A..D]</option>
+          <option value="hid_cmd_prefix">Profile 2: Opcode 0x01 [0x01, A..D]</option>
+          <option value="hid_flowol">Profile 3: Flowol Packed [0x02, Mask, Speeds]</option>
+          <option value="hid_sync_frame">Profile 4: Sync Frame [0x55 0xAA 0x01...]</option>
+        </select>
+        <span class="text-[10px] text-slate-400 block">Selects byte framing inside 64b report</span>
+      </div>
+
+      <!-- Port / Baud Rate Config -->
+      <div class="space-y-1.5">
+        <label class="text-slate-400 font-semibold uppercase tracking-wider flex items-center gap-1.5">
+          <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-400"></i> Baud Rate (Serial Mode)
+        </label>
+        <select id="baudRateSelect" class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 focus:outline-none focus:border-orange-500">
+          <option value="9600" selected>9600 bps (Standard K'NEX / FTDI)</option>
+          <option value="19200">19200 bps</option>
+          <option value="38400">38400 bps</option>
+          <option value="57600">57600 bps (Flowol / High-Speed)</option>
+          <option value="115200">115200 bps (ARM9 Fast UART)</option>
+        </select>
+      </div>
+
+      <!-- Polling Interval -->
+      <div class="space-y-1.5">
+        <label class="text-slate-400 font-semibold uppercase tracking-wider flex items-center gap-1.5">
+          <i data-lucide="timer" class="w-3.5 h-3.5 text-emerald-400"></i> Telemetry Poll Interval
+        </label>
+        <div class="flex items-center gap-2">
+          <input type="range" id="pollIntervalSlider" min="30" max="500" step="10" value="80" class="w-full accent-orange-500">
+          <span id="pollIntervalVal" class="text-slate-200 w-16 text-right">80 ms</span>
+        </div>
+      </div>
+
+      <!-- Simulator Mode & Device Filters -->
+      <div class="space-y-1.5">
+        <label class="text-slate-400 font-semibold uppercase tracking-wider flex items-center gap-1.5">
+          <i data-lucide="bot" class="w-3.5 h-3.5 text-purple-400"></i> Hardware Simulation
+        </label>
+        <div class="flex items-center gap-2 pt-0.5">
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="simulatorToggle" class="sr-only peer">
+            <div class="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
+          </label>
+          <span class="text-slate-300">Virtual K'NEX Brick</span>
+        </div>
+        <label for="simulatorSensorScenario" class="text-[10px] text-slate-400 block pt-1">Sensor scenario preset</label>
+        <select id="simulatorSensorScenario" disabled class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 disabled:opacity-50">
+          <option value="custom" disabled>Custom (manual sensor settings)</option>
+          <option value="default">Default demo (moving obstacle / button pulse)</option>
+          <option value="near-obstacle">Near obstacle (10 cm)</option>
+          <option value="far-obstacle">Far obstacle (100 cm)</option>
+          <option value="button-1">Button 1 pressed</option>
+          <option value="button-2">Button 2 pressed</option>
+          <option value="both-buttons">Both buttons pressed</option>
+        </select>
+        <label for="simulatorUltrasonicPort" class="text-[10px] text-slate-400 block pt-1">Simulated ultrasonic sensor port</label>
+        <select id="simulatorUltrasonicPort" disabled class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 disabled:opacity-50">
+          <option value="0">Disconnected</option>
+          <option value="1">Port 1</option>
+          <option value="2">Port 2</option>
+          <option value="3">Port 3</option>
+          <option value="4">Port 4</option>
+          <option value="5" selected>Port 5</option>
+          <option value="6">Port 6</option>
+        </select>
+        <label for="simulatorUltrasonicDistance" class="text-[10px] text-slate-400 block pt-1">Ultrasonic distance (cm)</label>
+        <input id="simulatorUltrasonicDistance" type="number" min="3" max="250" step="0.1" value="35" disabled class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 disabled:opacity-50">
+        <label class="flex items-center gap-2 text-[10px] text-slate-400">
+          <input id="simulatorUltrasonicMotion" type="checkbox" checked disabled class="accent-purple-500">
+          Moving obstacle
+        </label>
+        <div class="mt-1 border-t border-slate-800 pt-1">
+          <label class="flex items-center gap-2 text-[10px] text-slate-400">
+            <input id="simulatorButton1Pulse" type="checkbox" checked disabled class="accent-purple-500">
+            Button 1 automatic pulse
+          </label>
+          <label class="flex items-center gap-2 text-[10px] text-slate-400">
+            <input id="simulatorButton1" type="checkbox" disabled class="accent-purple-500">
+            Button 1 pressed
+          </label>
+          <label class="flex items-center gap-2 text-[10px] text-slate-400">
+            <input id="simulatorButton2" type="checkbox" disabled class="accent-purple-500">
+            Button 2 pressed
+          </label>
+        </div>
+        <span class="text-[10px] text-slate-500 block">Simulation only; does not change connected hardware.</span>
+        <span class="text-[10px] text-purple-400 block border border-purple-800 bg-purple-950/40 px-1 py-0.5 rounded text-center">NO HW REQ</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Content Layout -->
+  <nav class="app-section-tabs max-w-7xl w-full mx-auto px-4 sm:px-6 pt-4 flex gap-2" aria-label="App sections">
+    <button id="directTab" type="button" role="tab" aria-selected="true" aria-controls="directControlPanel" class="app-tab active px-4 py-2 rounded-t-lg border border-slate-700 bg-slate-900 text-sm font-bold text-orange-300">
+      Direct Control
+    </button>
+    <button id="programmingTab" type="button" role="tab" aria-selected="false" aria-controls="programmingPanel" class="app-tab px-4 py-2 rounded-t-lg border border-slate-800 bg-slate-950 text-sm font-bold text-slate-400 hover:text-slate-100">
+      Programming
+    </button>
+  </nav>
+
+  <main id="directControlPanel" role="tabpanel" aria-labelledby="directTab" class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- LEFT COLUMN: Motor Matrix + Global Controls (7 cols) -->
+    <div class="lg:col-span-7 space-y-6 flex flex-col">
+      
+      <!-- Panel Header & Motor Controls -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-2xl relative overflow-hidden flex-1">
+        <!-- Background decorative circuit glow -->
+        <div class="absolute -right-16 -top-16 w-52 h-52 bg-orange-600/10 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-5">
+          <div class="flex items-center gap-2.5">
+            <div class="p-1.5 rounded-md bg-orange-500/10 text-orange-400 border border-orange-500/20">
+              <i data-lucide="orbit" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-slate-100 uppercase tracking-wide">
+                Direct Motor Controller Matrix
+              </h2>
+              <p class="text-xs text-slate-400 font-mono">Outputs A, B, C, D (2-Pin Reversible K'NEX Gearhead Motors)</p>
+            </div>
+          </div>
+          
+          <div class="flex items-center gap-2">
+            <button id="probeMotorBtn" class="text-xs font-mono font-bold px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition flex items-center gap-1.5 shadow-sm">
+              <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span>PROBE MOTOR A</span>
+            </button>
+            <button id="allStopBtn" class="text-xs font-mono font-bold px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+              HALT ALL
+            </button>
+            <button id="allFwdBtn" class="text-xs font-mono font-bold px-3 py-1 rounded bg-orange-500/20 hover:bg-orange-500/30 text-orange-400 border border-orange-500/40 transition">
+              ALL FWD
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 Motor Channels (A, B, C, D) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" id="motorContainer">
+
+          <!-- MOTOR A -->
+          <div class="motor-card p-4 rounded-lg bg-slate-950/80 border border-slate-800 relative group hover:border-slate-700 transition-all" data-motor="A">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded bg-orange-500/20 border border-orange-500/50 text-orange-400 font-mono font-black flex items-center justify-center text-sm">
+                  A
+                </span>
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <h3 class="text-sm font-bold text-slate-200">PORT A</h3>
+                    <span class="motor-presence-badge text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-700 font-bold flex items-center gap-1">
+                      <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block animate-pulse"></span>
+                      CONNECTED
+                    </span>
+                  </div>
+                  <span class="motor-status-label text-[11px] font-mono text-slate-500">STOPPED (0%)</span>
+                </div>
+              </div>
+              <!-- Motor Active Animation Spinner -->
+              <div class="motor-spin-indicator w-6 h-6 rounded-full border-2 border-slate-700 border-t-orange-400 transition-transform"></div>
+            </div>
+
+            <!-- Direction Selector Buttons -->
+            <div class="grid grid-cols-4 gap-1 mb-3 text-xs font-mono">
+              <button class="dir-btn px-1.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 transition active:scale-95" data-dir="rev">
+                REV
+              </button>
+              <button class="dir-btn px-1.5 py-1 rounded bg-red-950/40 border border-red-800/60 text-red-400 font-bold transition active:scale-95" data-dir="stop">
+                STOP
+              </button>
+              <button class="dir-btn px-1.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 transition active:scale-95" data-dir="fwd">
+                FWD
+              </button>
+              <button class="dir-btn px-1.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 transition active:scale-95" data-dir="coast">
+                FLOAT
+              </button>
+            </div>
+
+            <!-- PWM Speed Slider -->
+            <div class="space-y-1.5 font-mono">
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-500 text-[11px]">SPEED / POWER:</span>
+                <span class="speed-val text-orange-400 font-bold">0%</span>
+              </div>
+              <input type="range" min="0" max="100" value="0" class="motor-speed-slider w-full accent-orange-500">
+              <div class="flex justify-between text-[10px] text-slate-600">
+                <span>0%</span>
+                <span>25%</span>
+                <span>50%</span>
+                <span>75%</span>
+                <span>100%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- MOTOR B -->
+          <div class="motor-card p-4 rounded-lg bg-slate-950/80 border border-slate-800 relative group hover:border-slate-700 transition-all" data-motor="B">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded bg-amber-500/20 border border-amber-500/50 text-amber-400 font-mono font-black flex items-center justify-center text-sm">
+                  B
+                </span>
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <h3 class="text-sm font-bold text-slate-200">PORT B</h3>
+                    <span class="motor-presence-badge text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-500 font-semibold">NO MOTOR</span>
+                  </div>
+                  <span class="motor-status-label text-[11px] font-mono text-slate-500">STOPPED (0%)</span>
+                </div>
+              </div>
+              <div class="motor-spin-indicator w-6 h-6 rounded-full border-2 border-slate-700 border-t-amber-400 transition-transform"></div>
+            </div>
+
+            <div class="grid grid-cols-4 gap-1 mb-3 text-xs font-mono">
+              <button class="dir-btn px-1.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 transition active:scale-95" data-dir="rev">REV</button>
+              <button class="dir-btn px-1.5 py-1 rounded bg-red-950/40 border border-red-800/60 text-red-400 font-bold transition active:scale-95" data-dir="stop">STOP</button>
+              <button class="dir-btn px-1.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 transition active:scale-95" data-dir="fwd">FWD</button>
+              <button class="dir-btn px-1.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 transition active:scale-95" data-dir="coast">FLOAT</button>
+            </div>
+
+            <div class="space-y-1.5 font-mono">
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-500 text-[11px]">SPEED / POWER:</span>
+                <span class="speed-val text-amber-400 font-bold">0%</span>
+              </div>
+              <input type="range" min="0" max="100" value="0" class="motor-speed-slider w-full accent-amber-500">
+              <div class="flex justify-between text-[10px] text-slate-600">
+                <span>0%</span>
+                <span>25%</span>
+                <span>50%</span>
+                <span>75%</span>
+                <span>100%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- MOTOR C -->
+          <div class="motor-card p-4 rounded-lg bg-slate-950/80 border border-slate-800 relative group hover:border-slate-700 transition-all" data-motor="C">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded bg-blue-500/20 border border-blue-500/50 text-blue-400 font-mono font-black flex items-center justify-center text-sm">
+                  C
+                </span>
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <h3 class="text-sm font-bold text-slate-200">PORT C</h3>
+                    <span class="motor-presence-badge text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-500 font-semibold">NO MOTOR</span>
+                  </div>
+                  <span class="motor-status-label text-[11px] font-mono text-slate-500">STOPPED (0%)</span>
+                </div>
+              </div>
+              <div class="motor-spin-indicator w-6 h-6 rounded-full border-2 border-slate-700 border-t-blue-400 transition-transform"></div>
+            </div>
+
+            <div class="grid grid-cols-4 gap-1 mb-3 text-xs font-mono">
+              <button class="dir-btn px-1.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 transition active:scale-95" data-dir="rev">REV</button>
+              <button class="dir-btn px-1.5 py-1 rounded bg-red-950/40 border border-red-800/60 text-red-400 font-bold transition active:scale-95" data-dir="stop">STOP</button>
+              <button class="dir-btn px-1.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 transition active:scale-95" data-dir="fwd">FWD</button>
+              <button class="dir-btn px-1.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 transition active:scale-95" data-dir="coast">FLOAT</button>
+            </div>
+
+            <div class="space-y-1.5 font-mono">
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-500 text-[11px]">SPEED / POWER:</span>
+                <span class="speed-val text-blue-400 font-bold">0%</span>
+              </div>
+              <input type="range" min="0" max="100" value="0" class="motor-speed-slider w-full accent-blue-500">
+              <div class="flex justify-between text-[10px] text-slate-600">
+                <span>0%</span>
+                <span>25%</span>
+                <span>50%</span>
+                <span>75%</span>
+                <span>100%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- MOTOR D -->
+          <div class="motor-card p-4 rounded-lg bg-slate-950/80 border border-slate-800 relative group hover:border-slate-700 transition-all" data-motor="D">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded bg-green-500/20 border border-green-500/50 text-green-400 font-mono font-black flex items-center justify-center text-sm">
+                  D
+                </span>
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <h3 class="text-sm font-bold text-slate-200">PORT D</h3>
+                    <span class="motor-presence-badge text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-500 font-semibold">NO MOTOR</span>
+                  </div>
+                  <span class="motor-status-label text-[11px] font-mono text-slate-500">STOPPED (0%)</span>
+                </div>
+              </div>
+              <div class="motor-spin-indicator w-6 h-6 rounded-full border-2 border-slate-700 border-t-green-400 transition-transform"></div>
+            </div>
+
+            <div class="grid grid-cols-4 gap-1 mb-3 text-xs font-mono">
+              <button class="dir-btn px-1.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 transition active:scale-95" data-dir="rev">REV</button>
+              <button class="dir-btn px-1.5 py-1 rounded bg-red-950/40 border border-red-800/60 text-red-400 font-bold transition active:scale-95" data-dir="stop">STOP</button>
+              <button class="dir-btn px-1.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 transition active:scale-95" data-dir="fwd">FWD</button>
+              <button class="dir-btn px-1.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 transition active:scale-95" data-dir="coast">FLOAT</button>
+            </div>
+
+            <div class="space-y-1.5 font-mono">
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-500 text-[11px]">SPEED / POWER:</span>
+                <span class="speed-val text-green-400 font-bold">0%</span>
+              </div>
+              <input type="range" min="0" max="100" value="0" class="motor-speed-slider w-full accent-green-500">
+              <div class="flex justify-between text-[10px] text-slate-600">
+                <span>0%</span>
+                <span>25%</span>
+                <span>50%</span>
+                <span>75%</span>
+                <span>100%</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="mt-4 rounded-lg border border-cyan-900/70 bg-cyan-950/20 p-3 font-mono">
+          <div class="mb-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-200">Direct Rotation Request</h3>
+            <p class="mt-1 text-[10px] text-slate-400">Shows the requested target, not rotations remaining. The controller does not report live encoder counts.</p>
+          </div>
+          <div class="flex flex-wrap items-end gap-2">
+            <label class="flex flex-col gap-1 text-[10px] text-slate-400">
+              Motor
+              <select id="rotationMotorSelect" class="rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-slate-100">
+                <option value="A">Port A</option>
+                <option value="B">Port B</option>
+                <option value="C">Port C</option>
+                <option value="D">Port D</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1 text-[10px] text-slate-400">
+              Direction
+              <select id="rotationDirectionSelect" class="rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-slate-100">
+                <option value="fwd">Forward</option>
+                <option value="rev">Reverse</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1 text-[10px] text-slate-400">
+              Rotations
+              <input id="rotationCountInput" type="number" min="0.1" max="1000" step="0.1" value="1" class="w-24 rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-slate-100">
+            </label>
+            <label class="flex flex-col gap-1 text-[10px] text-slate-400">
+              Power (%)
+              <input id="rotationPowerInput" type="number" min="1" max="100" step="1" value="40" class="w-20 rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-slate-100">
+            </label>
+            <button id="sendRotationRequestBtn" type="button" class="rounded border border-cyan-700 bg-cyan-900/60 px-3 py-1.5 text-xs font-bold text-cyan-100 hover:bg-cyan-800">Send rotation target</button>
+          </div>
+          <div id="rotationRequestStatus" role="status" aria-live="polite" class="mt-3 text-xs text-slate-300">No rotation target sent.</div>
+        </div>
+
+        <!-- Sync Motor Sliders Toggle / Master Control -->
+        <div class="mt-4 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+          <label class="flex items-center gap-2 cursor-pointer text-slate-400 hover:text-slate-300">
+            <input type="checkbox" id="syncMotorsToggle" class="rounded bg-slate-800 border-slate-700 text-orange-500 focus:ring-0">
+            <span>GANG/SYNC ALL OUTPUTS (Synchronous Throttle)</span>
+          </label>
+          <div class="flex items-center gap-2 text-slate-500">
+            <span>DRIVER IC:</span>
+            <span class="text-slate-300 font-bold">L298P DUAL H-BRIDGE (x2)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Automation / Pulse Macro Runner -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="play-circle" class="w-4 h-4 text-emerald-400"></i>
+            <h3 class="text-xs font-bold text-slate-200 uppercase tracking-wider font-mono">Quick Motion Sequencer</h3>
+          </div>
+          <span class="text-[10px] text-slate-500 font-mono">RAPID HARDWARE VERIFICATION</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
+          <button id="macroStepForward" class="px-3 py-2 rounded bg-slate-950 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white transition flex flex-col items-center">
+            <span class="font-bold text-orange-400">STEP 1.0s</span>
+            <span class="text-[10px] text-slate-500">All Motors Fwd</span>
+          </button>
+          <button id="macroStepRev" class="px-3 py-2 rounded bg-slate-950 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white transition flex flex-col items-center">
+            <span class="font-bold text-cyan-400">PULSE REV</span>
+            <span class="text-[10px] text-slate-500">A & B Backwards</span>
+          </button>
+          <button id="macroOscillate" class="px-3 py-2 rounded bg-slate-950 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white transition flex flex-col items-center">
+            <span class="font-bold text-yellow-400">CYCLE A/B/C/D</span>
+            <span class="text-[10px] text-slate-500">Round-Robin Test</span>
+          </button>
+          <button id="macroRampSpeed" class="px-3 py-2 rounded bg-slate-950 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white transition flex flex-col items-center">
+            <span class="font-bold text-purple-400">RAMP 0→255</span>
+            <span class="text-[10px] text-slate-500">PWM Sweep Test</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT COLUMN: Sensor Dashboard + Live Serial Monitor (5 cols) -->
+    <div class="lg:col-span-5 space-y-6 flex flex-col">
+      
+      <!-- Sensor Dashboard (Inputs 1 - 6 + Port 7 Internal Sound) -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-2xl relative">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+          <div class="flex items-center gap-2.5">
+            <div class="p-1.5 rounded-md bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+              <i data-lucide="gauge" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-slate-100 uppercase tracking-wide">
+                Live Sensor Telemetry
+              </h2>
+              <p class="text-xs text-slate-400 font-mono">Inputs 1 to 6 accept different sensor types on any port; Port 7 is onboard sound.</p>
+            </div>
+          </div>
+          
+          <label class="flex items-center gap-2 font-mono text-[10px] bg-slate-950 border border-slate-800 px-2 py-1.5 rounded cursor-pointer">
+            <input type="checkbox" id="sensorAutoDetectToggle" checked class="rounded bg-slate-800 border-slate-700 text-cyan-500 focus:ring-0">
+            <span class="text-slate-400">AUTO-DETECT SENSORS</span>
+          </label>
+        </div>
+
+        <!-- 6 Physical Sensor Ports List -->
+        <div class="space-y-2.5" id="sensorsContainer">
+          
+          <!-- PORT 1 -->
+          <div class="sensor-row p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 flex items-center justify-between transition-all hover:border-slate-700" data-port="1">
+            <div class="flex items-center gap-3">
+              <span class="w-6 h-6 rounded bg-slate-800 border border-slate-700 text-slate-300 font-mono font-bold text-xs flex items-center justify-center">
+                1
+              </span>
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-slate-200 font-mono">PORT 1</span>
+                  <span class="sensor-type-badge text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-900 border border-slate-800 text-slate-500 font-semibold">NO SENSOR</span>
+                </div>
+                <select class="sensor-assignment-select mt-1 w-full max-w-40 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-[10px] font-mono text-slate-300" data-port="1" aria-label="Sensor connected to port 1">
+                  <option value="0">No sensor</option>
+                  <option value="1">Ultrasonic distance</option>
+                  <option value="2">Colour / light</option>
+                  <option value="3">Push button</option>
+                  <option value="4">Sound level</option>
+                </select>
+                <div class="flex items-center gap-2 mt-0.5">
+                  <span class="sensor-value-text text-[11px] font-mono text-slate-400 font-semibold">DISCONNECTED</span>
+                  <span class="sensor-raw-text text-[10px] font-mono text-slate-600">RAW: 0</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <div class="sensor-indicator-bar w-24 h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div class="sensor-bar-fill h-full bg-cyan-400 w-0 transition-all duration-75"></div>
+              </div>
+              <div class="sensor-led w-3.5 h-3.5 rounded-full border border-slate-700 bg-slate-800 transition-all shadow-sm"></div>
+            </div>
+          </div>
+
+          <!-- PORT 2 -->
+          <div class="sensor-row p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 flex items-center justify-between transition-all hover:border-slate-700" data-port="2">
+            <div class="flex items-center gap-3">
+              <span class="w-6 h-6 rounded bg-slate-800 border border-slate-700 text-slate-300 font-mono font-bold text-xs flex items-center justify-center">
+                2
+              </span>
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-slate-200 font-mono">PORT 2</span>
+                  <span class="sensor-type-badge text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-900 border border-slate-800 text-slate-500 font-semibold">NO SENSOR</span>
+                </div>
+                <select class="sensor-assignment-select mt-1 w-full max-w-40 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-[10px] font-mono text-slate-300" data-port="2" aria-label="Sensor connected to port 2">
+                  <option value="0">No sensor</option>
+                  <option value="1">Ultrasonic distance</option>
+                  <option value="2">Colour / light</option>
+                  <option value="3">Push button</option>
+                  <option value="4">Sound level</option>
+                </select>
+                <div class="flex items-center gap-2 mt-0.5">
+                  <span class="sensor-value-text text-[11px] font-mono text-slate-400 font-semibold">DISCONNECTED</span>
+                  <span class="sensor-raw-text text-[10px] font-mono text-slate-600">RAW: 0</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <div class="sensor-indicator-bar w-24 h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div class="sensor-bar-fill h-full bg-cyan-400 w-0 transition-all duration-75"></div>
+              </div>
+              <div class="sensor-led w-3.5 h-3.5 rounded-full border border-slate-700 bg-slate-800 transition-all shadow-sm"></div>
+            </div>
+          </div>
+
+          <!-- PORT 3 -->
+          <div class="sensor-row p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 flex items-center justify-between transition-all hover:border-slate-700" data-port="3">
+            <div class="flex items-center gap-3">
+              <span class="w-6 h-6 rounded bg-slate-800 border border-slate-700 text-slate-300 font-mono font-bold text-xs flex items-center justify-center">
+                3
+              </span>
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-slate-200 font-mono">PORT 3</span>
+                  <span class="sensor-type-badge text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-900 border border-slate-800 text-slate-500 font-semibold">NO SENSOR</span>
+                </div>
+                <select class="sensor-assignment-select mt-1 w-full max-w-40 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-[10px] font-mono text-slate-300" data-port="3" aria-label="Sensor connected to port 3">
+                  <option value="0">No sensor</option>
+                  <option value="1">Ultrasonic distance</option>
+                  <option value="2">Colour / light</option>
+                  <option value="3">Push button</option>
+                  <option value="4">Sound level</option>
+                </select>
+                <div class="flex items-center gap-2 mt-0.5">
+                  <span class="sensor-value-text text-[11px] font-mono text-slate-400 font-semibold">DISCONNECTED</span>
+                  <span class="sensor-raw-text text-[10px] font-mono text-slate-600">RAW: 0</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <div class="sensor-indicator-bar w-24 h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div class="sensor-bar-fill h-full bg-cyan-400 w-0 transition-all duration-75"></div>
+              </div>
+              <div class="sensor-led w-3.5 h-3.5 rounded-full border border-slate-700 bg-slate-800 transition-all shadow-sm"></div>
+            </div>
+          </div>
+
+          <!-- PORT 4 -->
+          <div class="sensor-row p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 flex items-center justify-between transition-all hover:border-slate-700" data-port="4">
+            <div class="flex items-center gap-3">
+              <span class="w-6 h-6 rounded bg-slate-800 border border-slate-700 text-slate-300 font-mono font-bold text-xs flex items-center justify-center">
+                4
+              </span>
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-slate-200 font-mono">PORT 4</span>
+                  <span class="sensor-type-badge text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-900 border border-slate-800 text-slate-500 font-semibold">NO SENSOR</span>
+                </div>
+                <select class="sensor-assignment-select mt-1 w-full max-w-40 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-[10px] font-mono text-slate-300" data-port="4" aria-label="Sensor connected to port 4">
+                  <option value="0">No sensor</option>
+                  <option value="1">Ultrasonic distance</option>
+                  <option value="2">Colour / light</option>
+                  <option value="3">Push button</option>
+                  <option value="4">Sound level</option>
+                </select>
+                <div class="flex items-center gap-2 mt-0.5">
+                  <span class="sensor-value-text text-[11px] font-mono text-slate-400 font-semibold">DISCONNECTED</span>
+                  <span class="sensor-raw-text text-[10px] font-mono text-slate-600">RAW: 0</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <div class="sensor-indicator-bar w-24 h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div class="sensor-bar-fill h-full bg-cyan-400 w-0 transition-all duration-75"></div>
+              </div>
+              <div class="sensor-led w-3.5 h-3.5 rounded-full border border-slate-700 bg-slate-800 transition-all shadow-sm"></div>
+            </div>
+          </div>
+
+          <!-- PORT 5 -->
+          <div class="sensor-row p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 flex items-center justify-between transition-all hover:border-slate-700" data-port="5">
+            <div class="flex items-center gap-3">
+              <span class="w-6 h-6 rounded bg-slate-800 border border-slate-700 text-slate-300 font-mono font-bold text-xs flex items-center justify-center">
+                5
+              </span>
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-slate-200 font-mono">PORT 5</span>
+                  <span class="sensor-type-badge text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-900 border border-slate-800 text-slate-500 font-semibold">
+                    NO SENSOR
+                  </span>
+                </div>
+                <select class="sensor-assignment-select mt-1 w-full max-w-40 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-[10px] font-mono text-slate-300" data-port="5" aria-label="Sensor connected to port 5">
+                  <option value="0">No sensor</option>
+                  <option value="1">Ultrasonic distance</option>
+                  <option value="2">Colour / light</option>
+                  <option value="3">Push button</option>
+                  <option value="4">Sound level</option>
+                </select>
+                <div class="flex items-center gap-2 mt-0.5">
+                  <span class="sensor-value-text text-[11px] font-mono text-slate-400 font-semibold">DISCONNECTED</span>
+                  <span class="sensor-raw-text text-[10px] font-mono text-slate-600">RAW: 0</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <div class="sensor-indicator-bar w-24 h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div class="sensor-bar-fill h-full bg-cyan-400 w-0 transition-all duration-75"></div>
+              </div>
+              <div class="sensor-led w-3.5 h-3.5 rounded-full border border-slate-700 bg-slate-800 transition-all shadow-sm"></div>
+            </div>
+          </div>
+
+          <!-- PORT 6 -->
+          <div class="sensor-row p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 flex flex-col gap-2.5 transition-all hover:border-slate-700" data-port="6">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <span class="w-6 h-6 rounded bg-slate-800 border border-slate-700 text-slate-300 font-mono font-bold text-xs flex items-center justify-center">
+                  6
+                </span>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-slate-200 font-mono">PORT 6</span>
+                    <span class="sensor-type-badge text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-900 border border-slate-800 text-slate-500 font-semibold">
+                      NO SENSOR
+                    </span>
+                    <!-- Detected Color Badge (Red, Orange, Yellow, Green, Blue, Violet) -->
+                    <span class="sensor-color-badge hidden text-[9px] font-mono px-2 py-0.5 rounded font-extrabold border flex items-center gap-1.5 bg-red-950 text-red-300 border-red-700">
+                      <span class="sensor-color-dot w-2 h-2 rounded-full bg-red-500 inline-block shadow-sm"></span>
+                      <span class="sensor-color-name">DETECTING...</span>
+                    </span>
+                  </div>
+                  <select class="sensor-assignment-select mt-1 w-full max-w-40 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-[10px] font-mono text-slate-300" data-port="6" aria-label="Sensor connected to port 6">
+                    <option value="0">No sensor</option>
+                    <option value="1">Ultrasonic distance</option>
+                    <option value="2">Colour / light</option>
+                    <option value="3">Push button</option>
+                    <option value="4">Sound level</option>
+                  </select>
+                  <div class="flex items-center gap-3 mt-1 text-[11px] font-mono">
+                    <span class="sensor-value-text font-bold text-purple-300">WAITING TELEMETRY...</span>
+                    <span class="sensor-raw-text text-[10px] text-slate-400">HUE: --°</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- White Illumination LED Toggle Button + Glowing LED -->
+              <div class="flex items-center gap-2">
+                <button class="toggle-color-sensor-led-btn hidden px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-purple-500 text-[10px] font-mono text-slate-300 flex items-center gap-1.5 transition active:scale-95 shadow-sm" title="Turn the colour sensor white illumination LED ON / OFF" data-enabled="false" disabled>
+                  <span class="led-state-dot w-2 h-2 rounded-full bg-slate-600 transition-colors"></span>
+                  <span class="led-btn-text">WHITE LED: OFF</span>
+                </button>
+                <div class="sensor-led w-4 h-4 rounded-full border border-purple-500 bg-purple-500/40 transition-all shadow-[0_0_8px_rgba(168,85,247,0.6)]"></div>
+              </div>
+            </div>
+
+            <!-- Dual-Chip Telemetry Sub-Panel (Light 1, Light 2, and Difference) -->
+            <div class="sensor-color-panel hidden grid grid-cols-3 gap-2 pt-2 border-t border-slate-800/80 text-[10px] font-mono">
+              <!-- Chip 1 (Light & Color) -->
+              <div class="bg-slate-900/90 rounded p-1.5 border border-slate-800">
+                <div class="flex justify-between text-slate-400 mb-1">
+                  <span>CHIP 1 (LIGHT):</span>
+                  <span class="chip1-light-val font-bold text-amber-400">0%</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div class="chip1-light-fill h-full bg-amber-400 w-0 transition-all duration-75"></div>
+                </div>
+              </div>
+
+              <!-- Chip 2 (Light) -->
+              <div class="bg-slate-900/90 rounded p-1.5 border border-slate-800">
+                <div class="flex justify-between text-slate-400 mb-1">
+                  <span>CHIP 2 (LIGHT):</span>
+                  <span class="chip2-light-val font-bold text-amber-400">0%</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div class="chip2-light-fill h-full bg-amber-400 w-0 transition-all duration-75"></div>
+                </div>
+              </div>
+
+              <!-- Difference (|Chip 1 - Chip 2|) -->
+              <div class="bg-slate-900/90 rounded p-1.5 border border-slate-800">
+                <div class="flex justify-between text-slate-400 mb-1">
+                  <span>DIFFERENCE (Δ):</span>
+                  <span class="chip-diff-val font-bold text-cyan-400">0%</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div class="chip-diff-fill h-full bg-cyan-400 w-0 transition-all duration-75"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PORT 7: Onboard Sound Sensor -->
+          <div class="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800/80 flex items-center justify-between transition-all" data-port="7">
+            <div class="flex items-center gap-3">
+              <span class="w-6 h-6 rounded bg-purple-950/40 border border-purple-800/40 text-purple-400 font-mono font-bold text-xs flex items-center justify-center">
+                7
+              </span>
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-purple-300 font-mono">PORT 7 (ONBOARD)</span>
+                  <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-purple-950/60 text-purple-300 border border-purple-800 font-semibold">SOUND LEVEL</span>
+                </div>
+                <div class="flex items-center gap-2 mt-0.5">
+                  <span class="sensor-value-text text-[11px] font-mono text-purple-400 font-semibold">0% SOUND</span>
+                  <span class="sensor-raw-text text-[10px] font-mono text-slate-600">RAW: 26048</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <div class="sensor-indicator-bar w-24 h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div class="sensor-bar-fill h-full bg-purple-500 w-0 transition-all duration-75"></div>
+              </div>
+              <div class="sensor-led w-3.5 h-3.5 rounded-full border border-purple-700/60 bg-purple-900/40 transition-all shadow-sm"></div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Telemetry Canvas Oscilloscope (first detected ultrasonic sensor) -->
+        <div class="mt-4 pt-3 border-t border-slate-800">
+          <div class="flex justify-between items-center text-[11px] font-mono text-slate-400 mb-1.5">
+            <span class="flex items-center gap-1.5">
+              <i data-lucide="activity" class="w-3.5 h-3.5 text-cyan-400 animate-pulse"></i> 
+              <span>REALTIME OSCILLOSCOPE: <strong class="text-cyan-300 font-mono">ULTRASONIC DISTANCE (cm)</strong></span>
+            </span>
+            <span id="scopeCurrentVal" class="text-cyan-400 font-bold font-mono">-- cm</span>
+          </div>
+          <div class="bg-slate-950 rounded-lg p-1.5 border border-slate-800 relative">
+            <canvas id="telemetryCanvas" width="460" height="85" class="w-full h-[85px] block"></canvas>
+            <div class="absolute top-2 right-2 text-[9px] font-mono text-slate-500 flex gap-2 pointer-events-none">
+              <span>MAX: 250 cm</span>
+              <span>MIN: 3 cm</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Serial Monitor (TX/RX Console) -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-2xl flex-1 flex flex-col min-h-[300px]">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2.5 mb-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="terminal" class="w-4 h-4 text-emerald-400"></i>
+            <h3 class="text-xs font-bold text-slate-200 uppercase tracking-wider font-mono">Live Serial Monitor</h3>
+          </div>
+          
+          <div class="flex items-center gap-2 text-xs font-mono">
+            <label class="flex items-center gap-1 text-slate-400 cursor-pointer text-[11px]">
+              <input type="checkbox" id="hexViewToggle" class="rounded bg-slate-800 border-slate-700 text-orange-500 focus:ring-0">
+              <span>HEX DUMP</span>
+            </label>
+            <label class="flex items-center gap-1 text-slate-400 cursor-pointer text-[11px]">
+              <input type="checkbox" id="autoScrollToggle" checked class="rounded bg-slate-800 border-slate-700 text-orange-500 focus:ring-0">
+              <span>AUTO-SCROLL</span>
+            </label>
+            <button id="clearLogBtn" title="Clear Console" class="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-slate-200">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Terminal Output Window -->
+        <div id="serialLog" class="flex-1 bg-slate-950 rounded-lg p-3 font-mono text-[11px] overflow-y-auto space-y-1 select-text border border-slate-800/80 max-h-56">
+          <div class="text-slate-600">// Web Serial subsystem initialized.</div>
+          <div class="text-slate-600">// Ready to connect to K'NEX Educational Control Brick.</div>
+          <div class="text-slate-600">// Press "CONNECT CONTROLLER" or enable "Virtual K'NEX Brick" to simulate.</div>
+        </div>
+
+        <!-- Command Input Field -->
+        <form id="serialInputForm" class="mt-3 flex items-center gap-2 font-mono">
+          <div class="relative flex-1">
+            <input type="text" id="manualCommandInput" placeholder="TX Command (e.g. M:A:1:255 or 55 AA 01 01 FF 5B)" class="w-full bg-slate-950 border border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:border-orange-500">
+          </div>
+          <select id="manualCommandType" class="bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-300">
+            <option value="ascii">ASCII</option>
+            <option value="hex">HEX</option>
+          </select>
+          <button type="submit" class="px-3 py-1.5 bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-md text-xs transition">
+            SEND
+          </button>
+        </form>
+      </div>
+
+    </div>
+
+  </main>
+
+  <main id="programmingPanel" role="tabpanel" aria-labelledby="programmingTab" class="hidden flex-1 max-w-[1840px] w-full mx-auto p-3 sm:p-4 flex flex-col xl:flex-row gap-4 items-start">
+
+    <!-- MAIN IDE WORKBENCH SHELL (Studio 2.0 Unified Layout) -->
+    <section class="program-editor-shell flex-1 min-w-0 w-full bg-slate-900 border border-slate-800 rounded-xl p-4 sm:p-5 shadow-2xl space-y-3.5">
+      <div class="program-editor-heading flex items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+        <div class="min-w-0">
+          <h2 class="text-sm sm:text-base font-bold text-slate-100 uppercase tracking-wide flex items-center gap-2">
+            <i data-lucide="code-2" class="w-4 h-4 sm:w-5 sm:h-5 text-cyan-400 shrink-0"></i>
+            <span class="truncate">K'NEX FLOW STUDIO 2.0 // PROGRAM WORKBENCH</span>
+          </h2>
+          <p class="text-[11px] text-slate-400 font-mono">Unified Block, Text (KinexBasic), SFC &amp; In-Flight Telemetry IDE</p>
+        </div>
+        <div class="program-safety-note rounded-lg border border-amber-700/60 bg-amber-950/40 px-2 py-1 text-[11px] font-mono text-amber-200 flex items-center gap-1.5 shrink-0">
+          <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i>
+          <span><span class="hidden xl:inline">Keep robot clear before running. </span>E-STOP: Space</span>
+        </div>
+      </div>
+
+      <!-- Compact Multi-Resolution IDE Action Bar (Studio 2.0 Pillar 3) -->
+      <div id="ideActionBar" class="ide-action-bar relative z-[100] flex flex-wrap items-center justify-between gap-2 bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 shadow-lg">
+        <!-- Primary Execution & File Controls (Left Cluster) -->
+        <div class="ide-action-cluster-left flex items-center gap-1.5 shrink-0">
+          <button id="runProgramBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-white font-bold text-xs flex items-center gap-1.5 shadow-md active:scale-95 transition disabled:cursor-not-allowed">
+            <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+            <span>RUN</span>
+          </button>
+          <button id="editorStopProgramBtn" type="button" class="px-3 py-1.5 rounded-lg text-white font-bold text-xs flex items-center gap-1.5 shadow-md active:scale-95 transition disabled:cursor-not-allowed" disabled>
+            <i data-lucide="square" class="w-3.5 h-3.5 fill-current"></i>
+            <span>STOP</span>
+          </button>
+          <button id="clearProgramBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-bold text-xs transition">
+            CLEAR
+          </button>
+
+          <div class="h-5 w-[1px] bg-slate-800 mx-0.5 hidden sm:block"></div>
+
+          <input id="programNameInput" type="text" maxlength="60" placeholder="Program name" class="w-24 sm:w-36 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1.5 text-xs text-slate-100 font-mono focus:border-cyan-500 outline-none transition">
+          <button id="saveProgramBtn" type="button" class="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white font-bold text-xs shadow-sm flex items-center gap-1 transition">
+            <i data-lucide="save" class="w-3.5 h-3.5"></i>
+            <span>SAVE</span>
+          </button>
+        </div>
+
+        <!-- Grouped Menus: Library & Package/Flash (Center Cluster) -->
+        <div class="ide-action-cluster-center flex items-center gap-1.5 shrink-0">
+          <!-- Library Dropdown Menu -->
+          <div class="relative">
+            <button id="libraryDropdownBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs flex items-center gap-1 transition">
+              <i data-lucide="folder-open" class="w-3.5 h-3.5 text-cyan-400"></i>
+              <span>LIBRARY ▾</span>
+            </button>
+            <div id="libraryDropdownMenu" class="hidden absolute left-0 top-full mt-1.5 z-50 w-80 rounded-xl bg-slate-900 border border-slate-700 p-3 shadow-2xl space-y-2.5">
+              <label class="block text-[10px] font-mono text-slate-400 uppercase tracking-wider font-bold">
+                Saved Programs in Browser:
+                <select id="savedProgramSelect" class="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-slate-100 font-mono" aria-label="Saved programs">
+                  <option value="">Select a saved program</option>
+                </select>
+              </label>
+              <div class="grid grid-cols-3 gap-1.5 font-mono">
+                <button id="loadProgramBtn" type="button" class="rounded border border-slate-700 bg-slate-800 px-2 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-700">Load</button>
+                <button id="duplicateProgramBtn" type="button" class="rounded border border-cyan-800 bg-cyan-950/60 px-2 py-1.5 text-xs font-bold text-cyan-200 hover:bg-cyan-900" disabled>Duplicate</button>
+                <button id="deleteProgramBtn" type="button" class="rounded border border-rose-900 bg-rose-950/60 px-2 py-1.5 text-xs font-bold text-rose-200 hover:bg-rose-900">Delete</button>
+              </div>
+              <div class="border-t border-slate-800 pt-2 grid grid-cols-2 gap-1.5 font-mono">
+                <button id="exportProjectBtn" type="button" class="rounded border border-emerald-700 bg-emerald-950/70 px-2 py-1 text-xs font-bold text-emerald-200 hover:bg-emerald-900" title="Export complete project (.knexproj) with code, audio, LCD frames, and arena">Export .knexproj</button>
+                <button id="importProjectBtn" type="button" class="rounded border border-emerald-700 bg-emerald-950/70 px-2 py-1 text-xs font-bold text-emerald-200 hover:bg-emerald-900" title="Open complete project (.knexproj)">Open .knexproj</button>
+                <button id="exportProgramBtn" type="button" class="rounded border border-slate-700 bg-slate-800 px-2 py-1 text-xs text-slate-300 hover:bg-slate-700">Export XML</button>
+                <button id="importProgramBtn" type="button" class="rounded border border-slate-700 bg-slate-800 px-2 py-1 text-xs text-slate-300 hover:bg-slate-700">Import XML</button>
+                <button id="backupProgramLibraryBtn" type="button" class="rounded border border-cyan-800 bg-cyan-950/60 px-2 py-1 text-xs font-bold text-cyan-200 hover:bg-cyan-900" title="Download every saved program and text draft as one JSON backup.">Backup All</button>
+                <button id="restoreProgramLibraryBtn" type="button" class="rounded border border-amber-800 bg-amber-950/60 px-2 py-1 text-xs font-bold text-amber-200 hover:bg-amber-900" title="Replace this browser's saved library from a JSON backup.">Restore All</button>
+              </div>
+              <input id="importProjectFile" type="file" accept=".knexproj,application/json" class="hidden">
+              <input id="importProgramFile" type="file" accept=".xml,text/xml,application/xml" class="hidden">
+              <input id="restoreProgramLibraryFile" type="file" accept=".json,application/json" class="hidden">
+            </div>
+          </div>
+
+          <!-- Package & Flash Dropdown Menu -->
+          <div class="relative">
+            <button id="packageDropdownBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-violet-950/80 hover:bg-violet-900 border border-violet-700/80 text-violet-200 font-bold text-xs flex items-center gap-1 transition">
+              <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-300"></i>
+              <span>PACKAGE &amp; FLASH ▾</span>
+            </button>
+            <div id="packageDropdownMenu" class="hidden absolute right-0 top-full mt-1.5 z-50 w-96 max-w-[calc(100vw-2rem)] rounded-xl bg-slate-900 border border-violet-700/80 p-3 shadow-2xl space-y-2.5">
+              <div class="flex items-center gap-2">
+                <label class="text-[10px] font-mono text-violet-300 font-bold shrink-0">SLOT:</label>
+                <select id="programUploadSlot" class="bg-slate-950 border border-violet-600/60 rounded px-2 py-1.5 text-xs font-mono text-violet-200 font-bold">
+                  <option value="0">Slot 0</option>
+                  <option value="1">Slot 1</option>
+                  <option value="2">Slot 2</option>
+                  <option value="3">Slot 3</option>
+                  <option value="4">Slot 4</option>
+                  <option value="5">Slot 5</option>
+                  <option value="6">Slot 6</option>
+                  <option value="7">Slot 7</option>
+                  <option value="8">Slot 8</option>
+                  <option value="9">Slot 9</option>
+                </select>
+                <button id="compileUploadProgramBtn" type="button" class="flex-1 py-1.5 px-3 rounded bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-1 shadow-sm active:scale-95 transition disabled:opacity-50">
+                  <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-300"></i>
+                  <span>COMPILE &amp; FLASH</span>
+                </button>
+              </div>
+
+              <button id="runDevelopmentProgramBtn" type="button" class="w-full py-2 px-3 rounded-lg bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/40 active:scale-95 transition disabled:opacity-50" title="Compile, upload to Development Slot 255, and remotely trigger execution &amp; ISD2130 audio playback on the Control Box without keypad intervention.">
+                <i data-lucide="volume-2" class="w-4 h-4 text-emerald-200"></i>
+                <span>RUN ON BRICK (WITH AUDIO)</span>
+              </button>
+
+              <div class="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
+                <button id="uploadProgramBtn" type="button" class="rounded border border-violet-700 px-2 py-1.5 text-violet-200 hover:bg-violet-950 font-bold disabled:opacity-50">Upload Package JSON</button>
+                <button id="inspectProgramPackageBtn" type="button" class="rounded border border-cyan-800 px-2 py-1.5 text-cyan-200 hover:bg-cyan-950 font-bold">Inspect Package</button>
+                <button id="stageDevelopmentProgramBtn" type="button" class="col-span-2 rounded border border-amber-700 px-2 py-1.5 text-amber-200 hover:bg-amber-950 font-bold disabled:opacity-50">Stage Development Package</button>
+                <button id="startStagedDevelopmentProgramBtn" type="button" class="hidden col-span-2 rounded border border-rose-700 px-2 py-1.5 text-rose-200 hover:bg-rose-950 font-bold disabled:opacity-50">Start Staged Program Once</button>
+              </div>
+
+              <input id="inspectProgramPackageFile" type="file" accept=".json,application/json" class="hidden">
+              <input id="compiledProgramFile" type="file" accept=".json,application/json" class="hidden">
+              <input id="developmentProgramFile" type="file" accept=".json,application/json" class="hidden">
+
+              <section id="packageInspectionPanel" class="mt-2 rounded border border-cyan-900/70 bg-slate-950/80 p-2 text-xs" aria-labelledby="packageInspectionHeading" hidden>
+                <h3 id="packageInspectionHeading" class="text-xs font-bold text-cyan-200">Local package inspection</h3>
+                <p id="packageInspectionStatus" class="mt-1 text-[11px] text-slate-300" role="status" aria-live="polite"></p>
+                <pre id="packageInspectionDetails" class="mt-1 overflow-x-auto whitespace-pre-wrap break-words text-[10px] font-mono text-slate-300"></pre>
+              </section>
+
+              <details class="program-upload-details text-[10px] text-slate-400">
+                <summary class="cursor-pointer text-violet-300 hover:text-white">Safety &amp; slot upload constraints</summary>
+                <p class="mt-1 text-slate-400">Uploading stages code to controller slot memory without auto-starting. Verify connected motors before execution.</p>
+              </details>
+              <p id="programUploadStatus" class="text-[10px] text-slate-400" role="status" aria-live="polite">Connect controller before flashing.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mode Pills & Live Dock Toggle (Right Cluster) -->
+        <div class="ide-action-cluster-right flex items-center gap-1.5 shrink-0">
+          <div class="program-mode-tabs flex items-center gap-1 bg-slate-900 p-1 rounded-lg border border-slate-800" role="group" aria-label="Program editor mode">
+            <button id="blocksModeBtn" type="button" class="editor-mode-button rounded px-2.5 py-1 text-xs font-bold" aria-pressed="false">Blocks</button>
+            <button id="textModeBtn" type="button" class="editor-mode-button active rounded px-2.5 py-1 text-xs font-bold" aria-pressed="true">KinexBasic</button>
+            <button id="sfcModeBtn" type="button" class="editor-mode-button rounded px-2.5 py-1 text-xs font-bold" aria-pressed="false">SFC</button>
+            <button id="lcdModeBtn" type="button" class="editor-mode-button rounded px-2.5 py-1 text-xs font-bold text-amber-300 flex items-center gap-1" aria-pressed="false" title="Visual 128x64 LCD Pixel Canvas &amp; Sprite Studio">
+              <i data-lucide="image" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span>LCD Studio</span>
+            </button>
+            <button id="debuggerModeBtn" type="button" class="editor-mode-button rounded px-2.5 py-1 text-xs font-bold text-cyan-300 flex items-center gap-1" aria-pressed="false">
+              <i data-lucide="cpu" class="w-3.5 h-3.5 text-cyan-400"></i>
+              <span>Debug</span>
+            </button>
+          </div>
+
+          <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-cyan-800/70 bg-cyan-950/30 hover:bg-cyan-900/40 text-cyan-200 text-[11px] font-mono font-bold cursor-pointer transition" title="USB Tethered Live RPC Mode: Stream 50 Hz motor/LED commands and read live sensors over USB while executing in the browser.">
+            <input id="tetheredModeToggle" type="checkbox" class="rounded bg-slate-900 border-cyan-700 text-cyan-500 focus:ring-0">
+            <span>TETHERED RPC</span>
+          </label>
+
+          <button id="toggleHardwareDockBtn" type="button" class="active px-2.5 py-1.5 rounded-lg border border-orange-500/50 bg-orange-950/40 hover:bg-orange-900/60 text-orange-300 text-xs font-bold flex items-center gap-1.5 shadow-sm transition" title="Toggle Live Hardware &amp; Telemetry Dock">
+            <i data-lucide="gauge" class="w-3.5 h-3.5 text-orange-400"></i>
+            <span>DOCK</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Static Hardware Resource Profiler Gauge Bar (Milestone 54 / Task 11.3) -->
+      <div id="resourceProfileBar" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-1.5 font-mono text-[11px] text-slate-300" role="status" aria-live="polite" aria-label="Hardware resource utilization gauge">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-bold uppercase tracking-wider text-cyan-400 text-[10px]">PIC16F1527 RESOURCES:</span>
+          <span id="resourceRamPill" class="rounded bg-slate-900 px-2 py-0.5 border border-slate-800">RAM: 0/16</span>
+          <span id="resourceThreadsPill" class="rounded bg-slate-900 px-2 py-0.5 border border-slate-800">Threads: 1/16</span>
+          <span id="resourceFlashPill" class="rounded bg-slate-900 px-2 py-0.5 border border-slate-800">Flash: 136/16384 B (0.8%)</span>
+          <span id="resourceAudioPill" class="rounded bg-slate-900 px-2 py-0.5 border border-slate-800">Audio: 0.0/128.0 KB</span>
+        </div>
+        <span id="resourceProfileWarning" class="text-[10px] text-amber-300 font-semibold hidden"></span>
+      </div>
+
+      <!-- WORKSPACES & WORKBENCH VIEWS -->
+      <!-- 1. Blockly Workspace -->
+      <div id="programWorkspace" class="program-workspace rounded-lg overflow-hidden border border-slate-700" aria-label="Block programming workspace"></div>
+
+      <!-- 2. KinexBasic Text Editor with Synchronized Code Gutter (Pillar 3) -->
+      <section id="textEditorPanel" class="program-editor-content hidden" aria-label="Text programming editor">
+        <div class="text-editor-layout">
+          <!-- Code Gutter + Editor Wrapper with Syntax Highlighting Overlay -->
+          <div class="text-editor-gutter-wrap relative flex rounded-lg border border-slate-700 bg-slate-950 overflow-hidden font-mono text-sm shadow-inner">
+            <div id="textCodeGutter" class="text-code-gutter select-none py-4 px-2 text-right font-mono text-xs text-slate-600 bg-slate-900/90 border-r border-slate-800 shrink-0 leading-6 overflow-hidden">
+              <div class="gutter-line">1</div>
+            </div>
+            <div class="text-editor-code-container relative flex-1 w-full h-full overflow-hidden">
+              <pre id="textCodeHighlight" class="text-code-highlight" aria-hidden="true"><code id="textCodeHighlightInner"></code></pre>
+              <textarea id="textProgramEditor" class="text-program-editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="textProgramDiagnostics" aria-autocomplete="list" aria-controls="textProgramCompletions"></textarea>
+            </div>
+          </div>
+
+          <!-- Collapsible Command Suggestions Drawer -->
+          <aside id="commandSuggestionsPanel" class="command-suggestions-panel rounded-lg border border-slate-700 bg-slate-950/80 p-2.5 shadow-xl" aria-label="Text command suggestions">
+            <div class="mb-2 flex items-center justify-between gap-1.5 border-b border-slate-800 pb-1.5">
+              <span class="text-xs font-bold text-slate-300">Quick Reference</span>
+              <div class="flex items-center gap-1">
+                <button id="formatCodeBtn" type="button" class="rounded border border-cyan-800 bg-cyan-950/40 px-1.5 py-0.5 text-[10px] text-cyan-300 hover:bg-cyan-900/60 font-bold flex items-center gap-1" title="Format code (Shift+Alt+F)">
+                  <i data-lucide="align-left" class="w-3 h-3 text-cyan-400"></i>
+                  <span>Format</span>
+                </button>
+                <button id="textCompletionActivate" type="button" class="rounded border border-slate-700 px-1.5 py-0.5 text-[10px] text-slate-300 hover:bg-slate-800" aria-pressed="false" title="Ctrl+Space">Choose</button>
+                <button id="toggleSuggestionsBtn" type="button" class="rounded border border-slate-700 px-1.5 py-0.5 text-[10px] text-slate-400 hover:text-white hover:bg-slate-800" title="Collapse suggestions drawer">HIDE ▶</button>
+              </div>
+            </div>
+            <div id="textProgramCompletions" class="completion-list space-y-1 overflow-y-auto" role="listbox" aria-label="Command suggestions"></div>
+            <p class="mt-2 text-[10px] text-slate-500 font-mono">Shift+Alt+F: Format | Ctrl+Space: Suggestions | Tab: Indent</p>
+          </aside>
+        </div>
+
+        <section id="textDraftRecoveryPanel" class="mt-3 rounded-lg border border-amber-800/70 bg-amber-950/20 p-3" aria-label="Text draft recovery" hidden>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p id="textDraftRecoverySummary" class="text-xs text-amber-100" role="status" aria-live="polite"></p>
+            <div class="flex gap-2">
+              <button id="restoreTextDraftBtn" type="button" class="rounded border border-amber-700 bg-amber-900/60 px-2.5 py-1 text-xs font-bold text-amber-100 hover:bg-amber-800">Restore draft</button>
+              <button id="discardTextDraftBtn" type="button" class="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-800">Discard recovery copy</button>
+            </div>
+          </div>
+        </section>
+
+        <details class="text-language-reference mt-3 rounded-lg border border-slate-800 bg-slate-950/50 p-3">
+          <summary class="cursor-pointer text-sm font-semibold text-slate-300 hover:text-white">KinexBasic language reference and examples</summary>
+          <p id="textProgramHelp" class="mt-2 text-xs text-slate-400">
+            Drivetrain navigation commands: <code>drive forward 20 cm</code> (or <code>mm</code>, <code>inches</code>; optional <code>at speed</code>), <code>turn right 90 deg</code> (or <code>left</code>; optional <code>at speed</code>). Audio &amp; musical notes: <code>play note C4 for 0.5</code>, <code>play synth laser</code> (retro effects: <code>lion_roar</code>, <code>jump</code>, <code>laser</code>, <code>coin</code>, <code>alarm</code>, <code>siren</code>, <code>robot_chirp</code>, <code>powerup</code>, <code>explosion</code>), <code>tone 440 for 0.5</code>, or <code>play melody "star_wars"</code> (available melodies: <code>lion_fanfare</code>, <code>lion_roar</code>, <code>fanfare</code>, <code>star_wars</code>, <code>imperial_march</code>, <code>tetris</code>, <code>mario</code>, <code>pacman</code>, <code>beethoven</code>, <code>siren</code>, <code>charge</code>, <code>oiia_oiia</code>, <code>zelda_secret</code>, <code>megalovania</code>, <code>pink_panther</code>, <code>happy_birthday</code>, <code>axel_f</code>).
+          </p>
+          <p class="mt-2 text-xs text-slate-400">
+            Declare fixed-size arrays at the top level, for example <code>array scores[3]</code>; assign and read elements with constant indices such as <code>set scores[0] = 10</code>. Sizes and indices must be compile-time whole numbers; indices start at zero, elements must be assigned before use, and arrays share the 64 native scalar slots. The compiler reserves names <code>v</code>–<code>z</code>; arrays may use those slots, so do not use an aliased name as a separate scalar variable. Runtime indexing is unsupported. Assign runtime numbers with <code>set speed = 30</code>; use arithmetic such as <code>speed * 2</code> in motor speeds, waits, and conditions. Start two ports together with <code>motors A forward 80 and D reverse 80</code>; add <code>for 1.5 rotations</code> to stop both after the same rotation count. Choose two different ports. Continuous coordinated commands require a later stop; rotation commands run only in uploaded native programs. Numeric conditions whose values are known before upload are selected at compile time; conditions using values changed by runtime branches execute on the controller. Combine comparisons with <code>and</code>, <code>or</code>, and <code>not</code>, and use parentheses to group them; <code>not</code> binds before <code>and</code>, which binds before <code>or</code>. Runtime conditions short-circuit from left to right. For a live sensor reading, use <code>if distance(1) &lt; speed:</code>; thresholds and live distance output values use calibrated millimetres and require a connected ultrasonic sensor on that input. The Blockly live distance output requires fresh telemetry; generic sensor-value outputs are not supported by the official uploader. Indent each branch by four spaces. Variables first assigned inside a runtime branch must be initialized earlier or assigned in both branches. A bounded runtime loop can use <code>while count &gt; 0 max 10:</code>; its condition is checked before each iteration, and the maximum is 1–100. Initialize variables before the loop. All motors are stopped on normal loop exit, but the iteration cap is not a wall-clock timeout or a guarantee against a stalled controller. Stop every motor with <code>stop</code> or <code>stop all</code>, or just one with <code>stop motor A</code>. Show constant or compile-time values on the controller LCD with <code>display line 1 "Speed: {speed}%"</code>; display lines are 1–4 and accept at most 120 characters. Use <code>display clear</code> to clear the screen. For loops use <code>for 3 times:</code> with a body indented four spaces; counted loops are expanded before upload. LCD commands require Compile and Upload.
+          </p>
+          <p class="mt-2 text-xs text-slate-400">
+            BASIC-style blocks ignore indentation: <code>For 3 Times</code> … <code>EndFor</code>, or numeric <code>For index = 1 To 5 Step 2</code> … <code>EndFor</code> (inclusive bounds; compile-time expansion, at most 100 iterations), <code>If distance(1) &lt; 100 Then</code> … optional <code>ElseIf condition Then</code> branches … optional <code>Else</code> … <code>EndIf</code>, <code>While condition Max 10</code> … <code>EndWhile</code>, or <code>Repeat Until condition Max 10</code> … <code>EndRepeat</code>. You can also declare immutable numeric constants with <code>Const LIMIT = 80</code>; declare them before use. Numeric <code>Switch state</code> / <code>Case 1, 3, 5</code> / <code>Case 10 To 20</code> / <code>Default</code> / <code>EndSwitch</code> selects one branch with no fall-through; a Case may combine comma-separated numeric values and inclusive ascending ranges. Selectors may be runtime expressions, and overlapping Case values or ranges are rejected. <code>Wait Until button(1) == 1 Max 20</code> checks the condition at up to 20 iterations, waiting 0.1 seconds between checks; the maximum is an iteration cap, not a time guarantee. Like other bounded while loops, it stops all motors when it exits. These forms use existing compiler constructs; do not mix explicit terminators with colon-and-indentation blocks.
+          </p>
+        </details>
+        <p id="textProgramDiagnostics" class="mt-2 min-h-5 text-sm text-slate-400" role="status" aria-live="polite"></p>
+      </section>
+
+      <!-- 3. Sequential Function Chart (SFC) Preview -->
+      <section id="sfcPreviewPanel" class="program-editor-content hidden rounded-lg border border-slate-700 bg-slate-950/80 p-4" aria-label="Sequential Function Chart preview">
+        <div class="mb-4 rounded border border-indigo-800/70 bg-indigo-950/30 p-3 text-sm text-indigo-100">
+          <strong>Interactive SFC State Machine Simulation &amp; Stepper:</strong> IEC 61131-3 Sequential Function Chart simulator. Step token progression visualizes active steps, transitions, and concurrent threads. Click any transition condition to toggle forced triggers (<code class="text-cyan-300 font-bold">[FORCED]</code>) or click a step to navigate manually.
+        </div>
+
+        <!-- SFC Interactive Stepper Controls & Telemetry Bar (Milestone 66) -->
+        <div id="sfcSimControls" class="mb-4 rounded-lg border border-indigo-900/60 bg-slate-900/90 p-3 shadow-lg">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-indigo-300 flex items-center gap-1.5">
+                <i data-lucide="play-circle" class="w-4 h-4 text-indigo-400"></i>
+                State Machine Simulator:
+              </span>
+              <span id="sfcSimStateBadge" class="rounded px-2 py-0.5 text-xs font-mono font-bold bg-slate-800 text-slate-300 border border-slate-700">● READY</span>
+              <span id="sfcSimStepCount" class="text-xs font-mono text-slate-400">Step #0</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="sfcSimSpeedSelect" class="text-xs text-slate-400">Speed:</label>
+              <select id="sfcSimSpeedSelect" class="rounded border border-slate-700 bg-slate-800 px-2 py-1 text-xs text-slate-200">
+                <option value="1000" selected>1.0s (Normal)</option>
+                <option value="500">0.5s (Fast)</option>
+                <option value="2000">2.0s (Slow)</option>
+                <option value="manual">Manual Step</option>
+              </select>
+              <button id="sfcSimPlayBtn" type="button" class="rounded border border-emerald-700 bg-emerald-950/80 px-2.5 py-1 text-xs font-bold text-emerald-200 hover:bg-emerald-900" title="Run / Pause state machine auto-stepping">
+                ▶ Run Sim
+              </button>
+              <button id="sfcSimStepBtn" type="button" class="rounded border border-sky-700 bg-sky-950/80 px-2.5 py-1 text-xs font-bold text-sky-200 hover:bg-sky-900" title="Advance tokens by 1 step">
+                ⏭ Step Next
+              </button>
+              <button id="sfcSimResetBtn" type="button" class="rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-bold text-slate-300 hover:bg-slate-700" title="Reset state tokens to initial step">
+                🔄 Reset
+              </button>
+            </div>
+          </div>
+          <!-- Virtual Actuator State Display -->
+          <div id="sfcSimActuatorCard" class="mt-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-800/80 text-xs font-mono">
+            <div class="rounded bg-slate-950/70 p-1.5 border border-slate-800">
+              <span class="text-slate-400 text-[10px] uppercase block font-sans">Motors A / B</span>
+              <span id="sfcActuatorMotorsAB" class="text-slate-200 font-semibold truncate block">A: STOP | B: STOP</span>
+            </div>
+            <div class="rounded bg-slate-950/70 p-1.5 border border-slate-800">
+              <span class="text-slate-400 text-[10px] uppercase block font-sans">Motors C / D</span>
+              <span id="sfcActuatorMotorsCD" class="text-slate-200 font-semibold truncate block">C: STOP | D: STOP</span>
+            </div>
+            <div class="rounded bg-slate-950/70 p-1.5 border border-slate-800">
+              <span class="text-slate-400 text-[10px] uppercase block font-sans">LCD Virtual Display</span>
+              <span id="sfcActuatorLcd" class="text-emerald-300 truncate block">—</span>
+            </div>
+            <div class="rounded bg-slate-950/70 p-1.5 border border-slate-800">
+              <span class="text-slate-400 text-[10px] uppercase block font-sans">Audio / Sound</span>
+              <span id="sfcActuatorSound" class="text-fuchsia-300 truncate block">Silent</span>
+            </div>
+          </div>
+        </div>
+
+        <p id="sfcPreviewStatus" class="mb-4 text-sm text-slate-300" role="status" aria-live="polite"></p>
+        <div id="sfcThreadTracker" class="mb-4 rounded border border-cyan-800/60 bg-cyan-950/20 p-2.5 text-xs font-mono text-cyan-200">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-bold flex items-center gap-1.5 text-cyan-300">
+              <i data-lucide="layers" class="w-3.5 h-3.5 text-cyan-400"></i>
+              Active Thread Program Counters (Packet 3)
+            </span>
+            <span id="sfcActiveThreadCount" class="text-[10px] text-cyan-400">Waiting for telemetry</span>
+          </div>
+          <div id="sfcThreadBadges" class="flex flex-wrap gap-1.5">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+        <div id="sfcPreviewFlow" class="sfc-preview-flow" aria-label="Program sequence diagram"></div>
+      </section>
+
+      <!-- 4. Visual 128x64 LCD Pixel Canvas & Sprite Studio (Phase 15 / Milestone 64) -->
+      <section id="lcdStudioPanel" class="program-editor-content hidden rounded-lg border border-slate-800 bg-slate-950/80 p-4 space-y-4" aria-label="Visual 128x64 LCD Pixel Canvas &amp; Sprite Studio">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-mono font-bold uppercase tracking-wide text-amber-300 flex items-center gap-1.5">
+              <i data-lucide="image" class="w-4 h-4 text-amber-400"></i>
+              128×64 LCD Canvas &amp; Sprite Studio
+            </span>
+            <span id="lcdCoordinatesBadge" class="text-[10px] font-mono text-slate-400 bg-slate-900 border border-slate-800 px-2 py-0.5 rounded">X: --, Y: --</span>
+          </div>
+
+          <!-- Quick Palette / Theme & Presets -->
+          <div class="flex flex-wrap items-center gap-1.5 font-mono text-xs">
+            <label class="text-[11px] text-slate-400 font-bold flex items-center gap-1">
+              <span>PRESET:</span>
+              <select id="lcdPresetSelect" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-amber-200">
+                <option value="">Choose preset stamp...</option>
+                <option value="robot_eyes_neutral">Robot Eyes (Neutral)</option>
+                <option value="robot_eyes_happy">Robot Eyes (Happy)</option>
+                <option value="robot_eyes_wink">Robot Eyes (Wink)</option>
+                <option value="radar">Radar Sweep Reticle</option>
+                <option value="battery_gauge">Battery Gauge (100%)</option>
+                <option value="heart">Heart Icon</option>
+                <option value="lion_mascot">Official Lion Mascot</option>
+                <option value="checkerboard">Checkerboard Pattern</option>
+                <option value="blank">Blank (Clear)</option>
+              </select>
+            </label>
+
+            <label class="text-[11px] text-slate-400 font-bold flex items-center gap-1">
+              <span>COLOR:</span>
+              <select id="lcdThemeSelect" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200">
+                <option value="green">Emerald LCD</option>
+                <option value="amber">Amber Phosphor</option>
+                <option value="mono">Classic B&amp;W</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <!-- Frame Management Strip (Frames 0..31) -->
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 border border-slate-800 rounded-lg p-2 font-mono text-xs">
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400 font-bold text-[11px]">ACTIVE FRAME:</span>
+            <div class="flex items-center gap-1">
+              <button id="lcdPrevFrameBtn" type="button" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs" title="Previous Frame">◀</button>
+              <select id="lcdFrameSelect" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs font-bold text-amber-300">
+                <!-- Dynamically populated or 0..31 options -->
+              </select>
+              <button id="lcdNextFrameBtn" type="button" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs" title="Next Frame">▶</button>
+            </div>
+            <button id="lcdCopyFrameBtn" type="button" class="px-2 py-1 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs" title="Copy current frame to another frame slot">Copy Frame</button>
+            <button id="lcdClearFrameBtn" type="button" class="px-2 py-1 rounded border border-rose-900 bg-rose-950/60 hover:bg-rose-900 text-rose-200 text-xs font-bold" title="Clear current frame">Clear</button>
+          </div>
+
+          <!-- Animation Controls -->
+          <div class="flex items-center gap-2">
+            <button id="lcdPlayAnimBtn" type="button" class="px-3 py-1 rounded border border-emerald-700 bg-emerald-950/70 hover:bg-emerald-900 text-emerald-200 font-bold text-xs flex items-center gap-1">
+              <i data-lucide="play" class="w-3.5 h-3.5"></i>
+              <span>PLAY ANIMATION</span>
+            </button>
+            <label class="text-[11px] text-slate-400 flex items-center gap-1">
+              <span>FPS:</span>
+              <input id="lcdFpsInput" type="number" min="1" max="15" value="4" class="w-12 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-center text-xs text-slate-200">
+            </label>
+          </div>
+        </div>
+
+        <!-- Canvas & Tool Bar Split -->
+        <div class="flex flex-col lg:flex-row gap-4 items-start">
+          <!-- Drawing Tools Sidebar -->
+          <div class="flex lg:flex-col flex-wrap gap-1.5 p-2 bg-slate-900/90 border border-slate-800 rounded-lg shrink-0 font-mono text-xs">
+            <button id="lcdToolPencil" type="button" class="lcd-tool-btn active px-3 py-1.5 rounded text-left font-bold transition flex items-center gap-1.5" data-tool="pencil">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              <span>Pencil</span>
+            </button>
+            <button id="lcdToolEraser" type="button" class="lcd-tool-btn px-3 py-1.5 rounded text-left font-bold transition flex items-center gap-1.5" data-tool="eraser">
+              <i data-lucide="eraser" class="w-3.5 h-3.5"></i>
+              <span>Eraser</span>
+            </button>
+            <button id="lcdToolLine" type="button" class="lcd-tool-btn px-3 py-1.5 rounded text-left font-bold transition flex items-center gap-1.5" data-tool="line">
+              <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+              <span>Line</span>
+            </button>
+            <button id="lcdToolRect" type="button" class="lcd-tool-btn px-3 py-1.5 rounded text-left font-bold transition flex items-center gap-1.5" data-tool="rect">
+              <i data-lucide="square" class="w-3.5 h-3.5"></i>
+              <span>Rect</span>
+            </button>
+            <button id="lcdToolRectFill" type="button" class="lcd-tool-btn px-3 py-1.5 rounded text-left font-bold transition flex items-center gap-1.5" data-tool="rect_fill">
+              <i data-lucide="box" class="w-3.5 h-3.5"></i>
+              <span>Fill Rect</span>
+            </button>
+            <button id="lcdToolCircle" type="button" class="lcd-tool-btn px-3 py-1.5 rounded text-left font-bold transition flex items-center gap-1.5" data-tool="circle">
+              <i data-lucide="circle" class="w-3.5 h-3.5"></i>
+              <span>Circle</span>
+            </button>
+
+            <div class="h-[1px] w-full bg-slate-800 my-1"></div>
+
+            <button id="lcdInvertBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[11px] text-center" title="Invert Colors">INVERT</button>
+            <div class="grid grid-cols-2 gap-1 text-[11px]">
+              <button id="lcdShiftUpBtn" type="button" class="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold" title="Shift Up">▲</button>
+              <button id="lcdShiftDownBtn" type="button" class="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold" title="Shift Down">▼</button>
+              <button id="lcdShiftLeftBtn" type="button" class="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold" title="Shift Left">◄</button>
+              <button id="lcdShiftRightBtn" type="button" class="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold" title="Shift Right">►</button>
+            </div>
+
+            <div class="h-[1px] w-full bg-slate-800 my-1"></div>
+
+            <div class="flex gap-1">
+              <button id="lcdUndoBtn" type="button" class="flex-1 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[11px]" title="Undo (Ctrl+Z)">Undo</button>
+              <button id="lcdRedoBtn" type="button" class="flex-1 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[11px]" title="Redo (Ctrl+Y)">Redo</button>
+            </div>
+          </div>
+
+          <!-- The Interactive Pixel Grid Canvas Viewport -->
+          <div class="flex-1 flex flex-col items-center justify-center p-3 bg-slate-900/60 border border-slate-800 rounded-xl overflow-hidden w-full">
+            <div id="lcdCanvasBezel" class="lcd-canvas-bezel p-3 rounded-lg border-2 border-emerald-900/70 bg-emerald-950/80 shadow-2xl relative">
+              <canvas id="lcdPixelCanvas" width="512" height="256" class="lcd-pixel-canvas block rounded cursor-crosshair"></canvas>
+            </div>
+            <p class="mt-2 text-[10px] font-mono text-slate-400">128 × 64 pixels | Native 1,024-byte Controller Frame (8 bands × 128 cols)</p>
+          </div>
+        </div>
+
+        <!-- Code & Bytecode Export Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3 font-mono text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="lcdInsertCodeBtn" type="button" class="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white font-bold text-xs flex items-center gap-1 shadow-sm transition" title="Insert 'display image <frame>' into KinexBasic">
+              <i data-lucide="code" class="w-3.5 h-3.5"></i>
+              <span>Insert into KinexBasic</span>
+            </button>
+            <button id="lcdCopyHexBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs" title="Copy 1,024-byte Hex Array">Copy Hex</button>
+            <button id="lcdDownloadPngBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs" title="Download PNG of active frame">Export PNG</button>
+            <label class="px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs cursor-pointer flex items-center gap-1">
+              <i data-lucide="upload" class="w-3.5 h-3.5 text-cyan-400"></i>
+              <span>Import Image</span>
+              <input id="lcdImportImageInput" type="file" accept="image/*" class="hidden">
+            </label>
+          </div>
+
+          <p id="lcdStudioStatus" class="text-xs font-mono text-slate-400" role="status" aria-live="polite">Ready to draw.</p>
+        </div>
+      </section>
+
+      <!-- 5. First-Class Hardware In-Flight Debugger Workbench (Studio 2.0 Pillar 4) -->
+      <section id="inFlightDebuggerPanel" class="program-editor-content hidden rounded-lg border border-slate-800 bg-slate-950/70 p-4" aria-label="Hardware In-Flight Debugger Workbench">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-800">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-mono font-bold uppercase tracking-wide text-cyan-300 flex items-center gap-1.5">
+              <i data-lucide="cpu" class="w-4 h-4 text-cyan-400"></i>
+              In-Flight Hardware Debugger &amp; PIC RAM Watch
+            </span>
+            <span id="debuggerInterpreterStateBadge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800">STOPPED</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="dbgPauseBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-mono font-bold transition flex items-center gap-1" title="Pause running program ('CD')">
+              <span>⏸</span> Pause
+            </button>
+            <button id="dbgResumeBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 text-xs font-mono font-bold transition flex items-center gap-1" title="Resume paused program ('CE')">
+              <span>▶</span> Resume
+            </button>
+            <button id="dbgStepBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 border border-blue-500/40 text-xs font-mono font-bold transition flex items-center gap-1" title="Single step active thread by one instruction ('CC')">
+              <span>⏭</span> Step
+            </button>
+            <button id="dbgStopBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-xs font-mono font-bold transition flex items-center gap-1" title="Stop program and halt all motors ('CB')">
+              <span>🛑</span> Stop
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Multi-Thread PC Tracker (Packet 3, Threads 0-15) -->
+          <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-mono font-semibold text-slate-200 flex items-center gap-1.5">
+                <i data-lucide="layers" class="w-3.5 h-3.5 text-cyan-400"></i>
+                Multi-Thread Program Counters (Packet 3: Threads 0–15)
+              </span>
+              <span id="threadTrackerFreshness" class="text-[10px] font-mono text-slate-500">Waiting for packet 3</span>
+            </div>
+            <div id="threadTrackerGrid" class="grid grid-cols-4 sm:grid-cols-8 gap-1.5 text-center font-mono">
+              <!-- Dynamically populated 16 thread cells -->
+            </div>
+          </div>
+
+          <!-- Live PIC RAM Variable Watch & Injection Table (var5..var15) -->
+          <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-mono font-semibold text-slate-200 flex items-center gap-1.5">
+                <i data-lucide="activity" class="w-3.5 h-3.5 text-amber-400"></i>
+                Live PIC RAM Variable Watch &amp; Injection (Registers var5–var15)
+              </span>
+              <span id="variableInjectStatus" class="text-[10px] font-mono text-slate-400" role="status" aria-live="polite">Ready to inject</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table id="variableWatchTable" class="w-full text-left font-mono text-xs text-slate-300 border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-800 text-[10px] uppercase text-slate-400 bg-slate-950/60">
+                    <th class="p-1.5">Register</th>
+                    <th class="p-1.5">Current Value</th>
+                    <th class="p-1.5">New Value</th>
+                    <th class="p-1.5 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="variableWatchTbody" class="divide-y divide-slate-800/50">
+                  <!-- Populated by JavaScript for var5..var15 -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Controller Interpreter Status & Diagnostics -->
+        <div class="mt-4 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+          <p id="controllerInterpreterStatus" class="min-w-0 flex-1 text-xs font-mono text-slate-300" role="status" aria-live="off">Controller interpreter telemetry is unavailable while WebHID is disconnected.</p>
+          <button id="exportControllerDiagnosticsBtn" type="button" class="rounded border border-cyan-800 bg-cyan-950/60 px-3 py-1.5 text-xs font-bold text-cyan-200 hover:bg-cyan-900" title="Export current telemetry and packet freshness as a read-only JSON snapshot.">Export Diagnostics</button>
+        </div>
+        <p id="controllerInterpreterDiagnostics" class="mt-1 break-words text-xs font-mono text-slate-400" hidden></p>
+        <p id="diagnosticsExportStatus" class="mt-1 text-xs text-slate-400" role="status" aria-live="polite"></p>
+      </section>
+
+      <!-- Program Execution Status Bar -->
+      <p id="programStatus" class="program-runtime-status mt-2 min-h-5 text-xs font-mono text-slate-400" role="status" aria-live="polite">Ready. Connect the controller or enable the simulator to run a program.</p>
+    </section>
+
+    <!-- PERSISTENT COLLAPSIBLE LIVE HARDWARE & TELEMETRY DOCK (Studio 2.0 Pillar 2) -->
+    <aside id="liveHardwareDock" class="w-full xl:w-80 2xl:w-96 shrink-0 bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-2xl font-mono text-xs space-y-3.5">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <div class="flex items-center gap-2">
+          <span class="relative flex h-2 w-2">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-orange-500"></span>
+          </span>
+          <h3 class="text-xs font-bold text-slate-200 uppercase tracking-wider font-tech flex items-center gap-1.5">
+            <i data-lucide="gauge" class="w-4 h-4 text-orange-400"></i>
+            Live Hardware Dock
+          </h3>
+        </div>
+        <button id="collapseHardwareDockBtn" type="button" class="text-slate-500 hover:text-slate-300 p-1 rounded hover:bg-slate-800 transition" title="Collapse Live Dock">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+
+      <!-- Dock Mode Switcher: Control Box vs 2D Robot Arena (Milestone 50) -->
+      <div class="dock-view-tabs flex items-center rounded-lg bg-slate-950 p-1 border border-slate-800 text-[11px] font-mono">
+        <button id="dockTabBrick" type="button" class="dock-tab-btn flex-1 py-1.5 px-2 rounded-md font-bold text-center transition flex items-center justify-center gap-1.5 active" aria-selected="true">
+          <i data-lucide="cpu" class="w-3.5 h-3.5 text-orange-400"></i>
+          <span>Control Box</span>
+        </button>
+        <button id="dockTabArena" type="button" class="dock-tab-btn flex-1 py-1.5 px-2 rounded-md font-bold text-center transition flex items-center justify-center gap-1.5 text-slate-400 hover:text-slate-200" aria-selected="false">
+          <i data-lucide="bot" class="w-3.5 h-3.5 text-cyan-400"></i>
+          <span>2D Arena</span>
+        </button>
+      </div>
+
+      <!-- Dock View 1: Physical / Virtual Control Box Gauges -->
+      <div id="dockBrickView" class="space-y-3.5">
+        <!-- Virtual Control Box Preview -->
+        <div id="virtualControlBoxPreview" class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider flex items-center gap-1">
+              <i data-lucide="cpu" class="w-3 h-3 text-orange-400"></i> Virtual Control Box
+            </span>
+            <span id="dockBatteryText" class="text-[10px] text-amber-300 font-bold flex items-center gap-1">
+              <i data-lucide="zap" class="w-3 h-3 text-amber-400"></i> --V
+            </span>
+          </div>
+
+          <!-- High-Density Virtual LCD Screen Canvas (2:1 Hardware Aspect Ratio) -->
+          <div class="virtual-lcd-container relative rounded-lg overflow-hidden border border-emerald-900/80 bg-[#041007] p-1.5 shadow-inner shadow-black/80">
+            <canvas id="virtualLcdCanvas" width="512" height="256" class="virtual-lcd-canvas w-full block"></canvas>
+          </div>
+
+          <!-- Status Indicator Row: TriLED & Port Map -->
+          <div class="flex items-center justify-between text-[10px] pt-0.5">
+            <div class="flex items-center gap-1.5">
+              <span id="virtualTriLed" class="w-2.5 h-2.5 rounded-full bg-slate-800 border border-slate-700 inline-block shadow-sm"></span>
+              <span id="virtualTriLedLabel" class="text-slate-400">TRI-LED: OFF</span>
+            </div>
+            <div class="flex items-center gap-1">
+              <span class="text-slate-500">PORTS:</span>
+              <span class="text-orange-400 font-bold">A-D</span>
+              <span class="text-slate-600">|</span>
+              <span class="text-cyan-400 font-bold">1-7</span>
+            </div>
+          </div>
+
+          <!-- 4-Button Membrane Pad -->
+          <div id="membranePadPreview" class="pt-1 border-t border-slate-800/80">
+            <div class="text-[9px] text-slate-500 mb-1 flex justify-between">
+              <span>MEMBRANE KEYPAD:</span>
+              <span class="text-slate-500">data[54] ^ 0x0F</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button type="button" id="membraneKey1" class="membrane-key p-1 rounded bg-slate-900 border border-slate-800 text-center font-mono text-[10px] text-slate-400 hover:border-slate-700 transition">KEY 1</button>
+              <button type="button" id="membraneKey2" class="membrane-key p-1 rounded bg-slate-900 border border-slate-800 text-center font-mono text-[10px] text-slate-400 hover:border-slate-700 transition">KEY 2</button>
+              <button type="button" id="membraneKey3" class="membrane-key p-1 rounded bg-slate-900 border border-slate-800 text-center font-mono text-[10px] text-slate-400 hover:border-slate-700 transition">KEY 3</button>
+              <button type="button" id="membraneKey4" class="membrane-key p-1 rounded bg-slate-900 border border-slate-800 text-center font-mono text-[10px] text-slate-400 hover:border-slate-700 transition">KEY 4</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Motor Telemetry Mini Grid -->
+        <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
+          <div class="flex items-center justify-between text-[10px] text-slate-400 font-bold">
+            <span class="flex items-center gap-1 text-orange-400"><i data-lucide="orbit" class="w-3 h-3"></i> MOTORS A..D</span>
+            <div class="flex items-center gap-1.5 text-[9px] text-slate-500 font-mono font-medium">
+              <span>◄ REV</span>
+              <span class="text-slate-700">|</span>
+              <span>FWD ►</span>
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="dock-motor-item flex items-center justify-between gap-2" data-motor="A">
+              <span class="w-4 font-bold text-orange-400">A</span>
+              <div class="dock-motor-track relative flex-1 h-2 bg-slate-900 border border-slate-800/80 rounded-full overflow-hidden">
+                <div class="dock-motor-center absolute top-0 bottom-0 left-1/2 w-[1px] bg-slate-700/80 z-10 pointer-events-none"></div>
+                <div class="dock-motor-bar absolute top-0 bottom-0 bg-orange-500 rounded-full transition-all duration-75" style="left: 50%; width: 0%;"></div>
+              </div>
+              <span class="dock-motor-status text-[9px] px-1 rounded bg-slate-900 text-slate-500">STOP</span>
+            </div>
+            <div class="dock-motor-item flex items-center justify-between gap-2" data-motor="B">
+              <span class="w-4 font-bold text-amber-400">B</span>
+              <div class="dock-motor-track relative flex-1 h-2 bg-slate-900 border border-slate-800/80 rounded-full overflow-hidden">
+                <div class="dock-motor-center absolute top-0 bottom-0 left-1/2 w-[1px] bg-slate-700/80 z-10 pointer-events-none"></div>
+                <div class="dock-motor-bar absolute top-0 bottom-0 bg-amber-500 rounded-full transition-all duration-75" style="left: 50%; width: 0%;"></div>
+              </div>
+              <span class="dock-motor-status text-[9px] px-1 rounded bg-slate-900 text-slate-500">STOP</span>
+            </div>
+            <div class="dock-motor-item flex items-center justify-between gap-2" data-motor="C">
+              <span class="w-4 font-bold text-blue-400">C</span>
+              <div class="dock-motor-track relative flex-1 h-2 bg-slate-900 border border-slate-800/80 rounded-full overflow-hidden">
+                <div class="dock-motor-center absolute top-0 bottom-0 left-1/2 w-[1px] bg-slate-700/80 z-10 pointer-events-none"></div>
+                <div class="dock-motor-bar absolute top-0 bottom-0 bg-blue-500 rounded-full transition-all duration-75" style="left: 50%; width: 0%;"></div>
+              </div>
+              <span class="dock-motor-status text-[9px] px-1 rounded bg-slate-900 text-slate-500">STOP</span>
+            </div>
+            <div class="dock-motor-item flex items-center justify-between gap-2" data-motor="D">
+              <span class="w-4 font-bold text-cyan-400">D</span>
+              <div class="dock-motor-track relative flex-1 h-2 bg-slate-900 border border-slate-800/80 rounded-full overflow-hidden">
+                <div class="dock-motor-center absolute top-0 bottom-0 left-1/2 w-[1px] bg-slate-700/80 z-10 pointer-events-none"></div>
+                <div class="dock-motor-bar absolute top-0 bottom-0 bg-cyan-500 rounded-full transition-all duration-75" style="left: 50%; width: 0%;"></div>
+              </div>
+              <span class="dock-motor-status text-[9px] px-1 rounded bg-slate-900 text-slate-500">STOP</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Sensors Mini List -->
+        <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
+          <div class="flex items-center justify-between text-[10px] text-slate-400 font-bold">
+            <span class="flex items-center gap-1 text-cyan-400"><i data-lucide="gauge" class="w-3 h-3"></i> SENSORS 1..7</span>
+            <span>READING</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 text-[10px]">
+            <div class="dock-sensor-item p-1.5 rounded bg-slate-900 border border-slate-800/80 flex justify-between" data-port="1">
+              <span class="text-slate-400">P1:</span>
+              <span class="dock-sensor-val font-bold text-cyan-300">--</span>
+            </div>
+            <div class="dock-sensor-item p-1.5 rounded bg-slate-900 border border-slate-800/80 flex justify-between" data-port="2">
+              <span class="text-slate-400">P2:</span>
+              <span class="dock-sensor-val font-bold text-cyan-300">--</span>
+            </div>
+            <div class="dock-sensor-item p-1.5 rounded bg-slate-900 border border-slate-800/80 flex justify-between" data-port="3">
+              <span class="text-slate-400">P3:</span>
+              <span class="dock-sensor-val font-bold text-cyan-300">--</span>
+            </div>
+            <div class="dock-sensor-item p-1.5 rounded bg-slate-900 border border-slate-800/80 flex justify-between" data-port="4">
+              <span class="text-slate-400">P4:</span>
+              <span class="dock-sensor-val font-bold text-cyan-300">--</span>
+            </div>
+            <div class="dock-sensor-item p-1.5 rounded bg-slate-900 border border-slate-800/80 flex justify-between" data-port="5">
+              <span class="text-slate-400">P5:</span>
+              <span class="dock-sensor-val font-bold text-cyan-300">--</span>
+            </div>
+            <div class="dock-sensor-item p-1.5 rounded bg-slate-900 border border-slate-800/80 flex justify-between" data-port="6">
+              <span class="text-slate-400">P6:</span>
+              <span class="dock-sensor-val font-bold text-cyan-300">--</span>
+            </div>
+            <div class="dock-sensor-item col-span-2 p-1.5 rounded bg-slate-900 border border-slate-800/80 flex justify-between" data-port="7">
+              <span class="text-slate-400">P7 (MIC):</span>
+              <span class="dock-sensor-val font-bold text-cyan-300">-- SOUND</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dock Mini Oscilloscope -->
+        <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1.5">
+          <div class="flex items-center justify-between text-[10px] text-slate-400">
+            <span class="text-cyan-400 font-bold flex items-center gap-1"><i data-lucide="activity" class="w-3 h-3"></i> LIVE OSCILLOSCOPE</span>
+            <span class="text-slate-500">50 Hz</span>
+          </div>
+          <canvas id="dockMiniScopeCanvas" width="280" height="70" class="w-full h-16 rounded bg-slate-950 border border-slate-800/80"></canvas>
+        </div>
+      </div>
+
+      <!-- Dock View 2: 2D Virtual Robot Arena & Physics Digital Twin (Milestone 50) -->
+      <div id="dockArenaView" class="hidden space-y-3">
+        <!-- Arena Controls & Map Presets -->
+        <div class="flex items-center justify-between gap-1.5 text-[11px]">
+          <div class="flex items-center gap-1">
+            <label for="arenaPresetSelect" class="text-slate-500 font-bold text-[10px]">MAP:</label>
+            <select id="arenaPresetSelect" class="bg-slate-950 border border-slate-800 text-slate-200 rounded px-2 py-1 text-[10px] font-mono focus:border-cyan-500 focus:outline-none">
+              <option value="open" selected>Open Field</option>
+              <option value="obstacles">Obstacle Slalom</option>
+              <option value="track">Oval Line Track</option>
+              <option value="figure8">Figure-8 Track</option>
+              <option value="colors">Color Zones</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-1">
+            <button id="arenaResetBtn" type="button" class="p-1 px-2 rounded bg-slate-950 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white transition text-[10px] flex items-center gap-1" title="Reset Robot to Start">
+              <i data-lucide="rotate-ccw" class="w-3 h-3 text-cyan-400"></i> Reset
+            </button>
+            <button id="arenaClearTrailBtn" type="button" class="p-1 px-1.5 rounded bg-slate-950 border border-slate-800 hover:border-slate-700 text-slate-400 hover:text-slate-200 transition text-[10px]" title="Clear Movement Trail">
+              <i data-lucide="eraser" class="w-3 h-3"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Classroom Challenge & Auto-Grader Selector (Milestone 54 / Task 11.5) -->
+        <div class="rounded-lg border border-slate-800 bg-slate-950/90 p-2 space-y-1.5 text-[10px] font-mono">
+          <div class="flex items-center justify-between gap-1.5">
+            <label for="arenaChallengeSelect" class="text-amber-400 font-bold">MISSION:</label>
+            <select id="arenaChallengeSelect" class="flex-1 bg-slate-900 border border-slate-800 text-slate-200 rounded px-2 py-1 text-[10px] font-mono focus:border-amber-500 focus:outline-none">
+              <option value="" selected>Free Drive (No Auto-Grader)</option>
+              <option value="parking_bay">Mission 1: Parking Bay Precision</option>
+              <option value="obstacle_slalom">Mission 2: Obstacle Slalom</option>
+              <option value="oval_lap">Mission 3: Oval Track Lap Patrol</option>
+              <option value="color_explorer">Mission 4: Color Zone Explorer</option>
+            </select>
+          </div>
+          <div id="arenaChallengeStatus" class="text-[10px] text-slate-400 font-mono truncate" role="status" aria-live="polite">Select a classroom mission to activate auto-grading.</div>
+        </div>
+
+        <!-- 2D Physics Arena Canvas (Interactive: drag robot & obstacles) -->
+        <div class="arena-canvas-container relative rounded-xl overflow-hidden border border-slate-800 bg-[#070d18] shadow-inner shadow-black/80">
+          <canvas id="virtualArenaCanvas" width="600" height="420" class="w-full block aspect-[10/7] cursor-crosshair"></canvas>
+          <div id="arenaLiveBadge" class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-slate-950/80 border border-slate-800 text-[9px] text-cyan-400 font-mono flex items-center gap-1 pointer-events-none">
+            <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
+            <span>2D PHYSICS TWIN</span>
+          </div>
+        </div>
+
+        <!-- Interactive Drag Tips -->
+        <div class="text-[10px] text-slate-400 bg-slate-950/60 p-2 rounded-lg border border-slate-800/80 flex items-center justify-between">
+          <span class="flex items-center gap-1.5">
+            <i data-lucide="mouse-pointer" class="w-3.5 h-3.5 text-cyan-400"></i>
+            Drag robot or blocks with mouse
+          </span>
+          <span class="text-[9px] text-slate-500 font-mono">Motors A+B Drive</span>
+        </div>
+
+        <!-- Arena Telemetry Mini-Strip -->
+        <div class="grid grid-cols-2 gap-1.5 text-[10px]">
+          <div class="p-2 rounded bg-slate-950/80 border border-slate-800">
+            <span class="text-slate-500 block text-[9px]">ULTRASONIC (PORT 2):</span>
+            <span id="arenaUltrasonicText" class="text-cyan-400 font-bold text-xs">-- cm</span>
+          </div>
+          <div class="p-2 rounded bg-slate-950/80 border border-slate-800">
+            <span class="text-slate-500 block text-[9px]">OPTICAL REFLECTION:</span>
+            <span id="arenaOpticalText" class="text-amber-400 font-bold text-xs">L: -- | R: --</span>
+          </div>
+          <div class="p-2 rounded bg-slate-950/80 border border-slate-800">
+            <span class="text-slate-500 block text-[9px]">TACTILE BUMPERS:</span>
+            <span id="arenaBumperText" class="text-slate-300 font-bold text-xs">RELEASED</span>
+          </div>
+          <div class="p-2 rounded bg-slate-950/80 border border-slate-800">
+            <span class="text-slate-500 block text-[9px]">DETECTED COLOR:</span>
+            <span id="arenaColorText" class="text-emerald-400 font-bold text-xs">WHITE</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Technical Footer -->
+  <footer class="border-t border-slate-900 bg-slate-950 px-6 py-3 text-slate-500 text-xs font-mono flex flex-col sm:flex-row justify-between items-center gap-2">
+    <div class="flex items-center gap-3">
+      <span class="flex items-center gap-1">
+        <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-500"></i>
+        <span>WEB SERIAL API READY</span>
+      </span>
+      <span>•</span>
+      <span>BUFFER OVERFLOW PROTECTION: ACTIVE</span>
+      <span>•</span>
+      <span>BAUD: <span id="footerBaud">9600</span>-8-N-1</span>
+    </div>
+    <div class="flex items-center gap-4">
+      <a href="REVERSE_ENGINEERING_GUIDE.md" target="_blank" class="text-orange-400 hover:underline flex items-center gap-1">
+        <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+        <span>Hardware & Protocol Guide</span>
+      </a>
+      <span class="text-slate-600">v1.4.0-arm9</span>
+    </div>
+  </footer>
+
+  <!-- HTML5 Gamepad & Keyboard Live Teleop Overlay Panel -->
+  <aside id="teleopOverlayPanel" class="hidden fixed bottom-6 right-6 z-50 w-96 max-w-[calc(100vw-2rem)] bg-slate-900/95 border border-emerald-500/50 rounded-2xl shadow-2xl backdrop-blur-md p-5 text-slate-100 font-mono transition-all animate-in fade-in slide-in-from-bottom-4" aria-label="Live Teleop Controller">
+    <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+      <div class="flex items-center gap-2">
+        <div class="p-1 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
+          <i data-lucide="gamepad-2" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h3 class="text-xs font-bold text-slate-100 uppercase tracking-wide">Live Remote Teleop</h3>
+          <p class="text-[10px] text-slate-400">Gamepad, WASD &amp; Virtual D-Pad</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="teleopGamepadBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 font-semibold">NO GAMEPAD (USE WASD)</span>
+        <button id="teleopCloseBtn" type="button" class="text-slate-400 hover:text-white p-1 rounded hover:bg-slate-800 transition" title="Close Teleop overlay">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Live Joystick & Differential Motor Gauges -->
+    <div class="grid grid-cols-2 gap-3 mb-4">
+      <!-- Virtual Joystick Crosshair Canvas Area -->
+      <div class="flex flex-col items-center justify-center p-2 rounded-xl bg-slate-950/80 border border-slate-800">
+        <span class="text-[9px] text-slate-500 mb-1">ANALOG STICK</span>
+        <div class="relative w-24 h-24 rounded-full border border-slate-700 bg-slate-900/80 flex items-center justify-center overflow-hidden">
+          <!-- Crosshair guides -->
+          <div class="absolute w-full h-[1px] bg-slate-800 pointer-events-none"></div>
+          <div class="absolute h-full w-[1px] bg-slate-800 pointer-events-none"></div>
+          <!-- Position dot -->
+          <div id="teleopStickVisual" class="w-6 h-6 rounded-full bg-emerald-500 border-2 border-emerald-300 shadow-md shadow-emerald-900/50 transition-transform duration-75"></div>
+        </div>
+      </div>
+
+      <!-- Motors A & B Throttle Gauges -->
+      <div class="flex flex-col justify-between p-2 rounded-xl bg-slate-950/80 border border-slate-800 text-[10px]">
+        <div>
+          <div class="flex justify-between text-slate-400 mb-1">
+            <span>MOTOR A (LEFT):</span>
+            <span id="teleopMotorAVal" class="text-orange-400 font-bold">0%</span>
+          </div>
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mb-2">
+            <div id="teleopMotorAGauge" class="h-full bg-orange-400 w-0 transition-all duration-75"></div>
+          </div>
+
+          <div class="flex justify-between text-slate-400 mb-1">
+            <span>MOTOR B (RIGHT):</span>
+            <span id="teleopMotorBVal" class="text-amber-400 font-bold">0%</span>
+          </div>
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div id="teleopMotorBGauge" class="h-full bg-amber-400 w-0 transition-all duration-75"></div>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-800/80">
+          <div class="flex justify-between text-slate-400 mb-1">
+            <span>SPEED LIMIT:</span>
+            <span id="teleopSpeedBadge" class="text-emerald-400 font-bold">50%</span>
+          </div>
+          <input type="range" id="teleopSpeedSlider" min="10" max="100" step="5" value="50" class="w-full accent-emerald-500">
+        </div>
+      </div>
+    </div>
+
+    <!-- Touchscreen On-Screen D-Pad & Emergency Brake -->
+    <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-950/60 border border-slate-800 mb-3">
+      <!-- D-Pad Buttons -->
+      <div class="grid grid-cols-3 gap-1 w-32">
+        <div></div>
+        <button id="teleopBtnFwd" type="button" class="p-2 rounded bg-slate-800 hover:bg-slate-700 active:bg-emerald-600 text-slate-200 active:text-white font-bold text-center text-xs transition active:scale-95 select-none" title="Forward (W / Up)">▲</button>
+        <div></div>
+        <button id="teleopBtnLeft" type="button" class="p-2 rounded bg-slate-800 hover:bg-slate-700 active:bg-emerald-600 text-slate-200 active:text-white font-bold text-center text-xs transition active:scale-95 select-none" title="Left (A / Left)">◄</button>
+        <button id="teleopBtnStop" type="button" class="p-2 rounded bg-rose-950 hover:bg-rose-900 active:bg-rose-600 text-rose-300 active:text-white font-bold text-center text-xs transition active:scale-95 select-none" title="Stop (Space)">■</button>
+        <button id="teleopBtnRight" type="button" class="p-2 rounded bg-slate-800 hover:bg-slate-700 active:bg-emerald-600 text-slate-200 active:text-white font-bold text-center text-xs transition active:scale-95 select-none" title="Right (D / Right)">►</button>
+        <div></div>
+        <button id="teleopBtnRev" type="button" class="p-2 rounded bg-slate-800 hover:bg-slate-700 active:bg-emerald-600 text-slate-200 active:text-white font-bold text-center text-xs transition active:scale-95 select-none" title="Reverse (S / Down)">▼</button>
+        <div></div>
+      </div>
+
+      <!-- Quick Legend & Shortcuts -->
+      <div class="text-[9px] text-slate-400 space-y-1 flex-1 pl-2 border-l border-slate-800">
+        <div><strong class="text-slate-200">W / S:</strong> Fwd / Rev</div>
+        <div><strong class="text-slate-200">A / D:</strong> Spin Turn</div>
+        <div><strong class="text-slate-200">Space:</strong> All Stop</div>
+        <div><strong class="text-slate-200">1..9:</strong> 10%–90% Speed</div>
+        <div><strong class="text-slate-200">Pad Stick:</strong> Analog Drive</div>
+      </div>
+    </div>
+
+    <!-- Active Indicator Bar -->
+    <div class="flex items-center justify-between text-[10px] text-slate-500 pt-1">
+      <span class="flex items-center gap-1.5 text-emerald-400">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+        <span>TELEOP ACTIVE</span>
+      </span>
+      <span>Press Space to stop</span>
+    </div>
+  </aside>
+
+  <!-- Sound Effect Synthesizer Studio Modal / Overlay Panel -->
+  <aside id="synthStudioModal" class="hidden fixed bottom-6 right-6 z-50 w-[580px] max-w-[calc(100vw-2rem)] bg-slate-900/95 border border-violet-500/50 rounded-2xl shadow-2xl backdrop-blur-md p-5 text-slate-100 font-mono transition-all animate-in fade-in slide-in-from-bottom-4" aria-label="Visual Waveform Synthesizer Studio">
+    <!-- Modal Header -->
+    <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+      <div class="flex items-center gap-2">
+        <div class="p-1 rounded bg-violet-500/20 text-violet-400 border border-violet-500/40">
+          <i data-lucide="music" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h3 class="text-xs font-bold text-slate-100 uppercase tracking-wide">Sound Effect Synthesizer Studio</h3>
+          <p class="text-[10px] text-slate-400">Procedural 8-Bit Retro Audio, Waveform Visualizer &amp; Sound Banks</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="synthStatusBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 font-semibold">READY</span>
+        <button id="synthStudioCloseBtn" type="button" class="text-slate-400 hover:text-white p-1 rounded hover:bg-slate-800 transition" title="Close Sound Studio">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Retro Preset Selector Pills -->
+    <div class="mb-3">
+      <div class="flex items-center justify-between text-[10px] text-slate-400 mb-1.5">
+        <span class="font-bold text-violet-300">RETRO 8-BIT PRESETS:</span>
+        <span id="synthPresetDesc" class="text-slate-400 italic text-[9px]">Classic 8-bit platformer jump sound</span>
+      </div>
+      <div class="flex flex-wrap gap-1.5" id="synthPresetPills">
+        <button type="button" data-preset="jump" class="synth-preset-pill active px-2.5 py-1 rounded bg-violet-600 text-white font-bold text-xs border border-violet-400 shadow-sm transition">Jump</button>
+        <button type="button" data-preset="laser" class="synth-preset-pill px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs border border-slate-700 transition">Laser</button>
+        <button type="button" data-preset="coin" class="synth-preset-pill px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs border border-slate-700 transition">Coin</button>
+        <button type="button" data-preset="alarm" class="synth-preset-pill px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs border border-slate-700 transition">Alarm</button>
+        <button type="button" data-preset="siren" class="synth-preset-pill px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs border border-slate-700 transition">Siren</button>
+        <button type="button" data-preset="robot_chirp" class="synth-preset-pill px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs border border-slate-700 transition">Chirp</button>
+        <button type="button" data-preset="powerup" class="synth-preset-pill px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs border border-slate-700 transition">Powerup</button>
+        <button type="button" data-preset="explosion" class="synth-preset-pill px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs border border-slate-700 transition">Explosion</button>
+      </div>
+    </div>
+
+    <!-- Dual Waveform & Spectrogram HTML5 Canvas Displays -->
+    <div class="grid grid-cols-2 gap-2 mb-3">
+      <!-- Waveform Oscilloscope -->
+      <div class="p-2 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col">
+        <div class="flex items-center justify-between text-[9px] text-slate-400 mb-1">
+          <span class="text-violet-400 font-bold flex items-center gap-1">
+            <i data-lucide="activity" class="w-3 h-3"></i> OSCILLOSCOPE
+          </span>
+          <span class="text-slate-500">16-bit PCM (8 kHz)</span>
+        </div>
+        <canvas id="synthWaveCanvas" width="240" height="80" class="w-full h-20 rounded bg-slate-950 border border-slate-800/80"></canvas>
+      </div>
+
+      <!-- Spectrogram / Frequency Spectrum -->
+      <div class="p-2 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col">
+        <div class="flex items-center justify-between text-[9px] text-slate-400 mb-1">
+          <span class="text-cyan-400 font-bold flex items-center gap-1">
+            <i data-lucide="bar-chart-2" class="w-3 h-3"></i> SPECTROGRAM
+          </span>
+          <span class="text-slate-500">FFT Frequency</span>
+        </div>
+        <canvas id="synthSpecCanvas" width="240" height="80" class="w-full h-20 rounded bg-slate-950 border border-slate-800/80"></canvas>
+      </div>
+    </div>
+
+    <!-- Synth Parameters Grid -->
+    <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 mb-3 text-[10px] space-y-2">
+      <!-- Row 1: Waveform, Slide Type, Bit Depth -->
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="text-slate-400 block mb-0.5">WAVEFORM:</label>
+          <select id="synthWaveformSelect" class="w-full rounded bg-slate-800 border border-slate-700 text-slate-200 px-1.5 py-1 text-xs font-mono">
+            <option value="square">Square</option>
+            <option value="sawtooth">Sawtooth</option>
+            <option value="triangle">Triangle</option>
+            <option value="sine">Sine</option>
+            <option value="noise">Noise</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-slate-400 block mb-0.5">SLIDE TRAJECTORY:</label>
+          <select id="synthSlideSelect" class="w-full rounded bg-slate-800 border border-slate-700 text-slate-200 px-1.5 py-1 text-xs font-mono">
+            <option value="exponential">Exponential</option>
+            <option value="linear">Linear</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-slate-400 block mb-0.5">BITCRUSH DEPTH:</label>
+          <select id="synthBitDepthSelect" class="w-full rounded bg-slate-800 border border-slate-700 text-slate-200 px-1.5 py-1 text-xs font-mono">
+            <option value="16">16-bit (Clean)</option>
+            <option value="8">8-bit (Retro)</option>
+            <option value="4">4-bit (Lo-Fi)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Row 2: Frequency Sliders -->
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <div class="flex justify-between text-slate-400 mb-0.5">
+            <span>START FREQ:</span>
+            <span id="synthStartFreqVal" class="text-violet-300 font-bold">150 Hz</span>
+          </div>
+          <input type="range" id="synthStartFreqSlider" min="40" max="2000" step="10" value="150" class="w-full accent-violet-500">
+        </div>
+        <div>
+          <div class="flex justify-between text-slate-400 mb-0.5">
+            <span>END FREQ:</span>
+            <span id="synthEndFreqVal" class="text-violet-300 font-bold">600 Hz</span>
+          </div>
+          <input type="range" id="synthEndFreqSlider" min="0" max="2000" step="10" value="600" class="w-full accent-violet-500">
+        </div>
+        <div>
+          <div class="flex justify-between text-slate-400 mb-0.5">
+            <span>DURATION:</span>
+            <span id="synthDurationVal" class="text-violet-300 font-bold">0.16 s</span>
+          </div>
+          <input type="range" id="synthDurationSlider" min="0.05" max="1.0" step="0.01" value="0.16" class="w-full accent-violet-500">
+        </div>
+      </div>
+
+      <!-- Row 3: Envelope (ADSR) -->
+      <div class="grid grid-cols-4 gap-2 pt-1 border-t border-slate-800/60">
+        <div>
+          <div class="flex justify-between text-slate-400 mb-0.5">
+            <span>ATTACK:</span>
+            <span id="synthAttackVal" class="text-slate-300">5ms</span>
+          </div>
+          <input type="range" id="synthAttackSlider" min="0.001" max="0.1" step="0.002" value="0.005" class="w-full accent-violet-500">
+        </div>
+        <div>
+          <div class="flex justify-between text-slate-400 mb-0.5">
+            <span>DECAY:</span>
+            <span id="synthDecayVal" class="text-slate-300">120ms</span>
+          </div>
+          <input type="range" id="synthDecaySlider" min="0.01" max="0.5" step="0.01" value="0.12" class="w-full accent-violet-500">
+        </div>
+        <div>
+          <div class="flex justify-between text-slate-400 mb-0.5">
+            <span>SUSTAIN:</span>
+            <span id="synthSustainVal" class="text-slate-300">20%</span>
+          </div>
+          <input type="range" id="synthSustainSlider" min="0" max="1.0" step="0.05" value="0.2" class="w-full accent-violet-500">
+        </div>
+        <div>
+          <div class="flex justify-between text-slate-400 mb-0.5">
+            <span>RELEASE:</span>
+            <span id="synthReleaseVal" class="text-slate-300">35ms</span>
+          </div>
+          <input type="range" id="synthReleaseSlider" min="0.01" max="0.2" step="0.005" value="0.035" class="w-full accent-violet-500">
+        </div>
+      </div>
+    </div>
+
+    <!-- Action Buttons & Export / Flash Toolbar -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+      <div class="flex items-center gap-1.5">
+        <!-- Play / Preview Button -->
+        <button id="synthPlayBtn" type="button" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-violet-950/60 active:scale-95 transition">
+          <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+          <span>PLAY PREVIEW</span>
+        </button>
+
+        <!-- Export WAV Button -->
+        <button id="synthExportWavBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs border border-slate-700 flex items-center gap-1 transition" title="Export 8 kHz 16-bit mono RIFF WAV audio">
+          <i data-lucide="download" class="w-3 h-3 text-cyan-400"></i>
+          <span>WAV</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <!-- 1-Click Export .knexsound Bundle -->
+        <button id="synthExportBankBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-indigo-950 hover:bg-indigo-900 text-indigo-300 border border-indigo-700/60 text-xs font-bold flex items-center gap-1 transition" title="Export 6-asset ISD2130 ADPCM sound bank bundle (.knexsound)">
+          <i data-lucide="package" class="w-3 h-3 text-indigo-400"></i>
+          <span>EXPORT .KNEXSOUND</span>
+        </button>
+
+        <!-- 1-Click Flash to Controller Slot -->
+        <div class="flex items-center rounded-lg bg-violet-950/80 border border-violet-700/80 overflow-hidden">
+          <select id="synthSlotSelect" class="bg-slate-900 text-violet-300 text-xs px-2 py-1.5 border-r border-violet-800 font-mono outline-none">
+            <option value="0">Slot 0</option>
+            <option value="1">Slot 1</option>
+            <option value="2">Slot 2</option>
+            <option value="3">Slot 3</option>
+            <option value="4">Slot 4</option>
+            <option value="5">Slot 5</option>
+            <option value="6">Slot 6</option>
+            <option value="7">Slot 7</option>
+            <option value="8">Slot 8</option>
+            <option value="9">Slot 9</option>
+          </select>
+          <button id="synthFlashBtn" type="button" class="px-3 py-1.5 bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white font-bold text-xs flex items-center gap-1 active:scale-95 transition" title="Compile and flash retro sound bank directly to controller slot">
+            <i data-lucide="zap" class="w-3 h-3 text-amber-300"></i>
+            <span>FLASH SOUNDS</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Scripts -->
+  <script src="js/hid-engine.js?v=20261109a"></script>
+  <script src="js/studio-client.js?v=20261109a"></script>
+  <script src="js/teleop-controller.js?v=20261109a"></script>
+  <script src="js/audio-synth.js?v=20261109a"></script>
+  <script src="js/serial-engine.js?v=20261109a"></script>
+  <script src="js/protocol-knex.js?v=20261109a"></script>
+  <script src="js/mock-controller.js?v=20261109a"></script>
+  <script src="js/virtual-arena.js?v=20261109a"></script>
+  <script src="js/image-editor.js?v=20261109a"></script>
+  <script src="js/project-bundler.js?v=20261109a"></script>
+  <script src="js/browser-tone.js?v=20261109a"></script>
+  <script src="js/text-lexer.js?v=20261109a"></script>
+  <script src="js/text-formatter.js?v=20261109a"></script>
+  <script src="js/text-xml-compiler.js?v=20261109a"></script>
+  <script src="js/text-runtime.js?v=20261109a"></script>
+  <script src="js/text-programming.js?v=20261109a"></script>
+  <script src="js/text-editor-helpers.js?v=20261109a"></script>
+  <script src="js/program-library-backup.js?v=20261109a"></script>
+  <script src="js/text-draft-recovery.js?v=20261109a"></script>
+  <script src="js/controller-diagnostics.js?v=20261109a"></script>
+  <script src="js/program-package-inspector.js?v=20261109a"></script>
+  <script src="vendor/blockly/blockly_compressed.js"></script>
+  <script src="vendor/blockly/blocks_compressed.js"></script>
+  <script src="vendor/blockly/javascript_compressed.js"></script>
+  <script src="vendor/blockly/msg/en.js"></script>
+  <script src="js/web-audio-runtime.js?v=20261109a"></script>
+  <script src="js/debugger-ui.js?v=20261109a"></script>
+  <script src="js/telemetry-ui.js?v=20261109a"></script>
+  <script src="js/direct-control-ui.js?v=20261109a"></script>
+  <script src="js/app.js?v=20261109a"></script>
+  <script src="js/sfc-model.js?v=20261109a"></script>
+  <script src="js/sfc-view.js?v=20261109a"></script>
+  <script src="js/blocks.js?v=20261109a"></script>
+  <script src="js/generators.js?v=20261109a"></script>
+  <script src="js/program-repository.js?v=20261109a"></script>
+  <script src="js/programming.js?v=20261109a"></script>
+  <script>
+    // Initialize Lucide icons
+    lucide.createIcons();
+  </script>
+</body>
+</html>

@@ -66,20 +66,27 @@ def find_document_root(override_dir: Path | str | None = None) -> Path:
         if (p / "index.html").exists():
             return p
 
-    # 1. Check current working directory first (ensures running inside active workspace serves it)
+    # 1. Packaged web assets inside knexflow_library (standard pip install location)
+    pkg_web = Path(__file__).resolve().parent / "web"
+    if (pkg_web / "index.html").exists():
+        return pkg_web
+
+    # 2. Check current working directory (ensures running inside active workspace serves it)
     cwd = Path.cwd().resolve()
     if (cwd / "index.html").exists():
         return cwd
 
-    # 2. Check repo root relative to this file: knexflow_lib/python/knexflow_library/studio.py
+    # 3. Check repo root relative to this file: knexflow_lib/python/knexflow_library/studio.py
     candidate = Path(__file__).resolve().parents[2]
     if (candidate / "index.html").exists():
         return candidate
 
-    # 3. Check parent of cwd
+    # 4. Check parent of cwd
     if (cwd.parent / "index.html").exists():
         return cwd.parent
 
+    if pkg_web.exists():
+        return pkg_web
     return candidate
 
 
@@ -651,7 +658,62 @@ class StudioRequestHandler(SimpleHTTPRequestHandler):
         # Default: serve static web assets from document root
         if not path or path == "":
             self.path = "/index.html"
+
+        target_file = Path(self.directory) / self.path.lstrip("/")
+        if self.path == "/index.html" and not target_file.exists():
+            self._send_fallback_dashboard()
+            return
+
         super().do_GET()
+
+    def _send_fallback_dashboard(self) -> None:
+        """Serve built-in HTML dashboard when index.html is missing from document root."""
+        html = (
+            "<!DOCTYPE html>\n"
+            "<html lang=\"en\">\n"
+            "<head>\n"
+            "  <meta charset=\"utf-8\">\n"
+            "  <title>K'NEX Flow Studio // Controller API Active</title>\n"
+            "  <style>\n"
+            "    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, monospace; background: #020617; color: #f8fafc; padding: 2rem; max-width: 800px; margin: 0 auto; line-height: 1.6; }\n"
+            "    h1 { color: #f97316; margin-bottom: 0.5rem; }\n"
+            "    .badge { display: inline-block; background: #1e293b; color: #38bdf8; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.85rem; font-weight: bold; border: 1px solid #334155; }\n"
+            "    .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 0.75rem; padding: 1.5rem; margin: 1.5rem 0; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5); }\n"
+            "    a { color: #f97316; text-decoration: none; font-weight: 500; }\n"
+            "    a:hover { text-decoration: underline; }\n"
+            "    code { background: #1e293b; padding: 0.2rem 0.4rem; border-radius: 0.25rem; font-size: 0.9em; color: #fbbf24; }\n"
+            "    ul { list-style: none; padding-left: 0; }\n"
+            "    li { padding: 0.4rem 0; border-bottom: 1px solid #1e293b; }\n"
+            "  </style>\n"
+            "</head>\n"
+            "<body>\n"
+            "  <h1>K'NEX Flow Studio // Local Server</h1>\n"
+            "  <p class=\"badge\">API ACTIVE // PORT 8080</p>\n"
+            "  <div class=\"card\">\n"
+            "    <h3>Local Compiler &amp; Controller Endpoints</h3>\n"
+            "    <p>The K'NEX Flow backend server is running and ready to accept compilation, telemetry, and controller requests.</p>\n"
+            "    <ul>\n"
+            "      <li><strong>Server Info:</strong> <a href=\"/api/info\">/api/info</a></li>\n"
+            "      <li><strong>Hardware Status:</strong> <a href=\"/api/status\">/api/status</a></li>\n"
+            "      <li><strong>Live Telemetry Stream:</strong> <a href=\"/api/telemetry\">/api/telemetry</a></li>\n"
+            "      <li><strong>Synth Presets:</strong> <a href=\"/api/synth/presets\">/api/synth/presets</a></li>\n"
+            "    </ul>\n"
+            "  </div>\n"
+            "  <div class=\"card\">\n"
+            "    <h3>Custom UI Assets Location</h3>\n"
+            "    <p>To serve custom Studio web assets, pass the directory via command line:</p>\n"
+            "    <p><code>knexflow studio --dir path/to/assets</code></p>\n"
+            "  </div>\n"
+            "</body>\n"
+            "</html>\n"
+        )
+        raw_bytes = html.encode("utf-8")
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw_bytes)))
+        self._send_cors()
+        self.end_headers()
+        self.wfile.write(raw_bytes)
 
 
 class StudioServer(ThreadingHTTPServer):
