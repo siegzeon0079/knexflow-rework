@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-09 17:25
+Status updated: 2026-11-10 15:30
 
 ---
 
@@ -148,6 +148,31 @@ Status updated: 2026-11-09 17:25
 
 ---
 
+### Phase 18 — Pure-Software Nuvoton ISD2130 ADPCM Encoder & Cross-Platform Hardware Sound Pipeline (Milestone 67) [PLANNED]
+*Clean-room reverse engineering and implementation of a zero-dependency pure Python and JavaScript Nuvoton ISD2130 Enhanced ADPCM encoder (`CompType = 12`), eliminating reliance on legacy 32-bit Windows `ISD.dll` / SysWOW64 PowerShell and unlocking native sound flashing on macOS, Linux, and pure browser WebHID.*
+
+- **`[PLANNED]` Milestone 67: Standalone ISD2130 Codec Engine, Differential Test Suite & Browser Flash Integration (`python/knexflow_library/isd2130.py`, `js/isd2130-encoder.js`):**
+  - **Task 18.1 — Binary Extraction & Mathematical Specification (`ISD.dll` / `EP3CompressVoice`):**
+    - Inspect the static lookup tables embedded in `C:\Program Files (x86)\K'NEX Robotics\ISD.dll` (`.rdata` section): quantizer step-size table, 4-bit index adaptation delta array ($\Delta \in [-1, 8]$), and clamping boundaries ($[0, \text{max\_index}]$ and 16-bit $[-32768, 32767]$).
+    - Formally document the exact Nuvoton ISD2130 Enhanced ADPCM codec specification (predictor update equations, low-nibble vs high-nibble bitstream ordering, and block header framing) in `docs/isd2130_codec_specification.md`.
+  - **Task 18.2 — Zero-Dependency Pure-Python Reference Encoder (`knexflow_library.isd2130`):**
+    - Implement `isd2130_encode(pcm_samples_8khz: list[int] | bytes) -> bytes` and `isd2130_decode(adpcm_bytes: bytes) -> list[int]` in stdlib-only Python.
+    - Implement streaming bit-packer matching Nuvoton voice prompt payload layout.
+    - Author differential test suite (`tests/python/test_isd2130_encoder.py`) comparing output bitstreams against `ISD.dll` (`EP3CompressVoice`) across silent frames, step impulses, 440 Hz tones, frequency chirps, and multi-note melodies to achieve $\ge 99.9\%$ correlation / bit-level fidelity.
+  - **Task 18.3 — Python Audio Pipeline Decoupling (`knexflow_library.audio_compiler`):**
+    - Refactor `audio_compiler.py` and `audio_pipeline.py` to use `knexflow_library.isd2130` by default with graceful fallback to `ISD.dll` if requested.
+    - Remove the hard requirement for 32-bit Windows, `SysWOW64\WindowsPowerShell\v1.0\powershell.exe`, and vendor installation directory (`C:\Program Files (x86)\K'NEX Robotics`).
+    - Enable hardware sound compilation and packaging natively on macOS and Linux platforms.
+  - **Task 18.4 — Browser-Native JavaScript Encoder (`js/isd2130-encoder.js`):**
+    - Port the validated pure-Python encoder to vanilla JavaScript with zero external npm dependencies.
+    - Integrate with Web Studio 2.0 (`js/app.js`, `js/audio-synth.js`, `js/programming.js`), enabling in-browser sound compilation: user-authored melodies or uploaded WAV files compile directly to `soundArea` binary images in the browser and stage to the Control Box over WebHID without backend server roundtrips.
+  - **Task 18.5 — Physical Hardware Sound Validation & Regression Suite:**
+    - Compile a multi-tone melody using the new pure software encoder, stage into Development Slot 255 (`0xFF`), and trigger hardware playback (`'CA'`) on the physical Control Box speaker.
+    - Verify clean acoustic tone output without audible clicks, static, or distortion.
+    - Run the unified regression test harness (`python tools/test_all.py`) to verify 100% pass rate across Node.js and Python test suites.
+
+---
+
 ## 3. Open Investigations & On-Hold Items
 
 - **`[FROZEN — Hardware Constraints]` Milestone 49 — ESP32 Wireless / Serial Bridge & Co-Processor Connection (`js/esp32-client.js`, `python/knexflow_library/esp32.py`, `firmware/esp32_knex_bridge/`):**
@@ -201,9 +226,9 @@ Status updated: 2026-11-09 17:25
 
 ## 5. Validation & Test Health
 
-- **Unified Automated Test Suite (`python tools/test_all.py`):** **717 / 717 tests passing (100% pass rate)**
-  - **Node.js Test Suite (`node --test`):** **306 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control UIs, LCD pixel editor, project bundler, webpage integration, and cross-language DSL conformance.
-  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **411 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, CAD, ROS 2 bridge, LD core/transpiler, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, and formatter/linter CLI.
+- **Unified Automated Test Suite (`python tools/test_all.py`):** **720 / 720 tests passing (100% pass rate)**
+  - **Node.js Test Suite (`node --test`):** **307 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control UIs, LCD pixel editor, project bundler, webpage integration, and cross-language DSL conformance.
+  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **413 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, CAD, ROS 2 bridge, LD core/transpiler, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, and formatter/linter CLI.
 - **Official Vendor Fixture Parity:** **57 / 57 official `.knexpackage` fixtures** matched byte-for-byte (`tests/fixtures/compiler/`).
 - **Physical Hardware Verification Matrix (`VID: 0x2A3A, PID: 0x03E8`):**
   - **Stored Slot 0:** Verified `motor_ab_test`, `closed_loop_button_test`, `obstacle_avoidance_test`, `sound_motion_test`, `sound_obstacle_avoidance`, `lion_mascot`, `WaypointPath`, and `PatrolHoming` (Motor Action 4 origin tare + multi-loop ultrasonic waypoint patrol).
