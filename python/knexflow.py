@@ -14,4 +14,4 @@ for _attr in dir(_impl):
     if not _attr.startswith("__"):
         globals()[_attr] = getattr(_impl, _attr)
 
-__version__ = getattr(_impl, "__version__", "0.2.0")
+__version__ = getattr(_impl, "__version__", "0.2.1")
