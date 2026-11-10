@@ -1189,65 +1189,75 @@ input[type="range"]::-webkit-slider-thumb:hover {
 #programNameInput {
   height: 2.15rem;
   box-sizing: border-box;
+  min-width: 9.5rem;
+  flex-shrink: 0;
 }
 
-/* Action Bar 2-Tier Responsive Layout for Laptops & Medium Screens */
-@media (max-width: 1399px) {
+.program-editor-shell {
+  container-type: inline-size;
+}
+
+/* Action Bar 2-Tier Responsive Layout for Laptops, Dock-Open & Compact Widths */
+#ideActionBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  row-gap: 0.5rem;
+}
+
+.ide-action-cluster-left {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+.ide-action-cluster-center {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.ide-action-cluster-right {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-left: 0 !important;
+  padding-top: 0.35rem;
+  border-top: 1px solid rgba(30, 41, 59, 0.6);
+  flex-shrink: 0;
+}
+
+/* Single-row layout only when the workbench container has sufficient inline width (>= 1280px) */
+@container (min-width: 1280px) {
   #ideActionBar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    row-gap: 0.5rem;
-  }
-
-  .ide-action-cluster-left {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
     flex-wrap: nowrap;
-    shrink: 0;
-  }
-
-  .ide-action-cluster-center {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    shrink: 0;
   }
 
   .ide-action-cluster-right {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    margin-left: 0 !important;
-    padding-top: 0.35rem;
-    border-top: 1px solid rgba(30, 41, 59, 0.6);
+    width: auto;
+    margin-left: auto !important;
+    padding-top: 0;
+    border-top: none;
   }
 }
 
-@media (min-width: 1400px) {
+/* Media query fallback for viewport-based sizing */
+@media (min-width: 1750px) {
   #ideActionBar {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .ide-action-cluster-left,
-  .ide-action-cluster-center,
-  .ide-action-cluster-right {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
     flex-wrap: nowrap;
   }
 
   .ide-action-cluster-right {
-    margin-left: auto;
+    width: auto;
+    margin-left: auto !important;
+    padding-top: 0;
+    border-top: none;
   }
 }
 
