@@ -440,7 +440,7 @@ class KnexBoxTests(unittest.TestCase):
                 box.wait(1.5)
                 box.tone(880.0, 0.1)
 
-        compiled = box.compile(hardware_sound=True)
+        compiled = box.compile(hardware_sound=library.is_audio_compiler_available())
         disasm = compiled.disassemble()
         self.assertIn("Threads:     3 active", disasm)
         self.assertIn("THREAD_0_ENTRY:", disasm)

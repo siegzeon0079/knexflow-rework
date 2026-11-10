@@ -186,7 +186,11 @@ class TestAutonomousPatrol(unittest.TestCase):
         mnemonics = [inst.mnemonic for inst in disasm]
         self.assertIn("OUTPUT_TEXT", mnemonics)
         self.assertIn("SET_MOTORS", mnemonics)
-        self.assertIn("OUTPUT_SOUND", mnemonics)
+        from knexflow_library.audio_compiler import is_audio_compiler_available
+        if is_audio_compiler_available():
+            self.assertIn("OUTPUT_SOUND", mnemonics)
+        else:
+            self.assertIn("WAIT", mnemonics)
 
 
 if __name__ == "__main__":

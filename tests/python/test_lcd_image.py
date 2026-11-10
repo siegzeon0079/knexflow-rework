@@ -32,6 +32,13 @@ from knexflow_library.image import (
 )
 
 
+try:
+    from PIL import Image
+    HAS_PILLOW = True
+except ImportError:
+    HAS_PILLOW = False
+
+
 class LcdImageTests(unittest.TestCase):
     def test_grid_creation_and_encoding_roundtrip(self) -> None:
         grid = create_blank_grid(0)
@@ -112,6 +119,7 @@ class LcdImageTests(unittest.TestCase):
         for frame in radar:
             self.assertEqual(len(frame), FRAME_BYTES)
 
+    @unittest.skipUnless(HAS_PILLOW, "Pillow is required for GIF conversion")
     def test_synthetic_gif_conversion(self) -> None:
         from PIL import Image
 

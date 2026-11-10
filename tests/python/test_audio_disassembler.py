@@ -231,10 +231,12 @@ class AudioAndDisassemblyTests(unittest.TestCase):
         )
         mnemonics = [inst.mnemonic for inst in instructions]
         self.assertIn("OUTPUT_SOUND", mnemonics)
-        self.assertEqual(mnemonics.count("OUTPUT_SOUND"), 5)
         if library.is_audio_compiler_available():
+            self.assertEqual(mnemonics.count("OUTPUT_SOUND"), 5)
             self.assertGreater(pkg.sound_length, 0)
             self.assertEqual(len(pkg.sounds), 4)
+        else:
+            self.assertIn("WAIT", mnemonics)
 
 
 if __name__ == "__main__":

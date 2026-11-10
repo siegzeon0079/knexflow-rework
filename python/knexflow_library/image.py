@@ -554,6 +554,10 @@ def generate_lion_mascot_frame(
         draw_circle(grid, cx + 6, cy - 2, 2, fill=True)
         draw_line(grid, cx - 7, cy + 4, cx - 22, cy + 4)
         draw_line(grid, cx + 7, cy + 4, cx + 22, cy + 4)
+        if roaring:
+            draw_rectangle(grid, cx - 4, cy + 2, cx + 4, cy + 7, fill=True)
+        else:
+            draw_line(grid, cx - 3, cy + 4, cx + 3, cy + 4)
         return encode_bitmap_frame(grid)
 
 
