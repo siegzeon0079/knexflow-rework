@@ -354,7 +354,10 @@ Compose musical tones and melodies similar to mBot / buzzer APIs with 12-TET not
 > **Hardware Compatibility**: The K'NEX Control Box firmware does not have a raw tone frequency generator opcode (official audio relies on opcode `0x0A OutputSound` pointing to compressed sound payloads in the ISD2130 chip sound area). Tones preview interactively in the browser timeline player (`box.show_timeline()`) and can be exported to standard WAV files (`generate_tone_wav`). When programs containing tone blocks are compiled to controller packages (`box.compile()`), tone blocks are lowered to equivalent duration pauses (`knex_wait`) to preserve package validity without sending unverified opcodes to the hardware.
 
 ```python
-from knexflow_library import generate_tone_wav, generate_melody_wav
+import knexflow
+from knexflow import KnexBox, generate_tone_wav, generate_melody_wav
+
+box = KnexBox("Audio & Melody Demo")
 
 # 1. Fluent box tone and melody programming:
 box.tone("C4", 0.5)                 # Play 261.63 Hz for 0.5s

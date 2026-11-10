@@ -317,17 +317,20 @@ def generate_tone_pcm(
 
 def generate_tone_wav(
     frequency: str | int | float,
-    duration: str | int | float,
+    duration: str | int | float | None = None,
     sample_rate: int = 8000,
     volume: float = 0.85,
     bpm: float = 120.0,
+    *,
+    duration_seconds: str | int | float | None = None,
 ) -> bytes:
     """Synthesize a complete RIFF WAV audio file containing a pure sine tone.
     
     Accepts note names (e.g. 'C4', 'A4') or frequencies (Hz), and duration
     in seconds or musical beat names (e.g. 'quarter', 'half').
     """
-    pcm = generate_tone_pcm(frequency, duration, sample_rate=sample_rate, volume=volume, bpm=bpm)
+    actual_duration = duration_seconds if duration_seconds is not None else (duration if duration is not None else 1.0)
+    pcm = generate_tone_pcm(frequency, actual_duration, sample_rate=sample_rate, volume=volume, bpm=bpm)
     buffer = io.BytesIO()
     with wave.open(buffer, "wb") as wf:
         wf.setnchannels(1)
