@@ -1,5 +1,12 @@
 # K'NEX Flow
 
+<p align="left">
+  <a href="https://pypi.org/project/knexflow/"><img src="https://img.shields.io/pypi/v/knexflow.svg" alt="PyPI version"></a>
+  <a href="https://pypi.org/project/knexflow/"><img src="https://img.shields.io/pypi/pyversions/knexflow.svg" alt="Python versions"></a>
+  <a href="https://github.com/siegzeon0079/knexflow-rework/actions/workflows/ci.yml"><img src="https://github.com/siegzeon0079/knexflow-rework/actions/workflows/ci.yml/badge.svg" alt="CI Status"></a>
+  <a href="python/LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0"></a>
+</p>
+
 A modern programming suite, reverse-engineered bytecode compiler, and Python SDK for legacy **K'NEX Education Robotics Control Boxes** over native USB HID.
 
 Originally created by a robotics teacher to rescue neglected classroom robotics kits from storage closets, K'NEX Flow makes legacy hardware accessible to 4th–6th grade general students and robotics teams alike through a zero-install WebHID browser studio (Chromebook-ready), gentle beginner-friendly text language (**KinexBasic**), visual Blockly blocks, and a professional Python SDK.
