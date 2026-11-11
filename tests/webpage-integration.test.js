@@ -383,6 +383,7 @@ function buildAppDomEnvironment(options = {}) {
     'js/debugger-ui.js',
     'js/telemetry-ui.js',
     'js/direct-control-ui.js',
+    'js/firmware-ui.js',
     'js/simulator-ui.js',
     'js/synth-studio-ui.js',
     'js/arena-controller.js',
