@@ -442,7 +442,7 @@
       if (callMatch && !/^(?:if|while|for|repeat|switch|wait|return|set|let|array|const)\b/i.test(callMatch[1])) {
         const name = callMatch[1].toLowerCase();
         // Ignore built-in functions
-        if (!['distance', 'button', 'light', 'light2', 'color', 'colour', 'sin', 'cos', 'abs', 'min', 'max', 'clamp', 'random', 'timer', 'mic'].includes(name)) {
+        if (!['distance', 'button', 'light', 'light2', 'color', 'colour', 'sin', 'cos', 'abs', 'min', 'max', 'clamp', 'sqrt', 'log2', 'pow', 'random', 'timer', 'mic'].includes(name)) {
           const args = callMatch[2] ? callMatch[2].split(',').map(s => s.trim()).filter(Boolean) : [];
           procedureCalls.push({ name, line: lineNo, argCount: args.length, originalName: callMatch[1] });
         }
@@ -515,7 +515,7 @@
   ]);
 
   const HIGHLIGHT_MATH = new Set([
-    'abs', 'min', 'max', 'clamp', 'sin', 'cos'
+    'abs', 'min', 'max', 'clamp', 'sin', 'cos', 'sqrt', 'log2', 'pow'
   ]);
 
   function escapeHtml(str) {

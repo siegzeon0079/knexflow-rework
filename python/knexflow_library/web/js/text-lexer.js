@@ -22,8 +22,8 @@
     'abs', 'and', 'array', 'at', 'break', 'button', 'call', 'case', 'clamp', 'clear', 'color', 'colour', 'continue', 'cos', 'def', 'default', 'deg', 'degrees',
     'display', 'distance', 'drive', 'drivetrain', 'effect', 'else', 'elseif', 'endevery', 'endfor', 'endif', 'endloop', 'endprocedure', 'endrepeat',
     'endswitch', 'endthread', 'endwaituntil', 'endwhen', 'endwhile', 'every', 'for', 'forward', 'if', 'image', 'led', 'let', 'light', 'light2',
-    'lightdiff', 'line', 'loop', 'max', 'melody', 'min', 'motor', 'motors', 'not', 'note', 'on', 'or', 'output', 'play', 'pressed', 'procedure', 'random',
-    'released', 'repeat', 'return', 'reverse', 'rotations', 'sensor-gain', 'sensor-led', 'set', 'sin', 'sound', 'stop', 'switch', 'synth',
+    'lightdiff', 'line', 'log2', 'loop', 'max', 'melody', 'min', 'motor', 'motors', 'not', 'note', 'on', 'or', 'output', 'play', 'pow', 'pressed', 'procedure', 'random',
+    'released', 'repeat', 'return', 'reverse', 'rotations', 'sensor-gain', 'sensor-led', 'set', 'sin', 'sound', 'sqrt', 'stop', 'switch', 'synth',
     'then', 'thread', 'timer', 'times', 'to', 'tone', 'turn', 'until', 'wait', 'when', 'while'
   ]);
 
@@ -127,6 +127,42 @@
             if (!tokens[index] || tokens[index].type !== ')') fail('Expected ")" after clamp arguments', line, sourceLine.indexOf(expression) + 1);
             index++;
             return (val === null || minVal === null || maxVal === null) ? null : Math.min(Math.max(val, minVal), maxVal);
+          }
+        }
+        if (varName === 'sqrt') {
+          if (tokens[index] && tokens[index].type === '(') {
+            index++;
+            const innerVal = sum();
+            if (!tokens[index] || tokens[index].type !== ')') fail('Expected ")" after sqrt argument', line, sourceLine.indexOf(expression) + 1);
+            index++;
+            if (innerVal === null) return null;
+            if (innerVal < 0) fail('sqrt() domain error: argument must be non-negative', line, sourceLine.indexOf(expression) + 1);
+            return Math.round(Math.sqrt(innerVal) * 1e6) / 1e6;
+          }
+        }
+        if (varName === 'log2') {
+          if (tokens[index] && tokens[index].type === '(') {
+            index++;
+            const innerVal = sum();
+            if (!tokens[index] || tokens[index].type !== ')') fail('Expected ")" after log2 argument', line, sourceLine.indexOf(expression) + 1);
+            index++;
+            if (innerVal === null) return null;
+            if (innerVal <= 0) fail('log2() domain error: argument must be positive', line, sourceLine.indexOf(expression) + 1);
+            const rounded = Math.round(Math.log2(innerVal) * 1e6) / 1e6;
+            return Object.is(rounded, -0) ? 0 : rounded;
+          }
+        }
+        if (varName === 'pow') {
+          if (tokens[index] && tokens[index].type === '(') {
+            index++;
+            const v1 = sum();
+            if (!tokens[index] || tokens[index].type !== ',') fail('Expected "," between arguments in pow()', line, sourceLine.indexOf(expression) + 1);
+            index++;
+            const v2 = sum();
+            if (!tokens[index] || tokens[index].type !== ')') fail('Expected ")" after pow arguments', line, sourceLine.indexOf(expression) + 1);
+            index++;
+            if (v1 === null || v2 === null) return null;
+            return Math.round(Math.pow(v1, v2) * 1e6) / 1e6;
           }
         }
         if (varName === 'timer' || varName === 'elapsed_time' || varName === 'time' || varName === 'elapsed_seconds') {

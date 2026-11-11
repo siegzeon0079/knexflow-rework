@@ -1181,6 +1181,150 @@ class KnexBox:
                 _emit_trig_tree(0, len(lut_angles) - 1)
                 return self
 
+        # sqrt(expr)
+        m_sqrt = re.fullmatch(r"sqrt\s*\(\s*(.+?)\s*\)", val_str, re.IGNORECASE)
+        if m_sqrt:
+            arg_raw = m_sqrt.group(1).strip()
+            try:
+                f_arg = float(arg_raw)
+                if f_arg < 0:
+                    raise ValueError("sqrt() domain error: argument must be non-negative.")
+                val_sqrt = round(math.sqrt(f_arg), 6)
+                node = _BlockNode(
+                    "knex_variable_set",
+                    fields={"NAME": clean_name, "VALUE": f"{int(val_sqrt) if val_sqrt.is_integer() else val_sqrt:g}"},
+                )
+                self._current_scope.append(node)
+                return self
+            except ValueError as err:
+                if "domain error" in str(err):
+                    raise
+                if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", arg_raw) and arg_raw.lower() != clean_name.lower():
+                    s_var = arg_raw
+                else:
+                    s_var = "_math_tmp"
+                    self.set_var(s_var, arg_raw)
+                with self.if_condition(f"{s_var} <= 0"):
+                    self.set_var(clean_name, 0)
+                with self.else_branch():
+                    with self.if_condition(f"{s_var} <= 100"):
+                        self.set_var(clean_name, f"({s_var} * 0.5) + 0.5")
+                    with self.else_branch():
+                        self.set_var(clean_name, f"({s_var} * 0.05) + 10")
+                    for _ in range(4):
+                        self.set_var(clean_name, f"0.5 * ({clean_name} + ({s_var} / {clean_name}))")
+                return self
+
+        # log2(expr)
+        m_log2 = re.fullmatch(r"log2\s*\(\s*(.+?)\s*\)", val_str, re.IGNORECASE)
+        if m_log2:
+            arg_raw = m_log2.group(1).strip()
+            try:
+                f_arg = float(arg_raw)
+                if f_arg <= 0:
+                    raise ValueError("log2() domain error: argument must be positive.")
+                val_log2 = round(math.log2(f_arg), 6)
+                if val_log2 == 0.0:
+                    val_log2 = 0.0
+                node = _BlockNode(
+                    "knex_variable_set",
+                    fields={"NAME": clean_name, "VALUE": f"{int(val_log2) if val_log2.is_integer() else val_log2:g}"},
+                )
+                self._current_scope.append(node)
+                return self
+            except ValueError as err:
+                if "domain error" in str(err):
+                    raise
+                self.set_var("_math_tmp", arg_raw)
+                self.set_var(clean_name, 0)
+                for thresh, scale, shift in (
+                    (256, 0.00390625, 8),
+                    (16, 0.0625, 4),
+                    (4, 0.25, 2),
+                    (2, 0.5, 1),
+                ):
+                    with self.if_condition(f"_math_tmp >= {thresh}"):
+                        self.set_var("_math_tmp", f"_math_tmp * {scale}")
+                        self.set_var(clean_name, f"{clean_name} + {shift}")
+                self.set_var(clean_name, f"{clean_name} + ((3 * (_math_tmp - 1)) / (_math_tmp + 1))")
+                return self
+
+        # pow(base, exp)
+        m_pow = re.fullmatch(r"pow\s*\(\s*(.+?)\s*,\s*(.+?)\s*\)", val_str, re.IGNORECASE)
+        if m_pow:
+            b_raw = m_pow.group(1).strip()
+            e_raw = m_pow.group(2).strip()
+
+            def _pow_rpn_expr(b_var: str, exp_int: int) -> str:
+                if exp_int <= 0:
+                    return "1"
+                if exp_int == 1:
+                    return b_var
+                if exp_int == 2:
+                    return f"{b_var} * {b_var}"
+                if exp_int == 3:
+                    return f"({b_var} * {b_var}) * {b_var}"
+                if exp_int == 4:
+                    return f"({b_var} * {b_var}) * ({b_var} * {b_var})"
+                if exp_int == 5:
+                    return f"(({b_var} * {b_var}) * ({b_var} * {b_var})) * {b_var}"
+                if exp_int == 6:
+                    return f"(({b_var} * {b_var}) * {b_var}) * (({b_var} * {b_var}) * {b_var})"
+                if exp_int == 7:
+                    return f"((({b_var} * {b_var}) * ({b_var} * {b_var})) * ({b_var} * {b_var})) * {b_var}"
+                return f"(({b_var} * {b_var}) * ({b_var} * {b_var})) * (({b_var} * {b_var}) * ({b_var} * {b_var}))"
+
+            try:
+                fb = float(b_raw)
+                fe = float(e_raw)
+                val_pow = round(math.pow(fb, fe), 6)
+                node = _BlockNode(
+                    "knex_variable_set",
+                    fields={"NAME": clean_name, "VALUE": f"{int(val_pow) if val_pow.is_integer() else val_pow:g}"},
+                )
+                self._current_scope.append(node)
+                return self
+            except ValueError:
+                pass
+
+            try:
+                fe_const = float(e_raw)
+                if not fe_const.is_integer() or not 0 <= int(fe_const) <= 8:
+                    raise ValueError("pow() constant exponent with runtime base must be an integer from 0 to 8.")
+                exp_int = int(fe_const)
+                if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", b_raw):
+                    self.set_var(clean_name, _pow_rpn_expr(b_raw, exp_int))
+                else:
+                    self.set_var(clean_name, b_raw)
+                    self.set_var(clean_name, _pow_rpn_expr(clean_name, exp_int))
+                return self
+            except ValueError as err:
+                if "must be an integer from 0 to 8" in str(err):
+                    raise
+                if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", b_raw) and b_raw.lower() != clean_name.lower():
+                    b_var = b_raw
+                else:
+                    b_var = "_math_tmp"
+                    self.set_var(b_var, b_raw)
+
+                def _emit_pow_tree(low_exp: int, high_exp: int) -> None:
+                    if low_exp == high_exp:
+                        self._current_scope.append(
+                            _BlockNode(
+                                "knex_variable_set",
+                                fields={"NAME": clean_name, "VALUE": _pow_rpn_expr(b_var, low_exp)},
+                            )
+                        )
+                        return
+                    mid_exp = (low_exp + high_exp) // 2
+                    with self.if_condition(f"{e_raw} <= {mid_exp}"):
+                        _emit_pow_tree(low_exp, mid_exp)
+                    with self.else_branch():
+                        _emit_pow_tree(mid_exp + 1, high_exp)
+
+                _emit_pow_tree(0, 8)
+                return self
+
         node = _BlockNode(
             "knex_variable_set",
             fields={"NAME": clean_name, "VALUE": val_str},
@@ -1193,6 +1337,18 @@ class KnexBox:
     def set_abs(self, name: str, source: str | int | float) -> KnexBox:
         """Assign absolute value of source to variable name."""
         return self.set_var(name, f"abs({source})")
+
+    def set_sqrt(self, name: str, source: str | int | float) -> KnexBox:
+        """Assign square root of source to variable name via Heron's method."""
+        return self.set_var(name, f"sqrt({source})")
+
+    def set_log2(self, name: str, source: str | int | float) -> KnexBox:
+        """Assign base-2 logarithm of source to variable name."""
+        return self.set_var(name, f"log2({source})")
+
+    def set_pow(self, name: str, base: str | int | float, exp: str | int | float) -> KnexBox:
+        """Assign base raised to integer power exp (0..8) to variable name."""
+        return self.set_var(name, f"pow({base}, {exp})")
 
     def set_sin(self, name: str, angle: str | int | float) -> KnexBox:
         """Assign sine of angle (in degrees) to variable name."""

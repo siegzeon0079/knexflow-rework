@@ -914,7 +914,7 @@
             const reservedWords = new Set([
               'if', 'while', 'for', 'repeat', 'wait', 'switch', 'case', 'output', 'motor', 'motors',
               'stop', 'sensor', 'button', 'light', 'color', 'display', 'sound', 'note', 'tone', 'synth', 'melody',
-              'abs', 'min', 'max', 'clamp', 'sin', 'cos', 'timer', 'drive', 'turn', 'set', 'let', 'const'
+              'abs', 'min', 'max', 'clamp', 'sin', 'cos', 'sqrt', 'log2', 'pow', 'timer', 'drive', 'turn', 'set', 'let', 'const'
             ]);
             if (!reservedWords.has(firstWord)) {
               isCall = true;

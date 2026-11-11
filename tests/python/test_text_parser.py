@@ -170,6 +170,26 @@ class TextParserTests(unittest.TestCase):
         self.assertIn("var6 = 0 - var6", disasm)
         self.assertIn("var10 = var10 - 8", disasm)
 
+    def test_parse_sqrt_pow_log2(self):
+        text = """
+        const C_SQRT = sqrt(81)
+        const C_LOG2 = log2(32)
+        const C_POW = pow(3, 4)
+        set d = distance(1)
+        set root = sqrt(d)
+        set lg = log2(d)
+        set cube = pow(d, 3)
+        stop all
+        """
+        box = parse_text(text, name="SqrtPowLog2Dsl")
+        compiled = box.compile()
+        disasm = compiled.disassemble()
+        self.assertIn("MAKE", disasm)
+        self.assertIn("DECISION", disasm)
+        self.assertIn("0.5 * (var6 + (var5 / var6))", disasm)
+        self.assertIn("((3 * (var7 - 1)) / (var7 + 1))", disasm)
+        self.assertIn("(var5 * var5) * var5", disasm)
+
     def test_parse_wait_until_timeout_and_else(self):
         text = """
         wait until distance(1) < 150 timeout 2.0

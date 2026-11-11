@@ -325,6 +325,22 @@ def _expand_navigation_block(
             f = ET.SubElement(sound_block, "field", {"name": k})
             f.text = v
         return sound_block
+    elif btype == "knex_variable_set":
+        vname = _field(cur, "NAME", "").strip()
+        val_str = _field(cur, "VALUE", "").strip()
+        if vname and (
+            re.fullmatch(r"(?:abs|min|max|clamp|sin|cos|sqrt|log2|pow)\s*\(.*\)", val_str, re.IGNORECASE)
+            or "%" in val_str
+        ):
+            from .box import KnexBox
+            tmp_box = KnexBox()
+            tmp_box.set_var(vname, val_str)
+            if (
+                len(tmp_box._blocks) != 1
+                or tmp_box._blocks[0].block_type != "knex_variable_set"
+                or tmp_box._blocks[0].fields.get("VALUE") != val_str
+            ):
+                return [ET.fromstring(n.to_xml()) for n in tmp_box._blocks]
     return None
 
 

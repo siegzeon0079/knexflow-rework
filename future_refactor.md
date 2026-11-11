@@ -1,6 +1,6 @@
 # K'NEX Flow Architecture & Future Refactoring Roadmap
 
-> **Status:** Phases 1–7 Completed (`548/548` Tests Passing); Full JavaScript God-File Modularization Achieved  
+> **Status:** Phases 1–7 Completed; Phases 8–10 Proposed for Post-Studio 2.0 Regrowth (`745/745` Tests Passing)  
 > **Updated:** November 2026  
 > **Scope:** Full-stack architecture of `knexflow_lib` (Python core library, Web Studio IDE, Text DSL, and test infrastructure)
 
@@ -11,66 +11,87 @@
 `knexflow_lib` has evolved into a full-featured robotics programming ecosystem for the official K'NEX Computer Control Box. It features:
 - Dual-mode visual (Blockly) and textual (KinexBasic / Pythonic DSL) programming.
 - An offline, stdlib-only Python compiler and disassembler achieving 100% byte-exact parity with all 57 official vendor fixtures, backed by a compile-time bytecode CFG validator (`validate_bytecode_cfg`).
-- An educational Sequential Function Chart (SFC) preview conforming to IEC 61131-3 standards (`js/sfc-model.js`, `js/sfc-view.js`).
+- An educational Sequential Function Chart (SFC) preview (`js/sfc-model.js`, `js/sfc-view.js`) and Ladder Diagram (LD) transpiler (`js/ld-model.js`, `js/ld-transpiler.js`) conforming to IEC 61131-3 standards.
+- A visual 128×64 LCD Pixel & Sprite Studio (`js/image-editor.js`, `image.py`), portable `.knexproj` project bundler (`js/project-bundler.js`, `project.py`), and 2D/3D virtual physics arena (`js/virtual-arena.js`).
 - A procedural 8-bit audio synth and Nuvoton ISD2130 ADPCM sound compiler (`audio_pipeline.py`, `synth.py`).
 - Direct USB HID communication (`DemuxedTransport`), hardware breakpoint debugging (`'CF'`/`'CH'`, Dev Slot 255), live 50 Hz telemetry streaming, and an offline-first Web Studio (`vendor/`).
-- A unified cross-language test suite (`python tools/test_all.py`) with **548 passing tests** (`209` Node.js, `339` Python).
+- A unified cross-language test suite (`python tools/test_all.py`) with **745 passing tests** (`320` Node.js, `425` Python).
 
-**Milestone Completion: All 7 Planned Architecture Refactoring Phases are now fully COMPLETED.**
-Every single monolithic "God file" (>2,000 lines) has been successfully eliminated from the repository:
-- `compiler.py`: reduced from 3,799L → 452L across 5 modules (`compiler_blocks.py`, `compiler_expressions.py`, `compiler_flow.py`, `compiler_charts.py`).
-- `box.py`: reduced from 2,157L → 1,414L across 4 sub-services (`builder.py`, `kinematics.py`, `media.py`).
-- `js/programming.js`: reduced from 3,252L → 1,260L (-61%) with Blockly definitions, code generators, LocalStorage repository, and decompiler extracted.
-- `js/app.js`: reduced from 2,601L → 1,666L across 5 focused modules (`web-audio-runtime.js`, `debugger-ui.js`, `telemetry-ui.js`, `direct-control-ui.js`).
-- `js/text-programming.js`: reduced from 2,107L → 1,541L across 4 focused modules (`text-lexer.js`, `text-xml-compiler.js`, `text-runtime.js`).
+**Historical Progress (Phases 1–7):**
+Initial modularization passes decomposed the original monolithic modules:
+- `compiler.py`: reduced from 3,799L → 561L across 5 modules (`compiler_blocks.py`, `compiler_expressions.py`, `compiler_flow.py`, `compiler_charts.py`).
+- `box.py`: extracted sub-services (`builder.py`, `kinematics.py`, `media.py`, `project.py`).
+- `js/programming.js`: extracted Blockly definitions (`blocks.js`), code generators (`generators.js`), LocalStorage repository (`program-repository.js`), and XML decompiler (`text-xml-compiler.js`).
+- `js/app.js`: extracted focused UI/runtime modules (`web-audio-runtime.js`, `debugger-ui.js`, `telemetry-ui.js`, `direct-control-ui.js`).
+- `js/text-programming.js`: extracted `text-lexer.js`, `text-xml-compiler.js`, `text-runtime.js`, and `text-formatter.js`.
+
+**Current Assessment (Post-Studio 2.0 Feature Expansion):**
+Following the addition of Studio 2.0 features (LCD Sprite Studio, Virtual Arena physics, Portable `.knexproj` bundling, Code Gutter & Formatter, Audio Synth Studio, and Resource Profiler), several core coordinator files (`js/app.js`, `js/programming.js`, `js/text-programming.js`, and `python/knexflow_library/box.py`) have regrown past the 1,700–2,400 line threshold and are targeted for **Phases 8–10**.
 
 ---
 
 ## 2. Current Codebase Inventory & Status Profile
 
-### Python Backend (Modularized — Phases 1, 2, 4, 5 Completed)
+### Python Backend
 ```
 Directory                  File                         Lines     Status & Primary Role
 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
-python/knexflow_library/   compiler.py                    452     ✅ DONE (was 3,799L): Public facade, CFG validator & linear chart
-python/knexflow_library/   compiler_blocks.py             526     ✅ DONE: Constants, XML AST helpers, block encoders & manifest builder
-python/knexflow_library/   compiler_expressions.py        410     ✅ DONE: RPN expression compiler & boolean condition parser
-python/knexflow_library/   compiler_flow.py             1,306     ✅ DONE: Single-chart conditional, switch & while-loop lowering
-python/knexflow_library/   compiler_charts.py           1,021     ✅ DONE: Procedure (Gosub/Return) & 16-thread concurrent lowering
-python/knexflow_library/   ir.py                          135     ✅ DONE: Typed symbolic IR (Opcode, Label, Instruction, ProgramIR)
-python/knexflow_library/   codegen.py                     199     ✅ DONE: Two-pass label-resolving assembler
-python/knexflow_library/   audio_pipeline.py              196     ✅ DONE: Visual audio synth preprocessing & ISD2130 soundArea packing
-python/knexflow_library/   box.py                       1,414     ✅ DONE (was 2,157L): Fluent SDK facade over controller operations
-python/knexflow_library/   builder.py                     622     ✅ DONE: Extracted AST nodes & 14 control-flow/event context managers
-python/knexflow_library/   kinematics.py                  324     ✅ DONE: Extracted differential drive & optical line-follower service
-python/knexflow_library/   media.py                       295     ✅ DONE: Extracted LCD animation, mascot & RTTTL audio service
-python/knexflow_library/   studio.py                      654     ✅ DONE: Hardened loopback HTTP server & _POST_ROUTES dispatch table
-python/knexflow_library/   production.py                  280     ✅ DONE: Firmware factory diagnostics & EEPROM distance calibration
-python/knexflow_library/   __main__.py                  1,090     Focused CLI dispatcher (16 subcommands)
+python/knexflow_library/   box.py                       1,772     ⚠️ GOD FILE CANDIDATE: Fluent SDK facade, transport, media & drivetrain
+python/knexflow_library/   compiler_flow.py             1,327     ⚠️ LARGE MODULE: Single-chart conditional, switch & while-loop lowering
+python/knexflow_library/   __main__.py                  1,156     ⚠️ LARGE MODULE: CLI dispatcher (interactive REPL, flash, diagnostics)
+python/knexflow_library/   parser.py                    1,058     ⚠️ LARGE MODULE: Python-side KinexBasic parser
+python/knexflow_library/   compiler_charts.py           1,044     ⚠️ LARGE MODULE: Procedure (Gosub/Return) & 16-thread concurrent lowering
+python/knexflow_library/   ld_model.py                    841     ✅ DONE: IEC 61131-3 Ladder Diagram model
+python/knexflow_library/   studio.py                      708     ✅ DONE: Hardened loopback HTTP server & _POST_ROUTES dispatch table
+python/knexflow_library/   image.py                       698     ✅ DONE: 128×64 monochrome LCD bitmap & GIF codec
+python/knexflow_library/   builder.py                     588     ✅ DONE: Extracted AST nodes & 14 control-flow/event context managers
+python/knexflow_library/   ld_transpiler.py               579     ✅ DONE: Ladder Diagram to KinexBasic/Blockly transpiler
+python/knexflow_library/   compiler.py                    561     ✅ DONE (was 3,799L): Public facade, CFG validator & linear chart
+python/knexflow_library/   drive.py                       545     ✅ DONE: High-level drivetrain & navigation helpers
+python/knexflow_library/   compiler_blocks.py             507     ✅ DONE: Constants, XML AST helpers, block encoders & manifest builder
+python/knexflow_library/   devices.py                     503     ✅ DONE: Hardware device discovery & descriptors
+python/knexflow_library/   synth.py                       497     ✅ DONE: Procedural 8-bit audio synthesizer
+python/knexflow_library/   compiler_expressions.py        441     ✅ DONE: RPN expression compiler & boolean condition parser
+python/knexflow_library/   transport.py                   391     ✅ DONE: Low-level USB HID & serial transport
+python/knexflow_library/   kinematics.py                  295     ✅ DONE: Differential drive & optical line-follower service
+python/knexflow_library/   production.py                  238     ✅ DONE: Firmware factory diagnostics & EEPROM distance calibration
+python/knexflow_library/   project.py                     207     ✅ DONE: Portable .knexproj bundle packager
+python/knexflow_library/   media.py                       203     ✅ DONE: LCD animation, mascot & RTTTL audio service
+python/knexflow_library/   audio_pipeline.py              183     ✅ DONE: Visual audio synth preprocessing & ISD2130 soundArea packing
+python/knexflow_library/   codegen.py                     156     ✅ DONE: Two-pass label-resolving assembler
+python/knexflow_library/   ir.py                          107     ✅ DONE: Typed symbolic IR (Opcode, Label, Instruction, ProgramIR)
 ```
 
-### JavaScript Frontend (Phases 1, 3, 6 & 7 Completed)
+### JavaScript Frontend & HTML
 ```
 Directory                  File                         Lines     Status & Primary Role
 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
-js/                        app.js                       1,666     ✅ SLIMMED (was 2,601L): App lifecycle, connection orchestrator & teleop
-js/                        web-audio-runtime.js           248     ✅ DONE (Phase 6): 12-TET notes, melody sequencer, procedural tone/synth
-js/                        debugger-ui.js                 381     ✅ DONE (Phase 6): In-flight debugger (CD/CE/CC/CB), Packet 3 PCs, CG RAM
-js/                        telemetry-ui.js                260     ✅ DONE (Phase 6): 50 Hz sensor cards, mic VU, battery badge, oscilloscope
-js/                        direct-control-ui.js           338     ✅ DONE (Phase 6): Motor sliders, sync drive, rotation requests, 1-click flash
-js/                        text-programming.js          1,541     ✅ SLIMMED (was 2,107L): KinexBasic statement parser & backward-compat facade
-js/                        text-lexer.js                  276     ✅ DONE (Phase 7): Lexer, indentation analyzer, expression & condition parser
-js/                        text-xml-compiler.js           534     ✅ DONE (Phase 7): AST-to-Blockly XML compiler & round-trip decompiler
-js/                        text-runtime.js                215     ✅ DONE (Phase 7): Autocomplete dictionary & runtime expression/condition evaluator
-js/                        programming.js               1,260     ✅ SLIMMED (was 3,252L): Blockly workspace UI (decompiler decoupled)
-js/                        blocks.js                      808     ✅ DONE: Extracted 39 custom Blockly block definitions
-js/                        generators.js                  242     ✅ DONE: Extracted 37 Blockly JS code generators
-js/                        program-repository.js          218     ✅ DONE: Extracted pure LocalStorage CRUD & draft recovery
-js/                        sfc-model.js                   774     ✅ DONE: Extracted pure IEC 61131-3 SFC graph model (zero DOM)
-js/                        sfc-view.js                    412     ✅ DONE: Extracted SFC DOM renderer
-js/                        hid-engine.js                1,084     Focused WebHID transport & Studio HTTP/SSE proxy
-js/                        protocol-knex.js               796     Packet framing & command protocol
-js/                        audio-synth.js                 547     Web Audio procedural synth
+js/                        app.js                       2,440     ⚠️ GOD FILE: App coordinator, teleop, arena loop, synth UI, simulator
+js/                        programming.js               2,168     ⚠️ GOD FILE: IDE controller, Blockly/Text sync, LCD Studio UI, bundler
+js/                        text-programming.js          1,953     ⚠️ GOD FILE: KinexBasic statement parser, AST validator & facade
+./                         index.html                   1,949     ⚠️ LARGE FILE: Single-page application markup, modals, SVG defs, overlays
+js/                        hid-engine.js                1,093     ⚠️ LARGE MODULE: WebHID transport, ring buffers, fragmentation & proxy
+js/                        virtual-arena.js             1,000     ⚠️ LARGE MODULE: 3D/2D canvas physics, raycasting & collision engine
+js/                        ld-model.js                    987     ✅ DONE: IEC 61131-3 Ladder Diagram AST & rung model
+js/                        sfc-view.js                    862     ✅ DONE: SFC DOM renderer
+js/                        blocks.js                      800     ✅ DONE: 39 custom Blockly block definitions
+js/                        sfc-model.js                   738     ✅ DONE: Pure IEC 61131-3 SFC graph model (zero DOM)
+js/                        protocol-knex.js               702     ✅ DONE: Packet framing & command protocol
+js/                        ld-transpiler.js               645     ✅ DONE: Ladder Diagram transpiler
+js/                        image-editor.js                619     ✅ DONE: 128×64 LCD sprite & animation editor core
+js/                        telemetry-ui.js                609     ✅ DONE (Phase 6): 50 Hz sensor cards, mic VU, battery badge, oscilloscope
+js/                        audio-synth.js                 597     ✅ DONE: Web Audio procedural synth
+js/                        text-xml-compiler.js           586     ✅ DONE (Phase 7): AST-to-Blockly XML compiler & round-trip decompiler
+js/                        isd2130-encoder.js             556     ✅ DONE: Nuvoton ISD2130 ADPCM encoder
+js/                        text-formatter.js              539     ✅ DONE: KinexBasic code formatter, linter & syntax highlighter
+js/                        direct-control-ui.js           407     ✅ DONE (Phase 6): Motor sliders, sync drive, rotation requests, 1-click flash
+js/                        text-lexer.js                  406     ✅ DONE (Phase 7): Lexer, indentation analyzer, expression & condition parser
+js/                        debugger-ui.js                 352     ✅ DONE (Phase 6): In-flight debugger (CD/CE/CC/CB), Packet 3 PCs, CG RAM
+js/                        generators.js                  289     ✅ DONE: 37 Blockly JS code generators
+js/                        text-runtime.js                261     ✅ DONE (Phase 7): Autocomplete dictionary & runtime evaluator
+js/                        web-audio-runtime.js           254     ✅ DONE (Phase 6): 12-TET notes, melody sequencer, procedural tone/synth
+js/                        project-bundler.js             243     ✅ DONE: Portable .knexproj serializer & validator
+js/                        program-repository.js          115     ✅ DONE: Pure LocalStorage CRUD & draft recovery
 ```
 
 ---
@@ -123,18 +144,47 @@ js/                        audio-synth.js                 547     Web Audio proc
 
 ---
 
-## 4. God-File Assessment & Codebase Health Summary
+## 4. God-File Assessment & Post-Studio 2.0 Regrowth Analysis
 
-**Are there any God files left?**
-**Answer: None.**
-All files in the repository now adhere to clear architectural boundaries with single responsibilities:
-- Max file size in the repo is now ~1,666 lines (down from ~3,800 lines previously).
-- No file mixes unrelated domains (e.g. lexing vs XML generation vs UI events vs telemetry).
-- Cross-language parity is 100% verified across 548 automated tests (209 Node.js + 339 Python).
+Following the implementation of Studio 2.0 capabilities (Virtual 2D/3D Arena, LCD 128×64 Pixel & Sprite Studio, Portable `.knexproj` Project Bundler, Code Gutter & Formatter, Audio Synth Studio, and Resource Profiler), a repository-wide scan identified new monolithic growth across 5 primary files and 6 secondary large modules.
+
+### Primary God Files (> 1,300 Lines)
+
+| File | Lines | Size | Primary Domain | Core Anti-Pattern / Why It Qualifies |
+| :--- | :---: | :---: | :--- | :--- |
+| **[`js/app.js`](js/app.js)** | **2,440** | 111.8 KB | Frontend Studio | **Monolithic Application Coordinator**: Manages connection lifecycle (WebHID/WebSerial), real-time telemetry decoding, virtual 2D/3D arena physics & rendering loop, simulator sensor scenario controls, gamepad polling, audio synth visualizer, firmware flashing UI, and DOM event wiring in a single closure. |
+| **[`js/programming.js`](js/programming.js)** | **2,168** | 99.0 KB | Frontend IDE | **Monolithic IDE Controller**: Conflates Blockly workspace management, XML serialization, KinexBasic mode switching & snapshotting, `.knexproj` portable bundle import/export, flash/register/thread resource estimation, code completions, syntax gutter, SFC preview hooks, LCD Sprite Studio UI wiring, and debugger panels. |
+| **[`js/text-programming.js`](js/text-programming.js)** | **1,953** | 99.4 KB | KinexBasic Frontend | **Monolithic Statement Parser & Facade**: Despite Phase 7 extractions (`text-lexer.js`, `text-xml-compiler.js`, `text-runtime.js`, `text-formatter.js`), it still holds nearly 2,000 lines of statement parsing, dynamic array desugaring, compiler validation, and facade wrappers. |
+| **[`python/knexflow_library/box.py`](python/knexflow_library/box.py)** | **1,772** | 80.8 KB | Python SDK / Client | **Classic God Class (`KnexBox`)**: A single class acting simultaneously as: (1) fluent AST program builder, (2) low-level hardware session & packet dispatcher, (3) media asset & `.knexproj` bundler (animations, GIFs, audio bundles), (4) differential drivetrain configurator, and (5) compilation orchestrator. |
+| **[`python/knexflow_library/compiler_flow.py`](python/knexflow_library/compiler_flow.py)** | **1,327** | 61.2 KB | Bytecode Compiler | **Procedural Mega-Module**: Contains deeply nested `if-elif`/`match` control-flow lowering branches, bytecode emission, and jump patchers with high cyclomatic complexity. |
+
+### Secondary Large Modules (> 1,000 Lines)
+- **[`index.html`](index.html)** (1,949 lines, 147.6 KB): Monolithic single-page markup containing all modals, SVG icon definitions, telemetry widgets, LCD studio canvas, SFC viewer, and virtual controller overlays.
+- **[`python/knexflow_library/__main__.py`](python/knexflow_library/__main__.py)** (1,156 lines, 59.4 KB): CLI entry point covering interactive REPL, batch compiler, device flashing, diagnostics, and test harness routines.
+- **[`js/hid-engine.js`](js/hid-engine.js)** (1,093 lines, 45.2 KB): Low-level WebHID protocol handling, packet fragmentation, ring buffers, handshake state machine, and Studio HTTP/SSE proxy.
+- **[`python/knexflow_library/parser.py`](python/knexflow_library/parser.py)** (1,058 lines, 52.9 KB): Python-side text parser for KinexBasic.
+- **[`python/knexflow_library/compiler_charts.py`](python/knexflow_library/compiler_charts.py)** (1,044 lines, 52.0 KB): Procedure (`Gosub`/`Return`) & 16-thread concurrent chart compiler.
+- **[`js/virtual-arena.js`](js/virtual-arena.js)** (1,000 lines, 43.0 KB): 2D/3D canvas physics, obstacle raycasting, robot rendering, and collision detection.
+
+### Recommended Extraction Paths (Phases 8–10)
+1. **`js/app.js` Decomposition (Phase 8)**:
+   - Extract **Arena UI & Physics Loop** (`renderArena`, `arenaPhysicsLoop`, camera/preset bindings) into `js/arena-controller.js` (~350 lines).
+   - Extract **Simulator Sensor Scenarios & Calibration Controls** (`buildSimulatedTelemetry`, `updateSimulatorSensorControls`) into `js/simulator-ui.js` (~300 lines).
+   - Extract **Audio Synth Studio UI & Visualizers** (`updateVisualizers`, `syncFormWithParams`, `onParamChange`) into `js/synth-studio-ui.js` (~280 lines).
+   - Extract **Firmware Flashing & Header Slot UI** (`handleHeaderFlash`, slot modals) into `js/firmware-ui.js` (~200 lines).
+2. **`js/programming.js` Decomposition (Phase 9)**:
+   - Extract **LCD 128×64 Pixel & Sprite Studio UI** (`initLcdStudio`, `setupLcdStudioUi`, `renderLcdCanvas`, `mirrorToVirtualLcd`) into `js/lcd-studio-ui.js` (~380 lines).
+   - Extract **Program Bundling & Import/Export UI** (`.knexproj` bundle export/import, XML import/export, package inspection) into `js/program-bundler-ui.js` (~320 lines).
+   - Extract **Workspace Resource Profiler** (`updateWorkspaceResourceEstimate`, register/thread/flash estimation) into `js/program-profiler.js` (~150 lines).
+   - Extract **Code Gutter, Quick Reference & Autocomplete UI** (`updateCodeGutter`, `renderCompletions`, quick-ref drawer) into `js/text-editor-ui.js` (~250 lines).
+3. **`python/knexflow_library/box.py` & `js/text-programming.js` Decomposition (Phase 10)**:
+   - Extract **Hardware Session & Live Execution Transport** from `KnexBox` (`connect`, `run_live`, `flash_slot`, `read_telemetry`, `stop`) into `python/knexflow_library/session.py` (~350 lines).
+   - Extract **Portable `.knexproj` & Package I/O Methods** from `KnexBox` (`save_project`, `load_project`, `export_package`, `inspect_package`) into `python/knexflow_library/project.py` (~200 lines).
+   - Split statement family parsers in `js/text-programming.js` (motor/drive statements, audio/synth statements, LCD/display statements, control-flow blocks) into dedicated sub-parser modules (`js/text-parser-commands.js`).
 
 ---
 
-## 5. Phased Refactoring Roadmap (All Phases Completed)
+## 5. Phased Refactoring Roadmap
 
 ```
 Phase 1: Low-Risk Modularization (Zero API Changes) [COMPLETED]
@@ -180,6 +230,23 @@ Phase 7: `js/text-programming.js` (2,107 lines) & `js/programming.js` Decompiler
 ├── Decouple decompiler from `js/programming.js` (Completed: reduced from 1,670 to 1,260 lines)
 ├── Slim `js/text-programming.js` (Completed: reduced from 2,107 to 1,541 lines as statement parser & backward-compat facade)
 └── Verified with 3 new dedicated test suites (Completed: 548/548 total tests passing)
+
+Phase 8: `js/app.js` Post-Studio 2.0 Decomposition (2,440 lines -> ~1,300 lines) [PROPOSED]
+├── Extract `js/arena-controller.js` (~350 lines: 2D/3D arena physics loop, camera controls, obstacle & scenario bindings)
+├── Extract `js/simulator-ui.js` (~300 lines: simulated telemetry generator, sensor scenario presets & calibration sliders)
+├── Extract `js/synth-studio-ui.js` (~280 lines: procedural audio synth form bindings, waveform visualizers & ISD2130 preview)
+└── Extract `js/firmware-ui.js` (~200 lines: header slot flashing modal, progress state & resource profile bar renderer)
+
+Phase 9: `js/programming.js` Studio 2.0 Decomposition (2,168 lines -> ~1,050 lines) [PROPOSED]
+├── Extract `js/lcd-studio-ui.js` (~380 lines: 128×64 pixel canvas UI, sprite frame timeline, preset loader & virtual LCD mirroring)
+├── Extract `js/program-bundler-ui.js` (~320 lines: `.knexproj` portable bundle import/export, XML file I/O & package inspector modal)
+├── Extract `js/program-profiler.js` (~150 lines: compile-time register pressure, thread count, bytecode & ISD2130 sound usage estimator)
+└── Extract `js/text-editor-ui.js` (~250 lines: Studio 2.0 code gutter, line numbers, quick-reference drawer & autocomplete popup)
+
+Phase 10: `python/knexflow_library/box.py` & `js/text-programming.js` Further Modularization [PROPOSED]
+├── Extract hardware live session & transport methods from `box.py` into `python/knexflow_library/session.py` (~350 lines)
+├── Consolidate `.knexproj` & `.knexpackage` I/O wrappers from `box.py` into `python/knexflow_library/project.py` (~200 lines)
+└── Split command-family statement parsers from `js/text-programming.js` into `js/text-parser-commands.js` (~650 lines)
 ```
 
 ---
@@ -190,13 +257,13 @@ Phase 7: `js/text-programming.js` (2,107 lines) & `js/programming.js` Decompiler
 |---|---|
 | **Zero Vendor Bytecode Regression** | Byte-exact parity with all 57 official vendor `.knexpackage` fixtures and `validate_bytecode_cfg` preserved across all passes. |
 | **Python Standard Library Only** | Core library installable with zero external runtime dependencies (`pip install .` without C extensions). |
-| **Offline-First Web Studio** | All frontend assets (`vendor/` and `js/*.js`) load locally without external CDN calls. |
-| **Backward Compatibility** | Existing `.knex` backup bundles and `.knexpackage` files continue to parse, inspect, and upload cleanly. |
+| **Offline-First Web Studio** | All frontend assets (`vendor/` and `js/*.js`) load locally without external CDN calls, kept in sync via `node tools/sync-web-assets.js`. |
+| **Backward Compatibility** | Existing `.knex` backup bundles, `.knexproj` archives, and `.knexpackage` files continue to parse, inspect, and upload cleanly. |
 | **Light/Colour Sensor for Line Following** | Optical reflectance pipeline (`light`, `light2`, `lightdiff`, LED illumination, sensitivity gain `S0`–`S3`) strictly preserved. |
-| **Test Suite Green at Every Commit** | All tests pass on every intermediate commit during refactoring (now 548/548 passing). |
+| **Test Suite Green at Every Commit** | All tests pass on every intermediate commit during refactoring (currently **745/745 passing**). |
 
 ---
 
 ## 7. Conclusion
 
-All 7 refactoring phases planned for `knexflow_lib` are now complete. The repository has transitioned from monolithic single-file implementations into a modular, clean-layered architecture across both Python backend and JavaScript frontend, backed by a comprehensive 548-test cross-language validation suite.
+Phases 1–7 established a clean modular foundation across the Python compiler, SDK, and JavaScript frontend. With the completion of Studio 2.0 features and the test suite now at **745 passing tests**, executing **Phases 8–10** will decompose the post-Studio 2.0 regrowth in `js/app.js`, `js/programming.js`, `js/text-programming.js`, and `python/knexflow_library/box.py`, bringing every module back under ~1,300 lines with strict single-responsibility boundaries.

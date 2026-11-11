@@ -335,7 +335,7 @@ def lint_kinexbasic(source: str) -> list[LintDiagnostic]:
             name = call_match.group(1).lower()
             if name not in (
                 "distance", "button", "light", "light2", "color", "colour", "sin", "cos", "abs", "min", "max",
-                "clamp", "random", "timer", "mic",
+                "clamp", "sqrt", "log2", "pow", "random", "timer", "mic",
             ):
                 args = [a.strip() for a in call_match.group(2).split(",") if a.strip()] if call_match.group(2) else []
                 procedure_calls.append({"name": name, "line": line_no, "arg_count": len(args), "orig": call_match.group(1)})
@@ -391,7 +391,7 @@ HIGHLIGHT_OUTPUTS = {
 }
 
 HIGHLIGHT_MATH = {
-    "abs", "min", "max", "clamp", "sin", "cos",
+    "abs", "min", "max", "clamp", "sin", "cos", "sqrt", "log2", "pow",
 }
 
 TOKEN_REGEX = re.compile(

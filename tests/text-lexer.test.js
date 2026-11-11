@@ -75,6 +75,17 @@ test('KnexTextLexer evaluateExpression arithmetic', () => {
   assert.equal(KnexTextLexer.evaluateExpression('abs(runtime_var)', 1, vars, 'abs(runtime_var)'), null);
   assert.equal(KnexTextLexer.evaluateExpression('min(speed, runtime_var)', 1, vars, 'min(speed, runtime_var)'), null);
 
+  // Math built-ins: sqrt(x), log2(x), pow(b, e)
+  assert.equal(KnexTextLexer.evaluateExpression('sqrt(144)', 1, vars, 'sqrt(144)'), 12);
+  assert.equal(KnexTextLexer.evaluateExpression('sqrt(0)', 1, vars, 'sqrt(0)'), 0);
+  assert.equal(KnexTextLexer.evaluateExpression('log2(64)', 1, vars, 'log2(64)'), 6);
+  assert.equal(KnexTextLexer.evaluateExpression('log2(1)', 1, vars, 'log2(1)'), 0);
+  assert.equal(KnexTextLexer.evaluateExpression('pow(2, 5)', 1, vars, 'pow(2, 5)'), 32);
+  assert.equal(KnexTextLexer.evaluateExpression('pow(step, 3)', 1, vars, 'pow(step, 3)'), 125);
+  assert.equal(KnexTextLexer.evaluateExpression('sqrt(runtime_var)', 1, vars, 'sqrt(runtime_var)'), null);
+  assert.equal(KnexTextLexer.evaluateExpression('log2(runtime_var)', 1, vars, 'log2(runtime_var)'), null);
+  assert.equal(KnexTextLexer.evaluateExpression('pow(runtime_var, 2)', 1, vars, 'pow(runtime_var, 2)'), null);
+
   // Expression grouping limit enforcement
   assert.throws(
     () => KnexTextLexer.evaluateExpression('1 + 2 + 3', 1, vars, '1 + 2 + 3'),

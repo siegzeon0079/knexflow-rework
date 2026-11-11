@@ -879,6 +879,33 @@ class KnexBoxTests(unittest.TestCase):
         self.assertIn("MAKE", disasm)
         self.assertIn("0.5", disasm)
 
+    def test_sqrt_pow_log2_statement_lowering(self):
+        """Verify sqrt (Heron), integer pow (RPN tree), and log2 (range reduction + Pade) lowering."""
+        box = KnexBox("MathAdvancedTest")
+        # Constant folding
+        box.set_sqrt("c_sqrt", 144)
+        box.set_log2("c_log2", 64)
+        box.set_pow("c_pow", 2, 5)
+
+        # Runtime lowering
+        box.set_var("dist", "distance(1)")
+        box.set_sqrt("r_sqrt", "dist")
+        box.set_log2("r_log2", "dist")
+        box.set_pow("r_pow3", "dist", 3)
+        box.stop_all()
+
+        compiled = box.compile()
+        disasm = compiled.disassemble()
+        self.assertIn("var5 = 12", disasm)
+        self.assertIn("var6 = 6", disasm)
+        self.assertIn("var7 = 32", disasm)
+        # Heron iteration formula: 0.5 * (var + (dist / var))
+        self.assertIn("0.5 * (var9 + (var8 / var9))", disasm)
+        # Pade rational fractional log2 formula: ((3 * (_math_tmp - 1)) / (_math_tmp + 1))
+        self.assertIn("((3 * (var10 - 1)) / (var10 + 1))", disasm)
+        # RPN multiplication tree for pow(dist, 3)
+        self.assertIn("(var8 * var8) * var8", disasm)
+
 
 if __name__ == "__main__":
     unittest.main()

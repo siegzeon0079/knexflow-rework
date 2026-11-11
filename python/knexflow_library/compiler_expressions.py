@@ -155,6 +155,53 @@ def _compile_expression(
                     return b"\x07" + struct.pack(">f", val), [val]
                 raise ValueError(f"clamp() with runtime variables must be assigned via 'set var = clamp(...)' for compiler lowering.")
 
+            if token_lower == "sqrt" and peek() == "(":
+                consume()
+                arg_code, arg_consts = parse_expression(depth + 1)
+                while peek().isspace():
+                    consume()
+                if consume() != ")":
+                    raise ValueError(f"Expected ')' after sqrt argument in {name} expression.")
+                if len(arg_consts) == 1 and arg_code.startswith(b"\x07"):
+                    if arg_consts[0] < 0:
+                        raise ValueError("sqrt() domain error: argument must be non-negative.")
+                    val = round(math.sqrt(arg_consts[0]), 6)
+                    return b"\x07" + struct.pack(">f", val), [val]
+                raise ValueError("sqrt() with runtime variables must be assigned via 'set var = sqrt(...)' for compiler lowering.")
+
+            if token_lower == "log2" and peek() == "(":
+                consume()
+                arg_code, arg_consts = parse_expression(depth + 1)
+                while peek().isspace():
+                    consume()
+                if consume() != ")":
+                    raise ValueError(f"Expected ')' after log2 argument in {name} expression.")
+                if len(arg_consts) == 1 and arg_code.startswith(b"\x07"):
+                    if arg_consts[0] <= 0:
+                        raise ValueError("log2() domain error: argument must be positive.")
+                    val = round(math.log2(arg_consts[0]), 6)
+                    if val == 0.0:
+                        val = 0.0
+                    return b"\x07" + struct.pack(">f", val), [val]
+                raise ValueError("log2() with runtime variables must be assigned via 'set var = log2(...)' for compiler lowering.")
+
+            if token_lower == "pow" and peek() == "(":
+                consume()
+                c1, consts1 = parse_expression(depth + 1)
+                while peek().isspace():
+                    consume()
+                if consume() != ",":
+                    raise ValueError(f"Expected ',' between arguments in pow() in {name} expression.")
+                c2, consts2 = parse_expression(depth + 1)
+                while peek().isspace():
+                    consume()
+                if consume() != ")":
+                    raise ValueError(f"Expected ')' after pow() arguments in {name} expression.")
+                if len(consts1) == 1 and len(consts2) == 1 and c1.startswith(b"\x07") and c2.startswith(b"\x07"):
+                    val = round(math.pow(consts1[0], consts2[0]), 6)
+                    return b"\x07" + struct.pack(">f", val), [val]
+                raise ValueError("pow() with runtime variables must be assigned via 'set var = pow(...)' for compiler lowering.")
+
             if peek() == "(" and token_lower in (
                 "distance", "sensor", "button", "switch",
                 "light", "light1", "light2", "lightdiff", "light_diff",

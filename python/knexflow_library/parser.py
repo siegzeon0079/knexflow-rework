@@ -72,6 +72,31 @@ def _eval_constant_value(val_expr: str) -> float | int:
         res = min(max(v, l), h)
         return int(res) if isinstance(res, int) or (isinstance(res, float) and res.is_integer()) else res
 
+    m_sqrt = re.fullmatch(r"sqrt\s*\(\s*(.+?)\s*\)", expr, re.IGNORECASE)
+    if m_sqrt:
+        v = _eval_constant_value(m_sqrt.group(1))
+        if v < 0:
+            raise ValueError("sqrt() domain error: argument must be non-negative.")
+        res = round(math.sqrt(float(v)), 6)
+        return int(res) if res.is_integer() else res
+
+    m_log2 = re.fullmatch(r"log2\s*\(\s*(.+?)\s*\)", expr, re.IGNORECASE)
+    if m_log2:
+        v = _eval_constant_value(m_log2.group(1))
+        if v <= 0:
+            raise ValueError("log2() domain error: argument must be positive.")
+        res = round(math.log2(float(v)), 6)
+        if res == 0.0:
+            return 0
+        return int(res) if res.is_integer() else res
+
+    m_pow = re.fullmatch(r"pow\s*\(\s*(.+?)\s*,\s*(.+?)\s*\)", expr, re.IGNORECASE)
+    if m_pow:
+        a = _eval_constant_value(m_pow.group(1))
+        b = _eval_constant_value(m_pow.group(2))
+        res = round(math.pow(float(a), float(b)), 6)
+        return int(res) if res.is_integer() else res
+
     m_arith = re.fullmatch(r"(.+?)\s*([+\-*/])\s*(.+)", expr)
     if m_arith:
         left = _eval_constant_value(m_arith.group(1))
@@ -506,7 +531,7 @@ def parse_text(source: str, name: str = "Text Program") -> KnexBox:
                 if m_call and m_call.group(1).lower() in (
                     "if", "while", "for", "repeat", "wait", "switch", "case", "output", "motor", "motors",
                     "stop", "sensor", "button", "light", "color", "display", "sound", "note", "tone", "synth", "melody",
-                    "abs", "min", "max", "clamp", "sin", "cos"
+                    "abs", "min", "max", "clamp", "sin", "cos", "sqrt", "log2", "pow"
                 ):
                     m_call = None
 

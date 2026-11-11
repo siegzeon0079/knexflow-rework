@@ -55,6 +55,12 @@ test('KnexTextRuntime evaluateRuntimeExpression', () => {
   assert.equal(KnexTextRuntime.evaluateRuntimeExpression('clamp(-10, 0, 100)', {}), 0);
   assert.equal(KnexTextRuntime.evaluateRuntimeExpression('clamp(150, 0, 100)', {}), 100);
   assert.equal(KnexTextRuntime.evaluateRuntimeExpression('clamp(speed, 0, 50)', { speed: 35 }), 35);
+  assert.equal(KnexTextRuntime.evaluateRuntimeExpression('sqrt(81)', {}), 9);
+  assert.equal(KnexTextRuntime.evaluateRuntimeExpression('sqrt(val)', { val: 25 }), 5);
+  assert.equal(KnexTextRuntime.evaluateRuntimeExpression('log2(32)', {}), 5);
+  assert.equal(KnexTextRuntime.evaluateRuntimeExpression('log2(val)', { val: 16 }), 4);
+  assert.equal(KnexTextRuntime.evaluateRuntimeExpression('pow(3, 4)', {}), 81);
+  assert.equal(KnexTextRuntime.evaluateRuntimeExpression('pow(val, 3)', { val: 4 }), 64);
 
   // Error cases
   assert.throws(() => KnexTextRuntime.evaluateRuntimeExpression('1 + 2 + 3', {}), /at most one addition or subtraction/);
