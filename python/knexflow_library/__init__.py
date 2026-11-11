@@ -49,6 +49,13 @@ from .audio_compiler import (
     compile_tones_to_sound_area,
     compile_wav_payload,
     is_audio_compiler_available,
+    is_vendor_compiler_available,
+)
+from .isd2130 import (
+    decode_isd2130_to_wav,
+    encode_wav_to_isd2130,
+    isd2130_decode,
+    isd2130_encode,
 )
 from .audio import (
     BEAT_FRACTIONS,

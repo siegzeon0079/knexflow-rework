@@ -24,6 +24,12 @@ from .audio import (
     parse_duration,
     parse_note_frequency,
 )
+from .isd2130 import (
+    decode_isd2130_to_wav,
+    encode_wav_to_isd2130,
+    isd2130_decode,
+    isd2130_encode,
+)
 from .packages import build_sound_area, parse_sound_area
 
 # Standard path to 32-bit PowerShell on 64-bit Windows
@@ -52,14 +58,24 @@ def struct_pointer_bits() -> int:
     return struct.calcsize("P") * 8
 
 
-def is_audio_compiler_available() -> bool:
-    """Check if the native ISD2130 audio compiler backend is accessible."""
+def is_vendor_compiler_available() -> bool:
+    """Check if the legacy 32-bit vendor ISD2130 compiler backend (ISD.dll) is accessible."""
     if sys.platform != "win32":
         return False
     ps = get_32bit_powershell()
     if ps is None or not ps.exists():
         return False
     return VENDOR_EXE.exists() and VENDOR_SUPPORT.exists() and VENDOR_ISD.exists()
+
+
+def is_audio_compiler_available() -> bool:
+    """Check if an ISD2130 audio compiler backend is accessible.
+    
+    Always returns True because knexflow_library bundles a 100% pure-Python
+    reverse-engineered reference implementation (isd2130.py) requiring no
+    external dependencies or legacy 32-bit Windows software.
+    """
+    return True
 
 
 def get_tone_cache_dir() -> Path:
@@ -157,8 +173,20 @@ $export = @{
         return [entry.payload for entry in entries]
 
 
-def compile_wav_payload(wav_bytes: bytes, use_cache: bool = True) -> bytes:
-    """Compile a single WAV file's bytes into a compressed ISD2130 payload."""
+def compile_wav_payload(
+    wav_bytes: bytes,
+    use_cache: bool = True,
+    backend: str = "auto",
+    quality: str = "high",
+) -> bytes:
+    """Compile a single WAV file's bytes into a compressed ISD2130 payload.
+    
+    Parameters:
+        wav_bytes: Monophonic 16-bit linear PCM WAV bytes.
+        use_cache: If True, uses cached compilation results from disk.
+        backend: 'auto' (pure-Python), 'python' (pure-Python), or 'vendor' (legacy 32-bit ISD.dll).
+        quality: Optimization level ('high' or 'fast') when using Python backend.
+    """
     cache_dir = get_tone_cache_dir()
     key = _wav_cache_key(wav_bytes)
     cached_file = cache_dir / f"wav_{key}.bin"
@@ -166,23 +194,31 @@ def compile_wav_payload(wav_bytes: bytes, use_cache: bool = True) -> bytes:
     if use_cache and cached_file.exists():
         return cached_file.read_bytes()
 
-    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tf:
-        tf.write(wav_bytes)
-        tf_path = Path(tf.name)
+    prefer_vendor = backend == "vendor" or (
+        backend == "auto" and os.environ.get("KNEXFLOW_AUDIO_BACKEND") == "vendor"
+    )
 
-    try:
-        payloads = _run_isd2130_batch([tf_path])
-        if not payloads:
-            raise RuntimeError("ISD2130 compiler returned empty payload list.")
-        payload = payloads[0]
-        if use_cache:
-            try:
-                cached_file.write_bytes(payload)
-            except OSError:
-                pass
-        return payload
-    finally:
-        tf_path.unlink(missing_ok=True)
+    if prefer_vendor:
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tf:
+            tf.write(wav_bytes)
+            tf_path = Path(tf.name)
+
+        try:
+            payloads = _run_isd2130_batch([tf_path])
+            if not payloads:
+                raise RuntimeError("ISD2130 compiler returned empty payload list.")
+            payload = payloads[0]
+        finally:
+            tf_path.unlink(missing_ok=True)
+    else:
+        payload = encode_wav_to_isd2130(wav_bytes, quality=quality)
+
+    if use_cache:
+        try:
+            cached_file.write_bytes(payload)
+        except OSError:
+            pass
+    return payload
 
 
 def compile_tone_payload(
@@ -191,6 +227,8 @@ def compile_tone_payload(
     volume: float = 0.85,
     sample_rate: int = 8000,
     use_cache: bool = True,
+    backend: str = "auto",
+    quality: str = "high",
 ) -> bytes:
     """Compile a single tone/note into a compressed ISD2130 payload.
     
@@ -208,7 +246,7 @@ def compile_tone_payload(
         return cached_file.read_bytes()
 
     wav_bytes = generate_tone_wav(freq, dur, sample_rate=sample_rate, volume=volume)
-    payload = compile_wav_payload(wav_bytes, use_cache=False)
+    payload = compile_wav_payload(wav_bytes, use_cache=False, backend=backend, quality=quality)
 
     if use_cache:
         try:
@@ -223,6 +261,7 @@ def compile_tones_to_sound_area(
     tones: list[tuple[Any, Any]],
     volume: float = 0.85,
     use_cache: bool = True,
+    backend: str = "auto",
 ) -> tuple[bytes, int, int, list[bytes]]:
     """Compile a list of (note_or_freq, duration) pairs into a full 131,072-byte sound area.
     
@@ -253,30 +292,43 @@ def compile_tones_to_sound_area(
 
     # 3. Batch-compile any uncached tones
     if missing_indices:
-        temp_files: list[Path] = []
-        try:
+        prefer_vendor = backend == "vendor" or (
+            backend == "auto" and os.environ.get("KNEXFLOW_AUDIO_BACKEND") == "vendor"
+        )
+        if prefer_vendor and is_vendor_compiler_available():
+            temp_files: list[Path] = []
+            try:
+                for idx in missing_indices:
+                    freq, dur = parsed_tones[idx]
+                    wav_bytes = generate_tone_wav(freq, dur, volume=volume)
+                    tf = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
+                    tf.write(wav_bytes)
+                    tf.close()
+                    temp_files.append(Path(tf.name))
+
+                compiled_batch = _run_isd2130_batch(temp_files)
+                for idx, payload in zip(missing_indices, compiled_batch):
+                    payloads[idx] = payload
+            finally:
+                for tf_path in temp_files:
+                    tf_path.unlink(missing_ok=True)
+        else:
             for idx in missing_indices:
                 freq, dur = parsed_tones[idx]
                 wav_bytes = generate_tone_wav(freq, dur, volume=volume)
-                tf = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
-                tf.write(wav_bytes)
-                tf.close()
-                temp_files.append(Path(tf.name))
+                payloads[idx] = encode_wav_to_isd2130(wav_bytes)
 
-            compiled_batch = _run_isd2130_batch(temp_files)
-            for idx, payload in zip(missing_indices, compiled_batch):
-                payloads[idx] = payload
+        # Cache newly compiled tones
+        for idx in missing_indices:
+            p = payloads[idx]
+            if p is not None and use_cache:
                 freq, dur = parsed_tones[idx]
                 key = _tone_cache_key(freq, dur, volume)
                 cached_file = cache_dir / f"tone_{key}.bin"
-                if use_cache:
-                    try:
-                        cached_file.write_bytes(payload)
-                    except OSError:
-                        pass
-        finally:
-            for tf_path in temp_files:
-                tf_path.unlink(missing_ok=True)
+                try:
+                    cached_file.write_bytes(p)
+                except OSError:
+                    pass
 
     final_payloads = [p for p in payloads if p is not None]
     sound_area, sound_len, sound_ck = build_sound_area(final_payloads)
