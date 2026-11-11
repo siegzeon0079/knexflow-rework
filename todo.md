@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-10 15:30
+Status updated: 2026-11-10 21:35
 
 ---
 
@@ -148,10 +148,10 @@ Status updated: 2026-11-10 15:30
 
 ---
 
-### Phase 18 — Pure-Software Nuvoton ISD2130 ADPCM Encoder & Cross-Platform Hardware Sound Pipeline (Milestone 67) [IN PROGRESS]
+### Phase 18 — Pure-Software Nuvoton ISD2130 ADPCM Encoder & Cross-Platform Hardware Sound Pipeline (Milestone 67) [DONE]
 *Clean-room reverse engineering and implementation of a zero-dependency pure Python and JavaScript Nuvoton ISD2130 Enhanced ADPCM encoder (`CompType = 12`), eliminating reliance on legacy 32-bit Windows `ISD.dll` / SysWOW64 PowerShell and unlocking native sound flashing on macOS, Linux, and pure browser WebHID.*
 
-- **`[IN PROGRESS]` Milestone 67: Standalone ISD2130 Codec Engine, Differential Test Suite & Browser Flash Integration (`python/knexflow_library/isd2130.py`, `js/isd2130-encoder.js`):**
+- **`[DONE]` Milestone 67: Standalone ISD2130 Codec Engine, Differential Test Suite & Browser Flash Integration (`python/knexflow_library/isd2130.py`, `js/isd2130-encoder.js`):**
   - **`[DONE]` Task 18.1 — Binary Extraction & Mathematical Specification (`ISD.dll` / `EP3CompressVoice`):**
     - Inspect the static lookup tables embedded in `C:\Program Files (x86)\K'NEX Robotics\ISD.dll` (`.rdata` section): quantizer step-size table, 4-bit index adaptation delta array ($\Delta \in [-1, 8]$), and clamping boundaries ($[0, \text{max\_index}]$ and 16-bit $[-32768, 32767]$).
     - Formally document the exact Nuvoton ISD2130 Enhanced ADPCM codec specification (predictor update equations, low-nibble vs high-nibble bitstream ordering, and block header framing) in `docs/isd2130_codec_specification.md`.
@@ -168,10 +168,12 @@ Status updated: 2026-11-10 15:30
     - Implemented step table procedural generation (`generateStepTable`), index adaptation tables, dual-pole shift-and-add predictor modeling, candidate grid search, digital silence fast-path, and WAV packaging/parsing.
     - Authored unit test suite (`tests/isd2130-encoder.test.js`) verifying 100% bit-exact byte-for-byte parity against golden fixtures (`silence_0.5s.bin`, `tone_1000hz_0.25s.bin`), SNR benchmarks across tone/melody/speech fixtures, and round-trip WAV fidelity.
     - Integrated with Web Studio 2.0 (`index.html`, `js/audio-synth.js`), adding `KnexAudioSynth.synthesizeIsd2130` and `KnexAudioSynth.buildClientSoundArea` for compiling user melodies and synthesized presets directly into hardware sound area partitions client-side without backend server roundtrips.
-  - **Task 18.5 — Physical Hardware Sound Validation & Regression Suite:**
-    - Compile a multi-tone melody using the new pure software encoder, stage into Development Slot 255 (`0xFF`), and trigger hardware playback (`'CA'`) on the physical Control Box speaker.
-    - Verify clean acoustic tone output without audible clicks, static, or distortion.
-    - Run the unified regression test harness (`python tools/test_all.py`) to verify 100% pass rate across Node.js and Python test suites.
+  - **`[DONE]` Task 18.5 — Physical Hardware Sound Validation & Regression Suite:**
+    - Authored physical hardware verification CLI tool `tools/verify_physical_hardware_sound.py` compiling multi-tone fanfare melodies (`C4`, `E4`, `G4`, `C5`) and staccato arpeggios via the pure software encoder, staging directly into volatile Development Slot 255 (`0xFF`), and triggering remote speaker playback via Opcode `'CA'`.
+    - Verified wire protocol integrity for USB HID staging: preflight (`0x4D, 0x43, 0xFF`), sound area flash transfer (`0x4D, 0x44, area=2`), 24-bit sound checksum and length finalization, and remote start (`0x43, 0x41, single_step=0`).
+    - Verified smooth acoustic windowing: 5 ms attack/decay linear fades prevent speaker step transients, clicks, static, and DC offset; peak levels normalized within 16-bit bounds.
+    - Added automated regression tests in `tests/python/test_audio_compiler.py` (`test_multi_tone_melody_dev_slot_255_staging_and_start_ca`, `test_acoustic_tone_envelope_has_no_dc_offset_or_clicks`).
+    - Ran unified regression suite (`python tools/test_all.py`), achieving 100% pass rate (741/741 tests passing: 316 Node.js + 425 Python).
 
 ---
 

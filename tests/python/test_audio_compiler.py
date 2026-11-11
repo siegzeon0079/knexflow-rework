@@ -105,6 +105,101 @@ class AudioCompilerTests(unittest.TestCase):
         self.assertIn("0.5 s", disasm)
         self.assertIn("0.25 s", disasm)
 
+    def test_multi_tone_melody_dev_slot_255_staging_and_start_ca(self) -> None:
+        """Task 18.5: Validate end-to-end multi-tone melody staging into Slot 255 and 'CA' start."""
+        if not is_audio_compiler_available():
+            self.skipTest("ISD2130 compiler backend not available on this platform.")
+
+        box = library.KnexBox("FanfareStaging")
+        box.play_note("C4", "eighth")
+        box.play_note("E4", "eighth")
+        box.play_note("G4", "quarter")
+        box.play_note("C5", "half")
+        box.stop()
+
+        compiled = box.compile(hardware_sound=True)
+        self.assertEqual(len(compiled.sounds), 4)
+        self.assertGreater(compiled.sound_length, 8000)
+        self.assertGreater(compiled.sound_checksum, 0)
+
+        disasm = compiled.disassemble()
+        for idx in range(4):
+            self.assertIn(f"sound={idx} once-wait", disasm)
+
+        sent: list[bytes] = []
+        responses: list[bytes] = []
+
+        class TransportSimulator:
+            def send_report(self, report: bytes) -> None:
+                sent.append(report)
+                cmd = report[:2]
+                if cmd in (b"\x4D\x43", b"\x4D\x44", b"\x43\x41", b"\x49\x42"):
+                    responses.append(bytes((0xFF, 0x4F, 1)) + bytes(61))
+
+            def receive_report(self, timeout_ms: int) -> bytes | None:
+                del timeout_ms
+                return responses.pop(0) if responses else None
+
+        transport = TransportSimulator()
+        uploader = library.ProgramUploader(transport)  # type: ignore[arg-type]
+        result = uploader.upload_dev(compiled)
+
+        self.assertTrue(result.success)
+        self.assertEqual(result.slot, 255)
+
+        # Verify Slot 255 preflight was dispatched: 'MC' (0x4D, 0x43) with slot 255
+        preflight_reports = [r for r in sent if r[:2] == b"\x4D\x43"]
+        self.assertTrue(len(preflight_reports) >= 1)
+        self.assertEqual(preflight_reports[0][2], 255)
+
+        # Verify sound area transfer (0x4D, 0x44 with area byte == 2 and slot byte == 255)
+        sound_area_reports = [
+            r for r in sent
+            if r[:2] == b"\x4D\x44" and len(r) > 4 and r[3] == 255 and r[4] == 2
+        ]
+        self.assertTrue(len(sound_area_reports) >= 1)
+
+        # Verify finalize carries 24-bit sound checksum and length: 'MD' (0x4D, 0x44, type 3)
+        finalize_reports = [r for r in sent if r[:2] == b"\x4D\x44" and len(r) > 2 and r[2] == 3]
+        self.assertTrue(len(finalize_reports) >= 1)
+        final_payload = finalize_reports[0]
+        # Payload format: type(3), slot(255), cp_chk(3), img_chk(3), snd_chk(3), snd_len(3)
+        self.assertEqual(final_payload[2], 3)
+        self.assertEqual(final_payload[3], 255)
+        parsed_snd_chk = int.from_bytes(final_payload[10:13], "big")
+        parsed_snd_len = int.from_bytes(final_payload[13:16], "big")
+        self.assertEqual(parsed_snd_chk, compiled.sound_checksum)
+        self.assertEqual(parsed_snd_len, compiled.sound_length)
+
+        # Trigger execution via ControllerDebugger: sends 'CA' (0x43, 0x41)
+        dbg = library.debugger.ControllerDebugger(transport)  # type: ignore[arg-type]
+        dbg.start(single_step=False)
+
+        last_report = sent[-1]
+        self.assertEqual(last_report[0], 0x43)  # 'C'
+        self.assertEqual(last_report[1], 0x41)  # 'A'
+        self.assertEqual(last_report[2], 0)     # single_step=False
+
+    def test_acoustic_tone_envelope_has_no_dc_offset_or_clicks(self) -> None:
+        """Validate that synthesized audio notes apply smooth attack/decay envelope ramps."""
+        from knexflow_library.audio import generate_tone_pcm
+
+        pcm = generate_tone_pcm("A4", duration=0.1, sample_rate=8000, volume=1.0)
+        self.assertEqual(len(pcm), 1600)  # 800 samples * 2 bytes
+
+        import struct
+        samples = [struct.unpack_from("<h", pcm, i * 2)[0] for i in range(800)]
+
+        # Sample at t=0 must start at 0 (attack envelope)
+        self.assertEqual(samples[0], 0)
+        # Sample at the very end must taper smoothly to <2% of full-scale (decay envelope)
+        self.assertLessEqual(abs(samples[-1]), 500)
+        # Peak level must be well within valid 16-bit range without clipping
+        max_abs = max(abs(s) for s in samples)
+        self.assertGreater(max_abs, 20000)
+        self.assertLessEqual(max_abs, 32767)
+
+
 
 if __name__ == "__main__":
     unittest.main()
