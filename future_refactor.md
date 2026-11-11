@@ -1,6 +1,6 @@
 # K'NEX Flow Architecture & Future Refactoring Roadmap
 
-> **Status:** Phases 1–7 Completed; Phases 8–10 Proposed for Post-Studio 2.0 Regrowth (`745/745` Tests Passing)  
+> **Status:** Phases 1–7 Completed; Phases 8–10 Proposed for Post-Studio 2.0 Regrowth (`747/747` Tests Passing)  
 > **Updated:** November 2026  
 > **Scope:** Full-stack architecture of `knexflow_lib` (Python core library, Web Studio IDE, Text DSL, and test infrastructure)
 
@@ -15,7 +15,7 @@
 - A visual 128×64 LCD Pixel & Sprite Studio (`js/image-editor.js`, `image.py`), portable `.knexproj` project bundler (`js/project-bundler.js`, `project.py`), and 2D/3D virtual physics arena (`js/virtual-arena.js`).
 - A procedural 8-bit audio synth and Nuvoton ISD2130 ADPCM sound compiler (`audio_pipeline.py`, `synth.py`).
 - Direct USB HID communication (`DemuxedTransport`), hardware breakpoint debugging (`'CF'`/`'CH'`, Dev Slot 255), live 50 Hz telemetry streaming, and an offline-first Web Studio (`vendor/`).
-- A unified cross-language test suite (`python tools/test_all.py`) with **745 passing tests** (`320` Node.js, `425` Python).
+- A unified cross-language test suite (`python tools/test_all.py`) with **747 passing tests** (`320` Node.js, `427` Python).
 
 **Historical Progress (Phases 1–7):**
 Initial modularization passes decomposed the original monolithic modules:
@@ -181,6 +181,11 @@ Following the implementation of Studio 2.0 capabilities (Virtual 2D/3D Arena, LC
    - Extract **Hardware Session & Live Execution Transport** from `KnexBox` (`connect`, `run_live`, `flash_slot`, `read_telemetry`, `stop`) into `python/knexflow_library/session.py` (~350 lines).
    - Extract **Portable `.knexproj` & Package I/O Methods** from `KnexBox` (`save_project`, `load_project`, `export_package`, `inspect_package`) into `python/knexflow_library/project.py` (~200 lines).
    - Split statement family parsers in `js/text-programming.js` (motor/drive statements, audio/synth statements, LCD/display statements, control-flow blocks) into dedicated sub-parser modules (`js/text-parser-commands.js`).
+4. **Test Suite Co-Evolution & Optimization (Phases 8–10)**:
+   - **Parallel & In-Process Python Test Optimization**: Refactor `tests/python/test_knexflow_cli.py` to test subcommands in-process (cutting 6.2s down to <0.2s), shrink `test_hardware_probe.py` / `test_production_diagnostics.py` mock timeouts from 0.5s to 5ms, and truncate large audio buffers in `test_isd2130_codec.py`.
+   - **Companion Unit Test Suites for Extracted UI Modules**: Create dedicated unit tests for `arena-controller.js`, `simulator-ui.js`, `synth-studio-ui.js`, `lcd-studio-ui.js`, and `program-profiler.js`, avoiding overweight DOM-heavy integration tests.
+   - **Consolidate Mock DOM Environments**: Unify inline DOM mocks in `tests/webpage-integration.test.js` into `tests/helpers/mock-dom.js`.
+   - **Decouple `KnexBox` Tests**: Split `test_knex_box.py` (37.8 KB) alongside `session.py` and `project.py`.
 
 ---
 
@@ -231,27 +236,55 @@ Phase 7: `js/text-programming.js` (2,107 lines) & `js/programming.js` Decompiler
 ├── Slim `js/text-programming.js` (Completed: reduced from 2,107 to 1,541 lines as statement parser & backward-compat facade)
 └── Verified with 3 new dedicated test suites (Completed: 548/548 total tests passing)
 
-Phase 8: `js/app.js` Post-Studio 2.0 Decomposition (2,440 lines -> ~1,300 lines) [PROPOSED]
+Phase 8: `js/app.js` Post-Studio 2.0 Decomposition & Test Isolation [PROPOSED]
 ├── Extract `js/arena-controller.js` (~350 lines: 2D/3D arena physics loop, camera controls, obstacle & scenario bindings)
 ├── Extract `js/simulator-ui.js` (~300 lines: simulated telemetry generator, sensor scenario presets & calibration sliders)
 ├── Extract `js/synth-studio-ui.js` (~280 lines: procedural audio synth form bindings, waveform visualizers & ISD2130 preview)
-└── Extract `js/firmware-ui.js` (~200 lines: header slot flashing modal, progress state & resource profile bar renderer)
+├── Extract `js/firmware-ui.js` (~200 lines: header slot flashing modal, progress state & resource profile bar renderer)
+└── Add companion unit tests (`arena-controller.test.js`, `simulator-ui.test.js`, `synth-studio-ui.test.js`)
 
-Phase 9: `js/programming.js` Studio 2.0 Decomposition (2,168 lines -> ~1,050 lines) [PROPOSED]
+Phase 9: `js/programming.js` Studio 2.0 Decomposition & Test Isolation [PROPOSED]
 ├── Extract `js/lcd-studio-ui.js` (~380 lines: 128×64 pixel canvas UI, sprite frame timeline, preset loader & virtual LCD mirroring)
 ├── Extract `js/program-bundler-ui.js` (~320 lines: `.knexproj` portable bundle import/export, XML file I/O & package inspector modal)
 ├── Extract `js/program-profiler.js` (~150 lines: compile-time register pressure, thread count, bytecode & ISD2130 sound usage estimator)
-└── Extract `js/text-editor-ui.js` (~250 lines: Studio 2.0 code gutter, line numbers, quick-reference drawer & autocomplete popup)
+├── Extract `js/text-editor-ui.js` (~250 lines: Studio 2.0 code gutter, line numbers, quick-reference drawer & autocomplete popup)
+└── Add companion unit tests (`lcd-studio-ui.test.js`, `program-bundler-ui.test.js`, `program-profiler.test.js`)
 
-Phase 10: `python/knexflow_library/box.py` & `js/text-programming.js` Further Modularization [PROPOSED]
+Phase 10: `box.py`, Text Sub-Parsers & Test Suite Optimization [PROPOSED]
 ├── Extract hardware live session & transport methods from `box.py` into `python/knexflow_library/session.py` (~350 lines)
 ├── Consolidate `.knexproj` & `.knexpackage` I/O wrappers from `box.py` into `python/knexflow_library/project.py` (~200 lines)
-└── Split command-family statement parsers from `js/text-programming.js` into `js/text-parser-commands.js` (~650 lines)
+├── Split command-family statement parsers from `js/text-programming.js` into `js/text-parser-commands.js` (~650 lines)
+├── Decouple `test_knex_box.py` into `test_session.py`, `test_box_builder.py`, and `test_project.py`
+├── Optimize Python test hotspots (in-process CLI test dispatch, mock timeout reduction, ISD2130 sample truncation)
+└── Consolidate shared DOM mocks into `tests/helpers/mock-dom.js` (cutting test suite runtime from ~19s to ~4.5s)
 ```
 
 ---
 
-## 6. Risk Matrix & Invariants (Fully Preserved)
+## 6. Test Suite & Infrastructure Optimization Plan
+
+To preserve the core invariant **"Test Suite Green at Every Commit"** without degrading developer velocity during Phases 8–10, the test infrastructure must co-evolve and be optimized alongside code extractions.
+
+### 6.1 Performance Profiling & Target Reductions
+Currently, the unified test suite executes in **~19.1s** (Node.js: 2.5s, Python: 16.6s across 747 tests on Windows). Identified bottlenecks and optimization targets:
+
+| Test File / Hotspot | Current Duration | Bottleneck Mechanism | Planned Optimization | Target Duration |
+| :--- | :---: | :--- | :--- | :---: |
+| [`tests/python/test_knexflow_cli.py`](tests/python/test_knexflow_cli.py) | **6.20s** | 17 separate `subprocess.run` invocations incurring Windows process spawn & import cost (~350ms each). | Test CLI subcommands in-process via `knexflow_library.__main__.main()` with `sys.argv` & `io.StringIO` mocking; preserve 1–2 subprocess runs for true smoke verification. | **< 0.20s** |
+| [`tests/python/test_hardware_probe.py`](tests/python/test_hardware_probe.py) & [`test_production_diagnostics.py`](tests/python/test_production_diagnostics.py) | **3.31s** | Real wall-clock `timeout_sec=0.5` waits during synthetic packet polling. | Reduce mock timeout parameters to 5ms (`0.005s`) or inject virtual clock steps. | **< 0.10s** |
+| [`tests/python/test_isd2130_codec.py`](tests/python/test_isd2130_codec.py) | **2.11s** | Full waveform ADPCM quantization & SNR calculation loops on large audio fixtures. | Truncate sample buffers for regression unit tests; preserve full-duration golden vector verification in targeted codec tests. | **< 0.50s** |
+| `tools/test_all.py` / Runner | Sequential | Python `unittest` runs single-threaded across 427 tests. | Add parallel test discovery/worker execution (multi-process runner or `pytest -n auto`). | **< 3.50s** |
+| **Total Test Suite Runtime** | **19.14s** | — | — | **~4.50s** |
+
+### 6.2 Test Architecture & Structural Alignments
+1. **Isolated Companion Unit Tests**: Following the successful blueprint of Phases 6 & 7 (where `telemetry-ui.test.js`, `text-lexer.test.js`, and `text-runtime.test.js` were introduced), all modules extracted in Phases 8–10 (`arena-controller.js`, `lcd-studio-ui.js`, `program-profiler.js`, `session.py`) must receive dedicated, high-speed unit tests testing pure state and business logic without heavy DOM virtualization.
+2. **Mock DOM Harness Consolidation**: `tests/webpage-integration.test.js` currently duplicates ~250 lines of mock DOM element creation logic already present in `tests/helpers/mock-dom.js`. Consolidate both into `tests/helpers/mock-dom.js` to eliminate divergent DOM mocks.
+3. **`test_knex_box.py` Decomposition**: With `KnexBox` being decomposed into `session.py` and `project.py`, the 37.8 KB `test_knex_box.py` should be decoupled into focused test files (`test_session.py`, `test_box_builder.py`, `test_project.py`) with mock transports, preventing transport updates from breaking offline builder tests.
+4. **Fast-Feedback Test Tiering**: Add `npm run test:fast` in `package.json` for rapid local feedback during iterative refactoring loops (< 2s execution).
+
+---
+
+## 7. Risk Matrix & Invariants (Fully Preserved)
 
 | Invariant | Reason |
 |---|---|
@@ -260,10 +293,10 @@ Phase 10: `python/knexflow_library/box.py` & `js/text-programming.js` Further Mo
 | **Offline-First Web Studio** | All frontend assets (`vendor/` and `js/*.js`) load locally without external CDN calls, kept in sync via `node tools/sync-web-assets.js`. |
 | **Backward Compatibility** | Existing `.knex` backup bundles, `.knexproj` archives, and `.knexpackage` files continue to parse, inspect, and upload cleanly. |
 | **Light/Colour Sensor for Line Following** | Optical reflectance pipeline (`light`, `light2`, `lightdiff`, LED illumination, sensitivity gain `S0`–`S3`) strictly preserved. |
-| **Test Suite Green at Every Commit** | All tests pass on every intermediate commit during refactoring (currently **745/745 passing**). |
+| **Test Suite Green at Every Commit** | All tests pass on every intermediate commit during refactoring (currently **747/747 passing**). |
 
 ---
 
-## 7. Conclusion
+## 8. Conclusion
 
-Phases 1–7 established a clean modular foundation across the Python compiler, SDK, and JavaScript frontend. With the completion of Studio 2.0 features and the test suite now at **745 passing tests**, executing **Phases 8–10** will decompose the post-Studio 2.0 regrowth in `js/app.js`, `js/programming.js`, `js/text-programming.js`, and `python/knexflow_library/box.py`, bringing every module back under ~1,300 lines with strict single-responsibility boundaries.
+Phases 1–7 established a clean modular foundation across the Python compiler, SDK, and JavaScript frontend. With the completion of Studio 2.0 features and the test suite now at **747 passing tests**, executing **Phases 8–10** will decompose the post-Studio 2.0 regrowth in `js/app.js`, `js/programming.js`, `js/text-programming.js`, and `python/knexflow_library/box.py`, bringing every module back under ~1,300 lines with strict single-responsibility boundaries while optimizing test execution from ~19.1s down to ~4.5s.
