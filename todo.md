@@ -186,6 +186,24 @@ Status updated: 2026-11-10 15:30
     - *Bytecode Throughput:* Bytecode runs at ~20–100 instructions/second; math lowering must avoid deep iteration loops inside active motor control cycles.
     - *Pure Arithmetic Only:* No bit-shifts (`<<`, `>>`) or bitwise logic (`&`, `|`) are exposed in the PIC bytecode VM; all algorithms must operate purely via standard float32 arithmetic (`+`, `-`, `*`, `/`) and `DECISION` comparisons.
 
+- **`[INVESTIGATION — Standalone Enhancement]` Differential Sensing & Dynamic Ambient Tare (`lightdiff` & Startup Calibrations):**
+  - **Context:** Prevent standalone line followers and optical sensors from failing when transitioning from USB desk tethering to classroom floors with variable ambient sunlight or fluorescent flicker.
+  - **Proposed Architecture:**
+    - Provide prebuilt KinexBasic and Blockly macros for automatic differential sensing via native `lightdiff(port)` token (`0x08 0x50..0x55`), which naturally cancels out common-mode ambient lighting drift across dual phototransistors.
+    - Standardize a 100 ms dynamic baseline tare routine (`set baseline = light(port)`) at program start to establish relative thresholds without hardcoded constants.
+
+- **`[INVESTIGATION — Standalone Enhancement]` Autonomous Audio Telemetry & Voice Cues (ISD2130 Standalone Feedback):**
+  - **Context:** Standalone robots operate headlessly with no connected PC terminal; sound is the primary long-distance telemetry channel for operators.
+  - **Proposed Architecture:**
+    - Create standard audio feedback templates using the reverse-engineered ISD2130 ADPCM pipeline (e.g., ascending chime on boot, distinct warning tones on obstacle detection, error buzzers on stall, and completion fanfares).
+    - Provide a library of pre-compiled short voice prompt assets (e.g., *"Starting"*, *"Calibrating"*, *"Obstacle"*, *"Goal reached"*) flashable to the 128 KB sound partition for Opcode `0x0A` (`OUTPUT_SOUND`) playback.
+
+- **`[INVESTIGATION — Standalone Enhancement]` Standalone LCD Status Dashboards & Visual State Animations (Opcodes `0x0F` & `0x0B`):**
+  - **Context:** Leverage the on-brick 128×64 graphic STN LCD panel for autonomous diagnostics and interactive robot personality.
+  - **Proposed Architecture:**
+    - Prebuilt diagnostic dashboard layout utilizing Opcode `0x0F` (`OUTPUT_TEXT`) lines 0–3 to continuously display live telemetry (e.g., active state, distance in mm, motor speeds, and cycle timer).
+    - Expressive "Robot Eyes" sprite library in `imageArea` (32 frames, Opcode `0x0B`) for visual state signaling (e.g., neutral gaze, looking left/right during turns, surprised wide-eyes on obstacle detection, and blinking).
+
 - **`[FROZEN — Hardware Constraints]` Milestone 49 — ESP32 Wireless / Serial Bridge & Co-Processor Connection (`js/esp32-client.js`, `python/knexflow_library/esp32.py`, `firmware/esp32_knex_bridge/`):**
   - **Status:** Frozen per user request pending external power hardware & connection delay architecture.
   - **Hardware Findings & Prerequisites:**
