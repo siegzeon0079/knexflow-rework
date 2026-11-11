@@ -163,9 +163,11 @@ Status updated: 2026-11-10 15:30
     - Refactor `audio_compiler.py` to use `knexflow_library.isd2130` by default with graceful fallback to `ISD.dll` if requested (`backend="vendor"`).
     - Remove the hard requirement for 32-bit Windows, `SysWOW64\WindowsPowerShell\v1.0\powershell.exe`, and vendor installation directory (`C:\Program Files (x86)\K'NEX Robotics`).
     - Enable hardware sound compilation and packaging natively on macOS, Linux, and 64-bit Windows without Wine.
-  - **`[PLANNED]` Task 18.4 — Browser-Native JavaScript Encoder (`js/isd2130-encoder.js`):**
-    - Port the validated pure-Python encoder to vanilla JavaScript with zero external npm dependencies.
-    - Integrate with Web Studio 2.0 (`js/app.js`, `js/audio-synth.js`, `js/programming.js`), enabling in-browser sound compilation: user-authored melodies or uploaded WAV files compile directly to `soundArea` binary images in the browser and stage to the Control Box over WebHID without backend server roundtrips.
+  - **`[DONE]` Task 18.4 — Browser-Native JavaScript Encoder (`js/isd2130-encoder.js`):**
+    - Ported the validated pure-Python encoder to vanilla JavaScript with zero external npm or CDN dependencies (`js/isd2130-encoder.js`, UMD format).
+    - Implemented step table procedural generation (`generateStepTable`), index adaptation tables, dual-pole shift-and-add predictor modeling, candidate grid search, digital silence fast-path, and WAV packaging/parsing.
+    - Authored unit test suite (`tests/isd2130-encoder.test.js`) verifying 100% bit-exact byte-for-byte parity against golden fixtures (`silence_0.5s.bin`, `tone_1000hz_0.25s.bin`), SNR benchmarks across tone/melody/speech fixtures, and round-trip WAV fidelity.
+    - Integrated with Web Studio 2.0 (`index.html`, `js/audio-synth.js`), adding `KnexAudioSynth.synthesizeIsd2130` and `KnexAudioSynth.buildClientSoundArea` for compiling user melodies and synthesized presets directly into hardware sound area partitions client-side without backend server roundtrips.
   - **Task 18.5 — Physical Hardware Sound Validation & Regression Suite:**
     - Compile a multi-tone melody using the new pure software encoder, stage into Development Slot 255 (`0xFF`), and trigger hardware playback (`'CA'`) on the physical Control Box speaker.
     - Verify clean acoustic tone output without audible clicks, static, or distortion.

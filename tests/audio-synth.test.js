@@ -152,3 +152,21 @@ test('flashSoundBank sends POST request to /api/synth/flash', async () => {
   assert.equal(result.success, true);
 });
 
+test('synthesizeIsd2130 produces valid compressed ISD2130 ADPCM byte stream', () => {
+  const isd = KnexAudioSynth.synthesizeIsd2130('coin', 8000, 'fast');
+  assert.ok(isd instanceof Uint8Array);
+  assert.ok(isd.length > 2);
+  assert.equal(isd[0], 0x6C); // SRCode 3 (8000Hz), CompType 12
+});
+
+test('buildClientSoundArea compiles full 131072-byte sound area in browser/node', () => {
+  const soundArea = KnexAudioSynth.buildClientSoundArea(['jump', 'coin'], 8000, 'fast');
+  assert.ok(soundArea.bytes instanceof Uint8Array);
+  assert.equal(soundArea.bytes.length, 131072);
+  assert.equal(soundArea.soundCount, 2);
+  assert.ok(soundArea.usableLength > 34);
+  assert.ok(soundArea.usableLength <= 131072);
+  assert.ok(typeof soundArea.checksum === 'number');
+  assert.equal(soundArea.sounds.length, 2);
+});
+
