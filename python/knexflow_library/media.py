@@ -195,6 +195,8 @@ def sequence_roar(box: KnexBox, sound: bool = True) -> KnexBox:
 def resolve_tone_hardware_map(
     box: KnexBox,
     hardware_sound: bool | None = None,
+    *,
+    audio_quality: str = "high",
 ) -> tuple[dict[int, int] | None, list[bytes]]:
     """Collect tone nodes across charts and optionally compile them to ISD2130 ADPCM payloads."""
     tone_nodes = _collect_tone_nodes(box._blocks)
@@ -226,7 +228,7 @@ def resolve_tone_hardware_map(
                     tone_to_id[key] = len(unique_tones)
                     unique_tones.append((freq, dur))
 
-            _, _, _, auto_sounds = compile_tones_to_sound_area(unique_tones)
+            _, _, _, auto_sounds = compile_tones_to_sound_area(unique_tones, quality=audio_quality)
             sound_map = {}
             for t in tone_nodes:
                 freq = float(t.fields.get("FREQ", "440.0"))

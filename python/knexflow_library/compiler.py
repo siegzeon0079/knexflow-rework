@@ -209,6 +209,7 @@ def compile_workspace(
     program_name: str,
     *,
     compiled_at: datetime | None = None,
+    audio_quality: str = "high",
 ) -> dict[str, Any]:
     """Compile a linear chart with bounded repeats, waits, and motor outputs.
 
@@ -232,7 +233,7 @@ def compile_workspace(
     if _local_name(root.tag) != "xml":
         raise ValueError("Request must contain Blockly workspace XML.")
 
-    auto_sounds = _preprocess_audio_synth_blocks(root)
+    auto_sounds = _preprocess_audio_synth_blocks(root, quality=audio_quality)
 
     top_blocks = [
         child for child in root

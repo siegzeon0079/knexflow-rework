@@ -35,6 +35,47 @@ logger = logging.getLogger("knexflow.studio")
 # Thread lock to serialize physical controller access across concurrent SSE streaming and HTTP POSTs
 _controller_lock = threading.Lock()
 
+# Persistent pooled transport instance to bypass the 270ms USB HID acquisition sleep on repeated commands
+_pooled_transport: Any | None = None
+
+
+def get_pooled_transport(*, force_reconnect: bool = False) -> Any:
+    """Return an active pooled USB HID transport, opening and initializing only on first use or reconnect."""
+    global _pooled_transport
+    if force_reconnect and _pooled_transport is not None:
+        close_pooled_transport()
+    if _pooled_transport is not None and getattr(_pooled_transport, "closed", False):
+        _pooled_transport = None
+    if _pooled_transport is None:
+        _pooled_transport = HidApiTransport.open_first()
+    return _pooled_transport
+
+
+def close_pooled_transport() -> None:
+    """Close and clear the pooled USB HID transport (and its session sound staging cache)."""
+    global _pooled_transport
+    if _pooled_transport is not None:
+        try:
+            _pooled_transport.close()
+        except Exception:
+            pass
+        _pooled_transport = None
+
+
+def _run_with_pooled_transport(action: Any) -> Any:
+    """Execute a callable with the pooled transport; on OSError/TimeoutError, reconnect once and retry."""
+    transport = get_pooled_transport()
+    try:
+        return action(transport)
+    except (OSError, TimeoutError, RuntimeError):
+        close_pooled_transport()
+        transport = get_pooled_transport(force_reconnect=True)
+        try:
+            return action(transport)
+        except BaseException:
+            close_pooled_transport()
+            raise
+
 
 MAX_BODY_BYTES = 10 * 1024 * 1024
 _LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
@@ -257,20 +298,20 @@ class StudioRequestHandler(SimpleHTTPRequestHandler):
 
         try:
             prog = CompiledProgram.from_manifest(pkg_data)
+            force_sound_reload = bool(payload.get("forceSoundReload", False))
             with _controller_lock:
-                transport = HidApiTransport.open_first()
-                try:
+                def _do_upload(transport: Any) -> Any:
                     uploader = ProgramUploader(transport)
                     if slot in (255, -1):
-                        res = uploader.upload_dev(prog)
-                        if payload.get("start", False):
+                        upload_res = uploader.upload_dev(prog, force_sound_reload=force_sound_reload)
+                        if payload.get("start", False) and upload_res.success:
                             from .debugger import ControllerDebugger
                             debugger = ControllerDebugger(transport)
                             debugger.start(single_step=bool(payload.get("singleStep", False)))
-                    else:
-                        res = uploader.upload_to_slot(slot, prog)
-                finally:
-                    transport.close()
+                        return upload_res
+                    return uploader.upload_to_slot(slot, prog, force_sound_reload=force_sound_reload)
+
+                res = _run_with_pooled_transport(_do_upload)
 
             if res.success:
                 self._send_json(
@@ -280,11 +321,12 @@ class StudioRequestHandler(SimpleHTTPRequestHandler):
                         "slot": res.slot,
                         "programName": res.program_name,
                         "soundLength": prog.sound_length,
+                        "soundSkipped": getattr(res, "sound_skipped", False),
                         "message": f"Uploaded '{res.program_name}' to slot {res.slot}.",
                     },
                 )
             else:
-                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"success": False, "error": res.message})
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"success": False, "error": getattr(res, "message", "Upload failed")})
         except Exception as err:
             self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"success": False, "error": str(err)})
 
@@ -292,6 +334,7 @@ class StudioRequestHandler(SimpleHTTPRequestHandler):
         """POST /api/run-dev: Stage compiled program into Dev Slot 255 and start remote execution."""
         from .debugger import ControllerDebugger
 
+        audio_quality = str(payload.get("audioQuality", payload.get("quality", "fast")))
         pkg_data = payload.get("package") or payload.get("manifest")
         if not pkg_data:
             workspace_xml = payload.get("workspaceXml")
@@ -299,13 +342,13 @@ class StudioRequestHandler(SimpleHTTPRequestHandler):
             program_name = payload.get("programName") or payload.get("name") or "Dev Run"
             if workspace_xml:
                 try:
-                    pkg_data = compile_workspace(workspace_xml, program_name)
+                    pkg_data = compile_workspace(workspace_xml, program_name, audio_quality=audio_quality)
                 except Exception as err:
                     self._send_json(HTTPStatus.UNPROCESSABLE_ENTITY, {"error": f"Compilation failed: {err}"})
                     return
             elif source_text:
                 try:
-                    compiled = compile_text(str(source_text), name=program_name)
+                    compiled = compile_text(str(source_text), name=program_name, audio_quality=audio_quality)
                     pkg_data = compiled.to_manifest()
                 except Exception as err:
                     self._send_json(HTTPStatus.UNPROCESSABLE_ENTITY, {"error": f"Compilation failed: {err}"})
@@ -319,19 +362,20 @@ class StudioRequestHandler(SimpleHTTPRequestHandler):
 
         try:
             prog = CompiledProgram.from_manifest(pkg_data)
+            force_sound_reload = bool(payload.get("forceSoundReload", False))
             with _controller_lock:
-                transport = HidApiTransport.open_first()
-                try:
+                def _do_run_dev(transport: Any) -> Any:
                     uploader = ProgramUploader(transport)
-                    res = uploader.upload_dev(prog)
-                    if not res.success:
-                        self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"success": False, "error": res.message})
-                        return
+                    upload_res = uploader.upload_dev(prog, force_sound_reload=force_sound_reload)
+                    if upload_res.success:
+                        debugger = ControllerDebugger(transport)
+                        debugger.start(single_step=bool(payload.get("singleStep", False)))
+                    return upload_res
 
-                    debugger = ControllerDebugger(transport)
-                    debugger.start(single_step=bool(payload.get("singleStep", False)))
-                finally:
-                    transport.close()
+                res = _run_with_pooled_transport(_do_run_dev)
+                if not res.success:
+                    self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"success": False, "error": getattr(res, "message", "Upload failed")})
+                    return
 
             self._send_json(
                 HTTPStatus.OK,
@@ -340,6 +384,7 @@ class StudioRequestHandler(SimpleHTTPRequestHandler):
                     "slot": 255,
                     "programName": res.program_name,
                     "soundLength": prog.sound_length,
+                    "soundSkipped": getattr(res, "sound_skipped", False),
                     "message": f"Remotely executing '{res.program_name}' on physical Control Box (Slot 255) with audio.",
                 },
             )
@@ -351,7 +396,9 @@ class StudioRequestHandler(SimpleHTTPRequestHandler):
         timeout_sec = float(payload.get("timeout", 1.5))
         try:
             with _controller_lock:
-                res = ping_controller(timeout_sec=timeout_sec)
+                res = _run_with_pooled_transport(
+                    lambda t: ping_controller(transport=t, timeout_sec=timeout_sec)
+                )
             self._send_json(HTTPStatus.OK, res.to_dict())
         except Exception as err:
             self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"connected": False, "error": str(err)})
@@ -360,14 +407,13 @@ class StudioRequestHandler(SimpleHTTPRequestHandler):
         """POST /api/emergency-stop: Immediate motor halt"""
         try:
             with _controller_lock:
-                transport = HidApiTransport.open_first()
-                try:
+                def _do_estop(transport: Any) -> None:
                     # CP_Stop command (0x49 0x48 0x02)
-                    transport.send_report(_make_report(0x49, 0x48, 0x02))
+                    transport.send_report(_make_report(0x49, 0x48, b"\x02"))
                     # Clear all motor speeds
                     transport.send_report(make_motor_report(0, 0, 0, 0))
-                finally:
-                    transport.close()
+
+                _run_with_pooled_transport(_do_estop)
             self._send_json(HTTPStatus.OK, {"success": True, "message": "Emergency stop dispatched."})
         except Exception as err:
             self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"success": False, "error": str(err)})
@@ -393,11 +439,7 @@ class StudioRequestHandler(SimpleHTTPRequestHandler):
         try:
             report = make_motor_report(a_speed, b_speed, c_speed, d_speed)
             with _controller_lock:
-                transport = HidApiTransport.open_first()
-                try:
-                    transport.send_report(report)
-                finally:
-                    transport.close()
+                _run_with_pooled_transport(lambda t: t.send_report(report))
             self._send_json(
                 HTTPStatus.OK,
                 {
@@ -519,12 +561,9 @@ class StudioRequestHandler(SimpleHTTPRequestHandler):
                     temp_path.unlink()
 
             with _controller_lock:
-                transport = HidApiTransport.open_first()
-                try:
-                    uploader = ProgramUploader(transport)
-                    res = uploader.upload_to_slot(slot, prog)
-                finally:
-                    transport.close()
+                res = _run_with_pooled_transport(
+                    lambda t: ProgramUploader(t).upload_to_slot(slot, prog)
+                )
 
             if res.success:
                 self._send_json(
@@ -598,7 +637,9 @@ class StudioRequestHandler(SimpleHTTPRequestHandler):
             timeout_sec = float(query.get("timeout", [1.0])[0])
             try:
                 with _controller_lock:
-                    res = probe_controller(timeout_sec=timeout_sec)
+                    res = _run_with_pooled_transport(
+                        lambda t: probe_controller(transport=t, timeout_sec=timeout_sec, raise_on_error=True)
+                    )
                 self._send_json(HTTPStatus.OK, res.to_dict())
             except Exception as err:
                 self._send_json(HTTPStatus.OK, {"connected": False, "error": str(err)})
@@ -619,7 +660,9 @@ class StudioRequestHandler(SimpleHTTPRequestHandler):
                 while True:
                     try:
                         with _controller_lock:
-                            probe = probe_controller(timeout_sec=0.2)
+                            probe = _run_with_pooled_transport(
+                                lambda t: probe_controller(transport=t, timeout_sec=0.2, raise_on_error=True)
+                            )
                         data = {
                             "type": "telemetry",
                             "timestamp": time.time(),
@@ -795,6 +838,7 @@ def run_studio(
             time.sleep(0.5)
     except KeyboardInterrupt:
         print("\nStopping K'NEX Flow Studio...")
+        close_pooled_transport()
         server.shutdown()
         server.server_close()
         print("Studio stopped.")

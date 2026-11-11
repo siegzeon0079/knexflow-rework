@@ -830,3 +830,88 @@ test('forced startControlProgram transmits CA packet and awaits ACK', async () =
   assert.equal(sentReports[0].name, 'Control program start');
   assert.deepEqual(Array.from(sentReports[0].report), [0x43, 0x41, 1]);
 });
+
+test('skips redundant ME sound transfer on repeat development staging with identical soundChecksum and soundLength', async () => {
+  const calls = [];
+  const engine = Object.create(KnexHidEngine.prototype);
+  engine.isConnected = true;
+  engine.device = {
+    sendReport: async (_reportId, report) => calls.push(['send', Array.from(report)])
+  };
+  engine.interpreter = { state: 0, stateReceivedAt: Date.now() };
+  engine.unverifiedProgramSlots = new Set();
+  engine.stagedSoundChecksum = null;
+  engine.stagedSoundLength = null;
+  engine.protocol = {
+    buildTelemetryStreamPacket: enabled => Uint8Array.of(0x49, 0x42, enabled ? 1 : 0),
+    buildDownloadPreflightPacket: slot => Uint8Array.of(0x4D, 0x43, slot),
+    buildDataTransferPacket: (area, slot, phase, offset) =>
+      Uint8Array.of(0x4D, 0x44, area, slot, phase, offset & 0xFF),
+    buildDevelopmentSoundStartPacket: () => Uint8Array.of(0x4D, 0x45, 0),
+    buildDevelopmentSoundChunkPacket: offset => Uint8Array.of(0x4D, 0x45, 1, offset & 0xFF),
+    buildDevelopmentSoundFinalizePacket: (length, checksum) =>
+      Uint8Array.of(0x4D, 0x45, 2, length, checksum),
+    buildDownloadFinalizePacket: slot => Uint8Array.of(0x4D, 0x44, 3, slot)
+  };
+  engine.sendCommandAndWaitForAck = async (report, name) => {
+    calls.push(['ack', Array.from(report), name]);
+    return Uint8Array.of(0xFF, 0x4F);
+  };
+  engine.log = () => {};
+
+  const pkg1 = {
+    controlProgram: Uint8Array.of(0xA1, 0xA2),
+    controlProgramLength: 2,
+    soundArea: Uint8Array.of(0x10, 0x20),
+    soundLength: 2,
+    soundChecksum: 0x30,
+    programName: 'Dev Iteration 1'
+  };
+
+  const res1 = await engine.stageDevelopmentProgram(pkg1);
+  assert.equal(res1.soundSkipped, false);
+  assert.equal(engine.stagedSoundChecksum, 0x30);
+  assert.equal(engine.stagedSoundLength, 2);
+  assert.equal(calls.some(c => c[0] === 'ack' && c[1][1] === 0x45 && c[1][2] === 0), true);
+
+  calls.length = 0;
+  const pkg2 = {
+    ...pkg1,
+    controlProgram: Uint8Array.of(0xB1, 0xB2, 0xB3),
+    controlProgramLength: 3,
+    programName: 'Dev Iteration 2'
+  };
+  const res2 = await engine.stageDevelopmentProgram(pkg2);
+  assert.equal(res2.soundSkipped, true);
+  assert.equal(calls.some(c => c[1] && c[1][0] === 0x4D && c[1][1] === 0x45), false);
+
+  // Force sound reload bypasses cache
+  calls.length = 0;
+  const res3 = await engine.stageDevelopmentProgram({ ...pkg2, forceSoundReload: true });
+  assert.equal(res3.soundSkipped, false);
+  assert.equal(calls.some(c => c[0] === 'ack' && c[1][1] === 0x45 && c[1][2] === 0), true);
+});
+
+test('persistent ACK dispatcher resolves queued commands in FIFO order with single listener attachment', async () => {
+  const listeners = new Set();
+  const engine = Object.create(KnexHidEngine.prototype);
+  engine.isConnected = true;
+  engine.device = {
+    addEventListener: (type, listener) => {
+      if (type === 'inputreport') listeners.add(listener);
+    },
+    removeEventListener: (type, listener) => {
+      if (type === 'inputreport') listeners.delete(listener);
+    },
+    sendReport: async () => {
+      const data = Uint8Array.of(0x01, 0x4F, 0x00);
+      for (const listener of listeners) listener({ data });
+    }
+  };
+
+  const r1 = await engine.sendCommandAndWaitForAck(Uint8Array.of(0x4D, 0x43), 'Cmd 1', 100);
+  const r2 = await engine.sendCommandAndWaitForAck(Uint8Array.of(0x4D, 0x44), 'Cmd 2', 100);
+  assert.equal(r1[1], 0x4F);
+  assert.equal(r2[1], 0x4F);
+  assert.equal(listeners.size, 0);
+});

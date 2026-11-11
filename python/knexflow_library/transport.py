@@ -23,7 +23,9 @@ PRODUCT_ID = 0x03E8
 PROGRAM_CHUNK_SIZE = 256
 DEV_SLOT = 255
 
-def _make_report(first: int, second: int, payload: bytes = b"") -> bytes:
+def _make_report(first: int, second: int, payload: bytes | int = b"") -> bytes:
+    if isinstance(payload, int):
+        payload = bytes((payload,))
     if len(payload) > REPORT_SIZE - 2:
         raise ValueError("Command payload exceeds the 64-byte HID report.")
 
@@ -52,6 +54,7 @@ class MockReportTransport:
         return None
 
     def close(self) -> None:
+        clear_dev_sound_cache(self)
         self.closed = True
 
 class PyWinUsbTransport:
@@ -153,6 +156,7 @@ class PyWinUsbTransport:
             return None
 
     def close(self) -> None:
+        clear_dev_sound_cache(self)
         try:
             self._device.close()
 
@@ -261,20 +265,32 @@ class HidApiTransport:
         return report
 
     def close(self) -> None:
+        clear_dev_sound_cache(self)
         self._device.close()
 
 @dataclass(frozen=True)
-
 class UploadResult:
     slot: int
-
     program_name: str
-
     verified: bool
+    sound_skipped: bool = False
 
     @property
     def success(self) -> bool:
         return self.verified
+
+
+# Session-scoped cache for differential sound staging on Development Slot 255 (keyed by transport id)
+_DEV_SOUND_SESSION_CACHE: dict[int, tuple[int, int]] = {}
+
+
+def clear_dev_sound_cache(transport: Any | None = None) -> None:
+    """Clear cached Development Slot 255 sound state for a transport (or all transports)."""
+    if transport is None:
+        _DEV_SOUND_SESSION_CACHE.clear()
+    else:
+        _DEV_SOUND_SESSION_CACHE.pop(id(transport), None)
+
 
 class ProgramUploader:
     """Uploads validated packages to stored slots; it never starts a program."""
@@ -370,7 +386,13 @@ class ProgramUploader:
                 else:
                     self._transport.send_report(report)
 
-    def upload_to_slot(self, slot: int, program: CompiledProgram) -> UploadResult:
+    def upload_to_slot(
+        self,
+        slot: int,
+        program: CompiledProgram,
+        *,
+        force_sound_reload: bool = False,
+    ) -> UploadResult:
         if type(slot) is not int or not (0 <= slot <= 9 or slot in (-1, DEV_SLOT)):
             raise ValueError(f"Program slot must be an integer from 0 to 9 or {DEV_SLOT} (dev slot).")
 
@@ -380,6 +402,7 @@ class ProgramUploader:
             raise TypeError("program must be a validated CompiledProgram.")
 
         telemetry_disabled = False
+        sound_skipped = False
 
         primary_error: BaseException | None = None
 
@@ -405,40 +428,52 @@ class ProgramUploader:
                 if program.image_length:
                     self._transfer_area(1, target_slot, program.image_area, program.image_length)
 
-                # Development sound upload protocol ('ME' / 0x4D, 0x45)
-                padded_length = (
-                    (program.sound_length + PROGRAM_CHUNK_SIZE - 1) // PROGRAM_CHUNK_SIZE
-                ) * PROGRAM_CHUNK_SIZE
-                sound_byte_sum = sum(program.sound_area[: program.sound_length]) & 0xFFFFFFFF
-                self._send_acknowledged(
-                    self._packet(0x4D, 0x45, b"\x00"),
-                    "Development sound upload setup",
-                )
-                for offset in range(0, padded_length, PROGRAM_CHUNK_SIZE):
-                    self._transport.send_report(
-                        self._packet(0x4D, 0x45, b"\x01" + offset.to_bytes(3, "big"))
-                    )
-                    for report_offset in range(0, PROGRAM_CHUNK_SIZE, REPORT_SIZE):
-                        report = program.sound_area[
-                            offset + report_offset : offset + report_offset + REPORT_SIZE
-                        ]
-                        if report_offset == PROGRAM_CHUNK_SIZE - REPORT_SIZE:
-                            self._send_acknowledged(
-                                report, f"Development sound data at {offset}"
-                            )
-                        else:
-                            self._transport.send_report(report)
+                sound_checksum_val = program.sound_checksum if program.sound_length else 0
+                cache_key = id(self._transport)
+                cached_sig = _DEV_SOUND_SESSION_CACHE.get(cache_key)
+                current_sig = (sound_checksum_val, program.sound_length)
 
-                self._send_acknowledged(
-                    self._packet(
-                        0x4D,
-                        0x45,
-                        b"\x02"
-                        + program.sound_length.to_bytes(3, "big")
-                        + sound_byte_sum.to_bytes(4, "big"),
-                    ),
-                    "Development sound upload finalize",
-                )
+                if not force_sound_reload and cached_sig == current_sig:
+                    sound_skipped = True
+                else:
+                    # Invalidate until transfer completes cleanly
+                    _DEV_SOUND_SESSION_CACHE.pop(cache_key, None)
+
+                    # Development sound upload protocol ('ME' / 0x4D, 0x45)
+                    padded_length = (
+                        (program.sound_length + PROGRAM_CHUNK_SIZE - 1) // PROGRAM_CHUNK_SIZE
+                    ) * PROGRAM_CHUNK_SIZE
+                    sound_byte_sum = sum(program.sound_area[: program.sound_length]) & 0xFFFFFFFF
+                    self._send_acknowledged(
+                        self._packet(0x4D, 0x45, b"\x00"),
+                        "Development sound upload setup",
+                    )
+                    for offset in range(0, padded_length, PROGRAM_CHUNK_SIZE):
+                        self._transport.send_report(
+                            self._packet(0x4D, 0x45, b"\x01" + offset.to_bytes(3, "big"))
+                        )
+                        for report_offset in range(0, PROGRAM_CHUNK_SIZE, REPORT_SIZE):
+                            report = program.sound_area[
+                                offset + report_offset : offset + report_offset + REPORT_SIZE
+                            ]
+                            if report_offset == PROGRAM_CHUNK_SIZE - REPORT_SIZE:
+                                self._send_acknowledged(
+                                    report, f"Development sound data at {offset}"
+                                )
+                            else:
+                                self._transport.send_report(report)
+
+                    self._send_acknowledged(
+                        self._packet(
+                            0x4D,
+                            0x45,
+                            b"\x02"
+                            + program.sound_length.to_bytes(3, "big")
+                            + sound_byte_sum.to_bytes(4, "big"),
+                        ),
+                        "Development sound upload finalize",
+                    )
+                    _DEV_SOUND_SESSION_CACHE[cache_key] = current_sig
             else:
                 areas = (
                     (0, program.control_program, program.control_program_length),
@@ -469,7 +504,7 @@ class ProgramUploader:
             )
 
             if target_slot == DEV_SLOT:
-                return UploadResult(DEV_SLOT, program.name, verified=True)
+                return UploadResult(DEV_SLOT, program.name, verified=True, sound_skipped=sound_skipped)
 
             time.sleep(0.150)
             metadata = self._send_acknowledged(
@@ -482,10 +517,12 @@ class ProgramUploader:
             if len(metadata) < 3 or metadata[2] == 0:
                 raise OSError(f"Controller did not confirm a program in slot {target_slot}.")
 
-            return UploadResult(target_slot, program.name, verified=True)
+            return UploadResult(target_slot, program.name, verified=True, sound_skipped=False)
 
         except BaseException as error:
             primary_error = error
+            if target_slot == DEV_SLOT:
+                clear_dev_sound_cache(self._transport)
 
             raise
 
@@ -505,9 +542,14 @@ class ProgramUploader:
 
                     ) from primary_error
 
-    def upload_dev(self, program: CompiledProgram) -> UploadResult:
+    def upload_dev(
+        self,
+        program: CompiledProgram,
+        *,
+        force_sound_reload: bool = False,
+    ) -> UploadResult:
         """Upload a program directly to the volatile development/debug slot (Slot 255)."""
-        return self.upload_to_slot(DEV_SLOT, program)
+        return self.upload_to_slot(DEV_SLOT, program, force_sound_reload=force_sound_reload)
 
 
 class DemuxedTransport:
@@ -575,6 +617,7 @@ class DemuxedTransport:
 
     def close(self) -> None:
         """Stop demultiplexer and close underlying transport."""
+        clear_dev_sound_cache(self)
         self.stop()
         if hasattr(self._transport, "close"):
             self._transport.close()

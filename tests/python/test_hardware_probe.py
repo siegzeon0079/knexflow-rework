@@ -55,7 +55,7 @@ class HardwareProbeTests(unittest.TestCase):
 
     def test_passive_probe_successful_detection(self) -> None:
         transport = MockProbeTransport(self.mock_packets)
-        result = probe_controller(transport=transport, timeout_sec=0.5)
+        result = probe_controller(transport=transport, timeout_sec=0.01)
 
         self.assertTrue(result.connected)
         self.assertAlmostEqual(result.battery_voltage, 7.38, places=2)
@@ -93,7 +93,7 @@ class HardwareProbeTests(unittest.TestCase):
         pkt2[16] = 0
 
         transport = MockProbeTransport([bytes(pkt0), bytes(pkt2)])
-        result = probe_controller(transport=transport, timeout_sec=0.5)
+        result = probe_controller(transport=transport, timeout_sec=0.01)
 
         self.assertTrue(result.connected)
         self.assertAlmostEqual(result.battery_voltage, 6.5, places=1)
@@ -113,7 +113,7 @@ class HardwareProbeTests(unittest.TestCase):
         pkt2[19] = 7  # Motor error
 
         transport = MockProbeTransport([bytes(pkt0), bytes(pkt2)])
-        result = probe_controller(transport=transport, timeout_sec=0.5)
+        result = probe_controller(transport=transport, timeout_sec=0.01)
 
         self.assertTrue(result.connected)
         self.assertEqual(result.error_code, 7)
@@ -124,7 +124,7 @@ class HardwareProbeTests(unittest.TestCase):
     def test_box_probe_convenience_method(self) -> None:
         box = library.KnexBox("TestProbeBox")
         transport = MockProbeTransport(self.mock_packets)
-        result = box.status(transport=transport, timeout_sec=0.5)
+        result = box.status(transport=transport, timeout_sec=0.01)
 
         self.assertIsInstance(result, ControllerProbeResult)
         self.assertTrue(result.connected)
@@ -132,12 +132,12 @@ class HardwareProbeTests(unittest.TestCase):
 
         # probe alias with fresh transport
         transport2 = MockProbeTransport(self.mock_packets)
-        res_alias = box.probe(transport=transport2, timeout_sec=0.5)
+        res_alias = box.probe(transport=transport2, timeout_sec=0.01)
         self.assertEqual(res_alias.connected, result.connected)
 
     def test_ping_controller_successful(self) -> None:
         transport = MockProbeTransport(self.mock_packets)
-        res = library.ping_controller(transport=transport, timeout_sec=0.5, flash_led=True, play_chime=False)
+        res = library.ping_controller(transport=transport, timeout_sec=0.01, flash_led=True, play_chime=False)
 
         self.assertTrue(res.connected)
         self.assertTrue(res.ready_for_upload)
@@ -155,7 +155,7 @@ class HardwareProbeTests(unittest.TestCase):
     def test_box_ping_convenience_method(self) -> None:
         box = library.KnexBox("PingBox")
         transport = MockProbeTransport(self.mock_packets)
-        res = box.ping(transport=transport, timeout_sec=0.5, play_chime=False)
+        res = box.ping(transport=transport, timeout_sec=0.01, flash_led=False, play_chime=False)
 
         self.assertIsInstance(res, library.PingResult)
         self.assertTrue(res.connected)

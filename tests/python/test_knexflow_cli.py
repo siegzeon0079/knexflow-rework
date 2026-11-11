@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -13,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "python"))
 
 import knexflow_library as library
+from knexflow_library.__main__ import main as cli_main
 
 
 class KnexflowCliTests(unittest.TestCase):
@@ -21,7 +24,7 @@ class KnexflowCliTests(unittest.TestCase):
         self.repo_root = Path(__file__).resolve().parents[2]
         self.fixture_pkg = self.repo_root / "tests" / "fixtures" / "compiler" / "wait-1.official.json"
 
-    def _run_cli(self, *args: str) -> subprocess.CompletedProcess[str]:
+    def _run_cli_subprocess(self, *args: str) -> subprocess.CompletedProcess[str]:
         env = dict(os.environ)
         env["KNEXFLOW_DISABLE_PHYSICAL_HID"] = "1"
         env["PYTHONUTF8"] = "1"
@@ -37,8 +40,31 @@ class KnexflowCliTests(unittest.TestCase):
             check=False,
         )
 
+    def _run_cli(self, *args: str) -> subprocess.CompletedProcess[str]:
+        old_val = os.environ.get("KNEXFLOW_DISABLE_PHYSICAL_HID")
+        os.environ["KNEXFLOW_DISABLE_PHYSICAL_HID"] = "1"
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        code = 0
+        try:
+            with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+                code = int(cli_main(list(args)))
+        except SystemExit as exc:
+            code = int(exc.code) if isinstance(exc.code, int) else (0 if exc.code is None else 1)
+        finally:
+            if old_val is None:
+                os.environ.pop("KNEXFLOW_DISABLE_PHYSICAL_HID", None)
+            else:
+                os.environ["KNEXFLOW_DISABLE_PHYSICAL_HID"] = old_val
+        return subprocess.CompletedProcess(
+            args=[sys.executable, "-m", "knexflow_library", *args],
+            returncode=code,
+            stdout=out_buf.getvalue(),
+            stderr=err_buf.getvalue(),
+        )
+
     def test_cli_help(self) -> None:
-        res = self._run_cli("--help")
+        res = self._run_cli_subprocess("--help")
         self.assertEqual(res.returncode, 0)
         self.assertIn("K'NEX Flow toolkit", res.stdout)
         self.assertIn("studio", res.stdout)

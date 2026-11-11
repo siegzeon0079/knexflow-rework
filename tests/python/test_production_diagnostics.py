@@ -196,7 +196,7 @@ class ProductionDiagnosticsTests(unittest.TestCase):
         transport = MockReportTransport(
             responses=[resp_serial, resp_trig1, resp_poll1, resp_trig2, resp_poll2] + eeprom_bytes
         )
-        res = box.production_diagnostics(transport=transport, active_ports=(2,))
+        res = box.production_diagnostics(transport=transport, active_ports=(2,), inter_byte_delay=0.0)
         self.assertEqual(res.serial_number, "DEMO")
         self.assertTrue(res.flash_self_test_passed)
         self.assertTrue(res.sound_self_test_passed)

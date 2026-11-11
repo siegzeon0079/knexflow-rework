@@ -1,6 +1,6 @@
 # K'NEX Flow Architecture & Future Refactoring Roadmap
 
-> **Status:** Phases 1–7 Completed; Phases 8–10 Proposed for Post-Studio 2.0 Regrowth (`747/747` Tests Passing)  
+> **Status:** Phases 1–7 Completed; Phases 8–10 Proposed for Post-Studio 2.0 Regrowth (`753/753` Tests Passing)  
 > **Updated:** November 2026  
 > **Scope:** Full-stack architecture of `knexflow_lib` (Python core library, Web Studio IDE, Text DSL, and test infrastructure)
 
@@ -15,7 +15,7 @@
 - A visual 128×64 LCD Pixel & Sprite Studio (`js/image-editor.js`, `image.py`), portable `.knexproj` project bundler (`js/project-bundler.js`, `project.py`), and 2D/3D virtual physics arena (`js/virtual-arena.js`).
 - A procedural 8-bit audio synth and Nuvoton ISD2130 ADPCM sound compiler (`audio_pipeline.py`, `synth.py`).
 - Direct USB HID communication (`DemuxedTransport`), hardware breakpoint debugging (`'CF'`/`'CH'`, Dev Slot 255), live 50 Hz telemetry streaming, and an offline-first Web Studio (`vendor/`).
-- A unified cross-language test suite (`python tools/test_all.py`) with **747 passing tests** (`320` Node.js, `427` Python).
+- A unified cross-language test suite (`python tools/test_all.py`) with **753 passing tests** (`322` Node.js, `431` Python).
 
 **Historical Progress (Phases 1–7):**
 Initial modularization passes decomposed the original monolithic modules:
@@ -293,10 +293,10 @@ Currently, the unified test suite executes in **~19.1s** (Node.js: 2.5s, Python:
 | **Offline-First Web Studio** | All frontend assets (`vendor/` and `js/*.js`) load locally without external CDN calls, kept in sync via `node tools/sync-web-assets.js`. |
 | **Backward Compatibility** | Existing `.knex` backup bundles, `.knexproj` archives, and `.knexpackage` files continue to parse, inspect, and upload cleanly. |
 | **Light/Colour Sensor for Line Following** | Optical reflectance pipeline (`light`, `light2`, `lightdiff`, LED illumination, sensitivity gain `S0`–`S3`) strictly preserved. |
-| **Test Suite Green at Every Commit** | All tests pass on every intermediate commit during refactoring (currently **747/747 passing**). |
+| **Test Suite Green at Every Commit** | All tests pass on every intermediate commit during refactoring (currently **753/753 passing**). |
 
 ---
 
 ## 8. Conclusion
 
-Phases 1–7 established a clean modular foundation across the Python compiler, SDK, and JavaScript frontend. With the completion of Studio 2.0 features and the test suite now at **747 passing tests**, executing **Phases 8–10** will decompose the post-Studio 2.0 regrowth in `js/app.js`, `js/programming.js`, `js/text-programming.js`, and `python/knexflow_library/box.py`, bringing every module back under ~1,300 lines with strict single-responsibility boundaries while optimizing test execution from ~19.1s down to ~4.5s.
+Phases 1–7 established a clean modular foundation across the Python compiler, SDK, and JavaScript frontend. With the completion of Studio 2.0 features, Phase 19 Dev Slot 255 upload acceleration, and the test suite now at **753 passing tests**, executing **Phases 8–10** will decompose the post-Studio 2.0 regrowth in `js/app.js`, `js/programming.js`, `js/text-programming.js`, and `python/knexflow_library/box.py`, bringing every module back under ~1,300 lines with strict single-responsibility boundaries while keeping test execution fast.

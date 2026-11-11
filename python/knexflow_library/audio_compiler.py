@@ -262,6 +262,7 @@ def compile_tones_to_sound_area(
     volume: float = 0.85,
     use_cache: bool = True,
     backend: str = "auto",
+    quality: str = "high",
 ) -> tuple[bytes, int, int, list[bytes]]:
     """Compile a list of (note_or_freq, duration) pairs into a full 131,072-byte sound area.
     
@@ -316,7 +317,7 @@ def compile_tones_to_sound_area(
             for idx in missing_indices:
                 freq, dur = parsed_tones[idx]
                 wav_bytes = generate_tone_wav(freq, dur, volume=volume)
-                payloads[idx] = encode_wav_to_isd2130(wav_bytes)
+                payloads[idx] = encode_wav_to_isd2130(wav_bytes, quality=quality)
 
         # Cache newly compiled tones
         for idx in missing_indices:
@@ -335,7 +336,7 @@ def compile_tones_to_sound_area(
     return sound_area, sound_len, sound_ck, final_payloads
 
 
-def get_lion_roar_sound_payload(use_cache: bool = True) -> bytes:
+def get_lion_roar_sound_payload(use_cache: bool = True, quality: str = "high") -> bytes:
     """Retrieve or compile the native ISD2130 compressed voice payload for the realistic lion roar.
 
     Synthesizes the physical acoustic model of a lion roar via `generate_lion_roar_wav()`,
@@ -343,4 +344,4 @@ def get_lion_roar_sound_payload(use_cache: bool = True) -> bytes:
     """
     from .audio import generate_lion_roar_wav
     wav_bytes = generate_lion_roar_wav(duration=1.25)
-    return compile_wav_payload(wav_bytes, use_cache=use_cache)
+    return compile_wav_payload(wav_bytes, use_cache=use_cache, quality=quality)

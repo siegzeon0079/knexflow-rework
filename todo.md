@@ -178,24 +178,24 @@ Status updated: 2026-11-10 22:45
 
 ---
 
-### Phase 19 — Development Slot 255 Upload Acceleration, USB HID Pipelining & Audio Differential Staging (Milestone 68) [TODO]
+### Phase 19 — Development Slot 255 Upload Acceleration, USB HID Pipelining & Audio Differential Staging (Milestone 68) [COMPLETED]
 *Systematic upload throughput optimization for volatile Development Slot 255 (`0xFF`), reducing cycle latency from ~1.5s down to sub-100ms by eliminating Python Studio connection handshake sleeps, pipelining WebHID report chunks, and introducing in-memory differential staging for unchanged ISD2130 audio partitions.*
 
-- **`[TODO]` Milestone 68: Development Slot 255 Upload Acceleration & Differential Staging Pipeline (`python/knexflow_library/studio.py`, `python/knexflow_library/transport.py`, `js/hid-engine.js`):**
-  - **`[TODO]` Task 19.1 — Python Studio Persistent Transport & Handshake Sleep Bypass (`python/knexflow_library/studio.py`):**
-    - Eliminate the blocking 270 ms acquisition delay (`time.sleep(0.150) + time.sleep(0.060) + time.sleep(0.060)`) on every `POST /api/run-dev` request by maintaining an open/pooled initialized transport across requests.
-    - Provide automatic reconnect and health-check ping guards if controller USB connection drops.
-  - **`[TODO]` Task 19.2 — WebHID Report Pipelining & Persistent Input Dispatcher (`js/hid-engine.js`):**
-    - Pipeline the three non-acknowledged 64-byte reports (offsets 0, 64, 128) within each 256-byte chunk concurrently (`Promise.all([sendReport(0), sendReport(1), sendReport(2)])`) before awaiting ACK on report 3 (offset 192), allowing Windows USB drivers to schedule OUT packets into consecutive USB microframes.
-    - Replace per-packet `addEventListener('inputreport')` and `removeEventListener('inputreport')` inside `sendCommandAndWaitForAck` with a single persistent event dispatcher and promise-resolver queue, eliminating listener allocation churn during large audio transfers.
-  - **`[TODO]` Task 19.3 — In-Memory Differential Sound Staging Cache (`js/hid-engine.js`, `python/knexflow_library/transport.py`):**
-    - Track active `stagedSoundChecksum` and `stagedSoundLength` in memory across the active USB session.
-    - When recompiling and re-uploading a program with identical sound assets (e.g. tweaking motor speeds, wait durations, or sensor thresholds), skip the 27–512 chunk `'ME'` transfer loop completely and only upload Area 0 (Control Program, ~148 B, ~20 ms) directly to download finalize.
-    - Provide a forced bypass flag (`forceSoundReload = true`) for manual sound invalidation or when sound data changes.
-  - **`[TODO]` Task 19.4 — Interactive Development Audio Compression Fast-Path (`python/knexflow_library/audio_compiler.py`, `studio.py`):**
-    - Wire `quality="fast"` mode (pruned predictor grid, 128 candidates vs 512) for development runs (`/api/run-dev`), accelerating cold uncached audio synthesis by 3–4× while preserving >30 dB SNR for testing.
-  - **`[TODO]` Task 19.5 — Automated Benchmarks & Transport Regression Suite (`tests/python/test_transport_benchmarks.py`, `tests/hid-engine.test.js`):**
-    - Author automated unit and mock transport tests verifying byte-exact packet sequencing under pipelined transfers, differential audio staging skip logic, and error recovery on transfer interruption.
+- **`[DONE]` Milestone 68: Development Slot 255 Upload Acceleration & Differential Staging Pipeline (`python/knexflow_library/studio.py`, `python/knexflow_library/transport.py`, `js/hid-engine.js`):**
+  - **`[DONE]` Task 19.1 — Python Studio Persistent Transport & Handshake Sleep Bypass (`python/knexflow_library/studio.py`):**
+    - Eliminated the blocking 270 ms acquisition delay (`time.sleep(0.150) + time.sleep(0.060) + time.sleep(0.060)`) on every `POST /api/run-dev` request by maintaining an open/pooled initialized transport (`get_pooled_transport`, `close_pooled_transport`, `_run_with_pooled_transport`) across requests.
+    - Added automatic reconnect and retry on `OSError`, `TimeoutError`, or `RuntimeError` if the controller USB connection drops.
+  - **`[DONE]` Task 19.2 — WebHID Report Pipelining & Persistent Input Dispatcher (`js/hid-engine.js`):**
+    - Pipelined the three non-acknowledged 64-byte reports (offsets 0, 64, 128) within each 256-byte chunk concurrently (`Promise.all([sendReport(0), sendReport(1), sendReport(2)])`) before awaiting ACK on report 3 (offset 192) across both `transferProgramArea` and `stageDevelopmentProgram` (`'ME'` sound loop).
+    - Replaced per-packet `addEventListener('inputreport')` and `removeEventListener('inputreport')` inside `sendCommandAndWaitForAck` with a single persistent FIFO event dispatcher (`_ackQueue`, `_ensureAckDispatcher`, `_dispatchAckInputReport`), eliminating listener allocation churn during large audio transfers.
+  - **`[DONE]` Task 19.3 — In-Memory Differential Sound Staging Cache (`js/hid-engine.js`, `python/knexflow_library/transport.py`):**
+    - Added session tracking (`stagedSoundChecksum` / `stagedSoundLength` in `js/hid-engine.js` and `_DEV_SOUND_SESSION_CACHE` in `python/knexflow_library/transport.py`) across active USB sessions, with automatic invalidation on disconnect/close or upload failure.
+    - When recompiling and re-uploading a program to Development Slot 255 (`0xFF`) with identical sound assets, skips the `'ME'` (`0x4D, 0x45`) setup/chunk/finalize transfer loop and only uploads Area 0 (Control Program, ~148 B) directly to download finalize (`sound_skipped=True` / `soundSkipped: true`) while preserving sound metadata in the `'MD'` type 3 finalize packet.
+    - Added forced bypass flags (`forceSoundReload` in JS and `force_sound_reload` in Python `upload_to_slot`, `upload_dev`, `box.run`, `box.upload_dev`, and Studio `/api/run-dev`).
+  - **`[DONE]` Task 19.4 — Interactive Development Audio Compression Fast-Path (`python/knexflow_library/audio_compiler.py`, `studio.py`):**
+    - Wired `quality="fast"` mode (pruned predictor grid, 128 candidates vs 512) through `audio_compiler.py`, `audio_pipeline.py`, `compiler.py`, `media.py`, `box.py`, `parser.py`, and `studio.py` (`/api/run-dev`), accelerating cold uncached development audio synthesis by 3–4× while preserving `"high"` quality for stored slots 0–9.
+  - **`[DONE]` Task 19.5 — Automated Benchmarks & Transport Regression Suite (`tests/python/test_transport_benchmarks.py`, `tests/hid-engine.test.js`):**
+    - Authored automated unit and mock transport tests verifying differential `'ME'` audio staging skip logic, `forceSoundReload` / `force_sound_reload` override, cache invalidation on transport failure/close, persistent Studio transport pooling with auto-reconnect, persistent WebHID FIFO ACK dispatch, and `quality="fast"` compilation (`753/753` total tests passing: `322` Node.js + `431` Python).
 
 ---
 
@@ -209,7 +209,7 @@ Status updated: 2026-11-10 22:45
     - *Fast Base-2 Logarithm (`log2(x)`):* Lowered via an unrolled 4-stage binary range reduction cascade (`>= 256` $\to +8$, `>= 16` $\to +4$, `>= 4` $\to +2$, `>= 2` $\to +1$) that normalizes the mantissa $m \in [1, 2)$, followed by a single-instruction boundary-exact Padé rational approximant (`y = y + ((3 * (m - 1)) / (m + 1))`). Achieves **0.00000 bit error** at all powers of 2 and $\le 0.015\text{ bits}$ max absolute error across $[1, 65536)$ with **0 loops**.
     - *Register Pressure & Blockly XML Parity:* All lowered math routines share a single reusable scratch register (`_math_tmp`) only when needed (0 scratch registers for `sqrt(var)` when `var != target` or `pow(var, const)`), preserving 10–11 of the 11 user registers (`var5`–`var15`). Added automatic `knex_variable_set` math expansion in `compiler_blocks.py` (`_expand_navigation_block`) so raw Blockly XML, Web Studio KinexBasic, and `KnexBox` SDK all compile seamlessly.
 
-- **`[INVESTIGATION — Performance & Throughput]` Development Slot 255 Upload Acceleration & Differential Staging:**
+- **`[COMPLETED]` Development Slot 255 Upload Acceleration & Differential Staging:**
   - **Context:** User requested investigation into whether uploads to volatile Development Slot 255 (`0xFF`) can be made faster, comparing lightweight motor scripts (`motor A forward 30; wait 1; stop` — Flash: 148 B, Audio: 0.0 KB) against scripts with ISD2130 ADPCM sound assets (`play melody "zelda_secret"` — Flash: 148 B, Audio: 6.5 KB).
   - **Investigation Findings & Profiling Analysis:**
     - *Zero-Audio Scripts (Sub-50ms Baseline):* Pure motor and logic scripts transmit only Area 0 (control program, padded to 256 bytes = 1 chunk). Transfer takes only 3 round-trips (Preflight + Chunk 0 + Finalize) taking $< 50\text{ ms}$.

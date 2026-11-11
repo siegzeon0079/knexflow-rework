@@ -1181,7 +1181,13 @@ def parse_text(source: str, name: str = "Text Program") -> KnexBox:
     return box
 
 
-def compile_text(source: str, name: str = "Text Program", compiled_at: datetime | None = None) -> dict[str, Any]:
-    """Parse text source and compile directly to a native K'NEX package manifest."""
+def compile_text(
+    source: str,
+    name: str = "Text Program",
+    compiled_at: datetime | None = None,
+    *,
+    audio_quality: str = "high",
+) -> CompiledProgram:
+    """Parse text source and compile directly to a native K'NEX CompiledProgram."""
     box = parse_text(source, name=name)
-    return box.compile(compiled_at=compiled_at)
+    return box.compile(compiled_at=compiled_at, audio_quality=audio_quality)

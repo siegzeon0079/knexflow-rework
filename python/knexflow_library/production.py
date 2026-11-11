@@ -258,7 +258,12 @@ class ProductionDiagnostics:
         points.sort(key=lambda p: p.distance_cm)
         return points
 
-    def run_full_diagnostics(self, active_ports: tuple[int, ...] = (2,)) -> ProductionDiagnosticsResult:
+    def run_full_diagnostics(
+        self,
+        active_ports: tuple[int, ...] = (2,),
+        *,
+        inter_byte_delay: float = 0.015,
+    ) -> ProductionDiagnosticsResult:
         """Run all non-destructive factory production tests and sensor calibration reads."""
         result = ProductionDiagnosticsResult()
 
@@ -279,7 +284,7 @@ class ProductionDiagnostics:
 
         for port in active_ports:
             try:
-                eeprom = self.read_sensor_eeprom(port, count=96)
+                eeprom = self.read_sensor_eeprom(port, count=96, inter_byte_delay=inter_byte_delay)
                 result.sensor_eeproms[port] = eeprom
                 cal = self.parse_distance_calibration(eeprom)
                 if cal:

@@ -51,6 +51,11 @@ class KnexHidEngine {
     this.batteryVoltage = 0.0;
     this.isHighPower = false;
     this.stagedDevelopmentProgram = null;
+    this.stagedSoundChecksum = null;
+    this.stagedSoundLength = null;
+    this._ackQueue = null;
+    this._ackListenerAttached = false;
+    this._ackDispatcherBound = null;
     
     this.colorSensorLEDs = new Array(6).fill(false);
     this.colorSensorGains = new Array(6).fill(0);
@@ -159,6 +164,10 @@ class KnexHidEngine {
   async attachDevice(device) {
     this.device = device;
     this.stagedDevelopmentProgram = null;
+    this.stagedSoundChecksum = null;
+    this.stagedSoundLength = null;
+    this._ackQueue = [];
+    this._ackListenerAttached = false;
 
     if (!this.device.opened) {
       await this.device.open();
@@ -701,44 +710,92 @@ class KnexHidEngine {
     return sum;
   }
 
+  _ensureAckDispatcher(device) {
+    if (!Array.isArray(this._ackQueue)) {
+      this._ackQueue = [];
+    }
+    if (this._ackListenerAttached && this._ackDevice === device) {
+      return;
+    }
+    if (!this._ackDispatcherBound) {
+      this._ackDispatcherBound = (event) => this._dispatchAckInputReport(event);
+    }
+    if (typeof device.addEventListener === 'function') {
+      device.addEventListener('inputreport', this._ackDispatcherBound);
+      this._ackListenerAttached = true;
+      this._ackDevice = device;
+    }
+  }
+
+  _teardownAckDispatcherIfIdle(device) {
+    if (!this._ackQueue || this._ackQueue.length > 0) return;
+    if (this._ackListenerAttached && device && typeof device.removeEventListener === 'function') {
+      device.removeEventListener('inputreport', this._ackDispatcherBound);
+      this._ackListenerAttached = false;
+      this._ackDevice = null;
+    }
+  }
+
+  _dispatchAckInputReport(event) {
+    if (!this._ackQueue || this._ackQueue.length === 0) return;
+    const data = new Uint8Array(event.data.buffer, event.data.byteOffset, event.data.byteLength);
+    const response = data[0] === 0 && data.length > 1 ? data.subarray(1) : data;
+    const active = this._ackQueue[0];
+    if (response[0] !== 0xFF) {
+      active.lastResponse = response;
+    }
+    if (response.length >= 2 && response[1] === 0x4E) {
+      this._ackQueue.shift();
+      clearTimeout(active.timeout);
+      this._teardownAckDispatcherIfIdle(this.device);
+      const responseHex = Array.from(response.subarray(0, 8), (byte) => byte.toString(16).padStart(2, '0')).join(' ');
+      active.reject(new Error(`${active.commandName} received a non-success controller response: ${responseHex}.`));
+      return;
+    }
+    if (response.length < 2 || response[1] !== 0x4F) return;
+    this._ackQueue.shift();
+    clearTimeout(active.timeout);
+    this._teardownAckDispatcherIfIdle(this.device);
+    active.resolve(response);
+  }
+
   async sendCommandAndWaitForAck(report, commandName, timeoutMs = 2000) {
     if (!this.isConnected || !this.device) {
       throw new Error("Controller is not connected.");
     }
 
     const device = this.device;
+    this._ensureAckDispatcher(device);
+
     return new Promise((resolve, reject) => {
-      let timeout;
-      let lastResponse = null;
-      const cleanup = () => {
-        clearTimeout(timeout);
-        device.removeEventListener('inputreport', onInputReport);
+      const entry = {
+        commandName,
+        lastResponse: null,
+        timeout: null,
+        resolve,
+        reject
       };
-      const onInputReport = (event) => {
-        const data = new Uint8Array(event.data.buffer, event.data.byteOffset, event.data.byteLength);
-        const response = data[0] === 0 && data.length > 1 ? data.subarray(1) : data;
-        if (response[0] !== 0xFF) lastResponse = response;
-        if (response.length >= 2 && response[1] === 0x4E) {
-          cleanup();
-          const responseHex = Array.from(response.subarray(0, 8), (byte) => byte.toString(16).padStart(2, '0')).join(' ');
-          reject(new Error(`${commandName} received a non-success controller response: ${responseHex}.`));
-          return;
+      const removeEntry = () => {
+        if (this._ackQueue) {
+          const idx = this._ackQueue.indexOf(entry);
+          if (idx !== -1) this._ackQueue.splice(idx, 1);
         }
-        if (response.length < 2 || response[1] !== 0x4F) return;
-        cleanup();
-        resolve(response);
+        clearTimeout(entry.timeout);
+        this._teardownAckDispatcherIfIdle(device);
       };
 
-      device.addEventListener('inputreport', onInputReport);
-      timeout = setTimeout(() => {
-        cleanup();
+      entry.timeout = setTimeout(() => {
+        const lastResponse = entry.lastResponse;
+        removeEntry();
         const responseDetails = lastResponse
           ? ` Last controller response: ${Array.from(lastResponse.subarray(0, 8), (byte) => byte.toString(16).padStart(2, '0')).join(' ')}.`
           : '';
         reject(new Error(`${commandName} acknowledgement timed out after ${timeoutMs} ms.${responseDetails}`));
       }, timeoutMs);
+
+      this._ackQueue.push(entry);
       device.sendReport(0x00, report).catch((error) => {
-        cleanup();
+        removeEntry();
         reject(error);
       });
     });
@@ -772,14 +829,15 @@ class KnexHidEngine {
         );
       }
       await this.device.sendReport(0x00, this.protocol.buildDataTransferPacket(area, slot, 2, offset));
-      for (let reportOffset = 0; reportOffset < chunkSize; reportOffset += 64) {
-        const report = bytes.subarray(offset + reportOffset, offset + reportOffset + 64);
-        if (reportOffset === chunkSize - 64) {
-          await this.sendCommandAndWaitForAck(report, `Area ${area} chunk for slot ${slot} at ${offset}`);
-        } else {
-          await this.device.sendReport(0x00, report);
-        }
-      }
+      await Promise.all([
+        this.device.sendReport(0x00, bytes.subarray(offset, offset + 64)),
+        this.device.sendReport(0x00, bytes.subarray(offset + 64, offset + 128)),
+        this.device.sendReport(0x00, bytes.subarray(offset + 128, offset + 192))
+      ]);
+      await this.sendCommandAndWaitForAck(
+        bytes.subarray(offset + 192, offset + 256),
+        `Area ${area} chunk for slot ${slot} at ${offset}`
+      );
     }
   }
 
@@ -879,6 +937,11 @@ class KnexHidEngine {
     return result;
   }
 
+  clearDevelopmentSoundCache() {
+    this.stagedSoundChecksum = null;
+    this.stagedSoundLength = null;
+  }
+
   async stageDevelopmentProgram({
     controlProgram,
     controlProgramLength,
@@ -887,7 +950,8 @@ class KnexHidEngine {
     soundArea,
     soundLength,
     soundChecksum,
-    programName
+    programName,
+    forceSoundReload = false
   }) {
     if (!this.isConnected || !this.device) {
       throw new Error('Controller is not connected.');
@@ -923,6 +987,7 @@ class KnexHidEngine {
 
     this.unverifiedProgramSlots.add(developmentSlot);
     this.stagedDevelopmentProgram = null;
+    let soundSkipped = false;
     let result;
     try {
       await this.device.sendReport(0x00, this.protocol.buildTelemetryStreamPacket(false));
@@ -936,37 +1001,54 @@ class KnexHidEngine {
       }
 
       if (sound.usableLength > 0) {
-        const paddedLength = Math.ceil(sound.usableLength / 256) * 256;
-        if (paddedLength > sound.bytes.length) {
-          throw new RangeError('Development sound area does not contain final 256-byte transfer padding.');
-        }
-        let soundByteSum = 0;
-        for (let index = 0; index < sound.usableLength; index += 1) {
-          soundByteSum = (soundByteSum + sound.bytes[index]) >>> 0;
-        }
+        const canSkipSound = !forceSoundReload
+          && this.stagedSoundChecksum === checksums.sound
+          && this.stagedSoundLength === sound.usableLength;
 
-        await this.sendCommandAndWaitForAck(
-          this.protocol.buildDevelopmentSoundStartPacket(),
-          'Development sound upload setup'
-        );
-        for (let offset = 0; offset < paddedLength; offset += 256) {
-          await this.device.sendReport(
-            0x00,
-            this.protocol.buildDevelopmentSoundChunkPacket(offset)
+        if (canSkipSound) {
+          soundSkipped = true;
+          this.log(
+            `Skipped redundant sound transfer for Slot 255 (cached ${sound.usableLength} bytes, checksum 0x${checksums.sound.toString(16)}).`,
+            'info'
           );
-          for (let reportOffset = 0; reportOffset < 256; reportOffset += 64) {
-            const report = sound.bytes.subarray(offset + reportOffset, offset + reportOffset + 64);
-            if (reportOffset === 192) {
-              await this.sendCommandAndWaitForAck(report, `Development sound data at ${offset}`);
-            } else {
-              await this.device.sendReport(0x00, report);
-            }
+        } else {
+          this.stagedSoundChecksum = null;
+          this.stagedSoundLength = null;
+          const paddedLength = Math.ceil(sound.usableLength / 256) * 256;
+          if (paddedLength > sound.bytes.length) {
+            throw new RangeError('Development sound area does not contain final 256-byte transfer padding.');
           }
+          let soundByteSum = 0;
+          for (let index = 0; index < sound.usableLength; index += 1) {
+            soundByteSum = (soundByteSum + sound.bytes[index]) >>> 0;
+          }
+
+          await this.sendCommandAndWaitForAck(
+            this.protocol.buildDevelopmentSoundStartPacket(),
+            'Development sound upload setup'
+          );
+          for (let offset = 0; offset < paddedLength; offset += 256) {
+            await this.device.sendReport(
+              0x00,
+              this.protocol.buildDevelopmentSoundChunkPacket(offset)
+            );
+            await Promise.all([
+              this.device.sendReport(0x00, sound.bytes.subarray(offset, offset + 64)),
+              this.device.sendReport(0x00, sound.bytes.subarray(offset + 64, offset + 128)),
+              this.device.sendReport(0x00, sound.bytes.subarray(offset + 128, offset + 192))
+            ]);
+            await this.sendCommandAndWaitForAck(
+              sound.bytes.subarray(offset + 192, offset + 256),
+              `Development sound data at ${offset}`
+            );
+          }
+          await this.sendCommandAndWaitForAck(
+            this.protocol.buildDevelopmentSoundFinalizePacket(sound.usableLength, soundByteSum),
+            'Development sound upload finalize'
+          );
+          this.stagedSoundChecksum = checksums.sound;
+          this.stagedSoundLength = sound.usableLength;
         }
-        await this.sendCommandAndWaitForAck(
-          this.protocol.buildDevelopmentSoundFinalizePacket(sound.usableLength, soundByteSum),
-          'Development sound upload finalize'
-        );
       }
 
       await this.sendCommandAndWaitForAck(
@@ -983,11 +1065,16 @@ class KnexHidEngine {
         slot: developmentSlot,
         developmentProgram: true,
         staged: true,
+        soundSkipped,
         name: typeof programName === 'string' ? programName : '',
         startProfile,
         ...checksums,
         soundLength: sound.usableLength
       };
+    } catch (error) {
+      this.stagedSoundChecksum = null;
+      this.stagedSoundLength = null;
+      throw error;
     } finally {
       await this.device.sendReport(0x00, this.protocol.buildTelemetryStreamPacket(true));
     }
@@ -1004,11 +1091,11 @@ class KnexHidEngine {
     return result;
   }
 
-  async runDevelopmentProgram(compiledProgram, { singleStep = false } = {}) {
+  async runDevelopmentProgram(compiledProgram, { singleStep = false, forceSoundReload = false } = {}) {
     if (!this.isConnected || !this.device) {
       throw new Error('Controller is not connected.');
     }
-    const staged = await this.stageDevelopmentProgram(compiledProgram);
+    const staged = await this.stageDevelopmentProgram({ ...compiledProgram, forceSoundReload });
     await this.startControlProgram({ force: true, singleStep });
     this.log(`Started ${staged.name || 'development program'} on Control Box via Slot 255.`, 'success');
     return { ...staged, started: true };
@@ -1200,7 +1287,11 @@ class KnexHidEngine {
    */
   async disconnect() {
     this.stagedDevelopmentProgram = null;
+    this.stagedSoundChecksum = null;
+    this.stagedSoundLength = null;
+    if (this._ackQueue) this._ackQueue = [];
     if (this.device) {
+      this._teardownAckDispatcherIfIdle(this.device);
       await this.emergencyStop();
       await this.device.close();
       this.device = null;

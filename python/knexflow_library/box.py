@@ -1822,11 +1822,16 @@ class KnexBox:
         compiled_at: datetime | None = None,
         *,
         hardware_sound: bool | None = None,
+        audio_quality: str = "high",
     ) -> CompiledProgram:
         """Compile the recorded program into validated controller bytecode."""
-        sound_map, auto_sounds = _media.resolve_tone_hardware_map(self, hardware_sound=hardware_sound)
+        sound_map, auto_sounds = _media.resolve_tone_hardware_map(
+            self, hardware_sound=hardware_sound, audio_quality=audio_quality
+        )
         xml_data = self.to_xml(hardware_sound_map=sound_map)
-        manifest = compile_workspace(xml_data, self.name, compiled_at=compiled_at)
+        manifest = compile_workspace(
+            xml_data, self.name, compiled_at=compiled_at, audio_quality=audio_quality
+        )
         program = CompiledProgram.from_manifest(manifest)
 
         sounds_to_attach = self._sounds or auto_sounds
@@ -1840,19 +1845,32 @@ class KnexBox:
         """Return valid instruction entry addresses for hardware breakpoints."""
         return self.compile().get_breakpoint_addresses()
 
-    def upload_dev(self, name: str | None = None) -> UploadResult:
+    def upload_dev(
+        self,
+        name: str | None = None,
+        *,
+        audio_quality: str = "fast",
+        force_sound_reload: bool = False,
+    ) -> UploadResult:
         """Compile and upload the program to volatile Development Slot 255 for interactive debugging."""
         if name:
             self.name = name
-        compiled = self.compile()
+        compiled = self.compile(audio_quality=audio_quality)
         transport = HidApiTransport.open_first()
         try:
             uploader = ProgramUploader(transport)
-            return uploader.upload_dev(compiled)
+            return uploader.upload_dev(compiled, force_sound_reload=force_sound_reload)
         finally:
             transport.close()
 
-    def run(self, name: str | None = None, *, single_step: bool = False) -> UploadResult:
+    def run(
+        self,
+        name: str | None = None,
+        *,
+        single_step: bool = False,
+        audio_quality: str = "fast",
+        force_sound_reload: bool = False,
+    ) -> UploadResult:
         """Compile, stage to Development Slot 255, and remotely start execution on the Control Box.
 
         Enables 1-click remote execution (including onboard ISD2130 audio playback) directly on
@@ -1860,11 +1878,11 @@ class KnexBox:
         """
         if name:
             self.name = name
-        compiled = self.compile()
+        compiled = self.compile(audio_quality=audio_quality)
         transport = HidApiTransport.open_first()
         try:
             uploader = ProgramUploader(transport)
-            res = uploader.upload_dev(compiled)
+            res = uploader.upload_dev(compiled, force_sound_reload=force_sound_reload)
             if res.success:
                 from .debugger import ControllerDebugger
 
@@ -2097,6 +2115,8 @@ class KnexBox:
         self,
         transport: Any = None,
         active_ports: tuple[int, ...] = (2,),
+        *,
+        inter_byte_delay: float = 0.015,
     ) -> Any:
         """Run non-destructive factory production tests and sensor calibration reads."""
         from .production import ProductionDiagnostics
@@ -2106,7 +2126,7 @@ class KnexBox:
         should_close = transport is None
         try:
             diag = ProductionDiagnostics(t)
-            return diag.run_full_diagnostics(active_ports=active_ports)
+            return diag.run_full_diagnostics(active_ports=active_ports, inter_byte_delay=inter_byte_delay)
         finally:
             if should_close:
                 t.close()

@@ -25,7 +25,7 @@ def _field(block: ET.Element, name: str, default: str) -> str:
     return default
 
 
-def preprocess_audio_synth_blocks(root: ET.Element) -> list[bytes]:
+def preprocess_audio_synth_blocks(root: ET.Element, *, quality: str = "high") -> list[bytes]:
     """Synthesize ISD2130 ADPCM sound assets for Blockly audio synth blocks in-place.
 
     Rewrites knex_play_note, knex_tone, knex_play_synth, knex_synth_custom, and
@@ -93,7 +93,7 @@ def preprocess_audio_synth_blocks(root: ET.Element) -> list[bytes]:
             key = f"tone:{freq:.2f}:{dur:.3f}"
             if key not in key_to_index:
                 key_to_index[key] = len(payloads)
-                payloads.append(compile_tone_payload(freq, dur))
+                payloads.append(compile_tone_payload(freq, dur, quality=quality))
             s_idx = key_to_index[key]
             _set_block_fields(
                 el,
@@ -113,7 +113,7 @@ def preprocess_audio_synth_blocks(root: ET.Element) -> list[bytes]:
             key = f"tone:{freq:.2f}:{dur:.3f}"
             if key not in key_to_index:
                 key_to_index[key] = len(payloads)
-                payloads.append(compile_tone_payload(freq, dur))
+                payloads.append(compile_tone_payload(freq, dur, quality=quality))
             s_idx = key_to_index[key]
             _set_block_fields(
                 el,
@@ -127,10 +127,10 @@ def preprocess_audio_synth_blocks(root: ET.Element) -> list[bytes]:
             if key not in key_to_index:
                 key_to_index[key] = len(payloads)
                 if effect == "lion_roar":
-                    payloads.append(get_lion_roar_sound_payload())
+                    payloads.append(get_lion_roar_sound_payload(quality=quality))
                 else:
                     patch = RETRO_PRESETS.get(effect, RETRO_PRESETS["jump"])
-                    payloads.append(compile_wav_payload(synthesize_wav(patch)))
+                    payloads.append(compile_wav_payload(synthesize_wav(patch), quality=quality))
             s_idx = key_to_index[key]
             _set_block_fields(
                 el,
@@ -162,7 +162,7 @@ def preprocess_audio_synth_blocks(root: ET.Element) -> list[bytes]:
                     end_freq=ef,
                     duration=dur,
                 )
-                payloads.append(compile_wav_payload(synthesize_wav(patch)))
+                payloads.append(compile_wav_payload(synthesize_wav(patch), quality=quality))
             s_idx = key_to_index[key]
             _set_block_fields(
                 el,
@@ -176,14 +176,14 @@ def preprocess_audio_synth_blocks(root: ET.Element) -> list[bytes]:
             if key not in key_to_index:
                 key_to_index[key] = len(payloads)
                 if melody == "lion_roar":
-                    payloads.append(get_lion_roar_sound_payload())
+                    payloads.append(get_lion_roar_sound_payload(quality=quality))
                 else:
                     try:
                         _, raw_notes = parse_rtttl(melody)
                     except ValueError:
                         _, raw_notes = parse_rtttl("lion_fanfare")
                     notes = [(f, d) for f, d, _ in raw_notes]
-                    payloads.append(compile_wav_payload(generate_melody_wav(notes)))
+                    payloads.append(compile_wav_payload(generate_melody_wav(notes), quality=quality))
             s_idx = key_to_index[key]
             _set_block_fields(
                 el,
