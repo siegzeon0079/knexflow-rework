@@ -92,3 +92,22 @@ test('KnexTextXmlCompiler workspaceToText handles empty workspace and empty star
   };
   assert.equal(KnexTextXmlCompiler.workspaceToText(startOnlyDom), '');
 });
+
+test('KnexTextXmlCompiler hasExecutableCode identifies executable vs empty or comment-only code', () => {
+  assert.equal(KnexTextXmlCompiler.hasExecutableCode(''), false);
+  assert.equal(KnexTextXmlCompiler.hasExecutableCode('   \n  \t\n'), false);
+  assert.equal(KnexTextXmlCompiler.hasExecutableCode('# comment only\n# another comment'), false);
+  assert.equal(KnexTextXmlCompiler.hasExecutableCode('// slash comment\n  // indented comment'), false);
+  assert.equal(KnexTextXmlCompiler.hasExecutableCode('# comment\n\nmotor A forward 50'), true);
+  assert.equal(KnexTextXmlCompiler.hasExecutableCode('wait 1'), true);
+});
+
+test('KnexTextXmlCompiler workspaceXmlToText handles empty workspace DOM without throwing', () => {
+  const emptyDom = {
+    tagName: 'XML',
+    children: [],
+    childNodes: [],
+    getElementsByTagName: () => []
+  };
+  assert.equal(KnexTextXmlCompiler.workspaceXmlToText(emptyDom), '');
+});

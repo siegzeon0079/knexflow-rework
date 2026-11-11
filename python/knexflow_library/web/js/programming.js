@@ -86,6 +86,20 @@ document.addEventListener('DOMContentLoaded', () => {
     if (showProgramming) scheduleWorkspaceResize();
   }
 
+  function hasExecutableCode(sourceText) {
+    if (window.KnexTextProgramming && typeof window.KnexTextProgramming.hasExecutableCode === 'function') {
+      return window.KnexTextProgramming.hasExecutableCode(sourceText);
+    }
+    if (window.KnexTextXmlCompiler && typeof window.KnexTextXmlCompiler.hasExecutableCode === 'function') {
+      return window.KnexTextXmlCompiler.hasExecutableCode(sourceText);
+    }
+    if (!sourceText || typeof sourceText !== 'string') return false;
+    return sourceText.split('\n').some(line => {
+      const trimmed = line.trim();
+      return trimmed && !trimmed.startsWith('#') && !trimmed.startsWith('//');
+    });
+  }
+
   function setEditorMode(mode, synchronize = true) {
     if (!synchronize) {
       textSourceSnapshot = null;
@@ -104,23 +118,29 @@ document.addEventListener('DOMContentLoaded', () => {
           textWorkspaceSnapshot = null;
         } else if (editorMode === 'text') {
           const sourceText = textEditor.value;
-          const parsed = KnexTextProgramming.parse(sourceText);
-          if (!parsed || parsed.length === 0) {
+          if (!hasExecutableCode(sourceText)) {
             workspace.clear();
             textSourceSnapshot = sourceText;
             textWorkspaceSnapshot = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
           } else {
-            const xml = KnexTextProgramming.toBlocklyXml(parsed);
-            const stagedWorkspace = new Blockly.Workspace();
-            try {
-              Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xml), stagedWorkspace);
-            } finally {
-              stagedWorkspace.dispose();
+            const parsed = KnexTextProgramming.parse(sourceText);
+            if (!parsed || parsed.length === 0) {
+              workspace.clear();
+              textSourceSnapshot = sourceText;
+              textWorkspaceSnapshot = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
+            } else {
+              const xml = KnexTextProgramming.toBlocklyXml(parsed);
+              const stagedWorkspace = new Blockly.Workspace();
+              try {
+                Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xml), stagedWorkspace);
+              } finally {
+                stagedWorkspace.dispose();
+              }
+              workspace.clear();
+              Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xml), workspace);
+              textSourceSnapshot = sourceText;
+              textWorkspaceSnapshot = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
             }
-            workspace.clear();
-            Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xml), workspace);
-            textSourceSnapshot = sourceText;
-            textWorkspaceSnapshot = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
           }
         }
       } catch (error) {
@@ -548,8 +568,13 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       let xmlText = '';
       if (editorMode === 'text') {
-        const parsed = KnexTextProgramming.parse(textEditor.value);
-        xmlText = KnexTextProgramming.toBlocklyXml(parsed);
+        const source = textEditor.value;
+        if (!hasExecutableCode(source)) {
+          xmlText = '<xml xmlns="https://developers.google.com/blockly/xml"></xml>';
+        } else {
+          const parsed = KnexTextProgramming.parse(source);
+          xmlText = KnexTextProgramming.toBlocklyXml(parsed);
+        }
       } else {
         xmlText = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
       }
@@ -1088,7 +1113,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function getCurrentWorkspaceXml() {
     if (editorMode === 'text') {
-      return KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(textEditor.value));
+      const source = textEditor.value;
+      if (!hasExecutableCode(source)) {
+        return '<xml xmlns="https://developers.google.com/blockly/xml"></xml>';
+      }
+      return KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(source));
     }
     return Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
   }
@@ -1096,7 +1125,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function validateTextProgram() {
     textDiagnostics.classList.remove('text-rose-400', 'text-emerald-300', 'text-slate-400');
     try {
-      if (!textEditor.value.trim()) {
+      if (!hasExecutableCode(textEditor.value)) {
         textDiagnostics.textContent = 'Empty program · Enter commands to begin or switch to Blocks.';
         textDiagnostics.classList.add('text-slate-400');
         return true;
@@ -1524,7 +1553,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (source === null) {
         try {
           source = workspaceToText();
-          xml = KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(source));
+          xml = hasExecutableCode(source)
+            ? KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(source))
+            : Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
         } catch (error) {
           source = null;
           draftError = error;
@@ -1580,7 +1611,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       if (sourceText !== null) {
         textEditor.value = sourceText;
-        const canonicalXml = KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(sourceText));
+        const canonicalXml = hasExecutableCode(sourceText)
+          ? KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(sourceText))
+          : '<xml xmlns="https://developers.google.com/blockly/xml"></xml>';
         workspace.clear();
         Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(canonicalXml), workspace);
         setEditorMode('text', false);
@@ -1732,7 +1765,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (textToSave && !xmlToSave && window.KnexTextProgramming) {
           try {
-            xmlToSave = KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(textToSave));
+            xmlToSave = hasExecutableCode(textToSave)
+              ? KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(textToSave))
+              : '<xml xmlns="https://developers.google.com/blockly/xml"></xml>';
           } catch (_) {}
         } else if (xmlToSave && !textToSave) {
           try {
@@ -1830,7 +1865,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } catch (error) {
         conversionError = error;
       }
-      const importedXml = sourceText === null
+      const importedXml = (sourceText === null || !hasExecutableCode(sourceText))
         ? Blockly.Xml.domToText(xmlDom)
         : KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(sourceText));
       if (!saveProgram(name, importedXml, false, sourceText)) return;
@@ -2254,11 +2289,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (editorMode === 'text') {
       textEditor.value = '';
       workspace.clear();
+      textSourceSnapshot = null;
+      textWorkspaceSnapshot = null;
       validateTextProgram();
       completionList.classList.remove('hidden');
       renderCompletions();
     } else {
       workspace.clear();
+      textSourceSnapshot = null;
+      textWorkspaceSnapshot = null;
     }
     status.classList.remove('text-rose-400', 'text-amber-300');
     status.textContent = 'Workspace cleared.';

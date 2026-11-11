@@ -1963,7 +1963,20 @@
     return source || '';
   }
 
+  function hasExecutableCode(sourceText) {
+    const compiler = getXmlCompiler();
+    if (compiler && typeof compiler.hasExecutableCode === 'function') {
+      return compiler.hasExecutableCode(sourceText);
+    }
+    if (!sourceText || typeof sourceText !== 'string') return false;
+    return sourceText.split('\n').some(line => {
+      const trimmed = line.trim();
+      return trimmed && !trimmed.startsWith('#') && !trimmed.startsWith('//');
+    });
+  }
+
   return {
+    hasExecutableCode,
     parse,
     toBlocklyXml,
     compileToXml,

@@ -567,13 +567,21 @@
     return result.join('\n');
   }
 
+  function hasExecutableCode(sourceText) {
+    if (!sourceText || typeof sourceText !== 'string') return false;
+    return sourceText.split('\n').some(line => {
+      const trimmed = line.trim();
+      return trimmed && !trimmed.startsWith('#') && !trimmed.startsWith('//');
+    });
+  }
+
   function workspaceXmlToText(xmlDom) {
     if (typeof Blockly !== 'undefined' && Blockly.Workspace) {
       const stagingWorkspace = new Blockly.Workspace();
       try {
         Blockly.Xml.domToWorkspace(xmlDom, stagingWorkspace);
         const source = workspaceToText(stagingWorkspace);
-        if (typeof KnexTextProgramming !== 'undefined' && typeof KnexTextProgramming.parse === 'function') {
+        if (hasExecutableCode(source) && typeof KnexTextProgramming !== 'undefined' && typeof KnexTextProgramming.parse === 'function') {
           KnexTextProgramming.parse(source);
         }
         return source;
@@ -586,6 +594,7 @@
   }
 
   return {
+    hasExecutableCode,
     xmlEscape,
     blockXml,
     chainXml,
