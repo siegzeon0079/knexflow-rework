@@ -204,6 +204,16 @@ Status updated: 2026-11-10 15:30
     - Prebuilt diagnostic dashboard layout utilizing Opcode `0x0F` (`OUTPUT_TEXT`) lines 0–3 to continuously display live telemetry (e.g., active state, distance in mm, motor speeds, and cycle timer).
     - Expressive "Robot Eyes" sprite library in `imageArea` (32 frames, Opcode `0x0B`) for visual state signaling (e.g., neutral gaze, looking left/right during turns, surprised wide-eyes on obstacle detection, and blinking).
 
+- **`[INVESTIGATION — Standalone Enhancement]` High-Visibility TriLED Status Beacon (`beacon <status|color>`):**
+  - **Context:** Standalone rovers operating 10–20 feet away across a classroom cannot be diagnosed via small LCD text; dual high-output TriLEDs provide instant line-of-sight state visibility.
+  - **Proposed Architecture:**
+    - Introduce high-level KinexBasic command `beacon <color>` / `beacon status <ok|caution|alert|off>` and Blockly block `[set robot beacon to (OK / Green | Caution / Yellow | Alert / Red | Off)]`.
+    - Compiles directly to single-instruction Opcode `0x08` (`SET_OUTPUTS [ch0_val] [ch1_val]`) driving both outputs synchronously (e.g., Green = nominal path tracking, Yellow = obstacle avoidance / calibration, Red = stall / E-stop). Zero register pressure, 3-byte bytecode footprint.
+
+- **`[INVESTIGATION — Shelved / High Acoustic Impedance]` Acoustic Microphone Clap-to-Start Trigger (`mic()` / Port 7):**
+  - **Status:** Shelved per user assessment.
+  - **Findings:** Distinguishing an intentional hand clap from classroom ambient background noise or motor gearbox acoustic resonance requires transient windowing, baseline calibration, and bandpass/high-pass filtering. Implementing robust acoustic clap DSP within the PIC16F1527's 11 float registers and ~50 Hz cycle rate is prone to false triggers; physical start buttons, countdown delays, and visual TriLED beacons are significantly more reliable.
+
 - **`[FROZEN — Hardware Constraints]` Milestone 49 — ESP32 Wireless / Serial Bridge & Co-Processor Connection (`js/esp32-client.js`, `python/knexflow_library/esp32.py`, `firmware/esp32_knex_bridge/`):**
   - **Status:** Frozen per user request pending external power hardware & connection delay architecture.
   - **Hardware Findings & Prerequisites:**
