@@ -248,12 +248,32 @@ class AudioCompilerTests(unittest.TestCase):
         instructions = library.disassemble_bytecode(
             compiled.control_program, usable_length=compiled.control_program_length
         )
-        sound_insts = [inst for inst in instructions if inst.mnemonic == "OUTPUT_SOUND"]
-        self.assertEqual(len(sound_insts), 4)
-        self.assertEqual(sound_insts[0].operands["volume"], 100)
-        self.assertEqual(sound_insts[1].operands["volume"], 30)
-        self.assertEqual(sound_insts[2].operands["volume"], 85)
-        self.assertEqual(sound_insts[3].operands["volume"], 15)
+        sound_ops = [inst for inst in instructions if inst.mnemonic == "OUTPUT_SOUND"]
+        self.assertEqual(len(sound_ops), 4)
+        self.assertEqual(sound_ops[0].operands["volume"], 100)
+        self.assertEqual(sound_ops[1].operands["volume"], 30)
+        self.assertEqual(sound_ops[2].operands["volume"], 85)
+        self.assertEqual(sound_ops[3].operands["volume"], 15)
+
+    def test_knexbox_from_text_volume_parsing(self) -> None:
+        """Validate KnexBox.from_text parsing of volume syntax with and without 'for'."""
+        text = "\n".join([
+            "play note C4 0.5s at 30%",
+            "play note D4 for 0.25s at 50%",
+            "tone 440 0.5s at 75%",
+            "tone 880 for 0.1s at 20%",
+            "play synth laser at 40%",
+            "play melody star_wars at 60%",
+        ])
+        box = library.KnexBox.from_text(text)
+        blocks = box._blocks
+        self.assertEqual(len(blocks), 6)
+        self.assertEqual(blocks[0].fields.get("VOLUME"), "30")
+        self.assertEqual(blocks[1].fields.get("VOLUME"), "50")
+        self.assertEqual(blocks[2].fields.get("VOLUME"), "75")
+        self.assertEqual(blocks[3].fields.get("VOLUME"), "20")
+        self.assertEqual(blocks[4].fields.get("VOLUME"), "40")
+        self.assertEqual(blocks[5].fields.get("VOLUME"), "60")
 
 
 

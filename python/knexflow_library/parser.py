@@ -753,33 +753,56 @@ def parse_text(source: str, name: str = "Text Program") -> KnexBox:
                 i += 1
                 continue
 
-            m_pnote = re.match(r"^(?:play\s+)?note\s+([A-G][b#]?[0-8])(?:\s*\([^)]*\))?(?:\s+for\s+(.+?)(?:\s*(?:s|sec|seconds?))?)?$", text, re.IGNORECASE)
+            m_pnote = re.match(
+                r"^(?:play\s+)?note\s+([A-G][b#]?[0-8])(?:\s*\([^)]*\))?(?:\s+(?:for\s+(.+?)|(?!at\b)(\d+(?:\.\d+)?|[a-z_][a-z0-9_]*))(?:\s*(?:s|sec|seconds?))?)?(?:\s+(?:at\s+)?(\d+)\s*%)?$",
+                text,
+                re.IGNORECASE,
+            )
             if m_pnote:
                 n_name = m_pnote.group(1).upper()
-                dur = float(resolve_token(m_pnote.group(2))) if m_pnote.group(2) else 0.5
-                target_box.note(n_name, dur)
+                dur_raw = m_pnote.group(2) if m_pnote.group(2) is not None else m_pnote.group(3)
+                dur = float(resolve_token(dur_raw)) if dur_raw else 0.5
+                vol = int(m_pnote.group(4)) if m_pnote.group(4) is not None else 100
+                target_box.note(n_name, dur, volume=vol)
                 i += 1
                 continue
 
-            m_psynth = re.match(r"^(?:play\s+)?(?:synth|effect)\s+([A-Za-z0-9_]+)$", text, re.IGNORECASE)
+            m_psynth = re.match(
+                r"^(?:play\s+)?(?:synth|effect)\s+([A-Za-z0-9_]+)(?:\s+(?:at\s+)?(\d+)\s*%)?$",
+                text,
+                re.IGNORECASE,
+            )
             if m_psynth:
                 eff = m_psynth.group(1).lower()
-                target_box.synth(eff)
+                vol = int(m_psynth.group(2)) if m_psynth.group(2) is not None else 100
+                target_box.synth(eff, volume=vol)
                 i += 1
                 continue
 
-            m_ptone = re.match(r"^(?:play\s+)?tone\s+(.+?)(?:\s*Hz)?\s+for\s+(.+?)(?:\s*(?:s|sec|seconds?))?$", text, re.IGNORECASE)
+            m_ptone = re.match(
+                r"^(?:play\s+)?tone\s+(?:(.+?)(?:\s*Hz)?\s+for\s+(.+?)|(\d+(?:\.\d+)?|[a-z_][a-z0-9_]*)(?:\s*Hz)?\s+(\d+(?:\.\d+)?|[a-z_][a-z0-9_]*))(?:\s*(?:s|sec|seconds?))?(?:\s+(?:at\s+)?(\d+)\s*%)?$",
+                text,
+                re.IGNORECASE,
+            )
             if m_ptone:
-                freq = float(resolve_token(m_ptone.group(1)))
-                dur = float(resolve_token(m_ptone.group(2)))
-                target_box.tone(freq, dur)
+                freq_raw = m_ptone.group(1) if m_ptone.group(1) is not None else m_ptone.group(3)
+                dur_raw = m_ptone.group(2) if m_ptone.group(2) is not None else m_ptone.group(4)
+                freq = float(resolve_token(freq_raw))
+                dur = float(resolve_token(dur_raw))
+                vol = int(m_ptone.group(5)) if m_ptone.group(5) is not None else 100
+                target_box.tone(freq, dur, volume=vol)
                 i += 1
                 continue
 
-            m_pmelody = re.match(r'^(?:play\s+)?melody\s+(?:"(.*?)"|([A-Za-z0-9_]+))$', text, re.IGNORECASE)
+            m_pmelody = re.match(
+                r'^(?:play\s+)?melody\s+(?:"(.*?)"|([A-Za-z0-9_]+))(?:\s+(?:at\s+)?(\d+)\s*%)?$',
+                text,
+                re.IGNORECASE,
+            )
             if m_pmelody:
                 mel = m_pmelody.group(1) or m_pmelody.group(2)
-                target_box.melody(mel)
+                vol = int(m_pmelody.group(3)) if m_pmelody.group(3) is not None else 100
+                target_box.melody(mel, volume=vol)
                 i += 1
                 continue
 

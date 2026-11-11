@@ -1173,11 +1173,12 @@
           const volume = match[3] !== undefined ? Number(match[3]) : 100;
           if (volume < 0 || volume > 100) fail('Sound volume must be from 0 to 100 percent', index + 1);
           add({ type: 'sound-output', soundId, action, volume });
-        } else if ((match = /^(?:play\s+)?note\s+([A-G][b#]?[0-8])(?:\s*\([^)]*\))?(?:\s+for\s+(.+?)(?:\s*(?:s|sec|seconds?))?)?(?:\s+(?:at\s+)?(\d+)\s*%)?$/i.exec(text))) {
+        } else if ((match = /^(?:play\s+)?note\s+([A-G][b#]?[0-8])(?:\s*\([^)]*\))?(?:\s+(?:for\s+(.+?)|(?!at\b)(\d+(?:\.\d+)?|[a-z_][a-z0-9_]*))(?:\s*(?:s|sec|seconds?))?)?(?:\s+(?:at\s+)?(\d+)\s*%)?$/i.exec(text))) {
           const note = match[1].toUpperCase();
-          const duration = match[2] ? evaluateExpression(match[2], index + 1, variables, raw) : 0.5;
-          if (duration !== null && (duration < 0.05 || duration > 60)) fail('Note duration must be from 0.05 to 60 seconds', index + 1, raw.indexOf(match[2]) + 1);
-          const volume = match[3] !== undefined ? Number(match[3]) : 100;
+          const durationRaw = match[2] !== undefined ? match[2] : match[3];
+          const duration = durationRaw ? evaluateExpression(durationRaw, index + 1, variables, raw) : 0.5;
+          if (duration !== null && (duration < 0.05 || duration > 60)) fail('Note duration must be from 0.05 to 60 seconds', index + 1, raw.indexOf(durationRaw) + 1);
+          const volume = match[4] !== undefined ? Number(match[4]) : 100;
           if (volume < 0 || volume > 100) fail('Note volume must be from 0 to 100 percent', index + 1);
           add({
             type: 'play-note',
@@ -1194,12 +1195,14 @@
             effect,
             volume
           });
-        } else if ((match = /^(?:play\s+)?tone\s+(.+?)(?:\s*Hz)?\s+for\s+(.+?)(?:\s*(?:s|sec|seconds?))?(?:\s+(?:at\s+)?(\d+)\s*%)?$/i.exec(text))) {
-          const freq = evaluateExpression(match[1], index + 1, variables, raw);
-          if (freq !== null && (freq < 20 || freq > 20000)) fail('Tone frequency must be from 20 to 20000 Hz', index + 1, raw.indexOf(match[1]) + 1);
-          const dur = evaluateExpression(match[2], index + 1, variables, raw);
-          if (dur !== null && (dur < 0.05 || dur > 60)) fail('Tone duration must be from 0.05 to 60 seconds', index + 1, raw.indexOf(match[2]) + 1);
-          const volume = match[3] !== undefined ? Number(match[3]) : 100;
+        } else if ((match = /^(?:play\s+)?tone\s+(?:(.+?)(?:\s*Hz)?\s+for\s+(.+?)|(\d+(?:\.\d+)?|[a-z_][a-z0-9_]*)(?:\s*Hz)?\s+(\d+(?:\.\d+)?|[a-z_][a-z0-9_]*))(?:\s*(?:s|sec|seconds?))?(?:\s+(?:at\s+)?(\d+)\s*%)?$/i.exec(text))) {
+          const freqRaw = match[1] !== undefined ? match[1] : match[3];
+          const durRaw = match[2] !== undefined ? match[2] : match[4];
+          const freq = evaluateExpression(freqRaw, index + 1, variables, raw);
+          if (freq !== null && (freq < 20 || freq > 20000)) fail('Tone frequency must be from 20 to 20000 Hz', index + 1, raw.indexOf(freqRaw) + 1);
+          const dur = evaluateExpression(durRaw, index + 1, variables, raw);
+          if (dur !== null && (dur < 0.05 || dur > 60)) fail('Tone duration must be from 0.05 to 60 seconds', index + 1, raw.indexOf(durRaw) + 1);
+          const volume = match[5] !== undefined ? Number(match[5]) : 100;
           if (volume < 0 || volume > 100) fail('Tone volume must be from 0 to 100 percent', index + 1);
           add({
             type: 'tone',
