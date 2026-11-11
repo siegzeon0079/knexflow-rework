@@ -104,17 +104,24 @@ document.addEventListener('DOMContentLoaded', () => {
           textWorkspaceSnapshot = null;
         } else if (editorMode === 'text') {
           const sourceText = textEditor.value;
-          const xml = KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(sourceText));
-          const stagedWorkspace = new Blockly.Workspace();
-          try {
-            Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xml), stagedWorkspace);
-          } finally {
-            stagedWorkspace.dispose();
+          const parsed = KnexTextProgramming.parse(sourceText);
+          if (!parsed || parsed.length === 0) {
+            workspace.clear();
+            textSourceSnapshot = sourceText;
+            textWorkspaceSnapshot = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
+          } else {
+            const xml = KnexTextProgramming.toBlocklyXml(parsed);
+            const stagedWorkspace = new Blockly.Workspace();
+            try {
+              Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xml), stagedWorkspace);
+            } finally {
+              stagedWorkspace.dispose();
+            }
+            workspace.clear();
+            Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xml), workspace);
+            textSourceSnapshot = sourceText;
+            textWorkspaceSnapshot = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
           }
-          workspace.clear();
-          Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xml), workspace);
-          textSourceSnapshot = sourceText;
-          textWorkspaceSnapshot = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
         }
       } catch (error) {
         setProgramStatus(`Cannot switch editor modes: ${error.message}`, 'warning');
@@ -1087,8 +1094,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function validateTextProgram() {
-    textDiagnostics.classList.remove('text-rose-400', 'text-emerald-300');
+    textDiagnostics.classList.remove('text-rose-400', 'text-emerald-300', 'text-slate-400');
     try {
+      if (!textEditor.value.trim()) {
+        textDiagnostics.textContent = 'Empty program · Enter commands to begin or switch to Blocks.';
+        textDiagnostics.classList.add('text-slate-400');
+        return true;
+      }
       const program = KnexTextProgramming.parse(textEditor.value);
       const commandCount = program.filter(node => node.type !== 'procedure-definition').length;
       function containsBrowserColourPredicate(nodes) {

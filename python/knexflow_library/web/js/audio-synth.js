@@ -390,6 +390,58 @@
     }
 
     /**
+     * Synthesize sound effect and compress directly into Nuvoton ISD2130 ADPCM payload
+     *
+     * @param {Object|string} paramsOrPresetName - Synth parameter configuration or preset key
+     * @param {number} [sampleRate=8000] - Audio sample rate in Hz (default 8000 Hz)
+     * @param {'high'|'fast'} [quality='high'] - Encoding quality level
+     * @returns {Uint8Array} Compressed ISD2130 ADPCM payload bytes
+     */
+    static synthesizeIsd2130(paramsOrPresetName, sampleRate = 8000, quality = 'high') {
+      const isdEncoder = typeof KnexISD2130 !== 'undefined'
+        ? KnexISD2130
+        : (typeof require !== 'undefined' ? require('./isd2130-encoder.js') : null);
+      if (!isdEncoder) {
+        throw new Error('KnexISD2130 codec is not loaded.');
+      }
+      let params;
+      if (typeof paramsOrPresetName === 'string') {
+        const key = paramsOrPresetName.toLowerCase();
+        params = RETRO_PRESETS[key] || RETRO_PRESETS[key.replace('-', '_')];
+        if (!params) throw new Error(`Unknown preset '${paramsOrPresetName}'`);
+      } else {
+        params = paramsOrPresetName;
+      }
+      const pcm = KnexAudioSynth.synthesizePcm(params, sampleRate);
+      return isdEncoder.isd2130Encode(pcm, sampleRate, quality);
+    }
+
+    /**
+     * Compile an array of retro sound presets into a full 131,072-byte K'NEX soundArea
+     * completely in the browser without server communication.
+     *
+     * @param {string[]|Object[]} [presets=null] - Array of preset keys or param objects (defaults to all RETRO_PRESETS)
+     * @param {number} [sampleRate=8000] - Sample rate in Hz
+     * @param {'high'|'fast'} [quality='high'] - Encoder optimization level
+     * @returns {{ bytes: Uint8Array, usableLength: number, checksum: number, soundCount: number, sounds: Uint8Array[] }}
+     */
+    static buildClientSoundArea(presets = null, sampleRate = 8000, quality = 'high') {
+      const protocolEngine = typeof KnexProtocolEngine !== 'undefined'
+        ? KnexProtocolEngine
+        : (typeof require !== 'undefined' ? require('./protocol-knex.js') : null);
+      if (!protocolEngine || typeof protocolEngine.buildSoundArea !== 'function') {
+        throw new Error('KnexProtocolEngine is not loaded.');
+      }
+      const list = presets || Object.keys(RETRO_PRESETS);
+      const compressedSounds = list.map(item => KnexAudioSynth.synthesizeIsd2130(item, sampleRate, quality));
+      const soundArea = protocolEngine.buildSoundArea(compressedSounds);
+      return {
+        ...soundArea,
+        sounds: compressedSounds
+      };
+    }
+
+    /**
      * Play synthesized sound effect through Web Audio API
      */
     async play(paramsOrPresetName) {

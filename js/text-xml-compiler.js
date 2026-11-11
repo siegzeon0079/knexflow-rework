@@ -199,7 +199,10 @@
   }
 
   function toBlocklyXml(program) {
-    if (!Array.isArray(program) || program.length === 0) throw new TypeError('Parsed program must contain commands.');
+    if (!Array.isArray(program)) throw new TypeError('Parsed program must be an array.');
+    if (program.length === 0) {
+      return '<xml xmlns="https://developers.google.com/blockly/xml"></xml>';
+    }
     const procedures = program.filter(node => node.type === 'procedure-definition');
     const threads = program.filter(node => node.type === 'thread-definition');
     const commands = program.filter(node => node.type !== 'procedure-definition' && node.type !== 'thread-definition');
@@ -482,49 +485,85 @@
   function workspaceToText(workspace) {
     if (!workspace) throw new TypeError('Workspace must be provided to decompile.');
     let xmlDom = null;
-    if (typeof Blockly !== 'undefined' && Blockly.Xml) {
+    if (typeof Blockly !== 'undefined' && Blockly.Xml && !(workspace.tagName && workspace.tagName.toLowerCase() === 'xml')) {
       xmlDom = Blockly.Xml.workspaceToDom(workspace);
-    } else if (workspace.getElementsByTagName) {
+    } else if (workspace.getElementsByTagName || workspace.tagName) {
       xmlDom = workspace;
     } else {
       throw new TypeError('Unsupported workspace object for decompilation.');
     }
 
     const root = xmlDom;
-    const starts = Array.from(root.children).filter(element =>
-      element.tagName.toLowerCase() === 'block' && element.getAttribute('type') === 'knex_start'
+    const children = root.children
+      ? Array.from(root.children)
+      : (root.childNodes ? Array.from(root.childNodes).filter(element => element.nodeType === 1) : []);
+    const blocks = children.filter(element =>
+      element.tagName && element.tagName.toLowerCase() === 'block'
     );
-    if (starts.length !== 1) throw new Error('The workspace must contain exactly one "when program starts" block.');
-    const start = starts[0];
-    const statement = Array.from(start.children).find(element =>
-      element.tagName.toLowerCase() === 'statement' && element.getAttribute('name') === 'DO'
-    );
-    const first = statement && Array.from(statement.children).find(element => element.tagName.toLowerCase() === 'block');
-    if (!first) throw new Error('The program needs at least one command block.');
+    if (blocks.length === 0) return '';
 
-    const result = blockChainToText(first, 0);
-    for (const thread of Array.from(root.children).filter(element =>
-      element.tagName.toLowerCase() === 'block' && element.getAttribute('type') === 'knex_thread_def'
-    )) {
+    const starts = blocks.filter(element => element.getAttribute('type') === 'knex_start');
+    if (starts.length > 1) throw new Error('The workspace must contain at most one "when program starts" block.');
+
+    const threads = blocks.filter(element => element.getAttribute('type') === 'knex_thread_def');
+    const procedures = blocks.filter(element => element.getAttribute('type') === 'knex_procedure_def');
+
+    if (starts.length === 0 && threads.length === 0 && procedures.length === 0) {
+      return '';
+    }
+
+    const result = [];
+    if (starts.length === 1) {
+      const start = starts[0];
+      const startChildren = start.children
+        ? Array.from(start.children)
+        : (start.childNodes ? Array.from(start.childNodes).filter(element => element.nodeType === 1) : []);
+      const statement = startChildren.find(element =>
+        element.tagName && element.tagName.toLowerCase() === 'statement' && element.getAttribute('name') === 'DO'
+      );
+      const statementChildren = statement
+        ? (statement.children ? Array.from(statement.children) : (statement.childNodes ? Array.from(statement.childNodes).filter(element => element.nodeType === 1) : []))
+        : [];
+      const first = statementChildren.find(element => element.tagName && element.tagName.toLowerCase() === 'block');
+      if (first) {
+        result.push(...blockChainToText(first, 0));
+      }
+    }
+
+    for (const thread of threads) {
       const name = field(thread, 'NAME', 'worker');
-      const body = Array.from(thread.children).find(element =>
-        element.tagName.toLowerCase() === 'statement' && element.getAttribute('name') === 'DO'
+      const threadChildren = thread.children
+        ? Array.from(thread.children)
+        : (thread.childNodes ? Array.from(thread.childNodes).filter(element => element.nodeType === 1) : []);
+      const body = threadChildren.find(element =>
+        element.tagName && element.tagName.toLowerCase() === 'statement' && element.getAttribute('name') === 'DO'
       );
-      const bodyFirst = body && Array.from(body.children).find(element => element.tagName.toLowerCase() === 'block');
+      const bodyChildren = body
+        ? (body.children ? Array.from(body.children) : (body.childNodes ? Array.from(body.childNodes).filter(element => element.nodeType === 1) : []))
+        : [];
+      const bodyFirst = bodyChildren.find(element => element.tagName && element.tagName.toLowerCase() === 'block');
       if (!bodyFirst) throw new Error(`Thread "${name}" needs at least one command.`);
-      result.push('', `thread ${name}:`, ...blockChainToText(bodyFirst, 4));
+      if (result.length > 0) result.push('');
+      result.push(`thread ${name}:`, ...blockChainToText(bodyFirst, 4));
     }
-    for (const procedure of Array.from(root.children).filter(element =>
-      element.tagName.toLowerCase() === 'block' && element.getAttribute('type') === 'knex_procedure_def'
-    )) {
+
+    for (const procedure of procedures) {
       const name = field(procedure, 'NAME', 'routine');
-      const body = Array.from(procedure.children).find(element =>
-        element.tagName.toLowerCase() === 'statement' && element.getAttribute('name') === 'DO'
+      const procChildren = procedure.children
+        ? Array.from(procedure.children)
+        : (procedure.childNodes ? Array.from(procedure.childNodes).filter(element => element.nodeType === 1) : []);
+      const body = procChildren.find(element =>
+        element.tagName && element.tagName.toLowerCase() === 'statement' && element.getAttribute('name') === 'DO'
       );
-      const bodyFirst = body && Array.from(body.children).find(element => element.tagName.toLowerCase() === 'block');
+      const bodyChildren = body
+        ? (body.children ? Array.from(body.children) : (body.childNodes ? Array.from(body.childNodes).filter(element => element.nodeType === 1) : []))
+        : [];
+      const bodyFirst = bodyChildren.find(element => element.tagName && element.tagName.toLowerCase() === 'block');
       if (!bodyFirst) throw new Error(`Procedure "${name}" needs at least one command.`);
-      result.push('', `procedure ${name}:`, ...blockChainToText(bodyFirst, 4));
+      if (result.length > 0) result.push('');
+      result.push(`procedure ${name}:`, ...blockChainToText(bodyFirst, 4));
     }
+
     return result.join('\n');
   }
 
