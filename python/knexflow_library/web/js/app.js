@@ -402,34 +402,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Interactive Membrane Keys (Simulator & Hardware Feedback)
-  for (let k = 1; k <= 4; k++) {
-    const keyBtn = document.getElementById(`membraneKey${k}`);
-    if (keyBtn) {
-      keyBtn.addEventListener('click', () => {
-        if (state.simulated) {
-          if (k === 1) {
-            const btn1 = document.getElementById('simulatorButton1');
-            if (btn1) {
-              btn1.checked = !btn1.checked;
-              btn1.dispatchEvent(new Event('change'));
-              appendLog('sys', `Virtual Membrane Key 1 clicked -> Button 1 ${btn1.checked ? 'PRESSED' : 'RELEASED'}`);
-            }
-          } else if (k === 2) {
-            const btn2 = document.getElementById('simulatorButton2');
-            if (btn2) {
-              btn2.checked = !btn2.checked;
-              btn2.dispatchEvent(new Event('change'));
-              appendLog('sys', `Virtual Membrane Key 2 clicked -> Button 2 ${btn2.checked ? 'PRESSED' : 'RELEASED'}`);
-            }
-          } else {
-            appendLog('sys', `Virtual Membrane Key ${k} pressed (simulator pulse)`);
-          }
-        }
-      });
-    }
-  }
-
   let latestTelemetry = {
     sensors: hid.sensors,
     motors: hid.motors,
@@ -470,92 +442,29 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  function updateSimulatorSensorControls() {
-    if (simulatorSensorScenario) simulatorSensorScenario.disabled = !state.simulated;
-    if (simulatorUltrasonicPort) simulatorUltrasonicPort.disabled = !state.simulated;
-    if (simulatorUltrasonicDistance) simulatorUltrasonicDistance.disabled = !state.simulated;
-    if (simulatorUltrasonicMotion) simulatorUltrasonicMotion.disabled = !state.simulated;
-    if (simulatorButton1) {
-      simulatorButton1.disabled = !state.simulated || Boolean(simulatorButton1Pulse && simulatorButton1Pulse.checked);
-    }
-    if (simulatorButton1Pulse) simulatorButton1Pulse.disabled = !state.simulated;
-    if (simulatorButton2) simulatorButton2.disabled = !state.simulated;
-  }
-
-  function markSimulatorSensorScenarioCustom() {
-    if (simulatorSensorScenario && state.simulated) {
-      simulatorSensorScenario.value = 'custom';
-    }
-  }
-
-  if (simulatorSensorScenario) {
-    simulatorSensorScenario.addEventListener('change', () => {
-      try {
-        mockBrick.applySensorScenario(simulatorSensorScenario.value);
-        simulatorUltrasonicDistance.value = String(mockBrick.sensors.ultrasonicCm);
-        simulatorUltrasonicMotion.checked = mockBrick.ultrasonicMotionEnabled;
-        simulatorButton1Pulse.checked = mockBrick.button1PulseEnabled;
-        simulatorButton1.checked = Boolean(mockBrick.sensors.btn1);
-        simulatorButton2.checked = Boolean(mockBrick.sensors.btn2);
-        updateSimulatorSensorControls();
-        appendLog('sys', `Applied simulator sensor scenario: ${simulatorSensorScenario.selectedOptions[0].text}.`);
-      } catch (error) {
-        appendLog('err', `Could not apply simulator sensor scenario: ${error.message}`);
-      }
-    });
-  }
-
-  if (simulatorUltrasonicPort) {
-    simulatorUltrasonicPort.value = String(mockBrick.ultrasonicPort);
-    simulatorUltrasonicPort.addEventListener('change', () => {
-      const port = Number(simulatorUltrasonicPort.value);
-      mockBrick.setUltrasonicPort(port);
-      appendLog('sys', port === 0
-        ? 'Simulator ultrasonic sensor disconnected.'
-        : `Simulator ultrasonic sensor assigned to input port ${port}.`);
-    });
-  }
-  if (simulatorUltrasonicDistance && simulatorUltrasonicMotion) {
-    simulatorUltrasonicDistance.value = String(mockBrick.sensors.ultrasonicCm);
-    simulatorUltrasonicDistance.addEventListener('change', () => {
-      try {
-        mockBrick.setUltrasonicDistance(Number(simulatorUltrasonicDistance.value));
-        simulatorUltrasonicDistance.value = String(mockBrick.sensors.ultrasonicCm);
-        simulatorUltrasonicMotion.checked = false;
-        markSimulatorSensorScenarioCustom();
-      } catch (error) {
-        appendLog('err', `Invalid simulated distance: ${error.message}`);
-        simulatorUltrasonicDistance.value = String(mockBrick.sensors.ultrasonicCm);
-      }
-    });
-    simulatorUltrasonicMotion.addEventListener('change', () => {
-      mockBrick.setUltrasonicMotionEnabled(simulatorUltrasonicMotion.checked);
-      markSimulatorSensorScenarioCustom();
-    });
-  }
-  if (simulatorButton1 && simulatorButton1Pulse && simulatorButton2) {
-    simulatorButton1.checked = Boolean(mockBrick.sensors.btn1);
-    simulatorButton2.checked = Boolean(mockBrick.sensors.btn2);
-    simulatorButton1.addEventListener('change', () => {
-      mockBrick.setButtonState(1, simulatorButton1.checked);
-      if (simulatorButton1Pulse.checked) {
-        simulatorButton1Pulse.checked = false;
-        mockBrick.setButton1PulseEnabled(false);
-      }
-      markSimulatorSensorScenarioCustom();
-    });
-    simulatorButton1Pulse.addEventListener('change', () => {
-      mockBrick.setButton1PulseEnabled(simulatorButton1Pulse.checked);
-      simulatorButton1.checked = Boolean(mockBrick.sensors.btn1);
-      updateSimulatorSensorControls();
-      markSimulatorSensorScenarioCustom();
-    });
-    simulatorButton2.addEventListener('change', () => {
-      mockBrick.setButtonState(2, simulatorButton2.checked);
-      markSimulatorSensorScenarioCustom();
-    });
-  }
-  updateSimulatorSensorControls();
+  const simulatorUi = typeof KnexSimulatorUi !== 'undefined'
+    ? new KnexSimulatorUi({
+        state,
+        mockBrick,
+        virtualArena,
+        elements: {
+          simulatorToggle,
+          simulatorSensorScenario,
+          simulatorUltrasonicPort,
+          simulatorUltrasonicDistance,
+          simulatorUltrasonicMotion,
+          simulatorButton1,
+          simulatorButton1Pulse,
+          simulatorButton2
+        },
+        callbacks: {
+          onLog: (type, text) => appendLog(type, text),
+          onScheduleTelemetry: (data, countPacket) => scheduleTelemetryRender(data, countPacket),
+          onConnectionStatusChange: (connected, label) => updateConnectionStatus(connected, label),
+          isPhysicalConnected: () => hid.isConnected || serial.isConnected
+        }
+      })
+    : null;
 
   sensorAssignmentSelects.forEach((select) => {
     const port = Number(select.dataset.port);
@@ -730,13 +639,17 @@ document.addEventListener('DOMContentLoaded', () => {
   connectBtn.addEventListener('click', async () => {
     if (state.connected) {
       if (state.simulated) {
-        mockBrick.stop();
-        window.clearInterval(simulatorTimer);
-        simulatorTimer = null;
-        state.connected = false;
-        state.simulated = false;
-        simulatorToggle.checked = false;
-        updateConnectionStatus(false, 'SIMULATOR STOPPED');
+        if (simulatorUi) {
+          simulatorUi.stopSimulator(false);
+        } else {
+          mockBrick.stop();
+          window.clearInterval(simulatorTimer);
+          simulatorTimer = null;
+          state.connected = false;
+          state.simulated = false;
+          simulatorToggle.checked = false;
+          updateConnectionStatus(false, 'SIMULATOR STOPPED');
+        }
       } else if (studio && studio.isConnected) {
         studio.disconnect();
         updateConnectionStatus(false, 'DISCONNECTED');
@@ -849,147 +762,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function buildSimulatedTelemetry() {
-    const sensors = [];
-    for (let port = 1; port <= 6; port++) {
-      if (port === mockBrick.ultrasonicPort) {
-        const cm = Number(mockBrick.sensors.ultrasonicCm || 35);
-        sensors.push({
-          port,
-          id: 1,
-          detectedId: 1,
-          reportedId: 1,
-          name: 'Ultrasonic Distance',
-          connected: true,
-          value: cm,
-          mm: Math.round(cm * 10),
-          raw: [Math.round(cm * 10), 0, 0, 0, 0, 0, 0, 0],
-          rawBase: Math.round(cm * 10),
-          displayVal: `${cm.toFixed(1)} cm`,
-          unit: 'cm',
-          pct: Math.min(100, Math.max(0, Math.round((cm / 200) * 100)))
-        });
-      } else if (port === 1 || port === 2) {
-        const pressed = port === 1 ? Boolean(mockBrick.sensors.btn1) : Boolean(mockBrick.sensors.btn2);
-        sensors.push({
-          port,
-          id: 3,
-          detectedId: 3,
-          reportedId: 3,
-          name: 'Push Button',
-          connected: true,
-          value: pressed ? 1 : 0,
-          pressed: pressed ? 1 : 0,
-          raw: [pressed ? 0 : 1023, 0, 0, 0, 0, 0, 0, 0],
-          rawBase: pressed ? 0 : 1023,
-          displayVal: pressed ? 'PRESSED' : 'RELEASED',
-          unit: '',
-          pct: pressed ? 100 : 0
-        });
-      } else if (port === 3 && virtualArena) {
-        const s = virtualArena.sensors;
-        const lightPct = Math.round((s.light1 / 1023) * 100);
-        sensors.push({
-          port,
-          id: 2,
-          detectedId: 2,
-          reportedId: 2,
-          name: 'Colour / Light Sensor',
-          connected: true,
-          value: lightPct,
-          light1: Math.round((s.light1 / 1023) * 100),
-          light2: Math.round((s.light2 / 1023) * 100),
-          lightDiff: Math.round(((s.lightDiff + 1023) / 2046) * 100),
-          color: {
-            name: s.color.toUpperCase(),
-            hex: s.color === 'red' ? '#ef4444' : s.color === 'green' ? '#10b981' : s.color === 'blue' ? '#3b82f6' : s.color === 'yellow' ? '#eab308' : '#ffffff'
-          },
-          raw: [s.light1, s.light2, 0, 0, 0, 0, 0, 0],
-          rawBase: s.light1,
-          displayVal: `${s.color.toUpperCase()} (${lightPct}%)`,
-          unit: '%',
-          pct: lightPct
-        });
-      } else {
-        sensors.push({
-          port,
-          id: 0,
-          detectedId: 0,
-          reportedId: 0,
-          name: 'No Sensor',
-          connected: false,
-          value: 0,
-          raw: [0, 0, 0, 0, 0, 0, 0, 0],
-          rawBase: 0,
-          displayVal: 'NO SENSOR',
-          unit: '',
-          pct: 0
-        });
-      }
-    }
-    sensors.push({
-      port: 7,
-      id: 4,
-      detectedId: 4,
-      reportedId: 4,
-      name: 'Sound Level',
-      connected: true,
-      value: 12,
-      raw: [26048, 0, 0, 0, 0, 0, 0, 0],
-      rawBase: 26048,
-      displayVal: '12% SOUND',
-      unit: '%',
-      pct: 12
-    });
-    return {
-      sensors,
-      motors: ['A', 'B', 'C', 'D'].map((port, idx) => ({
-        port,
-        present: (mockBrick && mockBrick.motors && mockBrick.motors[idx] && (mockBrick.motors[idx].present ?? (mockBrick.motors[idx].speed > 0 || (virtualArena ? idx < (virtualArena.motorCount || 2) : idx < 2)))) || false,
-        speed: mockBrick.motors[idx] ? mockBrick.motors[idx].speed : 0,
-        dir: mockBrick.motors[idx] && mockBrick.motors[idx].dir === 2 ? 'rev' : 'fwd',
-        appliedPower: mockBrick.motors[idx] ? mockBrick.motors[idx].speed : 0,
-        error: false
-      })),
-      batteryVoltage: 9.0,
-      isHighPower: true,
-      firmware: 'SIM-1.0',
-      interpreter: null
-    };
-  }
-
-  simulatorToggle.addEventListener('change', () => {
-    if (simulatorToggle.checked) {
-      if (hid.isConnected || serial.isConnected) {
-        simulatorToggle.checked = false;
-        appendLog('warn', 'Disconnect the physical controller before enabling the simulator.');
-        return;
-      }
-
-      state.simulated = true;
-      mockBrick.start(() => {});
-      updateSimulatorSensorControls();
-      scheduleTelemetryRender(buildSimulatedTelemetry(), true);
-      simulatorTimer = window.setInterval(() => {
-        mockBrick.processHostData(new Uint8Array(), 'binary');
-        scheduleTelemetryRender(buildSimulatedTelemetry(), true);
-      }, 100);
-      updateConnectionStatus(true, "VIRTUAL K'NEX BRICK (SIM)");
-      appendLog('sys', "Virtual K'NEX Brick simulator enabled.");
-      return;
-    }
-
-    if (state.simulated) {
-      mockBrick.stop();
-      window.clearInterval(simulatorTimer);
-      simulatorTimer = null;
-      state.simulated = false;
-      updateSimulatorSensorControls();
-      updateConnectionStatus(false, 'SIMULATOR STOPPED');
-      appendLog('sys', "Virtual K'NEX Brick simulator stopped.");
-    }
-  });
-
   if (tetheredModeToggle) {
     tetheredModeToggle.addEventListener('change', () => {
       state.tetheredMode = Boolean(tetheredModeToggle.checked);
@@ -1002,46 +774,36 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  function renderResourceProfileBar(profile) {
-    if (!profile || typeof profile !== 'object') return;
-    const regsUsed = Number(profile.registersUsed ?? 0);
-    const regsMax = Number(profile.registersMax ?? 16);
-    const threadsUsed = Number(profile.threadsUsed ?? 1);
-    const threadsMax = Number(profile.threadsMax ?? 16);
-    const flashUsed = Number(profile.bytecodeBytes ?? 136);
-    const flashMax = Number(profile.bytecodeMax ?? 16384);
-    const flashPct = ((flashUsed / Math.max(1, flashMax)) * 100).toFixed(1);
-    const audioKb = (Number(profile.soundBytesUsed ?? 0) / 1024).toFixed(1);
-    const audioMaxKb = (Number(profile.soundBytesMax ?? 131072) / 1024).toFixed(1);
-    const warnings = Array.isArray(profile.warnings) ? profile.warnings : [];
+  const firmwareUi = typeof KnexFirmwareUi !== 'undefined'
+    ? new KnexFirmwareUi({
+        hid,
+        studio,
+        elements: {
+          headerFlashBtn,
+          headerFlashBtnText,
+          headerFlashStatus,
+          resourceRamPill,
+          resourceThreadsPill,
+          resourceFlashPill,
+          resourceAudioPill,
+          resourceProfileWarning,
+          uploadPackageBtn,
+          soundPackageInput,
+          inspectProgramPackageButton,
+          inspectProgramPackageFile,
+          packageInspectionPanel,
+          packageInspectionStatus,
+          packageInspectionDetails
+        },
+        callbacks: {
+          onLog: (type, text) => appendLog(type, text),
+          onUploadCompiledProgram: async (slot, compiledProgram, signal) => window.knexRobot.uploadCompiledProgram(slot, compiledProgram, signal)
+        }
+      })
+    : null;
 
-    if (resourceRamPill) {
-      resourceRamPill.textContent = `RAM: ${regsUsed}/${regsMax}`;
-      resourceRamPill.className = regsUsed >= 14
-        ? 'rounded bg-amber-950/80 text-amber-300 px-2 py-0.5 border border-amber-700 font-bold'
-        : 'rounded bg-slate-900 px-2 py-0.5 border border-slate-800';
-    }
-    if (resourceThreadsPill) {
-      resourceThreadsPill.textContent = `Threads: ${threadsUsed}/${threadsMax}`;
-    }
-    if (resourceFlashPill) {
-      resourceFlashPill.textContent = `Flash: ${flashUsed}/${flashMax} B (${flashPct}%)`;
-      resourceFlashPill.className = flashUsed >= flashMax * 0.8
-        ? 'rounded bg-amber-950/80 text-amber-300 px-2 py-0.5 border border-amber-700 font-bold'
-        : 'rounded bg-slate-900 px-2 py-0.5 border border-slate-800';
-    }
-    if (resourceAudioPill) {
-      resourceAudioPill.textContent = `Audio: ${audioKb}/${audioMaxKb} KB`;
-    }
-    if (resourceProfileWarning) {
-      if (warnings.length > 0) {
-        resourceProfileWarning.textContent = `⚠ ${warnings[0]}`;
-        resourceProfileWarning.classList.remove('hidden');
-      } else {
-        resourceProfileWarning.textContent = '';
-        resourceProfileWarning.classList.add('hidden');
-      }
-    }
+  function renderResourceProfileBar(profile) {
+    if (firmwareUi) firmwareUi.renderResourceProfileBar(profile);
   }
 
   window.knexRobot = {
@@ -1509,175 +1271,16 @@ document.addEventListener('DOMContentLoaded', () => {
       return true;
     },
     storeCompiledProgram: async (slot, compiledProgram, signal) => {
-      if (signal && signal.aborted) throw new Error('Program stopped.');
-      if (!hid.isConnected && (!studio || !studio.isConnected)) {
-        throw new Error('Connect the physical controller before storing a compiled program.');
-      }
-
-      if (hid.isConnected) {
-        const upload = await hid.uploadCompiledProgram(slot, compiledProgram);
-        if (signal && signal.aborted) throw new Error('Program stopped.');
-        return upload;
-      } else if (studio && studio.isConnected) {
-        const encodeBase64 = (arr) => {
-          if (!arr || arr.length === 0) return '';
-          let binary = '';
-          const bytes = arr instanceof Uint8Array ? arr : new Uint8Array(arr);
-          for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
-          return btoa(binary);
-        };
-        const manifest = {
-          name: compiledProgram.name || 'Studio Program',
-          slot,
-          controlProgramLength: compiledProgram.controlProgramLength,
-          controlProgram: encodeBase64(compiledProgram.controlProgram),
-          imageLength: compiledProgram.imageLength || 0,
-          imageArea: compiledProgram.imageArea ? encodeBase64(compiledProgram.imageArea) : '',
-          soundLength: compiledProgram.soundLength || 0,
-          soundArea: compiledProgram.soundArea ? encodeBase64(compiledProgram.soundArea) : '',
-          soundChecksum: compiledProgram.soundChecksum || 0
-        };
-        const res = await studio.upload(slot, manifest);
-        if (signal && signal.aborted) throw new Error('Program stopped.');
-        return {
-          slot: res.slot !== undefined ? res.slot : slot,
-          nameVerified: true,
-          programName: res.programName || compiledProgram.name || 'Studio Program'
-        };
-      }
+      if (!firmwareUi) throw new Error('Firmware UI module is not loaded.');
+      return firmwareUi.storeCompiledProgram(slot, compiledProgram, signal);
     },
     prepareCompiledProgramPackage: (manifest, slotOverride) => {
-      if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
-        throw new TypeError('Compiler package must be a JSON object.');
-      }
-      const decodeBase64 = (value, name) => {
-        if (typeof value !== 'string') throw new TypeError(`${name} must be base64 text.`);
-        let decoded;
-        try {
-          decoded = atob(value);
-        } catch {
-          throw new TypeError(`${name} contains invalid base64 data.`);
-        }
-        return Uint8Array.from(decoded, character => character.charCodeAt(0));
-      };
-      const controlProgram = decodeBase64(manifest.controlProgram, 'controlProgram');
-      if (controlProgram.length !== 32768) {
-        throw new RangeError('controlProgram must decode to exactly 32768 bytes.');
-      }
-
-      let soundArea = { bytes: new Uint8Array(), usableLength: 0, checksum: 0, soundCount: 0 };
-      if (manifest.soundArea !== undefined) {
-        if (manifest.compressedSounds !== undefined) {
-          throw new TypeError('Provide either a compiler soundArea or compressedSounds, not both.');
-        }
-        soundArea = KnexProtocolEngine.validateCompiledSoundArea(
-          decodeBase64(manifest.soundArea, 'soundArea'),
-          manifest.soundLength,
-          manifest.soundChecksum
-        );
-      } else if (manifest.compressedSounds !== undefined) {
-        if (!Array.isArray(manifest.compressedSounds) || manifest.compressedSounds.length === 0) {
-          throw new TypeError('compressedSounds must contain one or more compiler-compressed sound files in sound-ID order.');
-        }
-        soundArea = KnexProtocolEngine.buildSoundArea(
-          manifest.compressedSounds.map((value, index) => decodeBase64(value, `compressedSounds[${index}]`))
-        );
-      }
-
-      let imageArea = manifest.imageArea === undefined
-        ? new Uint8Array()
-        : decodeBase64(manifest.imageArea, 'imageArea');
-      let imageLength = Number(manifest.imageLength || 0);
-
-      if ((!imageArea || imageArea.length === 0 || imageLength === 0) && typeof window !== 'undefined' && window.__knexLcdStudio && typeof window.__knexLcdStudio.buildImageArea === 'function') {
-        const studioImg = window.__knexLcdStudio.buildImageArea();
-        if (studioImg && studioImg.usableLength > 0) {
-          imageArea = studioImg.area;
-          imageLength = studioImg.usableLength;
-        }
-      }
-
-      if (imageArea.length !== 0 && imageArea.length !== 32768) {
-        throw new RangeError('imageArea must decode to exactly 32768 bytes when provided.');
-      }
-
-      const rawSlot = Number(slotOverride === undefined ? manifest.slot : slotOverride);
-      if (!Number.isInteger(rawSlot) || (rawSlot !== -1 && rawSlot !== 255 && (rawSlot < 0 || rawSlot > 9))) {
-        throw new RangeError('Program slot must be an integer from 0 to 9, or 255 for development slot.');
-      }
-      const slot = rawSlot === 255 ? -1 : rawSlot;
-      const controlProgramLength = Number(manifest.controlProgramLength);
-      if (!Number.isInteger(controlProgramLength) || controlProgramLength < 1 || controlProgramLength > 32768) {
-        throw new RangeError('controlProgramLength must be an integer from 1 to 32768.');
-      }
-      if (!Number.isInteger(imageLength) || imageLength < 0 || imageLength > imageArea.length) {
-        throw new RangeError('imageLength must be an integer within the supplied image area.');
-      }
-
-      const preparedResult = {
-        slot,
-        name: typeof manifest.name === 'string' ? manifest.name : 'Compiled Blockly program',
-        soundCount: soundArea.soundCount,
-        compiledProgram: {
-          controlProgram,
-          controlProgramLength,
-          imageArea,
-          imageLength,
-          soundArea: soundArea.bytes,
-          soundLength: soundArea.usableLength,
-          soundChecksum: soundArea.checksum,
-          programName: typeof manifest.name === 'string' ? manifest.name : 'Compiled Blockly program'
-        }
-      };
-      if (typeof KnexProgramPackageInspector !== 'undefined' && KnexProgramPackageInspector.profilePackage) {
-        renderResourceProfileBar(KnexProgramPackageInspector.profilePackage(manifest, preparedResult));
-      } else if (manifest.resourceProfile) {
-        renderResourceProfileBar(manifest.resourceProfile);
-      }
-      return preparedResult;
+      if (!firmwareUi) throw new Error('Firmware UI module is not loaded.');
+      return firmwareUi.prepareCompiledProgramPackage(manifest, slotOverride);
     },
     compileBlocklyWorkspace: async (workspaceXml, programName, options = {}) => {
-      if (typeof workspaceXml !== 'string' || workspaceXml.length === 0 || workspaceXml.length > 1024 * 1024) {
-        throw new TypeError('Blockly workspace XML must be present and smaller than 1 MB.');
-      }
-      let imageArea = options && options.imageArea;
-      let imageLength = options && options.imageLength;
-      if (!imageArea && typeof window !== 'undefined' && window.__knexLcdStudio && typeof window.__knexLcdStudio.getImageAreaBase64 === 'function') {
-        const studioImg = window.__knexLcdStudio.getImageAreaBase64();
-        if (studioImg) {
-          imageArea = studioImg.imageArea;
-          imageLength = studioImg.imageLength;
-        }
-      }
-      const requestPayload = { workspaceXml, programName };
-      if (imageArea) {
-        requestPayload.imageArea = imageArea;
-        requestPayload.imageLength = imageLength;
-      }
-      const response = await fetch('/api/compile', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(requestPayload)
-      });
-      let result;
-      try {
-        result = await response.json();
-      } catch {
-        throw new Error(`Compiler service returned an invalid response (HTTP ${response.status}).`);
-      }
-      if (!response.ok) {
-        throw new Error(result && typeof result.error === 'string'
-          ? result.error
-          : `Compiler service failed (HTTP ${response.status}).`);
-      }
-      if (imageArea && (!result.imageArea || result.imageLength === 0)) {
-        result.imageArea = imageArea;
-        result.imageLength = imageLength || 32768;
-      }
-      if (result && result.resourceProfile) {
-        renderResourceProfileBar(result.resourceProfile);
-      }
-      return result;
+      if (!firmwareUi) throw new Error('Firmware UI module is not loaded.');
+      return firmwareUi.compileBlocklyWorkspace(workspaceXml, programName, options);
     },
     isPhysicalControllerConnected: () => hid.isConnected || (studio && studio.isConnected),
     uploadCompiledProgram: async (slot, compiledProgram, signal) => {
@@ -1838,61 +1441,6 @@ document.addEventListener('DOMContentLoaded', () => {
         appendLog('success', 'Played a 440 Hz test tone through browser audio; no controller command was sent.');
       } catch (err) {
         appendLog('err', `Browser test tone failed: ${err.message}`);
-      }
-    });
-  }
-
-  if (uploadPackageBtn) {
-    uploadPackageBtn.addEventListener('click', () => {
-      soundPackageInput.click();
-    });
-  }
-
-  if (soundPackageInput) {
-    soundPackageInput.addEventListener('change', async () => {
-      const file = soundPackageInput.files && soundPackageInput.files[0];
-      if (!file) return;
-
-      try {
-        const manifest = JSON.parse(await file.text());
-        const prepared = window.knexRobot.prepareCompiledProgramPackage(manifest);
-        const result = await window.knexRobot.uploadCompiledProgram(prepared.slot, prepared.compiledProgram);
-        appendLog('success', `Uploaded compiled program to slot ${result.slot} (${prepared.soundCount} sound asset(s)); it was not started.`);
-      } catch (err) {
-        appendLog('err', `Compiled program load failed: ${err.message}`);
-      } finally {
-        soundPackageInput.value = '';
-      }
-    });
-  }
-
-  if (inspectProgramPackageButton && inspectProgramPackageFile) {
-    inspectProgramPackageButton.addEventListener('click', () => inspectProgramPackageFile.click());
-    inspectProgramPackageFile.addEventListener('change', async () => {
-      const file = inspectProgramPackageFile.files && inspectProgramPackageFile.files[0];
-      inspectProgramPackageFile.value = '';
-      if (!file) return;
-
-      packageInspectionPanel.hidden = false;
-      packageInspectionStatus.textContent = `Validating "${file.name}" locally...`;
-      packageInspectionDetails.textContent = '';
-      try {
-        const manifest = JSON.parse(await file.text());
-        const prepared = window.knexRobot.prepareCompiledProgramPackage(manifest, 0);
-        const summary = await KnexProgramPackageInspector.inspectPackage(manifest, prepared);
-        packageInspectionStatus.textContent = `Inspected "${file.name}". No controller command was sent.`;
-        packageInspectionDetails.textContent = [
-          `Program: ${summary.name}`,
-          `Declared motor ports: ${summary.motorPorts}`,
-          `Compiler: ${summary.compiler}`,
-          `Control program: ${summary.controlProgramLength} usable bytes`,
-          `Control-program SHA-256: ${summary.controlProgramSha256}`,
-          `Image data: ${summary.imageLength} usable bytes`,
-          `Sound data: ${summary.soundLength} usable bytes (${summary.soundCount} asset(s))`
-        ].join('\\n');
-      } catch (error) {
-        packageInspectionStatus.textContent = `Package inspection failed: ${error.message}`;
-        appendLog('err', `Package inspection failed: ${error.message}`);
       }
     });
   }
@@ -2058,562 +1606,34 @@ document.addEventListener('DOMContentLoaded', () => {
      1-CLICK FLASH VIA STUDIO HEADER ACTION
      ========================================================================= */
   async function handleHeaderFlash(slot, setFlashStatus) {
-    const textEditor = document.getElementById('textProgramEditor');
-    const programNameInput = document.getElementById('programNameInput');
-    const progName = (programNameInput && programNameInput.value.trim()) || 'Studio Program';
-
-    let sourceText = null;
-    let workspaceXml = null;
-
-    if (textEditor && textEditor.value.trim().length > 0) {
-      sourceText = textEditor.value.trim();
-    } else if (typeof window.getCurrentWorkspaceXml === 'function') {
-      workspaceXml = window.getCurrentWorkspaceXml();
-    }
-
-    if (!sourceText && !workspaceXml) {
-      setFlashStatus('NO CODE', 'warning');
-      appendLog('warn', 'No program text or Blockly blocks found to compile.');
-      return;
-    }
-
-    if (headerFlashBtn) headerFlashBtn.disabled = true;
-    if (headerFlashBtnText) headerFlashBtnText.textContent = '...';
-    setFlashStatus('COMPILING...', 'info');
-    appendLog('sys', `Compiling "${progName}" via Studio compiler...`);
-
-    try {
-      const client = studio || new KnexStudioClient();
-      const manifest = await client.compile({
-        workspaceXml,
-        sourceText,
-        programName: progName
-      });
-      appendLog('success', `Compilation succeeded (${manifest.controlProgramLength} bytes). Flashing to slot ${slot}...`);
-      setFlashStatus(`FLASHING S${slot}...`, 'info');
-
-      const result = await client.upload(slot, manifest);
-
-      if (result && result.success !== false) {
-        setFlashStatus(`SLOT ${slot} OK`, 'success');
-        appendLog('success', `Flash verified! "${manifest.name || progName}" successfully stored in Slot ${slot}.`);
-        if (typeof window.playBrowserTone === 'function') {
-          try { window.playBrowserTone(659, 150); } catch (_) {}
-        }
-      } else {
-        setFlashStatus('FLASH ERR', 'error');
-        appendLog('err', `Flash error: ${(result && (result.error || result.message)) || 'Unknown upload error'}`);
-      }
-    } catch (err) {
-      setFlashStatus('FAILED', 'error');
-      appendLog('err', `Studio compilation / flash failed: ${err.message}`);
-    } finally {
-      if (headerFlashBtn) headerFlashBtn.disabled = false;
-      if (headerFlashBtnText) headerFlashBtnText.textContent = 'FLASH';
-      window.setTimeout(() => {
-        if (headerFlashStatus) headerFlashStatus.classList.add('hidden');
-      }, 5000);
+    if (firmwareUi) {
+      await firmwareUi.handleHeaderFlash(slot, setFlashStatus);
     }
   }
   /* =========================================================================
      VISUAL WAVEFORM SYNTHESIZER & SOUND EFFECT STUDIO
      ========================================================================= */
-  const synthStudioBtn = document.getElementById('synthStudioBtn');
-  const synthStudioModal = document.getElementById('synthStudioModal');
-  const synthStudioCloseBtn = document.getElementById('synthStudioCloseBtn');
-
-  if (typeof KnexAudioSynth !== 'undefined' && synthStudioModal) {
-    const synth = new KnexAudioSynth();
-    let currentParams = Object.assign({}, RETRO_PRESETS.jump);
-
-    const waveCanvas = document.getElementById('synthWaveCanvas');
-    const specCanvas = document.getElementById('synthSpecCanvas');
-    const synthPresetDesc = document.getElementById('synthPresetDesc');
-    const synthStatusBadge = document.getElementById('synthStatusBadge');
-
-    // Controls
-    const waveformSelect = document.getElementById('synthWaveformSelect');
-    const slideSelect = document.getElementById('synthSlideSelect');
-    const bitDepthSelect = document.getElementById('synthBitDepthSelect');
-    const startFreqSlider = document.getElementById('synthStartFreqSlider');
-    const startFreqVal = document.getElementById('synthStartFreqVal');
-    const endFreqSlider = document.getElementById('synthEndFreqSlider');
-    const endFreqVal = document.getElementById('synthEndFreqVal');
-    const durationSlider = document.getElementById('synthDurationSlider');
-    const durationVal = document.getElementById('synthDurationVal');
-    const attackSlider = document.getElementById('synthAttackSlider');
-    const attackVal = document.getElementById('synthAttackVal');
-    const decaySlider = document.getElementById('synthDecaySlider');
-    const decayVal = document.getElementById('synthDecayVal');
-    const sustainSlider = document.getElementById('synthSustainSlider');
-    const sustainVal = document.getElementById('synthSustainVal');
-    const releaseSlider = document.getElementById('synthReleaseSlider');
-    const releaseVal = document.getElementById('synthReleaseVal');
-
-    const synthPlayBtn = document.getElementById('synthPlayBtn');
-    const synthExportWavBtn = document.getElementById('synthExportWavBtn');
-    const synthExportBankBtn = document.getElementById('synthExportBankBtn');
-    const synthFlashBtn = document.getElementById('synthFlashBtn');
-    const synthSlotSelect = document.getElementById('synthSlotSelect');
-
-    function updateVisualizers() {
-      const wav = KnexAudioSynth.synthesizeWav(currentParams, 8000);
-      if (waveCanvas) KnexAudioSynth.drawWaveform(waveCanvas, wav, '#a78bfa');
-      if (specCanvas) KnexAudioSynth.drawSpectrogram(specCanvas, wav, '#38bdf8');
-    }
-
-    function syncFormWithParams() {
-      if (waveformSelect) waveformSelect.value = currentParams.waveform || 'square';
-      if (slideSelect) slideSelect.value = currentParams.slideType || 'exponential';
-      if (bitDepthSelect) bitDepthSelect.value = String(currentParams.bitDepth || 16);
-      if (startFreqSlider) {
-        startFreqSlider.value = currentParams.startFreq || 150;
-        if (startFreqVal) startFreqVal.textContent = `${Math.round(currentParams.startFreq || 150)} Hz`;
-      }
-      if (endFreqSlider) {
-        endFreqSlider.value = currentParams.endFreq !== null && currentParams.endFreq !== undefined ? currentParams.endFreq : currentParams.startFreq;
-        if (endFreqVal) endFreqVal.textContent = `${Math.round(endFreqSlider.value)} Hz`;
-      }
-      if (durationSlider) {
-        durationSlider.value = currentParams.duration || 0.16;
-        if (durationVal) durationVal.textContent = `${Number(currentParams.duration || 0.16).toFixed(2)} s`;
-      }
-      if (attackSlider) {
-        attackSlider.value = currentParams.attack || 0.005;
-        if (attackVal) attackVal.textContent = `${Math.round((currentParams.attack || 0.005) * 1000)}ms`;
-      }
-      if (decaySlider) {
-        decaySlider.value = currentParams.decay || 0.12;
-        if (decayVal) decayVal.textContent = `${Math.round((currentParams.decay || 0.12) * 1000)}ms`;
-      }
-      if (sustainSlider) {
-        sustainSlider.value = currentParams.sustainLevel !== undefined ? currentParams.sustainLevel : 0.2;
-        if (sustainVal) sustainVal.textContent = `${Math.round(sustainSlider.value * 100)}%`;
-      }
-      if (releaseSlider) {
-        releaseSlider.value = currentParams.release || 0.035;
-        if (releaseVal) releaseVal.textContent = `${Math.round((currentParams.release || 0.035) * 1000)}ms`;
-      }
-      if (synthPresetDesc) synthPresetDesc.textContent = currentParams.description || '';
-      updateVisualizers();
-    }
-
-    // Toggle Modal
-    if (synthStudioBtn) {
-      synthStudioBtn.addEventListener('click', () => {
-        const isHidden = synthStudioModal.classList.contains('hidden');
-        if (isHidden) {
-          synthStudioModal.classList.remove('hidden');
-          syncFormWithParams();
-        } else {
-          synthStudioModal.classList.add('hidden');
+  const synthStudioUi = typeof KnexSynthStudioUi !== 'undefined'
+    ? new KnexSynthStudioUi({
+        callbacks: {
+          onLog: (type, text) => appendLog(type, text)
         }
-      });
-    }
-
-    if (synthStudioCloseBtn) {
-      synthStudioCloseBtn.addEventListener('click', () => {
-        synthStudioModal.classList.add('hidden');
-      });
-    }
-
-    // Preset Pills
-    const pills = document.querySelectorAll('.synth-preset-pill');
-    pills.forEach((pill) => {
-      pill.addEventListener('click', () => {
-        const presetName = pill.getAttribute('data-preset');
-        if (RETRO_PRESETS[presetName]) {
-          currentParams = Object.assign({}, RETRO_PRESETS[presetName]);
-          pills.forEach((p) => {
-            p.className = 'synth-preset-pill px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs border border-slate-700 transition';
-          });
-          pill.className = 'synth-preset-pill active px-2.5 py-1 rounded bg-violet-600 text-white font-bold text-xs border border-violet-400 shadow-sm transition';
-          syncFormWithParams();
-          synth.play(currentParams).catch(() => {});
-        }
-      });
-    });
-
-    // Control Listeners
-    function onParamChange() {
-      if (waveformSelect) currentParams.waveform = waveformSelect.value;
-      if (slideSelect) currentParams.slideType = slideSelect.value;
-      if (bitDepthSelect) currentParams.bitDepth = Number(bitDepthSelect.value);
-      if (startFreqSlider) {
-        currentParams.startFreq = Number(startFreqSlider.value);
-        if (startFreqVal) startFreqVal.textContent = `${Math.round(currentParams.startFreq)} Hz`;
-      }
-      if (endFreqSlider) {
-        currentParams.endFreq = Number(endFreqSlider.value);
-        if (endFreqVal) endFreqVal.textContent = `${Math.round(currentParams.endFreq)} Hz`;
-      }
-      if (durationSlider) {
-        currentParams.duration = Number(durationSlider.value);
-        if (durationVal) durationVal.textContent = `${currentParams.duration.toFixed(2)} s`;
-      }
-      if (attackSlider) {
-        currentParams.attack = Number(attackSlider.value);
-        if (attackVal) attackVal.textContent = `${Math.round(currentParams.attack * 1000)}ms`;
-      }
-      if (decaySlider) {
-        currentParams.decay = Number(decaySlider.value);
-        if (decayVal) decayVal.textContent = `${Math.round(currentParams.decay * 1000)}ms`;
-      }
-      if (sustainSlider) {
-        currentParams.sustainLevel = Number(sustainSlider.value);
-        if (sustainVal) sustainVal.textContent = `${Math.round(currentParams.sustainLevel * 100)}%`;
-      }
-      if (releaseSlider) {
-        currentParams.release = Number(releaseSlider.value);
-        if (releaseVal) releaseVal.textContent = `${Math.round(currentParams.release * 1000)}ms`;
-      }
-      updateVisualizers();
-    }
-
-    [waveformSelect, slideSelect, bitDepthSelect].forEach((el) => {
-      if (el) el.addEventListener('change', onParamChange);
-    });
-
-    [startFreqSlider, endFreqSlider, durationSlider, attackSlider, decaySlider, sustainSlider, releaseSlider].forEach((el) => {
-      if (el) el.addEventListener('input', onParamChange);
-    });
-
-    // Play Preview
-    if (synthPlayBtn) {
-      synthPlayBtn.addEventListener('click', async () => {
-        try {
-          if (synthStatusBadge) {
-            synthStatusBadge.textContent = 'PLAYING';
-            synthStatusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-violet-950 text-violet-300 border border-violet-700 animate-pulse font-semibold';
-          }
-          await synth.play(currentParams);
-          setTimeout(() => {
-            if (synthStatusBadge) {
-              synthStatusBadge.textContent = 'READY';
-              synthStatusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 font-semibold';
-            }
-          }, Math.max(300, (currentParams.duration || 0.25) * 1000));
-        } catch (err) {
-          appendLog('warn', `Audio preview notice: ${err.message}`);
-        }
-      });
-    }
-
-    // Export WAV
-    if (synthExportWavBtn) {
-      synthExportWavBtn.addEventListener('click', () => {
-        try {
-          const wavBytes = KnexAudioSynth.synthesizeWav(currentParams, 8000);
-          const name = (currentParams.name || 'retro_sfx').toLowerCase().replace(/\s+/g, '_');
-          KnexAudioSynth.triggerDownload(wavBytes, `${name}.wav`, 'audio/wav');
-          appendLog('success', `Exported "${name}.wav" (${wavBytes.length} bytes, 8kHz 16-bit mono).`);
-        } catch (err) {
-          appendLog('err', `WAV export failed: ${err.message}`);
-        }
-      });
-    }
-
-    // 1-Click Export .knexsound Bundle
-    if (synthExportBankBtn) {
-      synthExportBankBtn.addEventListener('click', async () => {
-        try {
-          if (synthStatusBadge) {
-            synthStatusBadge.textContent = 'EXPORTING...';
-            synthStatusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-700 font-semibold';
-          }
-          appendLog('sys', 'Building 8-bit retro sound bank (.knexsound)...');
-          const data = await synth.exportSoundBank();
-
-          // Decode base64 to binary and trigger browser download
-          const binaryStr = atob(data.soundBundleBase64);
-          const len = binaryStr.length;
-          const bytes = new Uint8Array(len);
-          for (let i = 0; i < len; i++) {
-            bytes[i] = binaryStr.charCodeAt(i);
-          }
-          KnexAudioSynth.triggerDownload(bytes, data.filename || 'retro_sfx.knexsound');
-          appendLog('success', `Exported .knexsound sound bank (${data.sizeBytes} bytes, ${data.assetCount} assets).`);
-
-          if (synthStatusBadge) {
-            synthStatusBadge.textContent = 'EXPORTED';
-            synthStatusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700 font-bold';
-            setTimeout(() => {
-              synthStatusBadge.textContent = 'READY';
-              synthStatusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 font-semibold';
-            }, 3000);
-          }
-        } catch (err) {
-          appendLog('err', `Sound bank export failed: ${err.message}`);
-          if (synthStatusBadge) {
-            synthStatusBadge.textContent = 'ERROR';
-            synthStatusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-700 font-bold';
-          }
-        }
-      });
-    }
-
-    // 1-Click Flash Sound Bank to Slot
-    if (synthFlashBtn) {
-      synthFlashBtn.addEventListener('click', async () => {
-        const slot = Number(synthSlotSelect ? synthSlotSelect.value : 0);
-        try {
-          synthFlashBtn.disabled = true;
-          if (synthStatusBadge) {
-            synthStatusBadge.textContent = `FLASHING S${slot}...`;
-            synthStatusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-violet-950 text-violet-300 border border-violet-700 font-bold animate-pulse';
-          }
-          appendLog('sys', `Flashing retro sound bank to controller Slot ${slot}...`);
-
-          const res = await synth.flashSoundBank(slot);
-          appendLog('success', `Sound bank flashed! ${res.message || `Slot ${slot} updated.`}`);
-
-          if (synthStatusBadge) {
-            synthStatusBadge.textContent = `SLOT ${slot} FLASHED`;
-            synthStatusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700 font-bold';
-            setTimeout(() => {
-              synthStatusBadge.textContent = 'READY';
-              synthStatusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 font-semibold';
-            }, 4000);
-          }
-        } catch (err) {
-          appendLog('err', `Flash sound bank failed: ${err.message}`);
-          if (synthStatusBadge) {
-            synthStatusBadge.textContent = 'FLASH ERROR';
-            synthStatusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-700 font-bold';
-          }
-        } finally {
-          synthFlashBtn.disabled = false;
-        }
-      });
-    }
-
-    // Initial setup
-    syncFormWithParams();
-  }
+      })
+    : null;
+  void synthStudioUi;
 
   /* =========================================================================
      2D VIRTUAL ROBOT ARENA & PHYSICS DIGITAL TWIN CONTROLLER (Milestone 50)
      ========================================================================= */
-  const dockTabBrick = document.getElementById('dockTabBrick');
-  const dockTabArena = document.getElementById('dockTabArena');
-  const dockBrickView = document.getElementById('dockBrickView');
-  const dockArenaView = document.getElementById('dockArenaView');
-  const arenaPresetSelect = document.getElementById('arenaPresetSelect');
-  const arenaChallengeSelect = document.getElementById('arenaChallengeSelect');
-  const arenaChallengeStatus = document.getElementById('arenaChallengeStatus');
-  const arenaResetBtn = document.getElementById('arenaResetBtn');
-  const arenaClearTrailBtn = document.getElementById('arenaClearTrailBtn');
-  const virtualArenaCanvas = document.getElementById('virtualArenaCanvas');
-  const arenaUltrasonicText = document.getElementById('arenaUltrasonicText');
-  const arenaOpticalText = document.getElementById('arenaOpticalText');
-  const arenaBumperText = document.getElementById('arenaBumperText');
-  const arenaColorText = document.getElementById('arenaColorText');
-
-  let isArenaActive = false;
-  let arenaCtx = virtualArenaCanvas && virtualArenaCanvas.getContext ? virtualArenaCanvas.getContext('2d') : null;
-
-  function setDockView(view) {
-    if (view === 'arena') {
-      isArenaActive = true;
-      if (dockBrickView) dockBrickView.classList.add('hidden');
-      if (dockArenaView) dockArenaView.classList.remove('hidden');
-      if (dockTabBrick) {
-        dockTabBrick.classList.remove('active');
-        dockTabBrick.setAttribute('aria-selected', 'false');
-      }
-      if (dockTabArena) {
-        dockTabArena.classList.add('active');
-        dockTabArena.setAttribute('aria-selected', 'true');
-      }
-      if (virtualArena) virtualArena.requestRender();
-      renderArena();
-    } else {
-      isArenaActive = false;
-      if (dockBrickView) dockBrickView.classList.remove('hidden');
-      if (dockArenaView) dockArenaView.classList.add('hidden');
-      if (dockTabBrick) {
-        dockTabBrick.classList.add('active');
-        dockTabBrick.setAttribute('aria-selected', 'true');
-      }
-      if (dockTabArena) {
-        dockTabArena.classList.remove('active');
-        dockTabArena.setAttribute('aria-selected', 'false');
-      }
-    }
-  }
-
-  if (dockTabBrick) dockTabBrick.addEventListener('click', () => setDockView('brick'));
-  if (dockTabArena) dockTabArena.addEventListener('click', () => setDockView('arena'));
-
-  function renderArena() {
-    if (!virtualArena || !virtualArenaCanvas || !arenaCtx) return;
-    virtualArena.render(virtualArenaCanvas, arenaCtx);
-
-    // Update arena HUD text elements
-    if (arenaUltrasonicText) {
-      arenaUltrasonicText.textContent = `${(virtualArena.sensors.ultrasonicMm / 10).toFixed(1)} cm`;
-    }
-    if (arenaOpticalText) {
-      arenaOpticalText.textContent = `L: ${virtualArena.sensors.light1} | R: ${virtualArena.sensors.light2}`;
-    }
-    if (arenaBumperText) {
-      const bLeft = virtualArena.sensors.bumperLeft;
-      const bRight = virtualArena.sensors.bumperRight;
-      if (bLeft && bRight) arenaBumperText.textContent = 'COLLISION (P1+P2)';
-      else if (bLeft) arenaBumperText.textContent = 'HIT LEFT (P1)';
-      else if (bRight) arenaBumperText.textContent = 'HIT RIGHT (P2)';
-      else arenaBumperText.textContent = 'RELEASED';
-      arenaBumperText.className = (bLeft || bRight) ? 'text-rose-400 font-bold text-xs' : 'text-slate-300 font-bold text-xs';
-    }
-    if (arenaColorText) {
-      arenaColorText.textContent = virtualArena.sensors.color.toUpperCase();
-    }
-    if (arenaChallengeStatus && typeof virtualArena.getChallengeStatus === 'function') {
-      const ch = virtualArena.getChallengeStatus();
-      if (ch.state === 'IDLE') {
-        arenaChallengeStatus.textContent = 'Select a classroom mission to activate auto-grading.';
-        arenaChallengeStatus.className = 'text-[10px] text-slate-400 font-mono truncate';
-      } else {
-        arenaChallengeStatus.textContent = ch.summaryText || `${ch.title}: ${ch.state}`;
-        arenaChallengeStatus.className = ch.state === 'PASSED'
-          ? 'text-[10px] text-emerald-400 font-mono font-bold truncate'
-          : ch.state === 'FAILED'
-            ? 'text-[10px] text-rose-400 font-mono font-bold truncate'
-            : 'text-[10px] text-amber-300 font-mono truncate';
-      }
-    }
-  }
-
-  if (arenaPresetSelect && virtualArena) {
-    arenaPresetSelect.addEventListener('change', () => {
-      if (arenaChallengeSelect && arenaChallengeSelect.value) {
-        arenaChallengeSelect.value = '';
-        if (typeof virtualArena.stopChallenge === 'function') virtualArena.stopChallenge();
-      }
-      virtualArena.loadPreset(arenaPresetSelect.value);
-      renderArena();
-    });
-  }
-
-  if (arenaChallengeSelect && virtualArena) {
-    arenaChallengeSelect.addEventListener('change', () => {
-      const cid = arenaChallengeSelect.value;
-      if (cid && typeof virtualArena.startChallenge === 'function') {
-        virtualArena.startChallenge(cid);
-        if (arenaPresetSelect) arenaPresetSelect.value = virtualArena.preset;
-      } else if (typeof virtualArena.stopChallenge === 'function') {
-        virtualArena.stopChallenge();
-      }
-      renderArena();
-    });
-  }
-
-  if (arenaResetBtn && virtualArena) {
-    arenaResetBtn.addEventListener('click', () => {
-      if (arenaChallengeSelect && arenaChallengeSelect.value && typeof virtualArena.startChallenge === 'function') {
-        virtualArena.startChallenge(arenaChallengeSelect.value);
-      } else {
-        virtualArena.resetRobot();
-      }
-      renderArena();
-    });
-  }
-
-  if (arenaClearTrailBtn && virtualArena) {
-    arenaClearTrailBtn.addEventListener('click', () => {
-      virtualArena.robot.trail = [];
-      renderArena();
-    });
-  }
-
-  // Pointer drag and drop for virtual robot and obstacles
-  if (virtualArenaCanvas && virtualArena) {
-    const getCanvasPos = (evt) => {
-      const rect = virtualArenaCanvas.getBoundingClientRect();
-      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
-      const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
-      return {
-        x: (clientX - rect.left) * (virtualArenaCanvas.width / (rect.width || 1)),
-        y: (clientY - rect.top) * (virtualArenaCanvas.height / (rect.height || 1))
-      };
-    };
-
-    const onPointerDown = (evt) => {
-      const pos = getCanvasPos(evt);
-      virtualArena.handlePointerDown(pos.x, pos.y, virtualArenaCanvas.width, virtualArenaCanvas.height);
-      renderArena();
-    };
-
-    const onPointerMove = (evt) => {
-      if (virtualArena.isDraggingRobot || virtualArena.selectedObstacle) {
-        const pos = getCanvasPos(evt);
-        virtualArena.handlePointerMove(pos.x, pos.y, virtualArenaCanvas.width, virtualArenaCanvas.height);
-        renderArena();
-      }
-    };
-
-    const onPointerUp = () => {
-      virtualArena.handlePointerUp();
-      renderArena();
-    };
-
-    virtualArenaCanvas.addEventListener('mousedown', onPointerDown);
-    window.addEventListener('mousemove', onPointerMove);
-    window.addEventListener('mouseup', onPointerUp);
-
-    virtualArenaCanvas.addEventListener('touchstart', onPointerDown, { passive: true });
-    window.addEventListener('touchmove', onPointerMove, { passive: true });
-    window.addEventListener('touchend', onPointerUp);
-  }
-
-  // 60 Hz Physics & Animation Loop for Virtual Arena with Visibility & Throttling
-  let lastPhysicsTime = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-  let arenaLoopDepth = 0;
-  function arenaPhysicsLoop() {
-    if (arenaLoopDepth > 0) return; // Prevent synchronous re-entry in mock environments
-    arenaLoopDepth++;
-    try {
-      const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-      const rawDt = (now - lastPhysicsTime) / 1000.0;
-      const dt = Math.min(0.1, Math.max(0.001, rawDt));
-      lastPhysicsTime = now;
-
-      const isDocHidden = typeof document !== 'undefined' && Boolean(document.hidden);
-      const liveHardwareDock = typeof document !== 'undefined' ? document.getElementById('liveHardwareDock') : null;
-      const isDockOpen = !liveHardwareDock || !liveHardwareDock.classList.contains('hidden');
-
-      if (virtualArena && !isDocHidden) {
-        const hasMotorMotion = virtualArena.robot.leftMotor.dir !== 0 || virtualArena.robot.rightMotor.dir !== 0;
-        if (state.simulated || hasMotorMotion || isArenaActive) {
-          virtualArena.update(dt);
-          if (isArenaActive && isDockOpen && virtualArena.needsRender !== false) {
-            renderArena();
-          }
+  const arenaController = typeof KnexArenaController !== 'undefined'
+    ? new KnexArenaController({
+        virtualArena,
+        callbacks: {
+          isSimulated: () => state.simulated
         }
-      }
-      if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(arenaPhysicsLoop);
-      }
-    } finally {
-      arenaLoopDepth--;
-    }
-  }
-  if (typeof requestAnimationFrame === 'function') {
-    requestAnimationFrame(arenaPhysicsLoop);
-  }
-
-  // Page Visibility API lifecycle hooks - pause canvas rendering and prevent dt spikes
-  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-    document.addEventListener('visibilitychange', () => {
-      lastPhysicsTime = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-      if (!document.hidden && virtualArena) {
-        virtualArena.requestRender();
-        if (isArenaActive) {
-          renderArena();
-        }
-      }
-    });
-  }
+      })
+    : null;
+  void arenaController;
 
   // Check for already-paired HID devices on initial page load
   hid.autoConnect().catch(() => {});
