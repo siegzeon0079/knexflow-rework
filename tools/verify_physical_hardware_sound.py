@@ -147,7 +147,7 @@ def _run_mock_validation(compiled) -> None:
         def send_report(self, report: bytes) -> None:
             sent.append(report)
             cmd = report[:2]
-            if cmd in (b"\x4D\x43", b"\x4D\x44", b"\x43\x41", b"\x49\x42"):
+            if cmd in (b"\x4D\x43", b"\x4D\x44", b"\x4D\x45", b"\x43\x41", b"\x49\x42"):
                 responses.append(bytes((0xFF, 0x4F, 1)) + bytes(61))
 
         def receive_report(self, timeout_ms: int) -> bytes | None:
@@ -175,3 +175,4 @@ if __name__ == "__main__":
     parser.add_argument("--mock", action="store_true", help="Force offline mock simulation mode")
     args = parser.parse_args()
     verify_hardware_sound(force_mock=args.mock)
+

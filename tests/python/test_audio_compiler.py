@@ -133,7 +133,7 @@ class AudioCompilerTests(unittest.TestCase):
             def send_report(self, report: bytes) -> None:
                 sent.append(report)
                 cmd = report[:2]
-                if cmd in (b"\x4D\x43", b"\x4D\x44", b"\x43\x41", b"\x49\x42"):
+                if cmd in (b"\x4D\x43", b"\x4D\x44", b"\x4D\x45", b"\x43\x41", b"\x49\x42"):
                     responses.append(bytes((0xFF, 0x4F, 1)) + bytes(61))
 
             def receive_report(self, timeout_ms: int) -> bytes | None:
@@ -152,14 +152,19 @@ class AudioCompilerTests(unittest.TestCase):
         self.assertTrue(len(preflight_reports) >= 1)
         self.assertEqual(preflight_reports[0][2], 255)
 
-        # Verify sound area transfer (0x4D, 0x44 with area byte == 2 and slot byte == 255)
-        sound_area_reports = [
-            r for r in sent
-            if r[:2] == b"\x4D\x44" and len(r) > 4 and r[3] == 255 and r[4] == 2
-        ]
-        self.assertTrue(len(sound_area_reports) >= 1)
+        # Verify development sound transfer protocol: 'ME' (0x4D, 0x45)
+        sound_setup_reports = [r for r in sent if r[:2] == b"\x4D\x45" and r[2] == 0]
+        self.assertTrue(len(sound_setup_reports) >= 1)
 
-        # Verify finalize carries 24-bit sound checksum and length: 'MD' (0x4D, 0x44, type 3)
+        sound_chunk_reports = [r for r in sent if r[:2] == b"\x4D\x45" and r[2] == 1]
+        self.assertTrue(len(sound_chunk_reports) >= 1)
+
+        sound_finalize_reports = [r for r in sent if r[:2] == b"\x4D\x45" and r[2] == 2]
+        self.assertTrue(len(sound_finalize_reports) >= 1)
+        final_snd_len = int.from_bytes(sound_finalize_reports[0][3:6], "big")
+        self.assertEqual(final_snd_len, compiled.sound_length)
+
+        # Verify download finalize carries 24-bit sound checksum and length: 'MD' (0x4D, 0x44, type 3)
         finalize_reports = [r for r in sent if r[:2] == b"\x4D\x44" and len(r) > 2 and r[2] == 3]
         self.assertTrue(len(finalize_reports) >= 1)
         final_payload = finalize_reports[0]

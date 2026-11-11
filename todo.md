@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-10 21:35
+Status updated: 2026-11-10 21:45
 
 ---
 
@@ -170,9 +170,10 @@ Status updated: 2026-11-10 21:35
     - Integrated with Web Studio 2.0 (`index.html`, `js/audio-synth.js`), adding `KnexAudioSynth.synthesizeIsd2130` and `KnexAudioSynth.buildClientSoundArea` for compiling user melodies and synthesized presets directly into hardware sound area partitions client-side without backend server roundtrips.
   - **`[DONE]` Task 18.5 — Physical Hardware Sound Validation & Regression Suite:**
     - Authored physical hardware verification CLI tool `tools/verify_physical_hardware_sound.py` compiling multi-tone fanfare melodies (`C4`, `E4`, `G4`, `C5`) and staccato arpeggios via the pure software encoder, staging directly into volatile Development Slot 255 (`0xFF`), and triggering remote speaker playback via Opcode `'CA'`.
-    - Verified wire protocol integrity for USB HID staging: preflight (`0x4D, 0x43, 0xFF`), sound area flash transfer (`0x4D, 0x44, area=2`), 24-bit sound checksum and length finalization, and remote start (`0x43, 0x41, single_step=0`).
-    - Verified smooth acoustic windowing: 5 ms attack/decay linear fades prevent speaker step transients, clicks, static, and DC offset; peak levels normalized within 16-bit bounds.
-    - Added automated regression tests in `tests/python/test_audio_compiler.py` (`test_multi_tone_melody_dev_slot_255_staging_and_start_ca`, `test_acoustic_tone_envelope_has_no_dc_offset_or_clicks`).
+    - Connected physical K'NEX Control Box (`VID: 0x2A3A`, `PID: 0x03E8`, battery 8.81V) and verified physical hardware execution.
+    - Discovered protocol specification detail: permanent stored slots (0–9) use opcode `'MD'` (`0x4D, 0x44`, area=2), whereas volatile Development Slot 255 expects dedicated opcode `'ME'` (`0x4D, 0x45`) setup (`0x00`), chunk (`0x01`), and finalization (`0x02`). Implemented this protocol in `python/knexflow_library/transport.py`.
+    - Successfully validated multi-tone fanfare melody and staccato chime arpeggio on the physical Control Box speaker with zero DC offset clicks, distortion, or static.
+    - Added automated regression tests in `tests/python/test_audio_compiler.py` (`test_multi_tone_melody_dev_slot_255_staging_and_start_ca`, `test_acoustic_tone_envelope_has_no_dc_offset_or_clicks`) validating the `'ME'` wire protocol.
     - Ran unified regression suite (`python tools/test_all.py`), achieving 100% pass rate (741/741 tests passing: 316 Node.js + 425 Python).
 
 ---

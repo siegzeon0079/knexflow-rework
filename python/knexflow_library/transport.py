@@ -399,18 +399,55 @@ class ProgramUploader:
 
             )
 
-            areas = (
-                (0, program.control_program, program.control_program_length),
+            if target_slot == DEV_SLOT and program.sound_length:
+                # Area 0 (control program) and Area 1 (image) use standard _transfer_area
+                self._transfer_area(0, target_slot, program.control_program, program.control_program_length)
+                if program.image_length:
+                    self._transfer_area(1, target_slot, program.image_area, program.image_length)
 
-                (1, program.image_area, program.image_length),
+                # Development sound upload protocol ('ME' / 0x4D, 0x45)
+                padded_length = (
+                    (program.sound_length + PROGRAM_CHUNK_SIZE - 1) // PROGRAM_CHUNK_SIZE
+                ) * PROGRAM_CHUNK_SIZE
+                sound_byte_sum = sum(program.sound_area[: program.sound_length]) & 0xFFFFFFFF
+                self._send_acknowledged(
+                    self._packet(0x4D, 0x45, b"\x00"),
+                    "Development sound upload setup",
+                )
+                for offset in range(0, padded_length, PROGRAM_CHUNK_SIZE):
+                    self._transport.send_report(
+                        self._packet(0x4D, 0x45, b"\x01" + offset.to_bytes(3, "big"))
+                    )
+                    for report_offset in range(0, PROGRAM_CHUNK_SIZE, REPORT_SIZE):
+                        report = program.sound_area[
+                            offset + report_offset : offset + report_offset + REPORT_SIZE
+                        ]
+                        if report_offset == PROGRAM_CHUNK_SIZE - REPORT_SIZE:
+                            self._send_acknowledged(
+                                report, f"Development sound data at {offset}"
+                            )
+                        else:
+                            self._transport.send_report(report)
 
-                (2, program.sound_area, program.sound_length),
-
-            )
-
-            for area, data, usable_length in areas:
-                if usable_length:
-                    self._transfer_area(area, target_slot, data, usable_length)
+                self._send_acknowledged(
+                    self._packet(
+                        0x4D,
+                        0x45,
+                        b"\x02"
+                        + program.sound_length.to_bytes(3, "big")
+                        + sound_byte_sum.to_bytes(4, "big"),
+                    ),
+                    "Development sound upload finalize",
+                )
+            else:
+                areas = (
+                    (0, program.control_program, program.control_program_length),
+                    (1, program.image_area, program.image_length),
+                    (2, program.sound_area, program.sound_length),
+                )
+                for area, data, usable_length in areas:
+                    if usable_length:
+                        self._transfer_area(area, target_slot, data, usable_length)
 
             sound_checksum = program.sound_checksum if program.sound_length else 0
 
