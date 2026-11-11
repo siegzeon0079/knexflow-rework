@@ -210,9 +210,17 @@ Status updated: 2026-11-10 15:30
     - Introduce high-level KinexBasic command `beacon <color>` / `beacon status <ok|caution|alert|off>` and Blockly block `[set robot beacon to (OK / Green | Caution / Yellow | Alert / Red | Off)]`.
     - Compiles directly to single-instruction Opcode `0x08` (`SET_OUTPUTS [ch0_val] [ch1_val]`) driving both outputs synchronously (e.g., Green = nominal path tracking, Yellow = obstacle avoidance / calibration, Red = stall / E-stop). Zero register pressure, 3-byte bytecode footprint.
 
-- **`[INVESTIGATION — Shelved / High Acoustic Impedance]` Acoustic Microphone Clap-to-Start Trigger (`mic()` / Port 7):**
-  - **Status:** Shelved per user assessment.
-  - **Findings:** Distinguishing an intentional hand clap from classroom ambient background noise or motor gearbox acoustic resonance requires transient windowing, baseline calibration, and bandpass/high-pass filtering. Implementing robust acoustic clap DSP within the PIC16F1527's 11 float registers and ~50 Hz cycle rate is prone to false triggers; physical start buttons, countdown delays, and visual TriLED beacons are significantly more reliable.
+- **`[INVESTIGATION — Standalone Enhancement]` Standalone Acoustic Cadence / Pulse Detection (`mic()` / Port 7):**
+  - **Context:** Due to analog envelope-only sampling on ADC channel 6 and ~20–50 Hz interpreter loop rates, the PIC16F1527 cannot perform frequency-domain speech recognition (e.g., distinguishing phonetic formants of "Go" vs. sibilant /s/ in "Stop"). However, temporal burst counting (cadence) can reliably recognize rhythmic sound patterns.
+  - **Proposed Architecture:**
+    - Standardize a temporal cadence detection pattern: **1 sharp burst** (sound level $> 70$ with no follow-up within 600 ms) triggers `"Go"`; **2 quick bursts** within 600 ms triggers `"Stop"`.
+    - Implemented using a 200 ms debounce window and `elapsed_time()` timeout check to prevent motor noise self-triggering while remaining fully autonomous on the brick.
+
+- **`[INVESTIGATION — Studio / Teleop Enhancement]` Host-Tethered Natural Voice Control ("Go", "Stop", "Turn") via Web Speech API & Python:**
+  - **Context:** True natural language voice recognition of spoken commands offloaded to the host PC/laptop microphone, bypassing microcontroller DSP and memory constraints completely.
+  - **Proposed Architecture:**
+    - Integrate a voice command toggle in the Web Studio Live Dock leveraging the browser's native **Web Speech API** (`webkitSpeechRecognition` / `SpeechRecognition`) or Python SDK keyword listener.
+    - Directly maps recognized speech tokens (`"go"`, `"stop"`, `"forward"`, `"reverse"`, `"turn left"`, `"turn right"`, `"speed up"`, `"slow down"`) into sub-10 ms USB HID reports (`'II'` direct motor drive, `'CB'` + zero-speed `'II'` emergency stop). Fully hands-free operation with zero microcontroller overhead.
 
 - **`[FROZEN — Hardware Constraints]` Milestone 49 — ESP32 Wireless / Serial Bridge & Co-Processor Connection (`js/esp32-client.js`, `python/knexflow_library/esp32.py`, `firmware/esp32_knex_bridge/`):**
   - **Status:** Frozen per user request pending external power hardware & connection delay architecture.
