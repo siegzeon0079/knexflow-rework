@@ -402,34 +402,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Interactive Membrane Keys (Simulator & Hardware Feedback)
-  for (let k = 1; k <= 4; k++) {
-    const keyBtn = document.getElementById(`membraneKey${k}`);
-    if (keyBtn) {
-      keyBtn.addEventListener('click', () => {
-        if (state.simulated) {
-          if (k === 1) {
-            const btn1 = document.getElementById('simulatorButton1');
-            if (btn1) {
-              btn1.checked = !btn1.checked;
-              btn1.dispatchEvent(new Event('change'));
-              appendLog('sys', `Virtual Membrane Key 1 clicked -> Button 1 ${btn1.checked ? 'PRESSED' : 'RELEASED'}`);
-            }
-          } else if (k === 2) {
-            const btn2 = document.getElementById('simulatorButton2');
-            if (btn2) {
-              btn2.checked = !btn2.checked;
-              btn2.dispatchEvent(new Event('change'));
-              appendLog('sys', `Virtual Membrane Key 2 clicked -> Button 2 ${btn2.checked ? 'PRESSED' : 'RELEASED'}`);
-            }
-          } else {
-            appendLog('sys', `Virtual Membrane Key ${k} pressed (simulator pulse)`);
-          }
-        }
-      });
-    }
-  }
-
   let latestTelemetry = {
     sensors: hid.sensors,
     motors: hid.motors,
@@ -470,92 +442,29 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  function updateSimulatorSensorControls() {
-    if (simulatorSensorScenario) simulatorSensorScenario.disabled = !state.simulated;
-    if (simulatorUltrasonicPort) simulatorUltrasonicPort.disabled = !state.simulated;
-    if (simulatorUltrasonicDistance) simulatorUltrasonicDistance.disabled = !state.simulated;
-    if (simulatorUltrasonicMotion) simulatorUltrasonicMotion.disabled = !state.simulated;
-    if (simulatorButton1) {
-      simulatorButton1.disabled = !state.simulated || Boolean(simulatorButton1Pulse && simulatorButton1Pulse.checked);
-    }
-    if (simulatorButton1Pulse) simulatorButton1Pulse.disabled = !state.simulated;
-    if (simulatorButton2) simulatorButton2.disabled = !state.simulated;
-  }
-
-  function markSimulatorSensorScenarioCustom() {
-    if (simulatorSensorScenario && state.simulated) {
-      simulatorSensorScenario.value = 'custom';
-    }
-  }
-
-  if (simulatorSensorScenario) {
-    simulatorSensorScenario.addEventListener('change', () => {
-      try {
-        mockBrick.applySensorScenario(simulatorSensorScenario.value);
-        simulatorUltrasonicDistance.value = String(mockBrick.sensors.ultrasonicCm);
-        simulatorUltrasonicMotion.checked = mockBrick.ultrasonicMotionEnabled;
-        simulatorButton1Pulse.checked = mockBrick.button1PulseEnabled;
-        simulatorButton1.checked = Boolean(mockBrick.sensors.btn1);
-        simulatorButton2.checked = Boolean(mockBrick.sensors.btn2);
-        updateSimulatorSensorControls();
-        appendLog('sys', `Applied simulator sensor scenario: ${simulatorSensorScenario.selectedOptions[0].text}.`);
-      } catch (error) {
-        appendLog('err', `Could not apply simulator sensor scenario: ${error.message}`);
-      }
-    });
-  }
-
-  if (simulatorUltrasonicPort) {
-    simulatorUltrasonicPort.value = String(mockBrick.ultrasonicPort);
-    simulatorUltrasonicPort.addEventListener('change', () => {
-      const port = Number(simulatorUltrasonicPort.value);
-      mockBrick.setUltrasonicPort(port);
-      appendLog('sys', port === 0
-        ? 'Simulator ultrasonic sensor disconnected.'
-        : `Simulator ultrasonic sensor assigned to input port ${port}.`);
-    });
-  }
-  if (simulatorUltrasonicDistance && simulatorUltrasonicMotion) {
-    simulatorUltrasonicDistance.value = String(mockBrick.sensors.ultrasonicCm);
-    simulatorUltrasonicDistance.addEventListener('change', () => {
-      try {
-        mockBrick.setUltrasonicDistance(Number(simulatorUltrasonicDistance.value));
-        simulatorUltrasonicDistance.value = String(mockBrick.sensors.ultrasonicCm);
-        simulatorUltrasonicMotion.checked = false;
-        markSimulatorSensorScenarioCustom();
-      } catch (error) {
-        appendLog('err', `Invalid simulated distance: ${error.message}`);
-        simulatorUltrasonicDistance.value = String(mockBrick.sensors.ultrasonicCm);
-      }
-    });
-    simulatorUltrasonicMotion.addEventListener('change', () => {
-      mockBrick.setUltrasonicMotionEnabled(simulatorUltrasonicMotion.checked);
-      markSimulatorSensorScenarioCustom();
-    });
-  }
-  if (simulatorButton1 && simulatorButton1Pulse && simulatorButton2) {
-    simulatorButton1.checked = Boolean(mockBrick.sensors.btn1);
-    simulatorButton2.checked = Boolean(mockBrick.sensors.btn2);
-    simulatorButton1.addEventListener('change', () => {
-      mockBrick.setButtonState(1, simulatorButton1.checked);
-      if (simulatorButton1Pulse.checked) {
-        simulatorButton1Pulse.checked = false;
-        mockBrick.setButton1PulseEnabled(false);
-      }
-      markSimulatorSensorScenarioCustom();
-    });
-    simulatorButton1Pulse.addEventListener('change', () => {
-      mockBrick.setButton1PulseEnabled(simulatorButton1Pulse.checked);
-      simulatorButton1.checked = Boolean(mockBrick.sensors.btn1);
-      updateSimulatorSensorControls();
-      markSimulatorSensorScenarioCustom();
-    });
-    simulatorButton2.addEventListener('change', () => {
-      mockBrick.setButtonState(2, simulatorButton2.checked);
-      markSimulatorSensorScenarioCustom();
-    });
-  }
-  updateSimulatorSensorControls();
+  const simulatorUi = typeof KnexSimulatorUi !== 'undefined'
+    ? new KnexSimulatorUi({
+        state,
+        mockBrick,
+        virtualArena,
+        elements: {
+          simulatorToggle,
+          simulatorSensorScenario,
+          simulatorUltrasonicPort,
+          simulatorUltrasonicDistance,
+          simulatorUltrasonicMotion,
+          simulatorButton1,
+          simulatorButton1Pulse,
+          simulatorButton2
+        },
+        callbacks: {
+          onLog: (type, text) => appendLog(type, text),
+          onScheduleTelemetry: (data, countPacket) => scheduleTelemetryRender(data, countPacket),
+          onConnectionStatusChange: (connected, label) => updateConnectionStatus(connected, label),
+          isPhysicalConnected: () => hid.isConnected || serial.isConnected
+        }
+      })
+    : null;
 
   sensorAssignmentSelects.forEach((select) => {
     const port = Number(select.dataset.port);
@@ -730,13 +639,17 @@ document.addEventListener('DOMContentLoaded', () => {
   connectBtn.addEventListener('click', async () => {
     if (state.connected) {
       if (state.simulated) {
-        mockBrick.stop();
-        window.clearInterval(simulatorTimer);
-        simulatorTimer = null;
-        state.connected = false;
-        state.simulated = false;
-        simulatorToggle.checked = false;
-        updateConnectionStatus(false, 'SIMULATOR STOPPED');
+        if (simulatorUi) {
+          simulatorUi.stopSimulator(false);
+        } else {
+          mockBrick.stop();
+          window.clearInterval(simulatorTimer);
+          simulatorTimer = null;
+          state.connected = false;
+          state.simulated = false;
+          simulatorToggle.checked = false;
+          updateConnectionStatus(false, 'SIMULATOR STOPPED');
+        }
       } else if (studio && studio.isConnected) {
         studio.disconnect();
         updateConnectionStatus(false, 'DISCONNECTED');
@@ -848,147 +761,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
   }
-
-  function buildSimulatedTelemetry() {
-    const sensors = [];
-    for (let port = 1; port <= 6; port++) {
-      if (port === mockBrick.ultrasonicPort) {
-        const cm = Number(mockBrick.sensors.ultrasonicCm || 35);
-        sensors.push({
-          port,
-          id: 1,
-          detectedId: 1,
-          reportedId: 1,
-          name: 'Ultrasonic Distance',
-          connected: true,
-          value: cm,
-          mm: Math.round(cm * 10),
-          raw: [Math.round(cm * 10), 0, 0, 0, 0, 0, 0, 0],
-          rawBase: Math.round(cm * 10),
-          displayVal: `${cm.toFixed(1)} cm`,
-          unit: 'cm',
-          pct: Math.min(100, Math.max(0, Math.round((cm / 200) * 100)))
-        });
-      } else if (port === 1 || port === 2) {
-        const pressed = port === 1 ? Boolean(mockBrick.sensors.btn1) : Boolean(mockBrick.sensors.btn2);
-        sensors.push({
-          port,
-          id: 3,
-          detectedId: 3,
-          reportedId: 3,
-          name: 'Push Button',
-          connected: true,
-          value: pressed ? 1 : 0,
-          pressed: pressed ? 1 : 0,
-          raw: [pressed ? 0 : 1023, 0, 0, 0, 0, 0, 0, 0],
-          rawBase: pressed ? 0 : 1023,
-          displayVal: pressed ? 'PRESSED' : 'RELEASED',
-          unit: '',
-          pct: pressed ? 100 : 0
-        });
-      } else if (port === 3 && virtualArena) {
-        const s = virtualArena.sensors;
-        const lightPct = Math.round((s.light1 / 1023) * 100);
-        sensors.push({
-          port,
-          id: 2,
-          detectedId: 2,
-          reportedId: 2,
-          name: 'Colour / Light Sensor',
-          connected: true,
-          value: lightPct,
-          light1: Math.round((s.light1 / 1023) * 100),
-          light2: Math.round((s.light2 / 1023) * 100),
-          lightDiff: Math.round(((s.lightDiff + 1023) / 2046) * 100),
-          color: {
-            name: s.color.toUpperCase(),
-            hex: s.color === 'red' ? '#ef4444' : s.color === 'green' ? '#10b981' : s.color === 'blue' ? '#3b82f6' : s.color === 'yellow' ? '#eab308' : '#ffffff'
-          },
-          raw: [s.light1, s.light2, 0, 0, 0, 0, 0, 0],
-          rawBase: s.light1,
-          displayVal: `${s.color.toUpperCase()} (${lightPct}%)`,
-          unit: '%',
-          pct: lightPct
-        });
-      } else {
-        sensors.push({
-          port,
-          id: 0,
-          detectedId: 0,
-          reportedId: 0,
-          name: 'No Sensor',
-          connected: false,
-          value: 0,
-          raw: [0, 0, 0, 0, 0, 0, 0, 0],
-          rawBase: 0,
-          displayVal: 'NO SENSOR',
-          unit: '',
-          pct: 0
-        });
-      }
-    }
-    sensors.push({
-      port: 7,
-      id: 4,
-      detectedId: 4,
-      reportedId: 4,
-      name: 'Sound Level',
-      connected: true,
-      value: 12,
-      raw: [26048, 0, 0, 0, 0, 0, 0, 0],
-      rawBase: 26048,
-      displayVal: '12% SOUND',
-      unit: '%',
-      pct: 12
-    });
-    return {
-      sensors,
-      motors: ['A', 'B', 'C', 'D'].map((port, idx) => ({
-        port,
-        present: (mockBrick && mockBrick.motors && mockBrick.motors[idx] && (mockBrick.motors[idx].present ?? (mockBrick.motors[idx].speed > 0 || (virtualArena ? idx < (virtualArena.motorCount || 2) : idx < 2)))) || false,
-        speed: mockBrick.motors[idx] ? mockBrick.motors[idx].speed : 0,
-        dir: mockBrick.motors[idx] && mockBrick.motors[idx].dir === 2 ? 'rev' : 'fwd',
-        appliedPower: mockBrick.motors[idx] ? mockBrick.motors[idx].speed : 0,
-        error: false
-      })),
-      batteryVoltage: 9.0,
-      isHighPower: true,
-      firmware: 'SIM-1.0',
-      interpreter: null
-    };
-  }
-
-  simulatorToggle.addEventListener('change', () => {
-    if (simulatorToggle.checked) {
-      if (hid.isConnected || serial.isConnected) {
-        simulatorToggle.checked = false;
-        appendLog('warn', 'Disconnect the physical controller before enabling the simulator.');
-        return;
-      }
-
-      state.simulated = true;
-      mockBrick.start(() => {});
-      updateSimulatorSensorControls();
-      scheduleTelemetryRender(buildSimulatedTelemetry(), true);
-      simulatorTimer = window.setInterval(() => {
-        mockBrick.processHostData(new Uint8Array(), 'binary');
-        scheduleTelemetryRender(buildSimulatedTelemetry(), true);
-      }, 100);
-      updateConnectionStatus(true, "VIRTUAL K'NEX BRICK (SIM)");
-      appendLog('sys', "Virtual K'NEX Brick simulator enabled.");
-      return;
-    }
-
-    if (state.simulated) {
-      mockBrick.stop();
-      window.clearInterval(simulatorTimer);
-      simulatorTimer = null;
-      state.simulated = false;
-      updateSimulatorSensorControls();
-      updateConnectionStatus(false, 'SIMULATOR STOPPED');
-      appendLog('sys', "Virtual K'NEX Brick simulator stopped.");
-    }
-  });
 
   if (tetheredModeToggle) {
     tetheredModeToggle.addEventListener('change', () => {
