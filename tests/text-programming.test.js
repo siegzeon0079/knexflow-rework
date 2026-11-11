@@ -1476,3 +1476,57 @@ test('lowers dynamic array indexing to bounded switch ladder for size <= 8', () 
   assert.ok(xml.includes('knex_if_variable') || xml.includes('knex_if_condition'));
   assert.ok(xml.includes('knex_motor_run'));
 });
+
+test('parses volume parameter for notes, tones, synths, and melodies with XML round-tripping', () => {
+  const code = [
+    'play note C4 for 1s at 50%',
+    'note D4 at 30%',
+    'tone 880 for 0.2s at 25%',
+    'play synth laser at 40%',
+    'play melody "star_wars" at 60%',
+    'sound 0 wait at 80%'
+  ].join('\n');
+
+  const ast = TextProgramming.parse(code);
+  assert.equal(ast.length, 6);
+
+  assert.equal(ast[0].type, 'play-note');
+  assert.equal(ast[0].note, 'C4');
+  assert.equal(ast[0].duration, 1);
+  assert.equal(ast[0].volume, 50);
+
+  assert.equal(ast[1].type, 'play-note');
+  assert.equal(ast[1].note, 'D4');
+  assert.equal(ast[1].duration, 0.5);
+  assert.equal(ast[1].volume, 30);
+
+  assert.equal(ast[2].type, 'tone');
+  assert.equal(ast[2].frequency, 880);
+  assert.equal(ast[2].duration, 0.2);
+  assert.equal(ast[2].volume, 25);
+
+  assert.equal(ast[3].type, 'play-synth');
+  assert.equal(ast[3].effect, 'laser');
+  assert.equal(ast[3].volume, 40);
+
+  assert.equal(ast[4].type, 'play-melody');
+  assert.equal(ast[4].melody, 'star_wars');
+  assert.equal(ast[4].volume, 60);
+
+  assert.equal(ast[5].type, 'sound-output');
+  assert.equal(ast[5].volume, 80);
+
+  const xml = TextProgramming.toBlocklyXml(ast);
+  assert.match(xml, /<block type="knex_play_note">[\s\S]*?<field name="NOTE">C4<\/field>[\s\S]*?<field name="VOLUME">50<\/field>/);
+  assert.match(xml, /<block type="knex_play_note">[\s\S]*?<field name="NOTE">D4<\/field>[\s\S]*?<field name="VOLUME">30<\/field>/);
+  assert.match(xml, /<block type="knex_tone">[\s\S]*?<field name="FREQ">880<\/field>[\s\S]*?<field name="VOLUME">25<\/field>/);
+  assert.match(xml, /<block type="knex_play_synth">[\s\S]*?<field name="EFFECT">laser<\/field>[\s\S]*?<field name="VOLUME">40<\/field>/);
+  assert.match(xml, /<block type="knex_play_melody">[\s\S]*?<field name="MELODY">star_wars<\/field>[\s\S]*?<field name="VOLUME">60<\/field>/);
+  assert.match(xml, /<block type="knex_sound_output">[\s\S]*?<field name="VOLUME">80<\/field>/);
+
+  // Out of range volume validation
+  assert.throws(() => TextProgramming.parse('play note C4 at 101%'), /from 0 to 100/);
+  assert.throws(() => TextProgramming.parse('tone 440 for 0.5 at 120%'), /from 0 to 100/);
+  assert.throws(() => TextProgramming.parse('play synth laser at 150%'), /from 0 to 100/);
+  assert.throws(() => TextProgramming.parse('play melody "fanfare" at 200%'), /from 0 to 100/);
+});

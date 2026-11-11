@@ -204,6 +204,57 @@ class AudioCompilerTests(unittest.TestCase):
         self.assertGreater(max_abs, 20000)
         self.assertLessEqual(max_abs, 32767)
 
+    def test_knexbox_volume_parameter_on_musical_statements(self) -> None:
+        """Validate volume parameter propagation across Python KnexBox musical APIs."""
+        box = library.KnexBox("VolumeApiTest")
+        box.play_note("C4", "quarter", volume=40)
+        box.tone(880.0, 0.25, volume=25)
+        box.beep(440.0, 0.1, volume=70)
+        box.synth("laser", volume=50)
+        box.melody("star_wars", volume=45)
+
+        # Inspect block fields
+        blocks = box._blocks
+        self.assertEqual(len(blocks), 5)
+        self.assertEqual(blocks[0].fields.get("VOLUME"), "40")
+        self.assertEqual(blocks[1].fields.get("VOLUME"), "25")
+        self.assertEqual(blocks[2].fields.get("VOLUME"), "70")
+        self.assertEqual(blocks[3].fields.get("VOLUME"), "50")
+        self.assertEqual(blocks[4].fields.get("VOLUME"), "45")
+
+    def test_knexbox_volume_bytecode_emission_and_asset_dedup(self) -> None:
+        """Validate that different volumes share sound flash assets and emit distinct Opcode 0x0A volume bytes."""
+        if not is_audio_compiler_available():
+            self.skipTest("ISD2130 compiler backend not available on this platform.")
+
+        box = library.KnexBox("VolumeDedupTest")
+        # Same pitch and duration, different volumes
+        box.play_note("C4", 0.5, volume=100)
+        box.play_note("C4", 0.5, volume=30)
+        box.tone(440.0, 0.25, volume=85)
+        box.tone(440.0, 0.25, volume=15)
+
+        compiled = box.compile(hardware_sound=True)
+        # 4 notes total, but only 2 unique sound payloads (C4 0.5s and 440Hz 0.25s)
+        self.assertEqual(len(compiled.sounds), 2)
+
+        disasm = compiled.disassemble()
+        self.assertIn("sound=0 once-wait volume=100", disasm)
+        self.assertIn("sound=0 once-wait volume=30", disasm)
+        self.assertIn("sound=1 once-wait volume=85", disasm)
+        self.assertIn("sound=1 once-wait volume=15", disasm)
+
+        # Verify raw bytecode instructions
+        instructions = library.disassemble_bytecode(
+            compiled.control_program, usable_length=compiled.control_program_length
+        )
+        sound_insts = [inst for inst in instructions if inst.mnemonic == "OUTPUT_SOUND"]
+        self.assertEqual(len(sound_insts), 4)
+        self.assertEqual(sound_insts[0].operands["volume"], 100)
+        self.assertEqual(sound_insts[1].operands["volume"], 30)
+        self.assertEqual(sound_insts[2].operands["volume"], 85)
+        self.assertEqual(sound_insts[3].operands["volume"], 15)
+
 
 
 if __name__ == "__main__":

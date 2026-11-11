@@ -61,6 +61,64 @@ test('KnexTextXmlCompiler blockChainToText with DOM nodes', () => {
   assert.ok(textLines.some(line => line.includes('wait 2')));
 });
 
+test('KnexTextXmlCompiler blockChainToText formats volume for audio blocks', () => {
+  const createMockNode = (type, fields = {}, statement = null, next = null) => {
+    const children = [
+      ...Object.entries(fields).map(([name, text]) => ({
+        nodeType: 1,
+        tagName: 'FIELD',
+        getAttribute: (attr) => attr === 'name' ? name : null,
+        textContent: String(text)
+      })),
+      ...(statement ? [{
+        nodeType: 1,
+        tagName: 'STATEMENT',
+        getAttribute: (attr) => attr === 'name' ? 'DO' : null,
+        children: [statement]
+      }] : []),
+      ...(next ? [{
+        nodeType: 1,
+        tagName: 'NEXT',
+        getAttribute: () => null,
+        children: [next]
+      }] : [])
+    ];
+
+    return {
+      tagName: 'BLOCK',
+      getAttribute: (attr) => attr === 'type' ? type : null,
+      children,
+      childNodes: children
+    };
+  };
+
+  // With volume attenuation
+  const nodeNote = createMockNode('knex_play_note', { NOTE: 'C4', DURATION: '0.5', VOLUME: '45' });
+  const linesNote = KnexTextXmlCompiler.blockChainToText(nodeNote);
+  assert.equal(linesNote[0].trim(), 'play note C4 for 0.5 at 45%');
+
+  const nodeTone = createMockNode('knex_tone', { FREQ: '880', DURATION: '0.25', VOLUME: '30' });
+  const linesTone = KnexTextXmlCompiler.blockChainToText(nodeTone);
+  assert.equal(linesTone[0].trim(), 'tone 880 for 0.25 at 30%');
+
+  const nodeSynth = createMockNode('knex_play_synth', { EFFECT: 'laser', VOLUME: '60' });
+  const linesSynth = KnexTextXmlCompiler.blockChainToText(nodeSynth);
+  assert.equal(linesSynth[0].trim(), 'play synth laser at 60%');
+
+  const nodeMelody = createMockNode('knex_play_melody', { MELODY: 'star_wars', VOLUME: '75' });
+  const linesMelody = KnexTextXmlCompiler.blockChainToText(nodeMelody);
+  assert.equal(linesMelody[0].trim(), 'play melody "star_wars" at 75%');
+
+  const nodeSound = createMockNode('knex_sound_output', { SOUND_INDEX: '2', ACTION: '1', VOLUME: '50' });
+  const linesSound = KnexTextXmlCompiler.blockChainToText(nodeSound);
+  assert.equal(linesSound[0].trim(), 'sound 2 wait at 50%');
+
+  // Default volume 100 omits 'at 100%' suffix for backward compatibility
+  const nodeDefaultNote = createMockNode('knex_play_note', { NOTE: 'E4', DURATION: '1', VOLUME: '100' });
+  const linesDefault = KnexTextXmlCompiler.blockChainToText(nodeDefaultNote);
+  assert.equal(linesDefault[0].trim(), 'play note E4 for 1');
+});
+
 test('KnexTextXmlCompiler toBlocklyXml handles empty program without throwing', () => {
   const xml = KnexTextXmlCompiler.toBlocklyXml([]);
   assert.equal(xml, '<xml xmlns="https://developers.google.com/blockly/xml"></xml>');

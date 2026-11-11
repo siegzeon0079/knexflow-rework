@@ -82,18 +82,26 @@
       case 'navigate-waypoint':
         fields = `<field name="X">${node.xExpression || node.x}</field><field name="Y">${node.yExpression || node.y}</field><field name="SPEED">${node.speedExpression || node.speed}</field>`;
         break;
-      case 'play-note':
-        fields = `<field name="NOTE">${node.note}</field><field name="DURATION">${node.duration}</field>`;
+      case 'play-note': {
+        const vol = node.volume !== undefined ? node.volume : 100;
+        fields = `<field name="NOTE">${node.note}</field><field name="DURATION">${node.duration}</field><field name="VOLUME">${vol}</field>`;
         break;
-      case 'play-synth':
-        fields = `<field name="EFFECT">${node.effect}</field>`;
+      }
+      case 'play-synth': {
+        const vol = node.volume !== undefined ? node.volume : 100;
+        fields = `<field name="EFFECT">${node.effect}</field><field name="VOLUME">${vol}</field>`;
         break;
-      case 'tone':
-        fields = `<field name="FREQ">${node.frequency}</field><field name="DURATION">${node.duration}</field>`;
+      }
+      case 'tone': {
+        const vol = node.volume !== undefined ? node.volume : 100;
+        fields = `<field name="FREQ">${node.frequency}</field><field name="DURATION">${node.duration}</field><field name="VOLUME">${vol}</field>`;
         break;
-      case 'play-melody':
-        fields = `<field name="MELODY">${xmlEscape(node.melody)}</field>`;
+      }
+      case 'play-melody': {
+        const vol = node.volume !== undefined ? node.volume : 100;
+        fields = `<field name="MELODY">${xmlEscape(node.melody)}</field><field name="VOLUME">${vol}</field>`;
         break;
+      }
       case 'sound-output':
         fields = `<field name="SOUND_INDEX">${node.soundId}</field><field name="ACTION">${node.action}</field><field name="VOLUME">${node.volume}</field>`;
         break;
@@ -342,24 +350,38 @@
         case 'knex_navigate_waypoint':
           result.push(`${pad}navigate to x ${field(current, 'X', '0')} y ${field(current, 'Y', '0')} at ${field(current, 'SPEED', '40')}`);
           break;
-        case 'knex_play_note':
-          result.push(`${pad}play note ${field(current, 'NOTE', 'C4')} for ${field(current, 'DURATION', '0.5')}`);
+        case 'knex_play_note': {
+          const vol = field(current, 'VOLUME', '100');
+          const volSuffix = (vol && vol !== '100') ? ` at ${vol}%` : '';
+          result.push(`${pad}play note ${field(current, 'NOTE', 'C4')} for ${field(current, 'DURATION', '0.5')}${volSuffix}`);
           break;
-        case 'knex_play_synth':
-          result.push(`${pad}play synth ${field(current, 'EFFECT', 'laser')}`);
+        }
+        case 'knex_play_synth': {
+          const vol = field(current, 'VOLUME', '100');
+          const volSuffix = (vol && vol !== '100') ? ` at ${vol}%` : '';
+          result.push(`${pad}play synth ${field(current, 'EFFECT', 'laser')}${volSuffix}`);
           break;
-        case 'knex_tone':
-          result.push(`${pad}tone ${field(current, 'FREQ', '440')} for ${field(current, 'DURATION', '0.5')}`);
+        }
+        case 'knex_tone': {
+          const vol = field(current, 'VOLUME', '100');
+          const volSuffix = (vol && vol !== '100') ? ` at ${vol}%` : '';
+          result.push(`${pad}tone ${field(current, 'FREQ', '440')} for ${field(current, 'DURATION', '0.5')}${volSuffix}`);
           break;
-        case 'knex_play_melody':
-          result.push(`${pad}play melody "${field(current, 'MELODY', 'lion_fanfare').replace(/"/g, '\\"')}"`);
+        }
+        case 'knex_play_melody': {
+          const vol = field(current, 'VOLUME', '100');
+          const volSuffix = (vol && vol !== '100') ? ` at ${vol}%` : '';
+          result.push(`${pad}play melody "${field(current, 'MELODY', 'lion_fanfare').replace(/"/g, '\\"')}"${volSuffix}`);
           break;
+        }
         case 'knex_sound_output': {
           const action = field(current, 'ACTION', '1');
+          const vol = field(current, 'VOLUME', '100');
+          const volSuffix = (vol && vol !== '100') ? ` at ${vol}%` : '';
           if (action === '3') {
             result.push(`${pad}stop sound`);
           } else {
-            result.push(`${pad}sound ${field(current, 'SOUND_INDEX', '0')}${action === '1' ? ' wait' : ''}`);
+            result.push(`${pad}sound ${field(current, 'SOUND_INDEX', '0')}${action === '1' ? ' wait' : action === '2' ? ' loop' : ' once'}${volSuffix}`);
           }
           break;
         }

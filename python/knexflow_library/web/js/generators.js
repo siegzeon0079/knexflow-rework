@@ -225,28 +225,38 @@
   };
   Blockly.JavaScript.forBlock['knex_play_synth'] = (block) => {
     const effect = block.getFieldValue('EFFECT') || 'lion_roar';
-    return `await knexRobot.playSynthEffect('${effect}', signal);\n`;
+    const rawVol = block.getFieldValue('VOLUME');
+    const volume = Math.max(0, Math.min(100, Math.floor(rawVol !== null && rawVol !== undefined && !isNaN(Number(rawVol)) ? Number(rawVol) : 100)));
+    return `await knexRobot.playSynthEffect('${effect}', ${volume}, signal);\n`;
   };
   Blockly.JavaScript.forBlock['knex_play_note'] = (block) => {
     const note = block.getFieldValue('NOTE') || 'C4';
     const duration = Math.max(0.01, Number(block.getFieldValue('DURATION')) || 0.5);
-    return `await knexRobot.playNote('${note}', ${duration}, signal);\n`;
+    const rawVol = block.getFieldValue('VOLUME');
+    const volume = Math.max(0, Math.min(100, Math.floor(rawVol !== null && rawVol !== undefined && !isNaN(Number(rawVol)) ? Number(rawVol) : 100)));
+    return `await knexRobot.playNote('${note}', ${duration}, ${volume}, signal);\n`;
   };
   Blockly.JavaScript.forBlock['knex_tone'] = (block) => {
     const freq = Math.max(20, Math.min(20000, Number(block.getFieldValue('FREQ')) || 440));
     const duration = Math.max(0.01, Number(block.getFieldValue('DURATION')) || 0.5);
-    return `await knexRobot.playTone(${freq}, ${duration}, signal);\n`;
+    const rawVol = block.getFieldValue('VOLUME');
+    const volume = Math.max(0, Math.min(100, Math.floor(rawVol !== null && rawVol !== undefined && !isNaN(Number(rawVol)) ? Number(rawVol) : 100)));
+    return `await knexRobot.playTone(${freq}, ${duration}, ${volume}, signal);\n`;
   };
   Blockly.JavaScript.forBlock['knex_play_melody'] = (block) => {
     const melody = block.getFieldValue('MELODY') || 'lion_fanfare';
-    return `await knexRobot.playMelody('${melody}', signal);\n`;
+    const rawVol = block.getFieldValue('VOLUME');
+    const volume = Math.max(0, Math.min(100, Math.floor(rawVol !== null && rawVol !== undefined && !isNaN(Number(rawVol)) ? Number(rawVol) : 100)));
+    return `await knexRobot.playMelody('${melody}', ${volume}, signal);\n`;
   };
   Blockly.JavaScript.forBlock['knex_synth_custom'] = (block) => {
     const waveform = block.getFieldValue('WAVEFORM') || 'square';
     const startFreq = Math.max(20, Math.min(10000, Number(block.getFieldValue('START_FREQ')) || 150));
     const endFreq = Math.max(20, Math.min(10000, Number(block.getFieldValue('END_FREQ')) || 600));
     const duration = Math.max(0.05, Math.min(5, Number(block.getFieldValue('DURATION')) || 0.25));
-    return `await knexRobot.playCustomSynth({ waveform: '${waveform}', startFreq: ${startFreq}, endFreq: ${endFreq}, duration: ${duration} }, signal);\n`;
+    const rawVol = block.getFieldValue('VOLUME');
+    const volume = Math.max(0, Math.min(100, Math.floor(rawVol !== null && rawVol !== undefined && !isNaN(Number(rawVol)) ? Number(rawVol) : 100)));
+    return `await knexRobot.playCustomSynth({ waveform: '${waveform}', startFreq: ${startFreq}, endFreq: ${endFreq}, duration: ${duration} }, ${volume}, signal);\n`;
   };
   Blockly.JavaScript.forBlock['knex_drivetrain_config'] = (block) => {
     const left = block.getFieldValue('LEFT') || 'A';

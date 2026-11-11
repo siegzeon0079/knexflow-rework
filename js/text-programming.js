@@ -1173,36 +1173,48 @@
           const volume = match[3] !== undefined ? Number(match[3]) : 100;
           if (volume < 0 || volume > 100) fail('Sound volume must be from 0 to 100 percent', index + 1);
           add({ type: 'sound-output', soundId, action, volume });
-        } else if ((match = /^(?:play\s+)?note\s+([A-G][b#]?[0-8])(?:\s*\([^)]*\))?(?:\s+for\s+(.+?)(?:\s*(?:s|sec|seconds?))?)?$/i.exec(text))) {
+        } else if ((match = /^(?:play\s+)?note\s+([A-G][b#]?[0-8])(?:\s*\([^)]*\))?(?:\s+for\s+(.+?)(?:\s*(?:s|sec|seconds?))?)?(?:\s+(?:at\s+)?(\d+)\s*%)?$/i.exec(text))) {
           const note = match[1].toUpperCase();
           const duration = match[2] ? evaluateExpression(match[2], index + 1, variables, raw) : 0.5;
           if (duration !== null && (duration < 0.05 || duration > 60)) fail('Note duration must be from 0.05 to 60 seconds', index + 1, raw.indexOf(match[2]) + 1);
+          const volume = match[3] !== undefined ? Number(match[3]) : 100;
+          if (volume < 0 || volume > 100) fail('Note volume must be from 0 to 100 percent', index + 1);
           add({
             type: 'play-note',
             note,
-            duration: duration !== null ? duration : 0.5
+            duration: duration !== null ? duration : 0.5,
+            volume
           });
-        } else if ((match = /^(?:play\s+)?(?:synth|effect)\s+([A-Za-z0-9_]+)$/i.exec(text))) {
+        } else if ((match = /^(?:play\s+)?(?:synth|effect)\s+([A-Za-z0-9_]+)(?:\s+(?:at\s+)?(\d+)\s*%)?$/i.exec(text))) {
           const effect = match[1].toLowerCase();
+          const volume = match[2] !== undefined ? Number(match[2]) : 100;
+          if (volume < 0 || volume > 100) fail('Synth volume must be from 0 to 100 percent', index + 1);
           add({
             type: 'play-synth',
-            effect
+            effect,
+            volume
           });
-        } else if ((match = /^(?:play\s+)?tone\s+(.+?)(?:\s*Hz)?\s+for\s+(.+?)(?:\s*(?:s|sec|seconds?))?$/i.exec(text))) {
+        } else if ((match = /^(?:play\s+)?tone\s+(.+?)(?:\s*Hz)?\s+for\s+(.+?)(?:\s*(?:s|sec|seconds?))?(?:\s+(?:at\s+)?(\d+)\s*%)?$/i.exec(text))) {
           const freq = evaluateExpression(match[1], index + 1, variables, raw);
           if (freq !== null && (freq < 20 || freq > 20000)) fail('Tone frequency must be from 20 to 20000 Hz', index + 1, raw.indexOf(match[1]) + 1);
           const dur = evaluateExpression(match[2], index + 1, variables, raw);
           if (dur !== null && (dur < 0.05 || dur > 60)) fail('Tone duration must be from 0.05 to 60 seconds', index + 1, raw.indexOf(match[2]) + 1);
+          const volume = match[3] !== undefined ? Number(match[3]) : 100;
+          if (volume < 0 || volume > 100) fail('Tone volume must be from 0 to 100 percent', index + 1);
           add({
             type: 'tone',
             frequency: freq !== null ? freq : 440,
-            duration: dur !== null ? dur : 0.5
+            duration: dur !== null ? dur : 0.5,
+            volume
           });
-        } else if ((match = /^(?:play\s+)?melody\s+(?:"(.*?)"|([A-Za-z0-9_]+))$/i.exec(text))) {
-          const melody = match[1] || match[2];
+        } else if ((match = /^(?:play\s+)?melody\s+(?:"(.*?)"|([A-Za-z0-9_]+))(?:\s+(?:at\s+)?(\d+)\s*%)?$/i.exec(text))) {
+          const melody = match[1] !== undefined ? match[1] : match[2];
+          const volume = match[3] !== undefined ? Number(match[3]) : 100;
+          if (volume < 0 || volume > 100) fail('Melody volume must be from 0 to 100 percent', index + 1);
           add({
             type: 'play-melody',
-            melody
+            melody,
+            volume
           });
         } else if (/^stop(?:\s+all)?(?:\s+motors?)?$/i.test(text)) {
           add({ type: 'stop', motor: 'all' });

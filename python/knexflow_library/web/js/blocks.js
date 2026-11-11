@@ -557,7 +557,10 @@
           ['🤖 Robot Chirp', 'robot_chirp'],
           ['⭐ Power Up', 'powerup'],
           ['💥 Explosion', 'explosion']
-        ]), 'EFFECT');
+        ]), 'EFFECT')
+        .appendField('volume')
+        .appendField(new Blockly.FieldNumber(100, 0, 100, 1), 'VOLUME')
+        .appendField('%');
       this.setPreviousStatement(true);
       this.setNextStatement(true);
       this.setColour(285);
@@ -586,7 +589,10 @@
         ]), 'NOTE')
         .appendField('for')
         .appendField(new Blockly.FieldNumber(0.5, 0.05, 10, 0.05), 'DURATION')
-        .appendField('sec');
+        .appendField('sec')
+        .appendField('volume')
+        .appendField(new Blockly.FieldNumber(100, 0, 100, 1), 'VOLUME')
+        .appendField('%');
       this.setPreviousStatement(true);
       this.setNextStatement(true);
       this.setColour(285);
@@ -601,7 +607,10 @@
         .appendField(new Blockly.FieldNumber(440, 20, 20000, 1), 'FREQ')
         .appendField('Hz for')
         .appendField(new Blockly.FieldNumber(0.5, 0.05, 10, 0.05), 'DURATION')
-        .appendField('sec');
+        .appendField('sec')
+        .appendField('volume')
+        .appendField(new Blockly.FieldNumber(100, 0, 100, 1), 'VOLUME')
+        .appendField('%');
       this.setPreviousStatement(true);
       this.setNextStatement(true);
       this.setColour(285);
@@ -631,7 +640,10 @@
           ['🕵️ Pink Panther', 'pink_panther'],
           ['🎂 Happy Birthday', 'happy_birthday'],
           ['🐸 Axel F', 'axel_f']
-        ]), 'MELODY');
+        ]), 'MELODY')
+        .appendField('volume')
+        .appendField(new Blockly.FieldNumber(100, 0, 100, 1), 'VOLUME')
+        .appendField('%');
       this.setPreviousStatement(true);
       this.setNextStatement(true);
       this.setColour(285);
@@ -656,7 +668,10 @@
         .appendField(new Blockly.FieldNumber(600, 20, 10000, 1), 'END_FREQ')
         .appendField('Hz for')
         .appendField(new Blockly.FieldNumber(0.25, 0.05, 5, 0.05), 'DURATION')
-        .appendField('sec');
+        .appendField('sec')
+        .appendField('volume')
+        .appendField(new Blockly.FieldNumber(100, 0, 100, 1), 'VOLUME')
+        .appendField('%');
       this.setPreviousStatement(true);
       this.setNextStatement(true);
       this.setColour(285);

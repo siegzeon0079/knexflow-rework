@@ -113,10 +113,15 @@
       return MELODIES[key] || MELODIES.lion_fanfare;
     }
 
-    async playTone(freq, durationSec = 0.5, signal = null) {
+    async playTone(freq, durationSec = 0.5, volume = 100, signal = null) {
+      if (volume && typeof volume === 'object' && ('aborted' in volume || 'addEventListener' in volume)) {
+        signal = volume;
+        volume = 100;
+      }
       if (signal && signal.aborted) throw new Error('Program stopped.');
       const dur = Math.max(0.01, Number(durationSec) || 0.5);
       const f = Math.max(20, Math.min(20000, Number(freq) || 440));
+      const volScale = Math.max(0, Math.min(100, Number(volume) !== null && !isNaN(Number(volume)) ? Number(volume) : 100)) / 100.0;
 
       const ctx = this.getAudioContext();
       if (ctx) {
@@ -126,11 +131,12 @@
           }
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
+          const peakGain = Math.max(0.0001, 0.25 * volScale);
           osc.type = 'triangle';
           osc.frequency.setValueAtTime(f, ctx.currentTime);
           gain.gain.setValueAtTime(0.001, ctx.currentTime);
-          gain.gain.linearRampToValueAtTime(0.25, ctx.currentTime + 0.02);
-          gain.gain.setValueAtTime(0.25, ctx.currentTime + Math.max(0.02, dur - 0.03));
+          gain.gain.linearRampToValueAtTime(peakGain, ctx.currentTime + 0.02);
+          gain.gain.setValueAtTime(peakGain, ctx.currentTime + Math.max(0.02, dur - 0.03));
           gain.gain.linearRampToValueAtTime(0.001, ctx.currentTime + dur);
           osc.connect(gain);
           gain.connect(ctx.destination);
@@ -157,7 +163,11 @@
       return true;
     }
 
-    async playNote(noteName, durationSec = 0.5, signal = null) {
+    async playNote(noteName, durationSec = 0.5, volume = 100, signal = null) {
+      if (volume && typeof volume === 'object' && ('aborted' in volume || 'addEventListener' in volume)) {
+        signal = volume;
+        volume = 100;
+      }
       if (signal && signal.aborted) throw new Error('Program stopped.');
       const freq = KnexWebAudioRuntime.getNoteFrequency(noteName);
       if (freq <= 0) {
@@ -174,24 +184,32 @@
         if (signal && signal.aborted) throw new Error('Program stopped.');
         return true;
       }
-      return this.playTone(freq, durationSec, signal);
+      return this.playTone(freq, durationSec, volume, signal);
     }
 
-    async playMelody(melodyName, signal = null) {
+    async playMelody(melodyName, volume = 100, signal = null) {
+      if (volume && typeof volume === 'object' && ('aborted' in volume || 'addEventListener' in volume)) {
+        signal = volume;
+        volume = 100;
+      }
       if (signal && signal.aborted) throw new Error('Program stopped.');
       const key = String(melodyName || 'lion_fanfare').toLowerCase();
       if (key === 'lion_roar') {
-        return this.playSynthEffect('lion_roar', signal);
+        return this.playSynthEffect('lion_roar', volume, signal);
       }
       const sequence = KnexWebAudioRuntime.getMelody(key);
       for (const [note, dur] of sequence) {
         if (signal && signal.aborted) throw new Error('Program stopped.');
-        await this.playNote(note, dur, signal);
+        await this.playNote(note, dur, volume, signal);
       }
       return true;
     }
 
-    async playSynthEffect(effectName, signal = null) {
+    async playSynthEffect(effectName, volume = 100, signal = null) {
+      if (volume && typeof volume === 'object' && ('aborted' in volume || 'addEventListener' in volume)) {
+        signal = volume;
+        volume = 100;
+      }
       if (signal && signal.aborted) throw new Error('Program stopped.');
       if (this._onHardwareSound) {
         try { await this._onHardwareSound(); } catch (_) {}
@@ -201,9 +219,11 @@
       if (synth) {
         try {
           const key = String(effectName || 'lion_roar').toLowerCase();
-          const source = await synth.play(key);
           const presets = typeof RETRO_PRESETS !== 'undefined' ? RETRO_PRESETS : {};
           const preset = presets[key] || presets[key.replace('-', '_')] || presets.lion_roar;
+          const volScale = Math.max(0, Math.min(100, Number(volume) !== null && !isNaN(Number(volume)) ? Number(volume) : 100)) / 100.0;
+          const params = Object.assign({}, preset, { volume: (preset && preset.volume ? preset.volume : 0.85) * volScale });
+          const source = await synth.play(params);
           const durMs = Math.round((preset && preset.duration ? preset.duration : 0.35) * 1000);
           await new Promise((resolve, reject) => {
             const timer = setTimeout(resolve, durMs);
@@ -226,8 +246,13 @@
       return true;
     }
 
-    async playCustomSynth(params, signal = null) {
+    async playCustomSynth(params, volume = 100, signal = null) {
+      if (volume && typeof volume === 'object' && ('aborted' in volume || 'addEventListener' in volume)) {
+        signal = volume;
+        volume = 100;
+      }
       if (signal && signal.aborted) throw new Error('Program stopped.');
+      const volScale = Math.max(0, Math.min(100, Number(volume) !== null && !isNaN(Number(volume)) ? Number(volume) : 100)) / 100.0;
       const p = Object.assign({
         waveform: 'square',
         startFreq: 150,
@@ -242,6 +267,7 @@
         volume: 0.85,
         bitDepth: 16
       }, params || {});
+      p.volume = (p.volume || 0.85) * volScale;
 
       const synth = this.getSynth();
       if (synth) {

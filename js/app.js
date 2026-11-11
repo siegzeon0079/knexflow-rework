@@ -1218,19 +1218,31 @@ document.addEventListener('DOMContentLoaded', () => {
       if (signal && signal.aborted) throw new Error('Program stopped.');
       return result;
     },
-    playSynthEffect: async (effectName, signal) => {
+    playSynthEffect: async (effectName, volume = 100, signal) => {
+      if (volume && typeof volume === 'object' && ('aborted' in volume || 'addEventListener' in volume)) {
+        signal = volume;
+        volume = 100;
+      }
       if (signal && signal.aborted) throw new Error('Program stopped.');
-      if (audioRuntime) return audioRuntime.playSynthEffect(effectName, signal);
+      if (audioRuntime) return audioRuntime.playSynthEffect(effectName, volume, signal);
       return true;
     },
-    playCustomSynth: async (params, signal) => {
+    playCustomSynth: async (params, volume = 100, signal) => {
+      if (volume && typeof volume === 'object' && ('aborted' in volume || 'addEventListener' in volume)) {
+        signal = volume;
+        volume = 100;
+      }
       if (signal && signal.aborted) throw new Error('Program stopped.');
-      if (audioRuntime) return audioRuntime.playCustomSynth(params, signal);
+      if (audioRuntime) return audioRuntime.playCustomSynth(params, volume, signal);
       return true;
     },
-    playTone: async (freq, durationSec = 0.5, signal) => {
+    playTone: async (freq, durationSec = 0.5, volume = 100, signal) => {
+      if (volume && typeof volume === 'object' && ('aborted' in volume || 'addEventListener' in volume)) {
+        signal = volume;
+        volume = 100;
+      }
       if (signal && signal.aborted) throw new Error('Program stopped.');
-      appendLog('sys', `[AUDIO] Playing tone ${freq} Hz (${durationSec}s) on computer speakers via Web Audio API.`);
+      appendLog('sys', `[AUDIO] Playing tone ${freq} Hz (${durationSec}s at ${volume}%) on computer speakers via Web Audio API.`);
       if (typeof telemetryUi !== 'undefined' && telemetryUi && (!telemetryUi.lcdLines || !telemetryUi.lcdLines[4])) {
         if (!telemetryUi.lcdLines) telemetryUi.lcdLines = {};
         const oldL4 = telemetryUi.lcdLines[4];
@@ -1243,12 +1255,16 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         }, Math.round(durationSec * 1000));
       }
-      if (audioRuntime) return audioRuntime.playTone(freq, durationSec, signal);
+      if (audioRuntime) return audioRuntime.playTone(freq, durationSec, volume, signal);
       return true;
     },
-    playNote: async (noteName, durationSec = 0.5, signal) => {
+    playNote: async (noteName, durationSec = 0.5, volume = 100, signal) => {
+      if (volume && typeof volume === 'object' && ('aborted' in volume || 'addEventListener' in volume)) {
+        signal = volume;
+        volume = 100;
+      }
       if (signal && signal.aborted) throw new Error('Program stopped.');
-      appendLog('sys', `[AUDIO] Playing note ${noteName} (${durationSec}s) on computer speakers via Web Audio API.`);
+      appendLog('sys', `[AUDIO] Playing note ${noteName} (${durationSec}s at ${volume}%) on computer speakers via Web Audio API.`);
       if (typeof telemetryUi !== 'undefined' && telemetryUi && (!telemetryUi.lcdLines || !telemetryUi.lcdLines[4])) {
         if (!telemetryUi.lcdLines) telemetryUi.lcdLines = {};
         const oldL4 = telemetryUi.lcdLines[4];
@@ -1261,13 +1277,17 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         }, Math.round(durationSec * 1000));
       }
-      if (audioRuntime) return audioRuntime.playNote(noteName, durationSec, signal);
+      if (audioRuntime) return audioRuntime.playNote(noteName, durationSec, volume, signal);
       return true;
     },
-    playMelody: async (melodyName, signal) => {
+    playMelody: async (melodyName, volume = 100, signal) => {
+      if (volume && typeof volume === 'object' && ('aborted' in volume || 'addEventListener' in volume)) {
+        signal = volume;
+        volume = 100;
+      }
       if (signal && signal.aborted) throw new Error('Program stopped.');
-      appendLog('sys', `[AUDIO] Playing melody "${melodyName}" on computer speakers via Web Audio API.`);
-      if (audioRuntime) return audioRuntime.playMelody(melodyName, signal);
+      appendLog('sys', `[AUDIO] Playing melody "${melodyName}" at ${volume}% on computer speakers via Web Audio API.`);
+      if (audioRuntime) return audioRuntime.playMelody(melodyName, volume, signal);
       return true;
     },
     storeCompiledProgram: async (slot, compiledProgram, signal) => {

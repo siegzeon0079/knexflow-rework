@@ -128,12 +128,17 @@ class KnexBox:
         from .packages import export_sound_bundle
         return export_sound_bundle(self._sounds, output_path, metadata=metadata)
 
-    def tone(self, note_or_freq: str | int | float, duration: str | int | float = 0.5) -> KnexBox:
+    def tone(
+        self,
+        note_or_freq: str | int | float,
+        duration: str | int | float = 0.5,
+        volume: int = 100,
+    ) -> KnexBox:
         """Play a tone at a given frequency (Hz) or musical note (e.g. 'C4', 'A4') for a duration.
 
         Similar to mBot / Makeblock buzzer API:
-            box.tone(440, 0.5)       # 440 Hz for 0.5 seconds
-            box.tone('C4', 'half')   # Middle C half note
+            box.tone(440, 0.5)            # 440 Hz for 0.5 seconds at 100% volume
+            box.tone('C4', 'half', 30)    # Middle C half note at 30% volume
 
         Note on Hardware Compatibility:
             The K'NEX Control Box does not have a raw frequency synthesizer opcode
@@ -153,34 +158,37 @@ class KnexBox:
                 "FREQ": str(freq),
                 "DURATION": str(dur),
                 "NOTE": str(note_or_freq).upper(),
+                "VOLUME": str(int(volume)),
             },
         )
         self._current_scope.append(node)
         return self
 
-    def play_note(self, note: str = "C4", beat: str = "quarter") -> KnexBox:
+    def play_note(self, note: str = "C4", beat: str = "quarter", volume: int = 100) -> KnexBox:
         """Play a musical note (e.g. 'C4', 'E4', 'G4') for a given beat ('quarter', 'half', 'whole')."""
-        return self.tone(note, beat)
+        return self.tone(note, beat, volume=volume)
 
-    def beep(self, frequency: float = 880.0, duration: float = 0.1) -> KnexBox:
+    def beep(self, frequency: float = 880.0, duration: float = 0.1, volume: int = 100) -> KnexBox:
         """Emit a short beep tone."""
-        return self.tone(frequency, duration)
+        return self.tone(frequency, duration, volume=volume)
 
     def play_melody(
         self,
         melody: str | list[Any],
         bpm: float = 120.0,
+        volume: int = 100,
     ) -> KnexBox:
         """Play a melody from a compact string DSL or list of (note, beat) tuples."""
-        return _media.sequence_melody(self, melody=melody, bpm=bpm)
+        return _media.sequence_melody(self, melody=melody, bpm=bpm, volume=volume)
 
     def play_rtttl(
         self,
         rtttl_or_preset: str,
         bpm: float | None = None,
+        volume: int = 100,
     ) -> KnexBox:
         """Play an RTTTL ringtone string or preset name."""
-        return _media.sequence_rtttl(self, rtttl_or_preset=rtttl_or_preset, bpm=bpm)
+        return _media.sequence_rtttl(self, rtttl_or_preset=rtttl_or_preset, bpm=bpm, volume=volume)
 
     def sound(self, sound_id: int = 0, action: int = 1, volume: int = 100) -> KnexBox:
         """Play a sound from the attached ISD2130 sound area (Opcode 0x0A).
@@ -268,32 +276,39 @@ class KnexBox:
         self._current_scope.append(node)
         return self
 
-    def note(self, note: str = "C4", duration: float = 0.5) -> KnexBox:
+    def note(self, note: str = "C4", duration: float = 0.5, volume: int = 100) -> KnexBox:
         """Play a musical note (e.g. 'C4', 'A4') for duration in seconds."""
         node = _BlockNode(
             "knex_play_note",
             fields={
                 "NOTE": str(note).upper(),
                 "DURATION": str(duration),
+                "VOLUME": str(int(volume)),
             },
         )
         self._current_scope.append(node)
         return self
 
-    def synth(self, effect: str = "laser") -> KnexBox:
+    def synth(self, effect: str = "laser", volume: int = 100) -> KnexBox:
         """Play a retro synthesizer preset sound effect."""
         node = _BlockNode(
             "knex_play_synth",
-            fields={"EFFECT": str(effect).lower()},
+            fields={
+                "EFFECT": str(effect).lower(),
+                "VOLUME": str(int(volume)),
+            },
         )
         self._current_scope.append(node)
         return self
 
-    def melody(self, melody_name_or_str: str = "star_wars") -> KnexBox:
+    def melody(self, melody_name_or_str: str = "star_wars", volume: int = 100) -> KnexBox:
         """Play a named melody preset or sequence."""
         node = _BlockNode(
             "knex_play_melody",
-            fields={"MELODY": str(melody_name_or_str)},
+            fields={
+                "MELODY": str(melody_name_or_str),
+                "VOLUME": str(int(volume)),
+            },
         )
         self._current_scope.append(node)
         return self

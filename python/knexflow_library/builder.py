@@ -67,7 +67,7 @@ def _render_chain(
             fields = {
                 "SOUND_INDEX": str(hardware_sound_map[id(head)]),
                 "ACTION": "1",  # play once and wait for completion
-                "VOLUME": "100",
+                "VOLUME": fields.get("VOLUME", "100"),
             }
         else:
             b_type = "knex_wait"

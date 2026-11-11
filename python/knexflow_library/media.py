@@ -64,7 +64,12 @@ def generate_procedural_animation(box: KnexBox, animation_type: str = "eyes") ->
     return frames
 
 
-def sequence_melody(box: KnexBox, melody: str | list[Any], bpm: float = 120.0) -> KnexBox:
+def sequence_melody(
+    box: KnexBox,
+    melody: str | list[Any],
+    bpm: float = 120.0,
+    volume: int = 100,
+) -> KnexBox:
     """Play a melody from a compact string DSL or list of (note, beat) tuples."""
     if isinstance(melody, str):
         from .audio import parse_melody_string
@@ -73,7 +78,7 @@ def sequence_melody(box: KnexBox, melody: str | list[Any], bpm: float = 120.0) -
             if freq <= 0.0 or name.upper() in ("R", "REST", "P", "PAUSE"):
                 box.wait(dur)
             else:
-                box.tone(freq, dur)
+                box.tone(freq, dur, volume=volume)
         return box
 
     from .audio import parse_duration, parse_note_frequency
@@ -89,11 +94,16 @@ def sequence_melody(box: KnexBox, melody: str | list[Any], bpm: float = 120.0) -
                 sec = parse_duration(dur, bpm=bpm)
                 box.wait(sec)
             else:
-                box.tone(note, dur)
+                box.tone(note, dur, volume=volume)
     return box
 
 
-def sequence_rtttl(box: KnexBox, rtttl_or_preset: str, bpm: float | None = None) -> KnexBox:
+def sequence_rtttl(
+    box: KnexBox,
+    rtttl_or_preset: str,
+    bpm: float | None = None,
+    volume: int = 100,
+) -> KnexBox:
     """Play an RTTTL ringtone string or preset name."""
     from .audio import parse_rtttl
     _, notes = parse_rtttl(rtttl_or_preset, override_bpm=bpm)
@@ -101,7 +111,7 @@ def sequence_rtttl(box: KnexBox, rtttl_or_preset: str, bpm: float | None = None)
         if freq <= 0.0 or name.upper() in ("P", "R", "REST", "PAUSE"):
             box.wait(dur)
         else:
-            box.tone(freq, dur)
+            box.tone(freq, dur, volume=volume)
     return box
 
 
