@@ -175,6 +175,17 @@ Status updated: 2026-11-10 15:30
 
 ## 3. Open Investigations & On-Hold Items
 
+- **`[INVESTIGATION — Future Enhancement]` Compiler Math Statement Lowering (`sqrt`, Integer `pow`, Fast `log2`):**
+  - **Context:** Evaluate adding compiler statement-lowering for mathematical operations not natively supported by the PIC16F1527 RPN stack VM (`sqrt(x)`, `pow(base, exp)`, and `log2(x)`).
+  - **Proposed Implementation Architecture:**
+    - *Fast Square Root (`sqrt(x)`):* Lowered via Newton-Raphson / Heron's method ($x_{n+1} = 0.5 \cdot (x_n + S / x_n)$). Due to native 32-bit floating point arithmetic, 3–4 unrolled iterations converge with $<0.1\%$ error using only 3 temporary float registers and zero loops.
+    - *Fast Power (`pow(b, e)` / `b^e`):* Constant integer powers fold/unroll into direct multiplication chains (`x * x`). Dynamic integer powers lower via repeated squaring and arithmetic halving loops.
+    - *Fast Base-2 Logarithm (`log2(x)`):* Integer characteristic $\lfloor \log_2(x) \rfloor$ lowers via an unrolled 4-stage binary search range reduction ladder (`x >= 16`, `x >= 4`, `x >= 2`), with optional fractional refinement via square-and-compare.
+  - **Hardware Constraints to Validate:**
+    - *Register Pressure:* The PIC16F1527 allocates only 11 user registers (`var5`–`var15`). Lowering subroutines must minimize scratch variables to avoid starving user variables.
+    - *Bytecode Throughput:* Bytecode runs at ~20–100 instructions/second; math lowering must avoid deep iteration loops inside active motor control cycles.
+    - *Pure Arithmetic Only:* No bit-shifts (`<<`, `>>`) or bitwise logic (`&`, `|`) are exposed in the PIC bytecode VM; all algorithms must operate purely via standard float32 arithmetic (`+`, `-`, `*`, `/`) and `DECISION` comparisons.
+
 - **`[FROZEN — Hardware Constraints]` Milestone 49 — ESP32 Wireless / Serial Bridge & Co-Processor Connection (`js/esp32-client.js`, `python/knexflow_library/esp32.py`, `firmware/esp32_knex_bridge/`):**
   - **Status:** Frozen per user request pending external power hardware & connection delay architecture.
   - **Hardware Findings & Prerequisites:**
