@@ -699,6 +699,18 @@
         dockBattery.textContent = `${data.batteryVoltage.toFixed(2)}V`;
       }
 
+      const dockEssentialVal = this._getElement('dockEssentialBatteryVal');
+      if (dockEssentialVal && typeof data.batteryVoltage === 'number') {
+        dockEssentialVal.textContent = `${data.batteryVoltage.toFixed(1)}V`;
+      }
+
+      // Motor Power Warning: USB active, but motor voltage < 6.5V
+      const motorPowerWarn = this._getElement('dockMotorPowerWarning');
+      if (motorPowerWarn) {
+        const isOffline = typeof data.batteryVoltage === 'number' && data.batteryVoltage < 6.5;
+        motorPowerWarn.classList.toggle('hidden', !isOffline);
+      }
+
       if (typeof data.keyboardState === 'number') {
         const kb = data.keyboardState;
         for (let k = 1; k <= 4; k++) {

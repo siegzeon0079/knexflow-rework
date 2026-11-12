@@ -1583,9 +1583,22 @@
             Live Hardware Dock
           </h3>
         </div>
-        <button id="collapseHardwareDockBtn" type="button" class="text-slate-500 hover:text-slate-300 p-1 rounded hover:bg-slate-800 transition" title="Collapse Live Dock">
-          <i data-lucide="x" class="w-3.5 h-3.5"></i>
-        </button>
+        <div class="flex items-center gap-2">
+          <!-- Compact Essential Battery Pill (Visible in essential mode) -->
+          <span id="dockEssentialBattery" class="hidden text-[10px] font-mono font-bold text-amber-300 items-center gap-1">
+            <i data-lucide="zap" class="w-3 h-3 text-amber-400"></i>
+            <span id="dockEssentialBatteryVal">--V</span>
+          </span>
+          <button id="collapseHardwareDockBtn" type="button" class="text-slate-500 hover:text-slate-300 p-1 rounded hover:bg-slate-800 transition" title="Collapse Live Dock">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Motor 9V Power Warning Pill (Shows if USB connected but voltage < 6.5V) -->
+      <div id="dockMotorPowerWarning" class="hidden px-2.5 py-1 rounded bg-amber-950/90 border border-amber-600/80 text-amber-200 text-[10px] font-mono font-bold flex items-center gap-1.5 shadow-sm">
+        <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i>
+        <span>⚠️ Motor Power Offline (Check 9V Switch)</span>
       </div>
 
       <!-- Dock View 1: Physical / Virtual Control Box Gauges -->
@@ -1720,7 +1733,7 @@
         </div>
 
         <!-- Dock Mini Oscilloscope -->
-        <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1.5">
+        <div id="dockMiniScopeContainer" class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1.5">
           <div class="flex items-center justify-between text-[10px] text-slate-400">
             <span class="text-cyan-400 font-bold flex items-center gap-1"><i data-lucide="activity" class="w-3 h-3"></i> LIVE OSCILLOSCOPE</span>
             <span class="text-slate-500">50 Hz</span>

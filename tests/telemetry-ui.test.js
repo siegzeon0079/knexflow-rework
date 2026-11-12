@@ -311,5 +311,53 @@ test('KnexTelemetryUi skips redundant LCD, flatline oscilloscope, and hidden pan
   assert.equal(css.includes('sfc-token-pulse'), false, 'SFC token badge must not run infinite box-shadow pulse');
 });
 
+test('KnexTelemetryUi updates essential battery and motor power warning when voltage is low', () => {
+  const origDoc = global.document;
+  const mockElements = new Map();
+  const getMock = (id) => {
+    if (!mockElements.has(id)) {
+      mockElements.set(id, {
+        textContent: '',
+        classList: {
+          classes: new Set(['hidden']),
+          contains(c) { return this.classes.has(c); },
+          toggle(c, force) {
+            if (force !== undefined) {
+              if (force) this.classes.add(c);
+              else this.classes.delete(c);
+            } else {
+              if (this.classes.has(c)) this.classes.delete(c);
+              else this.classes.add(c);
+            }
+          }
+        }
+      });
+    }
+    return mockElements.get(id);
+  };
+
+  global.document = {
+    getElementById: (id) => getMock(id),
+    querySelector: () => null
+  };
+
+  try {
+    const ui = new KnexTelemetryUi();
+    
+    // Normal 9V power -> warning pill hidden
+    ui.renderTelemetry({ batteryVoltage: 9.2 });
+    assert.equal(getMock('dockEssentialBatteryVal').textContent, '9.2V');
+    assert.equal(getMock('dockMotorPowerWarning').classList.contains('hidden'), true);
+
+    // Low voltage (< 6.5V) -> warning pill visible (hidden class removed)
+    ui.renderTelemetry({ batteryVoltage: 5.1 });
+    assert.equal(getMock('dockEssentialBatteryVal').textContent, '5.1V');
+    assert.equal(getMock('dockMotorPowerWarning').classList.contains('hidden'), false);
+  } finally {
+    global.document = origDoc;
+  }
+});
+
+
 
 

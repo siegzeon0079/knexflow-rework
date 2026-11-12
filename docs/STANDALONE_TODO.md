@@ -67,11 +67,11 @@ Any AI model or contributor working on this phase MUST adhere to the following s
   - [x] Add stacked companion toggle (`#sfcPinBtn`, **Pin SFC**) showing the SFC chart (`#sfcPreviewPanel`) below Blocks / KinexBasic; text mode builds the chart live from the KinexBasic source. (Side-by-side deferred: the arena pane already uses the horizontal space.)
   - [x] Synchronize active step highlight tokens with active code blocks during simulation / stepping.
 
-- [ ] **1.4 Hardware Dock Density Modes (`data-dock-density`)**
-  - [ ] Create `essential` mode: compact horizontal motor A–D bars, live sensors 1–7 values, connection status, and battery pill.
-  - [ ] Collapse 128×64 LCD canvas, membrane keys, and mini-oscilloscope when in `essential` mode.
-  - [ ] Add Motor Power Warning badge (`⚠️ Motor Power Offline`) when USB is active but 9V battery voltage is `< 6.5V`.
-  - [ ] Implement `full` mode (restoring virtual LCD, membrane keypad, oscilloscope) for Debugging & Advanced views.
+- [x] **1.4 Hardware Dock Density Modes (`data-dock-density`)**
+  - [x] Create `essential` mode: compact horizontal motor A–D bars, live sensors 1–7 values, connection status, and battery pill.
+  - [x] Collapse 128×64 LCD canvas, membrane keys, and mini-oscilloscope when in `essential` mode.
+  - [x] Add Motor Power Warning badge (`⚠️ Motor Power Offline`) when USB is active but 9V battery voltage is `< 6.5V`.
+  - [x] Implement `full` mode (restoring virtual LCD, membrane keypad, oscilloscope) for Debugging & Advanced views.
 
 ---
 

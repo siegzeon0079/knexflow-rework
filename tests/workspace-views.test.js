@@ -29,11 +29,12 @@ function buildEnv({ stored = null, search = '', panelIds = [], buttons = [] } = 
   return { storage, store, document, root, panels, buttonEls, keyListeners, search };
 }
 
-test('defaults to advanced view and sets data-workspace-view', () => {
+test('defaults to advanced view and sets data-workspace-view and data-dock-density', () => {
   const env = buildEnv();
   const manager = new ViewManager(env);
   assert.equal(manager.getView(), DEFAULT_VIEW);
   assert.equal(env.root.getAttribute('data-workspace-view'), 'advanced');
+  assert.equal(env.root.getAttribute('data-dock-density'), 'full');
 });
 
 test('restores a stored view and ignores invalid stored values', () => {
@@ -55,6 +56,7 @@ test('setView persists, updates attribute, notifies listeners, rejects invalid',
   assert.equal(manager.setView('programming'), true);
   assert.equal(env.store.get(STORAGE_KEY), 'programming');
   assert.equal(env.root.getAttribute('data-workspace-view'), 'programming');
+  assert.equal(env.root.getAttribute('data-dock-density'), 'essential');
   assert.deepEqual(seen, ['programming']);
 
   assert.equal(manager.setView('programming'), false);

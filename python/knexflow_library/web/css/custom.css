@@ -1432,3 +1432,14 @@ input[type="range"]::-webkit-slider-thumb:hover {
   max-height: 42vh;
   overflow: auto;
 }
+
+/* Hardware Dock Density Modes (Phase 1.4) */
+[data-dock-density="essential"] #virtualControlBoxPreview,
+[data-dock-density="essential"] #dockMiniScopeContainer {
+  display: none !important;
+}
+
+[data-dock-density="essential"] #dockEssentialBattery {
+  display: inline-flex !important;
+}
+

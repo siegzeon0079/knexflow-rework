@@ -124,6 +124,9 @@
       const doc = this.document;
       if (doc && doc.documentElement && typeof doc.documentElement.setAttribute === 'function') {
         doc.documentElement.setAttribute('data-workspace-view', this.view);
+        // Programming perspective defaults to essential dock density; debugging & advanced use full
+        const density = this.view === 'programming' ? 'essential' : 'full';
+        doc.documentElement.setAttribute('data-dock-density', density);
       }
       this._applyPanels();
       this._syncSelector();
