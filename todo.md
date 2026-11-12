@@ -324,8 +324,8 @@ Status updated: 2026-11-11 17:35
 
 ## 5. Validation & Test Health
 
-- **Unified Automated Test Suite (`python tools/test_all.py`):** **770 / 770 tests passing (100% pass rate)**
-  - **Node.js Test Suite (`node --test`):** **332 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control UIs, LCD pixel editor, project bundler, webpage integration, and cross-language DSL conformance.
+- **Unified Automated Test Suite (`python tools/test_all.py`):** **771 / 771 tests passing (100% pass rate)**
+  - **Node.js Test Suite (`node --test`):** **333 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control UIs, LCD pixel editor, project bundler, webpage integration, and cross-language DSL conformance.
   - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **438 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, CAD, ROS 2 bridge, LD core/transpiler, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, formatter/linter CLI, acoustic cadence detection, and math lowering.
 - **Official Vendor Fixture Parity:** **57 / 57 official `.knexpackage` fixtures** matched byte-for-byte (`tests/fixtures/compiler/`).
 - **Physical Hardware Verification Matrix (`VID: 0x2A3A, PID: 0x03E8`):**

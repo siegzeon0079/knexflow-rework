@@ -40,3 +40,4 @@ loop:
         stop motor A
     
     wait 0.2
+

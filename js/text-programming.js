@@ -1527,9 +1527,6 @@
           }
           collectAssignedVariables(child.body);
           for (const name of assignedVariables) {
-            if (!originalVariables.has(name)) {
-              fail(`Variable "${name}" must be assigned before a loop`, index + 1);
-            }
             variables.set(name, null);
           }
           for (const [name, value] of originalVariables) {

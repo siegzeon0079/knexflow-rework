@@ -1542,3 +1542,19 @@ test('parses volume parameter for notes, tones, synths, and melodies with XML ro
   assert.throws(() => TextProgramming.parse('play synth laser at 150%'), /from 0 to 100/);
   assert.throws(() => TextProgramming.parse('play melody "fanfare" at 200%'), /from 0 to 100/);
 });
+
+test('Variables assigned inside loop: do not require pre-loop assignment', () => {
+  const code = `
+loop:
+    set claps = 1
+    if claps == 1:
+        motor A forward 40
+`;
+  const ast = TextProgramming.parse(code);
+  assert.equal(ast.length, 1);
+  assert.equal(ast[0].type, 'loop-forever');
+  const xml = TextProgramming.compileToXml(code);
+  assert.match(xml, /<block type="knex_loop_forever">/);
+  assert.match(xml, /<field name="NAME">claps<\/field>/);
+});
+
