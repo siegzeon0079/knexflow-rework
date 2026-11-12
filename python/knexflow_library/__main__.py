@@ -936,6 +936,18 @@ def _cmd_studio(args: argparse.Namespace) -> int:
     )
 
 
+def _cmd_app(args: argparse.Namespace) -> int:
+    """Launch standalone desktop application window."""
+    from .desktop import launch_desktop
+    port = args.port_pos if getattr(args, "port_pos", None) is not None else args.port
+    return launch_desktop(
+        host=args.host,
+        port=port,
+        view=getattr(args, "view", None),
+        doc_root=args.dir,
+    )
+
+
 def _cmd_ros(args: argparse.Namespace) -> int:
     """Run the ROS 2 educational bridge or export RViz2 / Foxglove configs."""
     import time
@@ -1087,7 +1099,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # 2. Legacy positional backup invocation (e.g. `python -m knexflow_library file.json [--verify-only]`)
     subcommands = {
-        "studio", "server", "web", "compile", "disasm", "profile", "lint", "sounds", "visualize", "diagnostics", "backup", "upload", "probe", "status", "ping", "monitor", "drive", "tui", "dashboard", "anim", "image", "gif", "synth", "sfx", "mascot", "lion", "ros", "cad",
+        "app", "desktop", "studio", "server", "web", "compile", "disasm", "profile", "lint", "sounds", "visualize", "diagnostics", "backup", "upload", "probe", "status", "ping", "monitor", "drive", "tui", "dashboard", "anim", "image", "gif", "synth", "sfx", "mascot", "lion", "ros", "cad",
     }
     first_arg = raw_argv[0] if raw_argv else None
 
@@ -1275,11 +1287,26 @@ def main(argv: list[str] | None = None) -> int:
     p_studio.add_argument("--no-browser", action="store_true", help="Do not automatically launch web browser")
     p_studio.add_argument("--dir", type=Path, help="Override web asset document root")
 
+    # app / desktop
+    p_app = subparsers.add_parser("app", aliases=["desktop"], help="Launch standalone desktop application window")
+    p_app.add_argument("port_pos", nargs="?", type=int, help="Optional port number (e.g. 8080)")
+    p_app.add_argument("-p", "--port", type=int, default=8080, help="Port to listen on (default: 8080)")
+    p_app.add_argument("-H", "--host", type=str, default="localhost", help="Host interface to bind (default: localhost)")
+    p_app.add_argument(
+        "-v", "--view",
+        type=str,
+        choices=["programming", "debugging", "advanced"],
+        help="Initial workspace perspective (programming, debugging, advanced)",
+    )
+    p_app.add_argument("--dir", type=Path, help="Override web asset document root")
+
     if not raw_argv:
         parser.print_help()
         return 0
 
     args = parser.parse_args(raw_argv)
+    if args.subcommand in ("app", "desktop"):
+        return _cmd_app(args)
     if args.subcommand in ("studio", "server", "web"):
         return _cmd_studio(args)
     if args.subcommand == "compile":

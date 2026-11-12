@@ -105,6 +105,34 @@ class TestDesktopLauncher(unittest.TestCase):
         mock_server.shutdown.assert_called_once()
         mock_server.server_close.assert_called_once()
 
+    @patch("knexflow_library.desktop.launch_desktop")
+    def test_cli_app_subcommand(self, mock_launch: MagicMock) -> None:
+        from knexflow_library.__main__ import main
+
+        mock_launch.return_value = 0
+        code = main(["app", "-p", "9191", "-v", "debugging"])
+        self.assertEqual(code, 0)
+        mock_launch.assert_called_once_with(
+            host="localhost",
+            port=9191,
+            view="debugging",
+            doc_root=None,
+        )
+
+    @patch("knexflow_library.desktop.launch_desktop")
+    def test_cli_desktop_alias(self, mock_launch: MagicMock) -> None:
+        from knexflow_library.__main__ import main
+
+        mock_launch.return_value = 0
+        code = main(["desktop", "8888", "--view", "advanced"])
+        self.assertEqual(code, 0)
+        mock_launch.assert_called_once_with(
+            host="localhost",
+            port=8888,
+            view="advanced",
+            doc_root=None,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
