@@ -9,6 +9,15 @@
 
 class KnexStudioClient {
   constructor(baseUrl = '') {
+    if (!baseUrl && typeof window !== 'undefined' && window.location) {
+      const isStandalone = Boolean(window.__TAURI__) ||
+        window.location.protocol === 'tauri:' ||
+        window.location.hostname === 'tauri.localhost' ||
+        window.location.protocol === 'file:';
+      if (isStandalone) {
+        baseUrl = 'http://127.0.0.1:8080';
+      }
+    }
     this.baseUrl = baseUrl.replace(/\/+$/, '');
     this.eventSource = null;
     this.isConnected = false;

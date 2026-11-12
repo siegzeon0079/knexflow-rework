@@ -275,11 +275,60 @@
         requestPayload.imageArea = imageArea;
         requestPayload.imageLength = imageLength;
       }
-      const response = await fetch('/api/compile', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(requestPayload)
-      });
+      const isStandalone = typeof window !== 'undefined' && (
+        Boolean(window.__TAURI__) ||
+        (window.location && (
+          window.location.protocol === 'tauri:' ||
+          window.location.hostname === 'tauri.localhost' ||
+          window.location.protocol === 'file:'
+        ))
+      );
+      let targetUrl = (this.studio && this.studio.baseUrl)
+        ? `${this.studio.baseUrl}/api/compile`
+        : (isStandalone ? 'http://127.0.0.1:8080/api/compile' : '/api/compile');
+
+      let response;
+      try {
+        response = await fetch(targetUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(requestPayload)
+        });
+      } catch (err) {
+        if (targetUrl !== 'http://127.0.0.1:8080/api/compile') {
+          targetUrl = 'http://127.0.0.1:8080/api/compile';
+          try {
+            response = await fetch(targetUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(requestPayload)
+            });
+          } catch (fallbackErr) {
+            throw new Error(`Compiler service unreachable (${err.message}). Ensure K'NEX Studio backend is active on port 8080.`);
+          }
+        } else {
+          throw new Error(`Compiler service unreachable on port 8080 (${err.message}). Ensure K'NEX Studio backend is active.`);
+        }
+      }
+
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        if (targetUrl !== 'http://127.0.0.1:8080/api/compile') {
+          targetUrl = 'http://127.0.0.1:8080/api/compile';
+          try {
+            response = await fetch(targetUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(requestPayload)
+            });
+          } catch (fallbackErr) {
+            throw new Error(`Compiler service returned an invalid response (HTTP ${response.status}). Expected JSON from backend.`);
+          }
+        } else {
+          throw new Error(`Compiler service returned an invalid response (HTTP ${response.status}). Backend on port 8080 did not return JSON.`);
+        }
+      }
+
       let result;
       try {
         result = await response.json();

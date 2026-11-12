@@ -968,9 +968,9 @@
       </div>
 
       <!-- Compact Multi-Resolution IDE Action Bar (Studio 2.0 Pillar 3) -->
-      <div id="ideActionBar" class="ide-action-bar relative z-[100] flex flex-wrap items-center justify-between gap-2 bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 shadow-lg">
+      <div id="ideActionBar" class="ide-action-bar relative z-[100] flex flex-wrap items-center justify-between gap-2 bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 shadow-lg max-w-full">
         <!-- Primary Execution & File Controls (Left Cluster) -->
-        <div class="ide-action-cluster-left flex items-center gap-1.5 shrink-0">
+        <div class="ide-action-cluster-left flex flex-wrap items-center gap-1.5 min-w-0">
           <button id="runProgramBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-white font-bold text-xs flex items-center gap-1.5 shadow-md active:scale-95 transition disabled:cursor-not-allowed">
             <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
             <span>RUN</span>
@@ -985,7 +985,7 @@
 
           <div class="h-5 w-[1px] bg-slate-800 mx-0.5 hidden sm:block"></div>
 
-          <input id="programNameInput" type="text" maxlength="60" placeholder="Program name" class="w-36 min-w-[8.5rem] shrink-0 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1.5 text-xs text-slate-100 font-mono focus:border-cyan-500 outline-none transition">
+          <input id="programNameInput" type="text" maxlength="60" placeholder="Program name" class="w-28 sm:w-36 min-w-[5.5rem] shrink rounded-lg bg-slate-900 border border-slate-700 px-2 py-1.5 text-xs text-slate-100 font-mono focus:border-cyan-500 outline-none transition">
           <button id="saveProgramBtn" type="button" class="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white font-bold text-xs shadow-sm flex items-center gap-1 transition">
             <i data-lucide="save" class="w-3.5 h-3.5"></i>
             <span>SAVE</span>
@@ -993,14 +993,14 @@
         </div>
 
         <!-- Grouped Menus: Library & Package/Flash (Center Cluster) -->
-        <div class="ide-action-cluster-center flex items-center gap-1.5 shrink-0">
+        <div class="ide-action-cluster-center flex flex-wrap items-center gap-1.5 min-w-0">
           <!-- Library Dropdown Menu -->
           <div class="relative">
             <button id="libraryDropdownBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs flex items-center gap-1 transition">
               <i data-lucide="folder-open" class="w-3.5 h-3.5 text-cyan-400"></i>
               <span>LIBRARY ▾</span>
             </button>
-            <div id="libraryDropdownMenu" class="hidden absolute left-0 top-full mt-1.5 z-50 w-80 rounded-xl bg-slate-900 border border-slate-700 p-3 shadow-2xl space-y-2.5">
+            <div id="libraryDropdownMenu" class="hidden absolute left-0 top-full mt-1.5 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-xl bg-slate-900 border border-slate-700 p-3 shadow-2xl space-y-2.5">
               <label class="block text-[10px] font-mono text-slate-400 uppercase tracking-wider font-bold">
                 Saved Programs in Browser:
                 <select id="savedProgramSelect" class="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-slate-100 font-mono" aria-label="Saved programs">
@@ -1032,7 +1032,7 @@
               <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-300"></i>
               <span>PACKAGE &amp; FLASH ▾</span>
             </button>
-            <div id="packageDropdownMenu" class="hidden absolute right-0 top-full mt-1.5 z-50 w-96 max-w-[calc(100vw-2rem)] rounded-xl bg-slate-900 border border-violet-700/80 p-3 shadow-2xl space-y-2.5">
+            <div id="packageDropdownMenu" class="hidden absolute left-0 top-full mt-1.5 z-50 w-96 max-w-[calc(100vw-2rem)] rounded-xl bg-slate-900 border border-violet-700/80 p-3 shadow-2xl space-y-2.5">
               <div class="flex items-center gap-2">
                 <label class="text-[10px] font-mono text-violet-300 font-bold shrink-0">SLOT:</label>
                 <select id="programUploadSlot" class="bg-slate-950 border border-violet-600/60 rounded px-2 py-1.5 text-xs font-mono text-violet-200 font-bold">
@@ -1085,8 +1085,8 @@
         </div>
 
         <!-- Mode Pills & Live Dock Toggle (Right Cluster) -->
-        <div class="ide-action-cluster-right flex items-center gap-1.5 shrink-0">
-          <div class="program-mode-tabs flex items-center gap-1 bg-slate-900 p-1 rounded-lg border border-slate-800" role="group" aria-label="Program editor mode">
+        <div class="ide-action-cluster-right flex flex-wrap items-center gap-1.5 min-w-0">
+          <div class="program-mode-tabs flex flex-wrap items-center gap-1 bg-slate-900 p-1 rounded-lg border border-slate-800" role="group" aria-label="Program editor mode">
             <button id="blocksModeBtn" type="button" class="editor-mode-button rounded px-2.5 py-1 text-xs font-bold" aria-pressed="false">Blocks</button>
             <button id="textModeBtn" type="button" class="editor-mode-button active rounded px-2.5 py-1 text-xs font-bold" aria-pressed="true">KinexBasic</button>
             <button id="sfcModeBtn" type="button" class="editor-mode-button rounded px-2.5 py-1 text-xs font-bold" aria-pressed="false">SFC</button>

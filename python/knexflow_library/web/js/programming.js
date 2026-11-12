@@ -423,28 +423,70 @@ document.addEventListener('DOMContentLoaded', () => {
   const packageDropdownBtn = document.getElementById('packageDropdownBtn');
   const packageDropdownMenu = document.getElementById('packageDropdownMenu');
 
+  const clampDropdownMenu = (menu) => {
+    if (!menu) return;
+    menu.classList.remove('hidden');
+    menu.style.left = '';
+    menu.style.right = '';
+    const rect = menu.getBoundingClientRect();
+    const vw = (typeof window !== 'undefined' && (window.innerWidth || (document.documentElement && document.documentElement.clientWidth))) || 1024;
+    if (rect.right > vw - 12) {
+      menu.style.left = 'auto';
+      menu.style.right = '0';
+    } else if (rect.left < 12) {
+      menu.style.left = '0';
+      menu.style.right = 'auto';
+    }
+  };
+
   if (libraryDropdownBtn && libraryDropdownMenu) {
     libraryDropdownBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      libraryDropdownMenu.classList.toggle('hidden');
-      if (packageDropdownMenu) packageDropdownMenu.classList.add('hidden');
+      const isHidden = libraryDropdownMenu.classList.contains('hidden');
+      if (isHidden) {
+        clampDropdownMenu(libraryDropdownMenu);
+      } else {
+        libraryDropdownMenu.classList.add('hidden');
+        libraryDropdownMenu.style.left = '';
+        libraryDropdownMenu.style.right = '';
+      }
+      if (packageDropdownMenu) {
+        packageDropdownMenu.classList.add('hidden');
+        packageDropdownMenu.style.left = '';
+        packageDropdownMenu.style.right = '';
+      }
     });
   }
 
   if (packageDropdownBtn && packageDropdownMenu) {
     packageDropdownBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      packageDropdownMenu.classList.toggle('hidden');
-      if (libraryDropdownMenu) libraryDropdownMenu.classList.add('hidden');
+      const isHidden = packageDropdownMenu.classList.contains('hidden');
+      if (isHidden) {
+        clampDropdownMenu(packageDropdownMenu);
+      } else {
+        packageDropdownMenu.classList.add('hidden');
+        packageDropdownMenu.style.left = '';
+        packageDropdownMenu.style.right = '';
+      }
+      if (libraryDropdownMenu) {
+        libraryDropdownMenu.classList.add('hidden');
+        libraryDropdownMenu.style.left = '';
+        libraryDropdownMenu.style.right = '';
+      }
     });
   }
 
   document.addEventListener('click', (e) => {
     if (libraryDropdownMenu && !libraryDropdownMenu.contains(e.target) && e.target !== libraryDropdownBtn) {
       libraryDropdownMenu.classList.add('hidden');
+      libraryDropdownMenu.style.left = '';
+      libraryDropdownMenu.style.right = '';
     }
     if (packageDropdownMenu && !packageDropdownMenu.contains(e.target) && e.target !== packageDropdownBtn) {
       packageDropdownMenu.classList.add('hidden');
+      packageDropdownMenu.style.left = '';
+      packageDropdownMenu.style.right = '';
     }
   });
 
