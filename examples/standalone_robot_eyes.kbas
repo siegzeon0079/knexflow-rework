@@ -1,0 +1,50 @@
+# Standalone LCD Robot Eyes & Visual State Animations
+# Demonstrates 128x64 bitmap animations (Opcode 0x0B) paired with
+# 4-line UTF-16 text status dashboards (Opcode 0x0F) running natively
+# on the K'NEX Control Box PIC16F1527 microcontroller.
+
+images robot_eyes
+
+display clear
+display line 1 "ROBOT EYES DEMO"
+display line 2 "STARTING..."
+output 0 green
+display image neutral
+wait 0.8
+
+loop:
+    # 1. Glance Left
+    display line 2 "SCANNING LEFT..."
+    display image left
+    wait 0.6
+
+    # 2. Glance Right
+    display line 2 "SCANNING RIGHT..."
+    display image right
+    wait 0.6
+
+    # 3. Natural Blink Cycle
+    display image blink
+    wait 0.15
+    display image neutral
+    wait 0.4
+
+    # 4. Check Ultrasonic Distance Sensor on Port 2
+    if distance(2) < 200:
+        # Surprise / Alert state when an object is close
+        output 0 red
+        display image alert
+        display line 2 "OBSTACLE DETECT!"
+        tone 1200 for 0.15 at 60%
+        wait 0.8
+        
+        # Friendly wink acknowledging obstacle
+        display image wink
+        wait 0.6
+    else:
+        # Content / Happy state when path is clear
+        output 0 green
+        display image happy
+        display line 2 "PATH CLEAR :)"
+        wait 0.8
+

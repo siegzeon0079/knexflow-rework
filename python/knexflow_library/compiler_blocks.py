@@ -114,11 +114,14 @@ def _compile_display_image(block: ET.Element) -> int:
     idx_str = _field(block, "IMAGE_INDEX", "0").strip().lower()
     if idx_str in ("clear", "255"):
         return 0xFF
+    from .image import NAMED_IMAGE_PRESETS
+    if idx_str in NAMED_IMAGE_PRESETS:
+        return NAMED_IMAGE_PRESETS[idx_str]
     try:
         val = int(idx_str)
     except ValueError as error:
         raise ValueError(
-            f"Image index must be an integer from 0 to 31, or 'clear', got {idx_str!r}."
+            f"Image index must be an integer from 0 to 31, a named expression (e.g. 'neutral', 'happy', 'blink', 'alert'), or 'clear', got {idx_str!r}."
         ) from error
     if not (0 <= val <= 31):
         raise ValueError(f"Image index must be between 0 and 31, got {val}.")
@@ -193,6 +196,8 @@ def _expand_navigation_block(
     context: dict[str, Any] | None = None,
 ) -> ET.Element | list[ET.Element] | None:
     btype = cur.get("type")
+    if btype == "knex_image_bank":
+        return None
     if btype == "knex_drivetrain_config":
         if context is not None:
             context["left"] = _field(cur, "LEFT", "A").strip().upper()

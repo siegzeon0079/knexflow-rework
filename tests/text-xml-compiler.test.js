@@ -169,3 +169,20 @@ test('KnexTextXmlCompiler workspaceXmlToText handles empty workspace DOM without
   };
   assert.equal(KnexTextXmlCompiler.workspaceXmlToText(emptyDom), '');
 });
+
+test('KnexTextXmlCompiler decompiles knex_image_bank block', () => {
+  const bankBlock = {
+    tagName: 'BLOCK',
+    getAttribute: (attr) => attr === 'type' ? 'knex_image_bank' : null,
+    children: [{
+      nodeType: 1,
+      tagName: 'FIELD',
+      getAttribute: (attr) => attr === 'name' ? 'PRESET' : null,
+      textContent: 'robot_eyes'
+    }],
+    childNodes: []
+  };
+  bankBlock.childNodes = bankBlock.children;
+  const lines = KnexTextXmlCompiler.blockChainToText(bankBlock);
+  assert.deepEqual(lines, ['images robot_eyes']);
+});

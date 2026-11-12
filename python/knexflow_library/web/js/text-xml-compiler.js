@@ -73,6 +73,9 @@
       case 'display-image':
         fields = `<field name="IMAGE_INDEX">${node.imageIndex}</field>`;
         break;
+      case 'image-bank':
+        fields = `<field name="PRESET">${node.preset}</field>`;
+        break;
       case 'drive-distance':
         fields = `<field name="DIRECTION">${node.direction}</field><field name="DISTANCE">${node.distanceExpression || node.distance}</field><field name="UNIT">${node.unit}</field><field name="SPEED">${node.speedExpression || node.speed}</field>`;
         break;
@@ -173,6 +176,7 @@
       'display-text': 'knex_display_text',
       'display-clear': 'knex_display_clear',
       'display-image': 'knex_display_image',
+      'image-bank': 'knex_image_bank',
       'drivetrain-config': 'knex_drivetrain_config',
       'drive-distance': 'knex_drive_distance',
       'turn-degrees': 'knex_turn_degrees',
@@ -332,6 +336,9 @@
           break;
         case 'knex_display_image':
           result.push(`${pad}display image ${field(current, 'IMAGE_INDEX', '0')}`);
+          break;
+        case 'knex_image_bank':
+          result.push(`${pad}images ${field(current, 'PRESET', 'robot_eyes')}`);
           break;
         case 'knex_drivetrain_config': {
           const l = field(current, 'LEFT', 'A');

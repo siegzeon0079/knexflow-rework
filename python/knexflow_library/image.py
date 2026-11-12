@@ -31,6 +31,45 @@ MAX_FRAMES = 32
 IMAGE_AREA_CAPACITY = 32768  # 32 * 1024
 
 
+ROBOT_EYE_EXPRESSIONS: dict[str, int] = {
+    "neutral": 0,
+    "center": 0,
+    "left": 1,
+    "glance_left": 1,
+    "right": 3,
+    "glance_right": 3,
+    "blink_down": 5,
+    "blink": 6,
+    "closed": 6,
+    "blink_up": 7,
+    "happy": 9,
+    "smile": 9,
+    "squint": 9,
+    "alert": 11,
+    "surprise": 11,
+    "shock": 11,
+    "wink": 12,
+    "sleepy": 13,
+}
+
+DASHBOARD_SCREENS: dict[str, int] = {
+    "system": 0,
+    "diag": 0,
+    "diagnostics": 0,
+    "radar": 1,
+    "distance": 1,
+    "motors": 2,
+    "actuators": 2,
+    "mascot": 3,
+    "lion": 3,
+}
+
+NAMED_IMAGE_PRESETS: dict[str, int] = {
+    **ROBOT_EYE_EXPRESSIONS,
+    **DASHBOARD_SCREENS,
+}
+
+
 def create_blank_grid(color: int = 0) -> list[list[int]]:
     """Create a 128x64 pixel grid initialized to color (0=background, 1=pixel on)."""
     val = 1 if color else 0
@@ -286,6 +325,27 @@ def generate_robot_eyes_animation() -> list[bytes]:
                 grid_happy[16 + y][20 + x] = 1
                 grid_happy[16 + y][72 + x] = 1
     frames.append(encode_bitmap_frame(grid_happy))
+    frames.append(f_center)
+
+    # 6. Alert / Surprise / Shock: wide blocks with white pupil cutouts
+    grid_alert = create_blank_grid(0)
+    draw_rectangle(grid_alert, 16, 10, 42, 42, fill=True)
+    draw_rectangle(grid_alert, 70, 10, 42, 42, fill=True)
+    draw_rectangle(grid_alert, 28, 22, 18, 18, fill=False)
+    draw_rectangle(grid_alert, 82, 22, 18, 18, fill=False)
+    frames.append(encode_bitmap_frame(grid_alert))
+
+    # 7. Wink: left eye open, right eye closed slit
+    grid_wink = create_blank_grid(0)
+    draw_rectangle(grid_wink, 20, 14, 36, 36, fill=True)
+    draw_rectangle(grid_wink, 72, 30, 36, 4, fill=True)
+    frames.append(encode_bitmap_frame(grid_wink))
+
+    # 8. Sleepy / Droopy: lowered eyelids
+    grid_sleepy = create_blank_grid(0)
+    draw_rectangle(grid_sleepy, 20, 26, 36, 22, fill=True)
+    draw_rectangle(grid_sleepy, 72, 26, 36, 22, fill=True)
+    frames.append(encode_bitmap_frame(grid_sleepy))
     frames.append(f_center)
 
     return frames

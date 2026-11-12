@@ -306,6 +306,56 @@ class LcdImageTests(unittest.TestCase):
         self.assertGreater(compiled.control_program_length, 200)
         self.assertEqual(len(compiled.image_area), 32768)
 
+    def test_robot_eyes_and_dashboard_presets(self) -> None:
+        box = library.KnexBox("EyesTest")
+        box.use_robot_eyes()
+        self.assertGreaterEqual(len(box._images), 12)
+        box.show_expression("happy")
+        box.show_expression("alert")
+        box.show_expression("blink")
+        compiled = box.compile()
+        self.assertGreater(compiled.control_program_length, 136)
+        self.assertGreater(compiled.image_length, 1024)
+
+        box_dash = library.KnexBox("DashTest")
+        box_dash.use_dashboard_images()
+        self.assertEqual(len(box_dash._images), 4)
+        box_dash.display_image("system")
+        box_dash.display_image("radar")
+        compiled_dash = box_dash.compile()
+        self.assertGreater(compiled_dash.control_program_length, 136)
+        self.assertEqual(compiled_dash.image_length, 4096)
+
+    def test_kbasic_images_directive_and_named_expressions(self) -> None:
+        from knexflow_library.parser import parse_kbasic
+
+        kbas_code = """
+images robot_eyes
+display image neutral
+wait 0.5
+display image happy
+wait 0.5
+display image alert
+wait 0.5
+display image clear
+"""
+        box = parse_kbasic(kbas_code, name="EyesKbas")
+        self.assertGreaterEqual(len(box._images), 12)
+        compiled = box.compile()
+        self.assertGreater(compiled.control_program_length, 136)
+        self.assertGreater(compiled.image_length, 1024)
+
+        # Test auto-attaching eyes when display image <expression> is used without images directive
+        auto_kbas = """
+display image happy
+wait 1.0
+display image alert
+"""
+        auto_box = parse_kbasic(auto_kbas, name="AutoEyes")
+        self.assertGreaterEqual(len(auto_box._images), 12)
+        compiled_auto = auto_box.compile()
+        self.assertGreater(compiled_auto.image_length, 1024)
+
 
 if __name__ == "__main__":
     unittest.main()

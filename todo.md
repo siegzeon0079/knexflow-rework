@@ -257,6 +257,19 @@ Status updated: 2026-11-11 19:55
 
 ---
 
+### Phase 25 — Standalone LCD Status Dashboards & Visual State Animations (Milestone 74) [COMPLETED]
+*Empirical verification and complete cross-language delivery of 128x64 graphic bitmap animations (Opcode 0x0B) and 4-line UTF-16BE text status dashboards (Opcode 0x0F).*
+
+- **`[DONE]` Milestone 74: Standalone LCD Status Dashboards & Visual State Animations (`image.py`, `box.py`, `parser.py`, `compiler_blocks.py`, `js/text-programming.js`, `js/text-xml-compiler.js`, `js/text-runtime.js`, `examples/standalone_robot_eyes.kbas`, `examples/standalone_robot_eyes.py`, `tests/`):**
+  - **`[DONE]` Task 25.1 — Physical LCD Hardware Verification (Slot 255):** Tested Opcode `0x0F` (`OUTPUT_TEXT`) 4-line UTF-16BE text blitting and Opcode `0x0B` (`OUTPUT_IMAGE`) 128x64 graphic bitmap rendering on physical K'NEX Control Box. Verified clean 10–20 FPS rendering, confirmed hardware imageArea partition (32 frames x 1024 bytes), and discovered graphic-plus-text layering capability (text lines 2 & 3 overlay smoothly without erasing top graphic rows).
+  - **`[DONE]` Task 25.2 — Expanded Procedural Robot Eyes Sprite Library:** Expanded procedural robot eyes library (`image.py`) from 11 to 15 frames, adding dilated alert/surprise pupils (frame 11), wink (frame 12), and sleepy/droopy eyes (frame 13). Added semantic dictionary mapping `ROBOT_EYE_EXPRESSIONS`, `DASHBOARD_SCREENS`, and `NAMED_IMAGE_PRESETS`.
+  - **`[DONE]` Task 25.3 — High-Level Python SDK Integration:** Added `box.use_robot_eyes()`, `box.use_dashboard_images()`, `box.use_radar_images()`, `box.use_mascot_images()`, and `box.show_expression(name)`. Updated `box.display_image()` to accept named expressions and resolve automatically.
+  - **`[DONE]` Task 25.4 — KinexBasic & Blockly DSL Parity:** Added `images <preset>` directive (`robot_eyes`, `dashboard`, `radar`, `lion`, `cat`, etc.) and semantic named expressions (`display image neutral`, `happy`, `left`, `right`, `blink`, `alert`, `wink`, `sleepy`, `system`, `radar`, `clear`). Added auto-bundling of procedural robot eyes when `display image <expression>` is invoked in `.kbas`. Updated Blockly XML compiler and reverse decompiler (`knex_image_bank` -> `images <preset>`).
+  - **`[DONE]` Task 25.5 — Showcase Demos & Hardware Deployment:** Created `examples/standalone_robot_eyes.kbas` and `examples/standalone_robot_eyes.py` featuring autonomous gaze scanning (glance left, glance right, blink) and Port 2 ultrasonic obstacle reactivity (alert eyes + red TriLED on detection, happy eyes + green TriLED when clear). Compiled (526 bytes bytecode, 15,360 bytes graphics) and verified on physical Control Box Slot 255.
+  - **`[DONE]` Task 25.6 — Test Suite Expansion & Validation:** Added comprehensive tests across Python (`test_lcd_image.py`) and Node.js (`text-programming.test.js`, `text-xml-compiler.test.js`). 100% test pass rate achieved (778/778 tests passing).
+
+---
+
 ## 3. Open Investigations & On-Hold Items
 
 - **`[INVESTIGATION — Standalone Enhancement]` Differential Sensing & Dynamic Ambient Tare (`lightdiff` & Startup Calibrations):**
@@ -271,11 +284,7 @@ Status updated: 2026-11-11 19:55
     - Create standard audio feedback templates using the reverse-engineered ISD2130 ADPCM pipeline (e.g., ascending chime on boot, distinct warning tones on obstacle detection, error buzzers on stall, and completion fanfares).
     - Provide a library of pre-compiled short voice prompt assets (e.g., *"Starting"*, *"Calibrating"*, *"Obstacle"*, *"Goal reached"*) flashable to the 128 KB sound partition for Opcode `0x0A` (`OUTPUT_SOUND`) playback.
 
-- **`[INVESTIGATION — Standalone Enhancement]` Standalone LCD Status Dashboards & Visual State Animations (Opcodes `0x0F` & `0x0B`):**
-  - **Context:** Leverage the on-brick 128×64 graphic STN LCD panel for autonomous diagnostics and interactive robot personality.
-  - **Proposed Architecture:**
-    - Prebuilt diagnostic dashboard layout utilizing Opcode `0x0F` (`OUTPUT_TEXT`) lines 0–3 to continuously display live telemetry (e.g., active state, distance in mm, motor speeds, and cycle timer).
-    - Expressive "Robot Eyes" sprite library in `imageArea` (32 frames, Opcode `0x0B`) for visual state signaling (e.g., neutral gaze, looking left/right during turns, surprised wide-eyes on obstacle detection, and blinking).
+- **`[COMPLETED — Milestone 74]` Standalone LCD Status Dashboards & Visual State Animations (Opcodes `0x0F` & `0x0B`):** Delivered in Phase 25 / Milestone 74. Complete procedural sprite library, `images <preset>` directive, named expressions, Python KnexBox helpers, and hardware verification on Slot 255.
 
 - **`[INVESTIGATION — Standalone Enhancement]` High-Visibility TriLED Status Beacon (`beacon <status|color>`):**
   - **Context:** Standalone rovers operating 10–20 feet away across a classroom cannot be diagnosed via small LCD text; dual high-output TriLEDs provide instant line-of-sight state visibility.
@@ -581,3 +590,10 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
     - Diagnosed and fixed double-clap detection failure: tightened refractory debounce from 180 ms to 80 ms (rejecting electret echo without swallowing human 120–180 ms double claps), increased polling duty cycle to 200 Hz (`wait 0.005`) to reliably capture 10–15 ms acoustic impulse transients, and widened cadence window from 600 ms to 700 ms.
     - Achieved cross-language parity across `acoustic_cadence_control.kbas`, `acoustic_cadence_control.py`, `KnexBox.wait_for_cadence()`, and `Microphone.wait_for_cadence()`. Compiled (524 bytes bytecode footprint) and verified on physical Control Box Slot 255.
     - Documented PIC16F1527 non-blocking timing architecture (`0x06 0xFA` hardware timer), hardware round-robin multi-threading (16 threads via `thread <name>:`), and reactive event interrupts (`when sound > ...`, `when button(...) pressed`, `every N seconds:`) with 774/774 tests passing.
+74. **`[DONE]` Milestone 74 — Standalone LCD Status Dashboards & Visual State Animations (Phase 25, `image.py`, `box.py`, `parser.py`, `compiler_blocks.py`, `js/text-programming.js`, `js/text-xml-compiler.js`, `js/text-runtime.js`, `examples/standalone_robot_eyes.kbas`, `examples/standalone_robot_eyes.py`, `tests/`):**
+    - Empirically verified Opcode `0x0F` (`OUTPUT_TEXT`) 4-line UTF-16BE text rendering and Opcode `0x0B` (`OUTPUT_IMAGE`) 128×64 graphic bitmap frame blitting on physical K'NEX Control Box (Slot 255). Confirmed smooth 10–20 FPS animation rendering with zero tearing and demonstrated graphic-plus-text layering capability (text lines 2 & 3 update cleanly over graphic frames).
+    - Expanded procedural Robot Eyes sprite library (`image.py`) from 11 to 15 frames, introducing alert/surprise (dilated pupils), friendly wink, and sleepy/droopy expressions. Defined semantic expression dictionaries (`ROBOT_EYE_EXPRESSIONS`, `DASHBOARD_SCREENS`, and `NAMED_IMAGE_PRESETS`).
+    - Added high-level Python `KnexBox` helpers (`use_robot_eyes()`, `use_dashboard_images()`, `use_radar_images()`, `use_mascot_images()`, `show_expression()`) and updated `display_image()` to resolve named expressions automatically.
+    - Added KinexBasic & Blockly DSL support for `images <preset>` (`robot_eyes`, `dashboard`, `radar`, `lion`, `cat`, etc.) and semantic named expressions in `display image <expression>` (`neutral`, `happy`, `left`, `right`, `blink`, `alert`, `wink`, `sleepy`, `system`, `radar`, `clear`). Added automatic procedural eyes bundling when expressions are used in `.kbas`. Updated Blockly XML compiler and reverse decompiler (`knex_image_bank` $\leftrightarrow$ `images <preset>`).
+    - Created runnable showcase examples `examples/standalone_robot_eyes.kbas` and `examples/standalone_robot_eyes.py` featuring gaze scanning and ultrasonic obstacle reactivity; compiled (526 bytes bytecode, 15,360 bytes graphics) and verified live on physical Control Box Slot 255.
+    - Expanded test coverage across Python and Node.js (`test_lcd_image.py`, `text-programming.test.js`, `text-xml-compiler.test.js`) achieving 100% pass rate (778/778 tests passing).

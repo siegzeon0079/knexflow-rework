@@ -548,16 +548,48 @@ class KnexBox:
         """Play a named built-in ASCII animation preset on an LCD line."""
         return _media.sequence_ascii_animation(self, line=line, animation_name=animation_name, frame_duration=frame_duration)
 
+    def use_robot_eyes(self) -> KnexBox:
+        """Attach 128x64 animated robot eyes frames to this package."""
+        self.generate_procedural_animation("eyes")
+        return self
+
+    def use_dashboard_images(self) -> KnexBox:
+        """Attach 128x64 diagnostic dashboard telemetry frames to this package."""
+        self.generate_procedural_animation("dashboard")
+        return self
+
+    def use_radar_images(self) -> KnexBox:
+        """Attach 128x64 rotating radar sweep frames to this package."""
+        self.generate_procedural_animation("radar")
+        return self
+
+    def use_mascot_images(self) -> KnexBox:
+        """Attach 128x64 lion mascot frames to this package."""
+        self.generate_procedural_animation("lion")
+        return self
+
+    def show_expression(self, expression: str = "neutral") -> KnexBox:
+        """Display an expressive robot eye emotion or named screen preset."""
+        if not self._images:
+            self.use_robot_eyes()
+        return self.display_image(expression)
+
     def display_image(self, index: int | str = 0) -> KnexBox:
         """Display a 128x64 bitmap graphic frame on the controller LCD (Opcode 0x0B)."""
         idx_str = str(index).strip().lower()
         if idx_str not in ("clear", "255"):
-            try:
-                val = int(idx_str)
-                if not (0 <= val <= 31):
-                    raise ValueError(f"Image frame index must be between 0 and 31, got {val}.")
-            except ValueError as error:
-                raise ValueError(f"Image frame index must be 0..31 or 'clear', got {index!r}.") from error
+            from .image import NAMED_IMAGE_PRESETS
+            if idx_str in NAMED_IMAGE_PRESETS:
+                idx_str = str(NAMED_IMAGE_PRESETS[idx_str])
+            else:
+                try:
+                    val = int(idx_str)
+                    if not (0 <= val <= 31):
+                        raise ValueError(f"Image frame index must be between 0 and 31, got {val}.")
+                except ValueError as error:
+                    raise ValueError(
+                        f"Image frame index must be 0..31, a named expression (e.g. 'neutral', 'happy', 'blink', 'alert'), or 'clear', got {index!r}."
+                    ) from error
         node = _BlockNode("knex_display_image", fields={"IMAGE_INDEX": idx_str})
         self._current_scope.append(node)
         return self

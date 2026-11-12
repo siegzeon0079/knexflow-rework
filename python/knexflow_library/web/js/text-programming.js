@@ -944,7 +944,7 @@
             const firstWord = callMatch[1].toLowerCase();
             const reservedWords = new Set([
               'if', 'while', 'for', 'repeat', 'wait', 'switch', 'case', 'output', 'motor', 'motors',
-              'stop', 'sensor', 'button', 'light', 'color', 'display', 'sound', 'note', 'tone', 'synth', 'melody',
+              'stop', 'sensor', 'button', 'light', 'color', 'display', 'image', 'images', 'sound', 'note', 'tone', 'synth', 'melody',
               'abs', 'min', 'max', 'clamp', 'sin', 'cos', 'sqrt', 'log2', 'pow', 'timer', 'drive', 'turn', 'set', 'let', 'const'
             ]);
             if (!reservedWords.has(firstWord)) {
@@ -1270,15 +1270,36 @@
         } else if ((match = /^(?:set\s+)?sensor[-_\s]gain\s+(?:port\s+)?([1-6])(?:\s+to|\s*=)?\s+(?:S([0-2])|([0-2]))$/i.exec(text))) {
           const gainVal = match[2] !== undefined ? Number(match[2]) : Number(match[3]);
           add({ type: 'sensor-gain', port: Number(match[1]), gain: gainVal });
+        } else if ((match = /^images?\s+([a-z0-9_]+)$/i.exec(text))) {
+          const preset = match[1].toLowerCase();
+          const VALID_BANKS = ['robot_eyes', 'eyes', 'dashboard', 'dash', 'radar', 'sonar', 'mascot', 'lion', 'cat', 'oiia', 'reaction', 'timer'];
+          if (!VALID_BANKS.includes(preset)) {
+            fail('Unknown image bank preset: ' + preset + '. Valid presets: robot_eyes, dashboard, radar, lion, cat, timer', index + 1, raw.indexOf(match[1]) + 1);
+          }
+          add({ type: 'image-bank', preset: preset });
         } else if (/^display\s+clear$/i.test(text)) {
           add({ type: 'display-clear' });
-        } else if ((match = /^display\s+image\s+(\d+|clear)$/i.exec(text))) {
+        } else if ((match = /^display\s+image\s+([a-z0-9_]+)$/i.exec(text))) {
           const target = match[1].toLowerCase();
-          if (target !== 'clear') {
+          const NAMED_PRESETS = {
+            neutral: 0, center: 0, left: 1, glance_left: 1, right: 3, glance_right: 3,
+            blink_down: 5, blink: 6, closed: 6, blink_up: 7, happy: 9, smile: 9, squint: 9,
+            alert: 11, surprise: 11, shock: 11, wink: 12, sleepy: 13,
+            system: 0, diag: 0, diagnostics: 0, radar: 1, distance: 1, motors: 2, actuators: 2, mascot: 3, lion: 3
+          };
+          let finalTarget = target;
+          if (target === 'clear') {
+            finalTarget = 'clear';
+          } else if (Object.prototype.hasOwnProperty.call(NAMED_PRESETS, target)) {
+            finalTarget = String(NAMED_PRESETS[target]);
+          } else {
             const imageIndex = Number(target);
-            if (imageIndex < 0 || imageIndex > 31) fail('Image index must be from 0 to 31', index + 1);
+            if (isNaN(imageIndex) || imageIndex < 0 || imageIndex > 31) {
+              fail('Image index must be from 0 to 31, a named expression (e.g. neutral, happy, blink, alert), or clear', index + 1);
+            }
+            finalTarget = String(imageIndex);
           }
-          add({ type: 'display-image', imageIndex: target });
+          add({ type: 'display-image', imageIndex: finalTarget });
         } else if ((match = /^display(?:\s+line\s+([1-4]))?\s+("(?:[^"\\]|\\.)*")$/i.exec(text))) {
           let displayText;
           try {
@@ -1668,7 +1689,7 @@
           index = child.index;
           continue;
         } else {
-          fail('Unknown command. Try set, motor, drive, turn, wait, for, repeat until, while, loop, repeat, if, procedure, call, thread, note, synth, tone, melody, sound, stop, display, output, sensor-led, or sensor-gain', index + 1, leading + 1);
+          fail('Unknown command. Try set, motor, drive, turn, wait, for, repeat until, while, loop, repeat, if, procedure, call, thread, note, synth, tone, melody, sound, stop, display, images, output, sensor-led, or sensor-gain', index + 1, leading + 1);
         }
         index++;
       }

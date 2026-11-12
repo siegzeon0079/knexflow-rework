@@ -534,7 +534,7 @@ def parse_text(source: str, name: str = "Text Program") -> KnexBox:
                 m_call = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\s*\((.*?)\)(?:\s+times\s+(.+))?$", text, re.IGNORECASE)
                 if m_call and m_call.group(1).lower() in (
                     "if", "while", "for", "repeat", "wait", "switch", "case", "output", "motor", "motors",
-                    "stop", "sensor", "button", "light", "color", "display", "sound", "note", "tone", "synth", "melody",
+                    "stop", "sensor", "button", "light", "color", "display", "image", "images", "sound", "note", "tone", "synth", "melody",
                     "abs", "min", "max", "clamp", "sin", "cos", "sqrt", "log2", "pow"
                 ):
                     m_call = None
@@ -810,15 +810,28 @@ def parse_text(source: str, name: str = "Text Program") -> KnexBox:
                 i += 1
                 continue
 
+            m_imgs = re.match(r"^images?\s+([a-z0-9_]+)$", text, re.IGNORECASE)
+            if m_imgs:
+                preset = m_imgs.group(1).lower()
+                target_box.generate_procedural_animation(preset)
+                i += 1
+                continue
+
             if re.match(r"^display\s+clear$", text, re.IGNORECASE):
                 target_box.display_clear()
                 i += 1
                 continue
 
-            m_dimg = re.match(r"^display\s+image\s+(\d+|clear)$", text, re.IGNORECASE)
+            m_dimg = re.match(r"^display\s+image\s+([a-z0-9_]+)$", text, re.IGNORECASE)
             if m_dimg:
                 target = m_dimg.group(1).lower()
-                target_box.display_image(target if target == "clear" else int(target))
+                if not target_box._images and target != "clear":
+                    from .image import DASHBOARD_SCREENS
+                    if target in DASHBOARD_SCREENS:
+                        target_box.generate_procedural_animation("dashboard")
+                    else:
+                        target_box.generate_procedural_animation("eyes")
+                target_box.display_image(target)
                 i += 1
                 continue
 
@@ -1229,3 +1242,8 @@ def compile_text(
     """Parse text source and compile directly to a native K'NEX CompiledProgram."""
     box = parse_text(source, name=name)
     return box.compile(compiled_at=compiled_at, audio_quality=audio_quality)
+
+
+# Aliases for KinexBasic syntax
+parse_kbasic = parse_text
+compile_kbasic = compile_text

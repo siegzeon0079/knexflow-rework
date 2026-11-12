@@ -1361,6 +1361,40 @@ test('validates sound, image, thread, and loop error conditions', () => {
   assert.ok(TextProgramming.getCompletions('loop').includes('loop:'));
 });
 
+test('parses images bank directive and named expression presets for display image', () => {
+  const program = TextProgramming.parse([
+    'images robot_eyes',
+    'display image neutral',
+    'display image happy',
+    'display image alert',
+    'display image clear',
+    'images dashboard',
+    'display image system',
+    'display image radar'
+  ].join('\n'));
+
+  assert.equal(program.length, 8);
+  assert.deepEqual(program[0], { type: 'image-bank', preset: 'robot_eyes' });
+  assert.deepEqual(program[1], { type: 'display-image', imageIndex: '0' });
+  assert.deepEqual(program[2], { type: 'display-image', imageIndex: '9' });
+  assert.deepEqual(program[3], { type: 'display-image', imageIndex: '11' });
+  assert.deepEqual(program[4], { type: 'display-image', imageIndex: 'clear' });
+  assert.deepEqual(program[5], { type: 'image-bank', preset: 'dashboard' });
+  assert.deepEqual(program[6], { type: 'display-image', imageIndex: '0' });
+  assert.deepEqual(program[7], { type: 'display-image', imageIndex: '1' });
+
+  const xml = TextProgramming.toBlocklyXml(program);
+  assert.match(xml, /<block type="knex_image_bank"><field name="PRESET">robot_eyes<\/field>/);
+  assert.match(xml, /<block type="knex_display_image"><field name="IMAGE_INDEX">0<\/field>/);
+  assert.match(xml, /<block type="knex_display_image"><field name="IMAGE_INDEX">9<\/field>/);
+  assert.match(xml, /<block type="knex_display_image"><field name="IMAGE_INDEX">11<\/field>/);
+  assert.match(xml, /<block type="knex_display_image"><field name="IMAGE_INDEX">clear<\/field>/);
+
+  assert.throws(() => TextProgramming.parse('images unknown_bank'), /Unknown image bank preset/);
+  assert.ok(TextProgramming.getCompletions('images').includes('images robot_eyes'));
+  assert.ok(TextProgramming.getCompletions('display image').includes('display image happy'));
+});
+
 test('parses parameterized procedures and arguments with positional and keyword calls', () => {
   const code = [
     'def MoveArm(p_spd, p_sec):',
