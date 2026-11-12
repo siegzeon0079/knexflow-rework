@@ -1,0 +1,69 @@
+"""Tests for standalone packaging tools, asset synchronization, and build scripts."""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+
+from sync_web_assets import check_asset_parity, sync_assets
+from build_standalone import generate_entrypoint_if_missing, build_standalone
+
+
+class TestStandalonePackagingTools(unittest.TestCase):
+    def test_asset_parity_is_clean(self) -> None:
+        ok, mismatches = check_asset_parity()
+        self.assertTrue(ok, f"Web assets desynchronized: {mismatches}")
+
+    def test_sync_assets_dry_run(self) -> None:
+        ret = sync_assets(dry_run=True)
+        self.assertEqual(ret, 0)
+
+    def test_generate_entrypoint(self) -> None:
+        entry = generate_entrypoint_if_missing()
+        self.assertTrue(entry.exists())
+        content = entry.read_text(encoding="utf-8")
+        self.assertIn("knexflow_library.__main__", content)
+        self.assertIn("app", content)
+
+    @patch("subprocess.run")
+    def test_build_standalone_invokes_pyinstaller(self, mock_run: MagicMock) -> None:
+        mock_run.return_value = MagicMock(returncode=0)
+        ret = build_standalone(mode="onefile", clean=True)
+        self.assertEqual(ret, 0)
+        mock_run.assert_called_once()
+        cmd = mock_run.call_args[0][0]
+        self.assertIn("-m", cmd)
+        self.assertIn("PyInstaller", cmd)
+        self.assertIn("--onefile", cmd)
+        self.assertIn("--clean", cmd)
+
+    def test_udev_rules_syntax(self) -> None:
+        rules_path = ROOT / "tools" / "99-knexflow.rules"
+        self.assertTrue(rules_path.exists())
+        content = rules_path.read_text(encoding="utf-8")
+        self.assertIn('ATTRS{idVendor}=="2a3a"', content)
+        self.assertIn('ATTRS{idProduct}=="03e8"', content)
+        self.assertIn('MODE="0666"', content)
+        self.assertIn('TAG+="uaccess"', content)
+
+    def test_cli_setup_linux_permissions(self) -> None:
+        from knexflow_library.__main__ import main
+        import io
+        from contextlib import redirect_stdout
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = main(["setup-linux-permissions", "--print"])
+        self.assertEqual(code, 0)
+        output = buf.getvalue()
+        self.assertIn('ATTRS{idVendor}=="2a3a"', output)
+        self.assertIn('ATTRS{idProduct}=="03e8"', output)
+
+
+if __name__ == "__main__":
+    unittest.main()

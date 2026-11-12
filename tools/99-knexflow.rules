@@ -1,0 +1,13 @@
+# K'NEX Flow Robotics Control Box USB HID Permissions
+# Vendor ID (VID): 0x2A3A, Product ID (PID): 0x03E8
+#
+# Allows non-root users in console/seat sessions and plugdev group to access the K'NEX Control Box.
+#
+# Installation:
+#   sudo cp 99-knexflow.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules
+#   sudo udevadm trigger
+#
+SUBSYSTEM=="usb", ATTRS{idVendor}=="2a3a", ATTRS{idProduct}=="03e8", MODE="0666", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2a3a", ATTRS{idProduct}=="03e8", MODE="0666", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{busnum}!="", ATTRS{idVendor}=="2a3a", ATTRS{idProduct}=="03e8", MODE="0666", TAG+="uaccess"

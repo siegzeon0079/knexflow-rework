@@ -948,6 +948,51 @@ def _cmd_app(args: argparse.Namespace) -> int:
     )
 
 
+def _cmd_setup_linux(args: argparse.Namespace) -> int:
+    """Print or install Linux udev rules for non-root K'NEX Control Box USB HID access."""
+    rules_content = (
+        "# K'NEX Flow Robotics Control Box USB HID Permissions\n"
+        "# Vendor ID (VID): 0x2A3A, Product ID (PID): 0x03E8\n"
+        'SUBSYSTEM=="usb", ATTRS{idVendor}=="2a3a", ATTRS{idProduct}=="03e8", MODE="0666", TAG+="uaccess"\n'
+        'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2a3a", ATTRS{idProduct}=="03e8", MODE="0666", TAG+="uaccess"\n'
+        'KERNEL=="hidraw*", ATTRS{busnum}!="", ATTRS{idVendor}=="2a3a", ATTRS{idProduct}=="03e8", MODE="0666", TAG+="uaccess"\n'
+    )
+    if getattr(args, "print", False):
+        print(rules_content)
+        return 0
+
+    dest = Path("/etc/udev/rules.d/99-knexflow.rules")
+    print("=" * 64)
+    print("  K'NEX FLOW // LINUX USB HID UDEV PERMISSION PROVISIONER")
+    print("=" * 64)
+    print("Target file: /etc/udev/rules.d/99-knexflow.rules\n")
+
+    if sys.platform == "win32":
+        print("Notice: Current platform is Windows. Udev rules are for Linux / Raspberry Pi systems.")
+        print("\nRules content for reference:")
+        print(rules_content)
+        return 0
+
+    try:
+        dest.write_text(rules_content, encoding="utf-8")
+        print(f"[OK] Successfully wrote udev rules to {dest}")
+        print("\nReloading udev rules...")
+        import subprocess
+        subprocess.run(["udevadm", "control", "--reload-rules"], check=False)
+        subprocess.run(["udevadm", "trigger"], check=False)
+        print("[OK] Udev rules active! Plug or replug the K'NEX Control Box.")
+        return 0
+    except PermissionError:
+        print(f"Error: Permission denied writing to {dest}.", file=sys.stderr)
+        print("Please run with sudo: sudo knexflow setup-linux-permissions", file=sys.stderr)
+        print("\nOr install manually by saving these lines into /etc/udev/rules.d/99-knexflow.rules:")
+        print(rules_content)
+        return 1
+    except Exception as err:
+        print(f"Failed to install udev rules: {err}", file=sys.stderr)
+        return 1
+
+
 def _cmd_ros(args: argparse.Namespace) -> int:
     """Run the ROS 2 educational bridge or export RViz2 / Foxglove configs."""
     import time
@@ -1099,7 +1144,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # 2. Legacy positional backup invocation (e.g. `python -m knexflow_library file.json [--verify-only]`)
     subcommands = {
-        "app", "desktop", "studio", "server", "web", "compile", "disasm", "profile", "lint", "sounds", "visualize", "diagnostics", "backup", "upload", "probe", "status", "ping", "monitor", "drive", "tui", "dashboard", "anim", "image", "gif", "synth", "sfx", "mascot", "lion", "ros", "cad",
+        "app", "desktop", "setup-linux-permissions", "studio", "server", "web", "compile", "disasm", "profile", "lint", "sounds", "visualize", "diagnostics", "backup", "upload", "probe", "status", "ping", "monitor", "drive", "tui", "dashboard", "anim", "image", "gif", "synth", "sfx", "mascot", "lion", "ros", "cad",
     }
     first_arg = raw_argv[0] if raw_argv else None
 
@@ -1300,6 +1345,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_app.add_argument("--dir", type=Path, help="Override web asset document root")
 
+    # setup-linux-permissions
+    p_udev = subparsers.add_parser(
+        "setup-linux-permissions",
+        help="Install or display Linux udev rules for non-root USB HID access",
+    )
+    p_udev.add_argument("--print", action="store_true", help="Print rules to stdout instead of installing")
+
     if not raw_argv:
         parser.print_help()
         return 0
@@ -1307,6 +1359,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(raw_argv)
     if args.subcommand in ("app", "desktop"):
         return _cmd_app(args)
+    if args.subcommand == "setup-linux-permissions":
+        return _cmd_setup_linux(args)
     if args.subcommand in ("studio", "server", "web"):
         return _cmd_studio(args)
     if args.subcommand == "compile":
