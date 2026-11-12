@@ -40,6 +40,8 @@ def preprocess_audio_synth_blocks(root: ET.Element, *, quality: str = "high") ->
         "knex_synth_effect",
         "knex_synth_custom",
         "knex_play_melody",
+        "knex_audio_cue",
+        "knex_voice_say",
     }
     audio_blocks = [
         el for el in root.iter()
@@ -58,6 +60,7 @@ def preprocess_audio_synth_blocks(root: ET.Element, *, quality: str = "high") ->
         return []
 
     from .audio import generate_melody_wav, parse_note_frequency, parse_rtttl
+    from .audio_cues import synthesize_cue_wav, synthesize_voice_wav
     from .synth import RETRO_PRESETS, SynthParams, synthesize_wav
 
     payloads: list[bytes] = []
@@ -189,6 +192,36 @@ def preprocess_audio_synth_blocks(root: ET.Element, *, quality: str = "high") ->
                 el,
                 "knex_sound_output",
                 [("SOUND_INDEX", str(s_idx)), ("ACTION", "1"), ("VOLUME", vol)],
+            )
+
+        elif btype == "knex_audio_cue":
+            cue = _field(el, "CUE", "ready").strip().lower()
+            wait_val = _field(el, "WAIT", "TRUE").strip().upper()
+            act = "0" if wait_val in ("FALSE", "0", "NOWAIT", "ONCE") else "1"
+            key = f"cue:{cue}"
+            if key not in key_to_index:
+                key_to_index[key] = len(payloads)
+                payloads.append(compile_wav_payload(synthesize_cue_wav(cue), quality=quality))
+            s_idx = key_to_index[key]
+            _set_block_fields(
+                el,
+                "knex_sound_output",
+                [("SOUND_INDEX", str(s_idx)), ("ACTION", act), ("VOLUME", vol)],
+            )
+
+        elif btype == "knex_voice_say":
+            prompt = _field(el, "PROMPT", "ready").strip().lower().strip("\"'")
+            wait_val = _field(el, "WAIT", "TRUE").strip().upper()
+            act = "0" if wait_val in ("FALSE", "0", "NOWAIT", "ONCE") else "1"
+            key = f"voice:{prompt}"
+            if key not in key_to_index:
+                key_to_index[key] = len(payloads)
+                payloads.append(compile_wav_payload(synthesize_voice_wav(prompt), quality=quality))
+            s_idx = key_to_index[key]
+            _set_block_fields(
+                el,
+                "knex_sound_output",
+                [("SOUND_INDEX", str(s_idx)), ("ACTION", act), ("VOLUME", vol)],
             )
 
     return payloads

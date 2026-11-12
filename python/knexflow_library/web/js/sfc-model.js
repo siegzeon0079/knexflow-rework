@@ -284,6 +284,26 @@
           icon: '🔊'
         };
       }
+      case 'knex_audio_cue': {
+        const cue = value(block, 'CUE', 'ready');
+        const wait = value(block, 'WAIT', 'TRUE') === 'TRUE' ? 'wait' : 'nowait';
+        return {
+          title: `Audio Cue: ${cue}`,
+          detail: `${wait} at ${value(block, 'VOLUME', '100')}% volume`,
+          category: 'sound',
+          icon: '🎵'
+        };
+      }
+      case 'knex_voice_say': {
+        const prompt = value(block, 'PROMPT', 'ready');
+        const wait = value(block, 'WAIT', 'TRUE') === 'TRUE' ? 'wait' : 'nowait';
+        return {
+          title: `Voice: "${prompt}"`,
+          detail: `${wait} at ${value(block, 'VOLUME', '100')}% volume`,
+          category: 'sound',
+          icon: '🗣️'
+        };
+      }
       case 'knex_play_synth': {
         const effectLabels = {
           lion_roar: '🦁 Lion Roar',

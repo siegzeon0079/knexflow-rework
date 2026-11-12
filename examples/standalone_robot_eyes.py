@@ -53,7 +53,7 @@ def build_robot_eyes_box() -> KnexBox:
         box.wait(0.6)
 
         # 3. Natural Blink Cycle
-        box.display_text(3, "BLINKING...")
+        box.display_text(3, "   BLINKING...")
         box.show_expression("blink")
         box.wait(0.15)
         box.show_expression("neutral")
@@ -75,7 +75,7 @@ def build_robot_eyes_box() -> KnexBox:
             # Content / Happy state when path is clear
             box.output(0, "green")
             box.show_expression("happy")
-            box.display_text(3, "PATH CLEAR :)")
+            box.display_text(3, "  PATH CLEAR :)")
             box.wait(0.8)
 
     return box

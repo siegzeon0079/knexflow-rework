@@ -1592,3 +1592,52 @@ loop:
   assert.match(xml, /<field name="NAME">claps<\/field>/);
 });
 
+test('parses autonomous audio cues and robotic voice prompts with Blockly XML parity', () => {
+  const code = [
+    'cue ready',
+    'cue obstacle nowait',
+    'cue scan at 75%',
+    'say "ready"',
+    'say "go" nowait at 90%',
+    'speak "stop" wait'
+  ].join('\n');
+
+  const ast = TextProgramming.parse(code);
+  assert.equal(ast.length, 6);
+  assert.equal(ast[0].type, 'audio-cue');
+  assert.equal(ast[0].cue, 'ready');
+  assert.equal(ast[0].wait, true);
+  assert.equal(ast[0].volume, 100);
+
+  assert.equal(ast[1].type, 'audio-cue');
+  assert.equal(ast[1].cue, 'obstacle');
+  assert.equal(ast[1].wait, false);
+  assert.equal(ast[1].volume, 100);
+
+  assert.equal(ast[2].type, 'audio-cue');
+  assert.equal(ast[2].cue, 'scan');
+  assert.equal(ast[2].wait, true);
+  assert.equal(ast[2].volume, 75);
+
+  assert.equal(ast[3].type, 'voice-say');
+  assert.equal(ast[3].prompt, 'ready');
+  assert.equal(ast[3].wait, true);
+  assert.equal(ast[3].volume, 100);
+
+  assert.equal(ast[4].type, 'voice-say');
+  assert.equal(ast[4].prompt, 'go');
+  assert.equal(ast[4].wait, false);
+  assert.equal(ast[4].volume, 90);
+
+  assert.equal(ast[5].type, 'voice-say');
+  assert.equal(ast[5].prompt, 'stop');
+  assert.equal(ast[5].wait, true);
+  assert.equal(ast[5].volume, 100);
+
+  const xml = TextProgramming.toBlocklyXml(ast);
+  assert.match(xml, /<block type="knex_audio_cue">[\s\S]*?<field name="CUE">ready<\/field>[\s\S]*?<field name="WAIT">TRUE<\/field>/);
+  assert.match(xml, /<block type="knex_audio_cue">[\s\S]*?<field name="CUE">obstacle<\/field>[\s\S]*?<field name="WAIT">FALSE<\/field>/);
+  assert.match(xml, /<block type="knex_voice_say">[\s\S]*?<field name="PROMPT">ready<\/field>[\s\S]*?<field name="WAIT">TRUE<\/field>/);
+  assert.match(xml, /<block type="knex_voice_say">[\s\S]*?<field name="PROMPT">go<\/field>[\s\S]*?<field name="WAIT">FALSE<\/field>[\s\S]*?<field name="VOLUME">90<\/field>/);
+});
+

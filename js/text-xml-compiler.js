@@ -105,6 +105,16 @@
         fields = `<field name="MELODY">${xmlEscape(node.melody)}</field><field name="VOLUME">${vol}</field>`;
         break;
       }
+      case 'audio-cue': {
+        const vol = node.volume !== undefined ? node.volume : 100;
+        fields = `<field name="CUE">${xmlEscape(node.cue)}</field><field name="WAIT">${node.wait ? 'TRUE' : 'FALSE'}</field><field name="VOLUME">${vol}</field>`;
+        break;
+      }
+      case 'voice-say': {
+        const vol = node.volume !== undefined ? node.volume : 100;
+        fields = `<field name="PROMPT">${xmlEscape(node.prompt)}</field><field name="WAIT">${node.wait ? 'TRUE' : 'FALSE'}</field><field name="VOLUME">${vol}</field>`;
+        break;
+      }
       case 'sound-output':
         fields = `<field name="SOUND_INDEX">${node.soundId}</field><field name="ACTION">${node.action}</field><field name="VOLUME">${node.volume}</field>`;
         break;
@@ -185,6 +195,8 @@
       'play-synth': 'knex_play_synth',
       tone: 'knex_tone',
       'play-melody': 'knex_play_melody',
+      'audio-cue': 'knex_audio_cue',
+      'voice-say': 'knex_voice_say',
       'sound-output': 'knex_sound_output',
       'sound-stop': 'knex_sound_output',
       'thread-join': 'knex_thread_join',
@@ -379,6 +391,24 @@
           const vol = field(current, 'VOLUME', '100');
           const volSuffix = (vol && vol !== '100') ? ` at ${vol}%` : '';
           result.push(`${pad}play melody "${field(current, 'MELODY', 'lion_fanfare').replace(/"/g, '\\"')}"${volSuffix}`);
+          break;
+        }
+        case 'knex_audio_cue': {
+          const cue = field(current, 'CUE', 'ready');
+          const waitVal = field(current, 'WAIT', 'TRUE').toUpperCase();
+          const isWait = waitVal === 'TRUE' || waitVal === '1';
+          const vol = field(current, 'VOLUME', '100');
+          const volSuffix = (vol && vol !== '100') ? ` at ${vol}%` : '';
+          result.push(`${pad}cue ${cue}${isWait ? '' : ' nowait'}${volSuffix}`);
+          break;
+        }
+        case 'knex_voice_say': {
+          const prompt = field(current, 'PROMPT', 'ready');
+          const waitVal = field(current, 'WAIT', 'TRUE').toUpperCase();
+          const isWait = waitVal === 'TRUE' || waitVal === '1';
+          const vol = field(current, 'VOLUME', '100');
+          const volSuffix = (vol && vol !== '100') ? ` at ${vol}%` : '';
+          result.push(`${pad}say "${prompt.replace(/"/g, '\\"')}"${isWait ? '' : ' nowait'}${volSuffix}`);
           break;
         }
         case 'knex_sound_output': {

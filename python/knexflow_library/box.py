@@ -313,6 +313,58 @@ class KnexBox:
         self._current_scope.append(node)
         return self
 
+    def cue(self, name: str = "ready", volume: int = 100, wait: bool = True) -> KnexBox:
+        """Play an autonomous acoustic telemetry feedback cue (Opcode 0x0A).
+
+        Available cues:
+            'ready' (or 'boot'): Ascending 4-tone chime (C5 -> E5 -> G5 -> C6).
+            'obstacle' (or 'warning', 'alert'): Fast pulsed 2-tone alert ping.
+            'error' (or 'stall', 'fail'): Low downward stall buzz (180 Hz -> 80 Hz).
+            'success' (or 'goal', 'complete', 'fanfare'): Triumphant fanfare chord.
+            'scan' (or 'ping', 'sonar'): Exponential active sonar chirp.
+            'click' (or 'ack', 'tick'): Crisp 25ms button/tick acknowledgment.
+            'low_battery' (or 'battery'): Alternating descending warning tone.
+
+        Args:
+            name: Acoustic cue preset name.
+            volume: Output volume percentage (0-100%).
+            wait: If True, waits for cue playback to complete before advancing;
+                  if False, plays asynchronously in background.
+        """
+        node = _BlockNode(
+            "knex_audio_cue",
+            fields={
+                "CUE": str(name).strip().lower(),
+                "WAIT": "TRUE" if wait else "FALSE",
+                "VOLUME": str(int(volume)),
+            },
+        )
+        self._current_scope.append(node)
+        return self
+
+    def say(self, prompt: str = "ready", volume: int = 100, wait: bool = True) -> KnexBox:
+        """Speak a robotic voice cue prompt via procedural formant synthesis (Opcode 0x0A).
+
+        Available vocabulary prompts:
+            'ready', 'go', 'obstacle', 'warning', 'stop', 'error', 'complete' (or 'goal').
+
+        Args:
+            prompt: Speech prompt vocabulary word.
+            volume: Output volume percentage (0-100%).
+            wait: If True, waits for voice prompt playback to complete before advancing;
+                  if False, speaks asynchronously in background.
+        """
+        node = _BlockNode(
+            "knex_voice_say",
+            fields={
+                "PROMPT": str(prompt).strip().lower().strip('"\''),
+                "WAIT": "TRUE" if wait else "FALSE",
+                "VOLUME": str(int(volume)),
+            },
+        )
+        self._current_scope.append(node)
+        return self
+
     def motor(
         self,
         port: str,

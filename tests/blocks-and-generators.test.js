@@ -22,8 +22,10 @@ test('KnexBlocks registers all 48 custom Blockly blocks', () => {
 
   KnexBlocks.registerBlocks(mockBlockly);
   const blockKeys = Object.keys(mockBlockly.Blocks);
-  assert.equal(blockKeys.length, 51);
+  assert.equal(blockKeys.length, 53);
   assert.ok(mockBlockly.Blocks['knex_start']);
+  assert.ok(mockBlockly.Blocks['knex_audio_cue']);
+  assert.ok(mockBlockly.Blocks['knex_voice_say']);
   assert.ok(mockBlockly.Blocks['knex_if_sensor_color']);
   assert.ok(mockBlockly.Blocks['knex_if_sensor_light']);
   assert.ok(mockBlockly.Blocks['knex_procedure_return']);
@@ -53,7 +55,20 @@ test('KnexGenerators registers all 46 code generators and emits expected runtime
 
   KnexGenerators.registerGenerators(mockBlockly);
   const generatorKeys = Object.keys(mockBlockly.JavaScript.forBlock);
-  assert.equal(generatorKeys.length, 51);
+  assert.equal(generatorKeys.length, 53);
+
+  // Test knex_audio_cue and knex_voice_say generators
+  const cueBlock = {
+    getFieldValue: (f) => f === 'CUE' ? 'ready' : f === 'WAIT' ? 'TRUE' : '80'
+  };
+  const cueCode = mockBlockly.JavaScript.forBlock['knex_audio_cue'](cueBlock);
+  assert.equal(cueCode, "await knexRobot.playAudioCue('ready', true, 80, signal);\n");
+
+  const sayBlock = {
+    getFieldValue: (f) => f === 'PROMPT' ? 'obstacle' : f === 'WAIT' ? 'FALSE' : '100'
+  };
+  const sayCode = mockBlockly.JavaScript.forBlock['knex_voice_say'](sayBlock);
+  assert.equal(sayCode, "await knexRobot.sayVoicePrompt('obstacle', false, 100, signal);\n");
 
   // Test knex_start generator
   const mockGenerator = {

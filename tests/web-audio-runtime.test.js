@@ -62,3 +62,32 @@ test('KnexWebAudioRuntime melody playback and cancellation', async () => {
   );
 });
 
+test('KnexWebAudioRuntime playAudioCue and sayVoicePrompt execution and cancellation', async () => {
+  const runtime = new KnexWebAudioRuntime();
+
+  // Test graceful execution without audio context in Node.js
+  const cueRes = await runtime.playAudioCue('ready', true, 100);
+  assert.equal(cueRes, true);
+
+  const voiceRes = await runtime.sayVoicePrompt('ready', true, 100);
+  assert.equal(voiceRes, true);
+
+  // Test cancellation signal
+  const controller = new AbortController();
+  controller.abort();
+
+  await assert.rejects(
+    async () => {
+      await runtime.playAudioCue('ready', true, 100, controller.signal);
+    },
+    /Program stopped/
+  );
+
+  await assert.rejects(
+    async () => {
+      await runtime.sayVoicePrompt('ready', true, 100, controller.signal);
+    },
+    /Program stopped/
+  );
+});
+

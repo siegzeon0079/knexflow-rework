@@ -1290,6 +1290,34 @@ document.addEventListener('DOMContentLoaded', () => {
       if (audioRuntime) return audioRuntime.playMelody(melodyName, volume, signal);
       return true;
     },
+    playAudioCue: async (cueName, wait = true, volume = 100, signal) => {
+      if (typeof wait === 'object' && wait && ('aborted' in wait || 'addEventListener' in wait)) {
+        signal = wait;
+        wait = true;
+        volume = 100;
+      } else if (typeof volume === 'object' && volume && ('aborted' in volume || 'addEventListener' in volume)) {
+        signal = volume;
+        volume = 100;
+      }
+      if (signal && signal.aborted) throw new Error('Program stopped.');
+      appendLog('sys', `[AUDIO] Playing cue "${cueName}" (${wait ? 'wait' : 'nowait'} at ${volume}%).`);
+      if (audioRuntime && audioRuntime.playAudioCue) return audioRuntime.playAudioCue(cueName, wait, volume, signal);
+      return true;
+    },
+    sayVoicePrompt: async (promptText, wait = true, volume = 100, signal) => {
+      if (typeof wait === 'object' && wait && ('aborted' in wait || 'addEventListener' in wait)) {
+        signal = wait;
+        wait = true;
+        volume = 100;
+      } else if (typeof volume === 'object' && volume && ('aborted' in volume || 'addEventListener' in volume)) {
+        signal = volume;
+        volume = 100;
+      }
+      if (signal && signal.aborted) throw new Error('Program stopped.');
+      appendLog('sys', `[VOICE] Speaking prompt "${promptText}" (${wait ? 'wait' : 'nowait'} at ${volume}%).`);
+      if (audioRuntime && audioRuntime.sayVoicePrompt) return audioRuntime.sayVoicePrompt(promptText, wait, volume, signal);
+      return true;
+    },
     storeCompiledProgram: async (slot, compiledProgram, signal) => {
       if (!firmwareUi) throw new Error('Firmware UI module is not loaded.');
       return firmwareUi.storeCompiledProgram(slot, compiledProgram, signal);

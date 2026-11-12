@@ -1,0 +1,62 @@
+# Standalone Autonomous Audio Telemetry & Robotic Voice Cues (ISD2130 Flash Playback)
+# Demonstrates standalone acoustic feedback running natively on the K'NEX Control Box
+# ISD2130 sound chip and onboard speaker (Opcode 0x0A):
+#   - Ascending boot chime (C5 -> E5 -> G5 -> C6)
+#   - Procedural formant robotic voice cues ("ready", "go", "stop", "obstacle", "complete")
+#   - Exponential active sonar ping
+#   - Pulsed obstacle alert ping
+#   - Downward stall/error buzz
+#   - Triumphant fanfare chord
+
+display clear
+display line 1 "AUDIO TELEMETRY"
+output 0 green
+
+# 1. System Boot Chime & Voice Greeting
+display line 2 "CHIME: BOOT"
+cue ready
+wait 0.3
+
+display line 2 "VOICE: READY"
+say "ready"
+wait 0.4
+
+display line 2 "VOICE: GO"
+say "go"
+wait 0.6
+
+# 2. Sonar Active Ping
+display line 2 "SONAR PING..."
+cue scan
+wait 0.5
+
+# 3. Obstacle Alert Notification
+output 0 red
+display line 2 "VOICE: OBSTACLE!"
+say "obstacle"
+wait 0.2
+display line 2 "ALERT CHIRP!"
+cue obstacle
+wait 0.8
+
+# 4. Stall / Warning Buzz
+output 0 yellow
+display line 2 "VOICE: WARNING"
+say "warning"
+wait 0.2
+display line 2 "ERROR BUZZ!"
+cue error
+wait 0.8
+
+# 5. Mission Complete Fanfare & Voice Prompt
+output 0 green
+display line 2 "VOICE: COMPLETE"
+say "complete"
+wait 0.3
+display line 2 "CHIME: FANFARE!"
+cue success
+wait 1.0
+
+# 6. Button Acknowledgment Click
+cue click
+display line 2 "STANDALONE DONE!"

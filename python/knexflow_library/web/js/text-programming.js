@@ -944,7 +944,7 @@
             const firstWord = callMatch[1].toLowerCase();
             const reservedWords = new Set([
               'if', 'while', 'for', 'repeat', 'wait', 'switch', 'case', 'output', 'motor', 'motors',
-              'stop', 'sensor', 'button', 'light', 'color', 'display', 'image', 'images', 'sound', 'note', 'tone', 'synth', 'melody',
+              'stop', 'sensor', 'button', 'light', 'color', 'display', 'image', 'images', 'sound', 'note', 'tone', 'synth', 'melody', 'cue', 'say', 'speak',
               'abs', 'min', 'max', 'clamp', 'sin', 'cos', 'sqrt', 'log2', 'pow', 'timer', 'drive', 'turn', 'set', 'let', 'const'
             ]);
             if (!reservedWords.has(firstWord)) {
@@ -1248,6 +1248,30 @@
           add({
             type: 'play-melody',
             melody,
+            volume
+          });
+        } else if ((match = /^(?:play\s+)?cue(?:\s+([A-Za-z0-9_]+)|\s*\(\s*["']?([A-Za-z0-9_]+)["']?\s*\))(?:\s+(nowait|wait|once))?(?:\s+(?:at\s+)?(\d+)\s*%)?$/i.exec(text))) {
+          const cue = (match[1] || match[2]).toLowerCase();
+          const mode = (match[3] || 'wait').toLowerCase();
+          const wait = mode !== 'nowait' && mode !== 'once';
+          const volume = match[4] !== undefined ? Number(match[4]) : 100;
+          if (volume < 0 || volume > 100) fail('Cue volume must be from 0 to 100 percent', index + 1);
+          add({
+            type: 'audio-cue',
+            cue,
+            wait,
+            volume
+          });
+        } else if ((match = /^(?:say|speak)(?:\s+(?:"(.*?)"|([A-Za-z0-9_]+))|\s*\(\s*["'](.*?)["']\s*\))(?:\s+(nowait|wait|once))?(?:\s+(?:at\s+)?(\d+)\s*%)?$/i.exec(text))) {
+          const prompt = (match[1] || match[2] || match[3]).toLowerCase();
+          const mode = (match[4] || 'wait').toLowerCase();
+          const wait = mode !== 'nowait' && mode !== 'once';
+          const volume = match[5] !== undefined ? Number(match[5]) : 100;
+          if (volume < 0 || volume > 100) fail('Voice volume must be from 0 to 100 percent', index + 1);
+          add({
+            type: 'voice-say',
+            prompt,
+            wait,
             volume
           });
         } else if (/^stop(?:\s+all)?(?:\s+motors?)?$/i.test(text)) {
@@ -1689,7 +1713,7 @@
           index = child.index;
           continue;
         } else {
-          fail('Unknown command. Try set, motor, drive, turn, wait, for, repeat until, while, loop, repeat, if, procedure, call, thread, note, synth, tone, melody, sound, stop, display, images, output, sensor-led, or sensor-gain', index + 1, leading + 1);
+          fail('Unknown command. Try set, motor, drive, turn, wait, for, repeat until, while, loop, repeat, if, procedure, call, thread, note, synth, tone, melody, cue, say, sound, stop, display, images, output, sensor-led, or sensor-gain', index + 1, leading + 1);
         }
         index++;
       }

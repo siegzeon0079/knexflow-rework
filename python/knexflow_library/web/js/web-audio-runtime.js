@@ -46,6 +46,14 @@
     axel_f: [['F#4', 0.12], ['A4', 0.24], ['F#4', 0.12], ['F#4', 0.12], ['B4', 0.12], ['F#4', 0.12], ['E4', 0.12], ['F#4', 0.12], ['C#5', 0.24], ['F#4', 0.12], ['F#4', 0.12], ['D5', 0.12], ['C#5', 0.12], ['A4', 0.12], ['F#4', 0.12], ['C#5', 0.12], ['F#5', 0.12], ['F#4', 0.12], ['E4', 0.12], ['E4', 0.12], ['C#4', 0.12], ['G#4', 0.12], ['F#4', 0.5]]
   };
 
+  function getCuesModule() {
+    if (typeof KnexAudioCues !== 'undefined') return KnexAudioCues;
+    if (typeof require === 'function') {
+      try { return require('./audio-cues.js'); } catch (_) {}
+    }
+    return null;
+  }
+
   class KnexWebAudioRuntime {
     constructor(options = {}) {
       this._audioCtx = options.audioContext || null;
@@ -293,6 +301,104 @@
 
       if (signal && signal.aborted) throw new Error('Program stopped.');
       return true;
+    }
+
+    async playAudioCue(cueName, wait = true, volume = 100, signal = null) {
+      if (typeof wait === 'object' && wait && ('aborted' in wait || 'addEventListener' in wait)) {
+        signal = wait;
+        wait = true;
+        volume = 100;
+      } else if (typeof volume === 'object' && volume && ('aborted' in volume || 'addEventListener' in volume)) {
+        signal = volume;
+        volume = 100;
+      }
+      if (signal && signal.aborted) throw new Error('Program stopped.');
+      if (this._onHardwareSound) {
+        try { await this._onHardwareSound(); } catch (_) {}
+      }
+
+      const cues = getCuesModule();
+      if (cues && typeof cues.generateCuePcm === 'function') {
+        try {
+          const pcm = cues.generateCuePcm(cueName, 8000);
+          return await this._playRawPcm(pcm, 8000, volume, wait, signal);
+        } catch (err) {
+          if (typeof console !== 'undefined' && console.warn) {
+            console.warn('KnexWebAudioRuntime playAudioCue:', err);
+          }
+        }
+      }
+      return true;
+    }
+
+    async sayVoicePrompt(promptText, wait = true, volume = 100, signal = null) {
+      if (typeof wait === 'object' && wait && ('aborted' in wait || 'addEventListener' in wait)) {
+        signal = wait;
+        wait = true;
+        volume = 100;
+      } else if (typeof volume === 'object' && volume && ('aborted' in volume || 'addEventListener' in volume)) {
+        signal = volume;
+        volume = 100;
+      }
+      if (signal && signal.aborted) throw new Error('Program stopped.');
+      if (this._onHardwareSound) {
+        try { await this._onHardwareSound(); } catch (_) {}
+      }
+
+      const cues = getCuesModule();
+      if (cues && typeof cues.generateVoicePcm === 'function') {
+        try {
+          const pcm = cues.generateVoicePcm(promptText, 8000);
+          return await this._playRawPcm(pcm, 8000, volume, wait, signal);
+        } catch (err) {
+          if (typeof console !== 'undefined' && console.warn) {
+            console.warn('KnexWebAudioRuntime sayVoicePrompt:', err);
+          }
+        }
+      }
+      return true;
+    }
+
+    async _playRawPcm(samples, sampleRate = 8000, volume = 100, wait = true, signal = null) {
+      if (signal && signal.aborted) throw new Error('Program stopped.');
+      const ctx = this.getAudioContext();
+      if (!ctx || !samples || samples.length === 0) return true;
+      if (ctx.state === 'suspended') {
+        try { await ctx.resume(); } catch (_) {}
+      }
+
+      const numFrames = samples.length;
+      const buffer = ctx.createBuffer(1, numFrames, sampleRate);
+      const channelData = buffer.getChannelData(0);
+      for (let i = 0; i < numFrames; i++) {
+        channelData[i] = samples[i] / 32768.0;
+      }
+
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      const gainNode = ctx.createGain();
+      const volScale = Math.max(0, Math.min(100, Number(volume) !== null && !isNaN(Number(volume)) ? Number(volume) : 100)) / 100.0;
+      gainNode.gain.setValueAtTime(volScale, ctx.currentTime);
+
+      source.connect(gainNode);
+      gainNode.connect(ctx.destination);
+      source.start();
+
+      const durationMs = Math.ceil((numFrames / sampleRate) * 1000);
+      if (!wait) {
+        return true;
+      }
+
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(resolve, durationMs);
+        if (signal) {
+          signal.addEventListener('abort', () => {
+            clearTimeout(timer);
+            try { source.stop(); } catch (_) {}
+            reject(new Error('Program stopped.'));
+          }, { once: true });
+        }
+      });
     }
   }
 

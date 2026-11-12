@@ -223,6 +223,18 @@
     const volume = Math.max(0, Math.min(100, Math.floor(Number(block.getFieldValue('VOLUME')) || 0)));
     return `await knexRobot.playSound(${soundId}, ${action}, ${volume}, signal);\n`;
   };
+  Blockly.JavaScript.forBlock['knex_audio_cue'] = (block) => {
+    const cue = block.getFieldValue('CUE') || 'ready';
+    const wait = block.getFieldValue('WAIT') === 'TRUE';
+    const volume = Math.max(0, Math.min(100, Math.floor(Number(block.getFieldValue('VOLUME')) || 100)));
+    return `await knexRobot.playAudioCue('${cue}', ${wait}, ${volume}, signal);\n`;
+  };
+  Blockly.JavaScript.forBlock['knex_voice_say'] = (block) => {
+    const prompt = block.getFieldValue('PROMPT') || 'ready';
+    const wait = block.getFieldValue('WAIT') === 'TRUE';
+    const volume = Math.max(0, Math.min(100, Math.floor(Number(block.getFieldValue('VOLUME')) || 100)));
+    return `await knexRobot.sayVoicePrompt('${prompt}', ${wait}, ${volume}, signal);\n`;
+  };
   Blockly.JavaScript.forBlock['knex_play_synth'] = (block) => {
     const effect = block.getFieldValue('EFFECT') || 'lion_roar';
     const rawVol = block.getFieldValue('VOLUME');

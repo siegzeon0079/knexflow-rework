@@ -186,3 +186,33 @@ test('KnexTextXmlCompiler decompiles knex_image_bank block', () => {
   const lines = KnexTextXmlCompiler.blockChainToText(bankBlock);
   assert.deepEqual(lines, ['images robot_eyes']);
 });
+
+test('KnexTextXmlCompiler decompiles knex_audio_cue and knex_voice_say blocks', () => {
+  const cueBlock = {
+    tagName: 'BLOCK',
+    getAttribute: (attr) => attr === 'type' ? 'knex_audio_cue' : null,
+    children: [
+      { nodeType: 1, tagName: 'FIELD', getAttribute: (attr) => attr === 'name' ? 'CUE' : null, textContent: 'obstacle' },
+      { nodeType: 1, tagName: 'FIELD', getAttribute: (attr) => attr === 'name' ? 'WAIT' : null, textContent: 'FALSE' },
+      { nodeType: 1, tagName: 'FIELD', getAttribute: (attr) => attr === 'name' ? 'VOLUME' : null, textContent: '80' }
+    ],
+    childNodes: []
+  };
+  cueBlock.childNodes = cueBlock.children;
+  const cueLines = KnexTextXmlCompiler.blockChainToText(cueBlock, 0);
+  assert.deepEqual(cueLines, ['cue obstacle nowait at 80%']);
+
+  const sayBlock = {
+    tagName: 'BLOCK',
+    getAttribute: (attr) => attr === 'type' ? 'knex_voice_say' : null,
+    children: [
+      { nodeType: 1, tagName: 'FIELD', getAttribute: (attr) => attr === 'name' ? 'PROMPT' : null, textContent: 'ready' },
+      { nodeType: 1, tagName: 'FIELD', getAttribute: (attr) => attr === 'name' ? 'WAIT' : null, textContent: 'TRUE' },
+      { nodeType: 1, tagName: 'FIELD', getAttribute: (attr) => attr === 'name' ? 'VOLUME' : null, textContent: '100' }
+    ],
+    childNodes: []
+  };
+  sayBlock.childNodes = sayBlock.children;
+  const sayLines = KnexTextXmlCompiler.blockChainToText(sayBlock, 0);
+  assert.deepEqual(sayLines, ['say "ready"']);
+});

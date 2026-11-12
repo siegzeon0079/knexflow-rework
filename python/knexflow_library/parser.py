@@ -534,7 +534,7 @@ def parse_text(source: str, name: str = "Text Program") -> KnexBox:
                 m_call = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\s*\((.*?)\)(?:\s+times\s+(.+))?$", text, re.IGNORECASE)
                 if m_call and m_call.group(1).lower() in (
                     "if", "while", "for", "repeat", "wait", "switch", "case", "output", "motor", "motors",
-                    "stop", "sensor", "button", "light", "color", "display", "image", "images", "sound", "note", "tone", "synth", "melody",
+                    "stop", "sensor", "button", "light", "color", "display", "image", "images", "sound", "note", "tone", "synth", "melody", "cue", "say", "speak",
                     "abs", "min", "max", "clamp", "sin", "cos", "sqrt", "log2", "pow"
                 ):
                     m_call = None
@@ -807,6 +807,34 @@ def parse_text(source: str, name: str = "Text Program") -> KnexBox:
                 mel = m_pmelody.group(1) or m_pmelody.group(2)
                 vol = int(m_pmelody.group(3)) if m_pmelody.group(3) is not None else 100
                 target_box.melody(mel, volume=vol)
+                i += 1
+                continue
+
+            m_pcue = re.match(
+                r'^(?:play\s+)?cue(?:\s+([A-Za-z0-9_]+)|\s*\(\s*["\']?([A-Za-z0-9_]+)["\']?\s*\))(?:\s+(nowait|wait|once))?(?:\s+(?:at\s+)?(\d+)\s*%)?$',
+                text,
+                re.IGNORECASE,
+            )
+            if m_pcue:
+                c_name = (m_pcue.group(1) or m_pcue.group(2)).lower()
+                mode = (m_pcue.group(3) or "wait").lower()
+                wait_b = mode not in ("nowait", "once")
+                vol = int(m_pcue.group(4)) if m_pcue.group(4) is not None else 100
+                target_box.cue(c_name, volume=vol, wait=wait_b)
+                i += 1
+                continue
+
+            m_psay = re.match(
+                r'^(?:say|speak)(?:\s+(?:"(.*?)"|([A-Za-z0-9_]+))|\s*\(\s*["\'](.*?)["\']\s*\))(?:\s+(nowait|wait|once))?(?:\s+(?:at\s+)?(\d+)\s*%)?$',
+                text,
+                re.IGNORECASE,
+            )
+            if m_psay:
+                p_text = (m_psay.group(1) or m_psay.group(2) or m_psay.group(3)).lower()
+                mode = (m_psay.group(4) or "wait").lower()
+                wait_b = mode not in ("nowait", "once")
+                vol = int(m_psay.group(5)) if m_psay.group(5) is not None else 100
+                target_box.say(p_text, volume=vol, wait=wait_b)
                 i += 1
                 continue
 

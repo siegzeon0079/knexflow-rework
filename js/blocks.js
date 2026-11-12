@@ -781,6 +781,63 @@
     }
   };
 
+  Blockly.Blocks['knex_audio_cue'] = {
+    init() {
+      this.appendDummyInput()
+        .appendField('cue audio')
+        .appendField(new Blockly.FieldDropdown([
+          ['ready (chime)', 'ready'],
+          ['obstacle (alert)', 'obstacle'],
+          ['warning (alert)', 'warning'],
+          ['error (stall)', 'error'],
+          ['success (fanfare)', 'success'],
+          ['scan (sonar)', 'scan'],
+          ['click (tick)', 'click'],
+          ['low battery (warning)', 'low_battery']
+        ]), 'CUE')
+        .appendField('mode')
+        .appendField(new Blockly.FieldDropdown([
+          ['wait until finished', 'TRUE'],
+          ['nowait (background)', 'FALSE']
+        ]), 'WAIT')
+        .appendField('volume')
+        .appendField(new Blockly.FieldNumber(100, 0, 100, 1), 'VOLUME')
+        .appendField('%');
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setColour(285);
+      this.setTooltip('Play an autonomous acoustic telemetry sound cue on the controller speaker.');
+    }
+  };
+
+  Blockly.Blocks['knex_voice_say'] = {
+    init() {
+      this.appendDummyInput()
+        .appendField('say voice')
+        .appendField(new Blockly.FieldDropdown([
+          ['ready', 'ready'],
+          ['go', 'go'],
+          ['obstacle', 'obstacle'],
+          ['warning', 'warning'],
+          ['stop', 'stop'],
+          ['error', 'error'],
+          ['complete', 'complete']
+        ]), 'PROMPT')
+        .appendField('mode')
+        .appendField(new Blockly.FieldDropdown([
+          ['wait until finished', 'TRUE'],
+          ['nowait (background)', 'FALSE']
+        ]), 'WAIT')
+        .appendField('volume')
+        .appendField(new Blockly.FieldNumber(100, 0, 100, 1), 'VOLUME')
+        .appendField('%');
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setColour(285);
+      this.setTooltip('Speak a procedural robotic formant voice cue on the controller speaker.');
+    }
+  };
+
   Blockly.Blocks['knex_drivetrain_config'] = {
     init() {
       this.appendDummyInput()

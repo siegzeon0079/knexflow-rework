@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-11 19:55
+Status updated: 2026-11-11 21:15
 
 ---
 
@@ -21,7 +21,7 @@ Status updated: 2026-11-11 19:55
 
 - **Cross-Language Programming Suite (KinexBasic, Visual Blockly, Python SDK & IEC 61131-3 SFC):**
   - **KinexBasic (`.kbas`):** Modularized text language (`js/text-programming.js`, `js/text-lexer.js`, `js/text-xml-compiler.js`, `js/text-runtime.js`, `python/knexflow_library/parser.py`). Supports Python-style 4-space indentation or BASIC-style explicit block terminators (cannot be mixed in one file). Includes runtime variables, arithmetic expressions, math primitives (`abs`, `min`, `max`, `clamp`, `%`, `sqrt`, `pow`, `log2`), constants, parameterized procedures (`def proc(a, b)` / `call proc(10, 20)`), early `return`, `Switch`/`Case`, `wait until <cond> timeout <sec> [else ...]`, bounded loops (`for`, `repeat`, `while`), unbounded `loop:`, `break`/`continue`, event handlers (`when started:`, `when button(P) pressed:`, `when distance(P) < T:`, `every S seconds:`), thread synchronization (`wait for thread <name>`), fixed-size arrays (`N <= 8` dynamic indexing on brick; unbounded in Tethered RPC mode), in-code `drivetrain` geometry configuration, `follow_line` macros, motor/drivetrain commands, ISD2130 audio (with volume parameter `at <vol>%` and flexible duration syntax `play note C4 0.5s at 30%`), and LCD output.
-  - **Visual Blocks (Blockly):** 51 custom blocks (`js/blocks.js`) and 51 runtime JavaScript code generators (`js/generators.js`) organized across 9 robotics domain categories, with full bidirectional decompilation (`blockChainToText` / `workspaceToText` in `js/text-xml-compiler.js`).
+  - **Visual Blocks (Blockly):** 53 custom blocks (`js/blocks.js`) and 53 runtime JavaScript code generators (`js/generators.js`) organized across 9 robotics domain categories, with full bidirectional decompilation (`blockChainToText` / `workspaceToText` in `js/text-xml-compiler.js`).
   - **Python SDK (`KnexBox` & `knexflow_library.devices`):** Fluent builder API (`python/knexflow_library/box.py`, `builder.py`, `kinematics.py`, `media.py`) and VEX-style classroom abstraction layer (`Brain`, `Drivetrain`, `Motor`, `Bumper`, `DistanceSensor`, `TouchLED` in `devices.py`).
   - **Sequential Function Chart (SFC) State Machine & Interactive Stepper (`js/sfc-model.js`, `js/sfc-view.js`, `tests/sfc-stepper.test.js`):**
   - **IEC 61131-3 Visual State Chart Model:** Renders sequential steps, transitions, decision branches, cyclic loop feedback paths, procedure subcharts, and concurrent thread AND-divergence/convergence (`===`).
@@ -51,6 +51,7 @@ Status updated: 2026-11-11 19:55
 
 - **Audio Synthesis & Nuvoton ISD2130 ADPCM Hardware Pipeline:**
   - Procedural 8-bit synthesizer (`synth.py`, `js/audio-synth.js`), 12-TET musical note/RTTTL generator (`audio.py`), acoustic male lion roar vocalization model (`generate_lion_roar_wav()`), and automated tone-to-ADPCM compiler (`audio_compiler.py`, `audio_pipeline.py`) packing 131,072-byte `soundArea` partitions with 24-bit checksums, intelligent zero-flash sound asset deduplication, and native Opcode `0x0A OUTPUT_SOUND` volume control (`0x00..0x0F` attenuation).
+  - **Autonomous Audio Telemetry & Robotic Voice Synthesizer (`python/knexflow_library/audio_cues.py`, `js/audio-cues.js`):** Pure-math procedural audio telemetry cues (`ready`, `obstacle`, `warning`, `error`, `success`, `scan`, `click`, `low_battery`) and 3-formant digital vocal tract robotic voice prompt synthesizer (`"ready"`, `"go"`, `"obstacle"`, `"warning"`, `"stop"`, `"error"`, `"complete"`), automatically compiled into ISD2130 ADPCM sound partitions and lowered to Opcode `0x0A` via KinexBasic `cue`/`say`, Blockly `knex_audio_cue`/`knex_voice_say`, and Python `box.cue()`/`box.say()`.
 
 - **128×64 Monochrome Graphic LCD & Procedural Animation Engine:**
   - Page-based bitmap encoder (`image.py`, 8 bands × 128 columns = 1,024 bytes/frame, up to 32 frames in 32 KB `imageArea`), Floyd-Steinberg GIF dithering, procedural animations (Official Lion Mascot 🦁, OIIA Spinning Cat, Radar Sweep, Robot Eyes, Diagnostic Dashboard, Reaction Stopwatch), and Opcode `0x0B OUTPUT_IMAGE` compilation.
@@ -270,6 +271,19 @@ Status updated: 2026-11-11 19:55
 
 ---
 
+### Phase 26 — Autonomous Audio Telemetry & Voice Cues (Milestone 75) [COMPLETED]
+*Empirical verification and complete cross-language delivery of zero-dependency procedural acoustic telemetry cues and formant robotic voice synthesis for ISD2130 standalone playback.*
+
+- **`[DONE]` Milestone 75: Autonomous Audio Telemetry & Voice Cues (`audio_cues.py`, `js/audio-cues.js`, `audio_pipeline.py`, `box.py`, `parser.py`, `js/text-programming.js`, `js/text-xml-compiler.js`, `js/blocks.js`, `js/generators.js`, `js/web-audio-runtime.js`, `examples/standalone_audio_telemetry.kbas`, `examples/standalone_audio_telemetry.py`, `tests/`):**
+  - **`[DONE]` Task 26.1 — Pure-Math Procedural Telemetry & Formant Voice Synthesizer:** Authored zero-dependency procedural synthesis engine generating standardized acoustic telemetry templates (`ready`, `obstacle`, `warning`, `error`, `success`, `scan`, `click`, `low_battery`) and 3-resonator digital vocal tract robotic voice prompts (`"ready"`, `"go"`, `"obstacle"`, `"warning"`, `"stop"`, `"error"`, `"complete"`). Compact ISD2130 ADPCM footprint (1.0–1.6 KB per prompt; ~10.3% of 128 KB sound partition for 11 cues).
+  - **`[DONE]` Task 26.2 — Automatic Compiler Lowering & ADPCM Partition Bundling:** Implemented `preprocess_audio_synth_blocks()` lowering high-level `knex_audio_cue` and `knex_voice_say` blocks into Opcode `0x0A` (`OUTPUT_SOUND`) blocks with deduplicated sound indices, action modes (wait vs nowait), and attenuation volume (0–100%).
+  - **`[DONE]` Task 26.3 — Python SDK & KnexBox Integration:** Added `box.cue(name, volume=100, wait=True)` and `box.say(prompt, volume=100, wait=True)` to `KnexBox` fluent API and AST builders.
+  - **`[DONE]` Task 26.4 — KinexBasic & Blockly Visual DSL Parity:** Extended KinexBasic text parser with `cue <name> [nowait] [at <vol>%]` and `say <prompt> [nowait] [at <vol>%]`. Added Blockly visual blocks `knex_audio_cue` and `knex_voice_say`, runtime generators, SFC step inspection badges, Web Audio browser preview, and bidirectional roundtrip decompilation.
+  - **`[DONE]` Task 26.5 — Physical Hardware Audition (Slot 255):** Staged and flashed `examples/standalone_audio_telemetry.kbas` to volatile Development Slot 255 (748 bytes bytecode, 13,527 bytes ADPCM audio). Auditioned crisp boot chimes, sonar pings, obstacle alarms, and clear robotic vocal prompts directly from the physical Control Box onboard speaker.
+  - **`[DONE]` Task 26.6 — Unified Test Health & Full Regression Pass:** Added dedicated unit tests (`test_audio_cues.py`, `blocks-and-generators.test.js`, `text-programming.test.js`, `text-xml-compiler.test.js`, `web-audio-runtime.test.js`), achieving 100% pass rate (787/787 tests passing: 339 Node.js + 448 Python).
+
+---
+
 ## 3. Open Investigations & On-Hold Items
 
 - **`[INVESTIGATION — Standalone Enhancement]` Differential Sensing & Dynamic Ambient Tare (`lightdiff` & Startup Calibrations):**
@@ -278,11 +292,7 @@ Status updated: 2026-11-11 19:55
     - Provide prebuilt KinexBasic and Blockly macros for automatic differential sensing via native `lightdiff(port)` token (`0x08 0x50..0x55`), which naturally cancels out common-mode ambient lighting drift across dual phototransistors.
     - Standardize a 100 ms dynamic baseline tare routine (`set baseline = light(port)`) at program start to establish relative thresholds without hardcoded constants.
 
-- **`[INVESTIGATION — Standalone Enhancement]` Autonomous Audio Telemetry & Voice Cues (ISD2130 Standalone Feedback):**
-  - **Context:** Standalone robots operate headlessly with no connected PC terminal; sound is the primary long-distance telemetry channel for operators.
-  - **Proposed Architecture:**
-    - Create standard audio feedback templates using the reverse-engineered ISD2130 ADPCM pipeline (e.g., ascending chime on boot, distinct warning tones on obstacle detection, error buzzers on stall, and completion fanfares).
-    - Provide a library of pre-compiled short voice prompt assets (e.g., *"Starting"*, *"Calibrating"*, *"Obstacle"*, *"Goal reached"*) flashable to the 128 KB sound partition for Opcode `0x0A` (`OUTPUT_SOUND`) playback.
+- **`[COMPLETED — Milestone 75]` Autonomous Audio Telemetry & Voice Cues (ISD2130 Standalone Feedback):** Delivered in Phase 26 / Milestone 75. Pure Python & JS acoustic telemetry, 3-formant robotic voice synthesizer, KinexBasic `cue`/`say` commands, Blockly blocks, Web Audio preview, and physical audition on Control Box speaker.
 
 - **`[COMPLETED — Milestone 74]` Standalone LCD Status Dashboards & Visual State Animations (Opcodes `0x0F` & `0x0B`):** Delivered in Phase 25 / Milestone 74. Complete procedural sprite library, `images <preset>` directive, named expressions, Python KnexBox helpers, and hardware verification on Slot 255.
 
@@ -357,9 +367,9 @@ Status updated: 2026-11-11 19:55
 
 ## 5. Validation & Test Health
 
-- **Unified Automated Test Suite (`python tools/test_all.py`):** **771 / 771 tests passing (100% pass rate)**
-  - **Node.js Test Suite (`node --test`):** **333 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control UIs, LCD pixel editor, project bundler, webpage integration, and cross-language DSL conformance.
-  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **438 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, CAD, ROS 2 bridge, LD core/transpiler, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, formatter/linter CLI, acoustic cadence detection, and math lowering.
+- **Unified Automated Test Suite (`python tools/test_all.py`):** **787 / 787 tests passing (100% pass rate)**
+  - **Node.js Test Suite (`node --test`):** **339 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control UIs, LCD pixel editor, project bundler, audio telemetry / formant voice synthesis, webpage integration, and cross-language DSL conformance.
+  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **448 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, procedural audio cues / voice synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, CAD, ROS 2 bridge, LD core/transpiler, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, formatter/linter CLI, acoustic cadence detection, and math lowering.
 - **Official Vendor Fixture Parity:** **57 / 57 official `.knexpackage` fixtures** matched byte-for-byte (`tests/fixtures/compiler/`).
 - **Physical Hardware Verification Matrix (`VID: 0x2A3A, PID: 0x03E8`):**
   - **Stored Slot 0:** Verified `motor_ab_test`, `closed_loop_button_test`, `obstacle_avoidance_test`, `sound_motion_test`, `sound_obstacle_avoidance`, `lion_mascot`, `WaypointPath`, and `PatrolHoming` (Motor Action 4 origin tare + multi-loop ultrasonic waypoint patrol).
@@ -368,7 +378,7 @@ Status updated: 2026-11-11 19:55
   - **Stored Slot 3:** Verified `OiiaOiiaCat` (16-frame 3D LCD animation + 150 BPM audio + Motor A turntable + TriLED beat pulse).
   - **Stored Slot 4:** Verified `LcdDashboard` (4-screen diagnostic telemetry dashboard with single-button cyclic navigation).
   - **Stored Slot 5:** Verified `ReactionBench` (hardware timer `0x06 0xFA` + PRNG `0x06 0xFB` reaction stopwatch with false-start detection).
-  - **Volatile Dev Slot 255 (`0xFF`):** Verified 1-click staging and `'CA'` remote start, ISD2130 speaker playback, hardware breakpoint trapping (`'CF'`/`'CH'`) into `Paused` state (`state=2`), Packet 3 thread PC reporting, single-stepping (`'CC'`), live RAM variable injection (`'CG'`), resume (`'CE'`), halt (`'CB'`), and multi-level playback volume control with zero-flash ISD2130 ADPCM sound asset deduplication.
+  - **Volatile Dev Slot 255 (`0xFF`):** Verified 1-click staging and `'CA'` remote start, ISD2130 speaker playback, procedural audio telemetry & robotic voice cues (`examples/standalone_audio_telemetry.kbas`), hardware breakpoint trapping (`'CF'`/`'CH'`) into `Paused` state (`state=2`), Packet 3 thread PC reporting, single-stepping (`'CC'`), live RAM variable injection (`'CG'`), resume (`'CE'`), halt (`'CB'`), and multi-level playback volume control with zero-flash ISD2130 ADPCM sound asset deduplication.
   - **Passive & Factory Probes:** Verified 50 Hz Port 7 microphone (`data[50..51]`), 4-button membrane keypad (`data[54] ^ 0x0F`), `'XC'` serial query, `'XD'`/`'XE'` self-tests, and `'XH'` Port 2 ultrasonic EEPROM calibration table extraction.
 
 ---
@@ -597,3 +607,11 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
     - Added KinexBasic & Blockly DSL support for `images <preset>` (`robot_eyes`, `dashboard`, `radar`, `lion`, `cat`, etc.) and semantic named expressions in `display image <expression>` (`neutral`, `happy`, `left`, `right`, `blink`, `alert`, `wink`, `sleepy`, `system`, `radar`, `clear`). Added automatic procedural eyes bundling when expressions are used in `.kbas`. Updated Blockly XML compiler and reverse decompiler (`knex_image_bank` $\leftrightarrow$ `images <preset>`).
     - Created runnable showcase examples `examples/standalone_robot_eyes.kbas` and `examples/standalone_robot_eyes.py` featuring gaze scanning and ultrasonic obstacle reactivity; compiled (526 bytes bytecode, 15,360 bytes graphics) and verified live on physical Control Box Slot 255.
     - Expanded test coverage across Python and Node.js (`test_lcd_image.py`, `text-programming.test.js`, `text-xml-compiler.test.js`) achieving 100% pass rate (778/778 tests passing).
+75. **`[DONE]` Milestone 75 — Autonomous Audio Telemetry & Voice Cues (Phase 26, `audio_cues.py`, `js/audio-cues.js`, `audio_pipeline.py`, `box.py`, `parser.py`, `js/text-programming.js`, `js/text-xml-compiler.js`, `js/blocks.js`, `js/generators.js`, `js/web-audio-runtime.js`, `examples/standalone_audio_telemetry.kbas`, `examples/standalone_audio_telemetry.py`, `tests/`):**
+    - Authored pure-math zero-dependency acoustic telemetry templates (`ready`, `obstacle`, `warning`, `error`, `success`, `scan`, `click`, `low_battery`) and 3-resonator digital vocal tract robotic voice synthesizer (`"ready"`, `"go"`, `"obstacle"`, `"warning"`, `"stop"`, `"error"`, `"complete"`) with bit-exact parity across Python and JavaScript. All cues compress to 1.0–1.6 KB in ISD2130 ADPCM (~10.3% of 128 KB sound partition for an entire 11-cue program).
+    - Integrated compiler preprocessing in `audio_pipeline.py` automatically lowering `knex_audio_cue` and `knex_voice_say` blocks into Opcode `0x0A` (`OUTPUT_SOUND`) blocks with asset deduplication, wait/nowait actions, and volume attenuation, packing generated ADPCM payloads directly into the program manifest's `soundArea`.
+    - Added high-level Python SDK methods `box.cue(name, volume=100, wait=True)` and `box.say(prompt, volume=100, wait=True)`.
+    - Extended KinexBasic DSL with `cue <name> [nowait] [at <vol>%]` and `say <prompt> [nowait] [at <vol>%]` (with `speak` alias) across Python and JavaScript parsers, AST compilers, and decompiler.
+    - Added Blockly visual blocks `knex_audio_cue` and `knex_voice_say` to Sound category with dropdown menus, SFC step inspection badges, and Web Audio runtime preview.
+    - Created runnable showcase examples `examples/standalone_audio_telemetry.kbas` and `examples/standalone_audio_telemetry.py`; compiled (748 bytes bytecode, 13,527 bytes ADPCM) and auditioned live on physical Control Box Slot 255 onboard speaker.
+    - Expanded test suites across Python (`test_audio_cues.py`) and Node.js (`blocks-and-generators.test.js`, `text-programming.test.js`, `text-xml-compiler.test.js`, `web-audio-runtime.test.js`) achieving 100% pass rate (787/787 tests passing: 339 Node.js + 448 Python).

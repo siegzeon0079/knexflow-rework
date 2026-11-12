@@ -478,6 +478,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <block type="knex_tone"></block>
         <block type="knex_play_melody"></block>
         <block type="knex_play_sound"></block>
+        <block type="knex_audio_cue"></block>
+        <block type="knex_voice_say"></block>
         <block type="knex_sound_output"></block>
         <block type="knex_stop_sound"></block>
       </category>
@@ -2211,7 +2213,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const hasAudioSynthBlocks = executionWorkspace.getAllBlocks(false).some(block =>
-      ['knex_play_note', 'knex_tone', 'knex_play_synth', 'knex_synth_custom', 'knex_play_melody'].includes(block.type)
+      ['knex_play_note', 'knex_tone', 'knex_play_synth', 'knex_synth_custom', 'knex_play_melody', 'knex_audio_cue', 'knex_voice_say'].includes(block.type)
     );
     const code = Blockly.JavaScript.workspaceToCode(executionWorkspace);
     if (temporaryWorkspace) temporaryWorkspace.dispose();
