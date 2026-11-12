@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 import unittest
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from knexflow_library.desktop import (
@@ -14,6 +15,8 @@ from knexflow_library.desktop import (
     is_pywebview_available,
     launch_browser_app,
     launch_desktop,
+    load_window_geometry,
+    save_window_geometry,
 )
 
 
@@ -60,10 +63,27 @@ class TestDesktopLauncher(unittest.TestCase):
         self.assertTrue(success)
         mock_webbrowser.assert_called_once_with("http://localhost:8080/?view=programming")
 
+    @patch("knexflow_library.desktop.CONFIG_FILE")
+    def test_window_geometry_persistence(self, mock_config: MagicMock) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cfg_path = Path(tmpdir) / "desktop_config.json"
+            with patch("knexflow_library.desktop.CONFIG_FILE", cfg_path):
+                # Initial defaults
+                w, h, x, y = load_window_geometry()
+                self.assertEqual((w, h, x, y), (DEFAULT_WIDTH, DEFAULT_HEIGHT, None, None))
+
+                # Save geometry
+                save_window_geometry(1400, 900, 100, 150)
+                w, h, x, y = load_window_geometry()
+                self.assertEqual((w, h, x, y), (1400, 900, 100, 150))
+
+    @patch("knexflow_library.desktop.load_window_geometry", return_value=(DEFAULT_WIDTH, DEFAULT_HEIGHT, None, None))
+    @patch("knexflow_library.desktop.save_window_geometry")
     @patch("knexflow_library.desktop.start_studio_server")
     @patch("knexflow_library.desktop.is_pywebview_available")
     def test_launch_desktop_with_pywebview(
-        self, mock_is_avail: MagicMock, mock_start_server: MagicMock
+        self, mock_is_avail: MagicMock, mock_start_server: MagicMock, mock_save_geom: MagicMock, mock_load_geom: MagicMock
     ) -> None:
         mock_server = MagicMock()
         mock_start_server.return_value = (mock_server, "http://localhost:8080/")

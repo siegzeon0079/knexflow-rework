@@ -7,6 +7,7 @@ when pywebview is not installed.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import shutil
@@ -30,6 +31,39 @@ DEFAULT_HEIGHT = 800
 DEFAULT_MIN_WIDTH = 900
 DEFAULT_MIN_HEIGHT = 600
 APP_TITLE = "K'NEX Flow Studio"
+CONFIG_FILE = Path.home() / ".knexflow" / "desktop_config.json"
+
+
+def load_window_geometry() -> tuple[int, int, int | None, int | None]:
+    """Load saved window geometry from desktop configuration, or return defaults."""
+    try:
+        if CONFIG_FILE.exists():
+            data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+            w = max(DEFAULT_MIN_WIDTH, int(data.get("width", DEFAULT_WIDTH)))
+            h = max(DEFAULT_MIN_HEIGHT, int(data.get("height", DEFAULT_HEIGHT)))
+            x = data.get("x")
+            y = data.get("y")
+            return w, h, (int(x) if x is not None else None), (int(y) if y is not None else None)
+    except Exception as err:
+        logger.debug("Failed to load window geometry: %s", err)
+    return DEFAULT_WIDTH, DEFAULT_HEIGHT, None, None
+
+
+def save_window_geometry(width: int, height: int, x: int | None = None, y: int | None = None) -> None:
+    """Save window geometry to desktop configuration file."""
+    try:
+        CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        data = {
+            "width": max(DEFAULT_MIN_WIDTH, int(width)),
+            "height": max(DEFAULT_MIN_HEIGHT, int(height)),
+        }
+        if x is not None:
+            data["x"] = int(x)
+        if y is not None:
+            data["y"] = int(y)
+        CONFIG_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    except Exception as err:
+        logger.debug("Failed to save window geometry: %s", err)
 
 
 def is_pywebview_available() -> bool:
@@ -106,11 +140,14 @@ def launch_desktop(
     port: int = 8080,
     view: str | None = None,
     doc_root: Path | str | None = None,
-    width: int = DEFAULT_WIDTH,
-    height: int = DEFAULT_HEIGHT,
+    width: int | None = None,
+    height: int | None = None,
     title: str = APP_TITLE,
 ) -> int:
     """Launch local studio server and run standalone desktop window."""
+    saved_w, saved_h, saved_x, saved_y = load_window_geometry()
+    actual_w = width if width is not None else saved_w
+    actual_h = height if height is not None else saved_h
     resolved_root = find_document_root(doc_root)
     try:
         server, base_url = start_studio_server(host=host, port=port, doc_root=resolved_root)
@@ -139,17 +176,39 @@ def launch_desktop(
     if is_pywebview_available():
         import webview  # type: ignore
 
-        window = webview.create_window(
-            title=title,
-            url=app_url,
-            width=width,
-            height=height,
-            min_size=(DEFAULT_MIN_WIDTH, DEFAULT_MIN_HEIGHT),
-        )
+        window_kwargs: dict[str, Any] = {
+            "title": title,
+            "url": app_url,
+            "width": actual_w,
+            "height": actual_h,
+            "min_size": (DEFAULT_MIN_WIDTH, DEFAULT_MIN_HEIGHT),
+        }
+        if saved_x is not None and saved_y is not None:
+            window_kwargs["x"] = saved_x
+            window_kwargs["y"] = saved_y
+
+        window = webview.create_window(**window_kwargs)
+
+        def _on_closed() -> None:
+            try:
+                curr_w = getattr(window, "width", actual_w)
+                curr_h = getattr(window, "height", actual_h)
+                curr_x = getattr(window, "x", saved_x)
+                curr_y = getattr(window, "y", saved_y)
+                save_window_geometry(curr_w, curr_h, curr_x, curr_y)
+            except Exception:
+                pass
+
+        try:
+            if hasattr(window, "events") and hasattr(window.events, "closed"):
+                window.events.closed += _on_closed
+        except Exception:
+            pass
 
         try:
             webview.start()
         finally:
+            _on_closed()
             _shutdown_server()
         return 0
 
