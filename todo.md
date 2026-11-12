@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-11 17:35
+Status updated: 2026-11-11 19:55
 
 ---
 
@@ -234,6 +234,29 @@ Status updated: 2026-11-11 17:35
 
 ---
 
+### Phase 23 — Onboard Microphone Acoustic Calibration & Normalization (Milestone 72) [COMPLETED]
+*Physical electret op-amp DC bias characterization, Web Studio Port 7 telemetry initialization, dynamic EWMA baseline tracking, and acoustic percentage normalization.*
+
+- **`[DONE]` Milestone 72: Onboard Microphone Acoustic Calibration & Normalization (`js/hid-engine.js`, `python/knexflow_library/monitor.py`, `tests/hid-engine.test.js`, `tests/python/test_sensor_monitor.py`):**
+  - **`[DONE]` Task 23.1 — Physical Hardware Electret Quiescent Bias Discovery:** Characterized hardware electret op-amp quiescent DC bias (~26080 ADC counts, ~1.31 V). Established that legacy vendor formula `((raw - 26624) * 100) / 38912` clamped normal ambient silence and hand claps ($25600 \dots 26500$) to 0% because baseline sat below subtraction floor 26624.
+  - **`[DONE]` Task 23.2 — Web Studio KnexHidEngine Port 7 Telemetry Activation (`js/hid-engine.js`):** Fixed Port 7 initialization (`id: 4, connected: true`) so microphone packets trigger live acoustic level computation rather than falling through as "NO SENSOR".
+  - **`[DONE]` Task 23.3 — Dynamic EWMA Baseline Tracking & Noise Gating (`monitor.py`, `hid-engine.js`):** Implemented dynamic exponential moving average baseline tracking ($\alpha = 0.02$) with 40-count noise gate, 500-count full-scale calibration, and smooth envelope decay ($\approx 0.88$ per report) for responsive VU meter feedback (0–100%).
+  - **`[DONE]` Task 23.4 — Documentation & Test Parity:** Updated `REVERSE_ENGINEERING_GUIDE.md` and technical specifications; verified cross-language parity with 774/774 tests passing (334 Node.js + 440 Python).
+
+---
+
+### Phase 24 — Dual-Motor Load Acoustic Characterization & Cadence Debounce Optimization (Milestone 73) [COMPLETED]
+*Empirical noise floor characterization under 100% dual-motor load, refractory debounce tuning, high-rate polling duty cycle, and non-blocking timing architecture verification.*
+
+- **`[DONE]` Milestone 73: Dual-Motor Load Acoustic Characterization & Cadence Debounce Optimization (`examples/acoustic_cadence_control.kbas`, `examples/acoustic_cadence_control.py`, `python/knexflow_library/box.py`, `devices.py`):**
+  - **`[DONE]` Task 24.1 — Live Hardware Telemetry Under 100% Dual-Motor Load:** Sampled Port 7 microphone under full load (Motors A & B at +100% speed via `0x49 0x49` reports). Measured +1774.6 count (+89.4 mV) DC baseline shift caused by dual H-bridge switching current, 4.0× increase in AC jitter ($\pm 172 \to \pm 692$ counts), $\pm 1973.3$ count mechanical vibration / EMF noise ripple, and 0.28V battery voltage sag. Documented false-positive avoidance strategies.
+  - **`[DONE]` Task 24.2 — Double-Clap Cadence Failure Diagnosis:** Identified why 2-clap cadence failed while 1-clap succeeded: (1) 180 ms refractory debounce swallowed the second burst of natural human double-claps (120–180 ms inter-clap interval); (2) 20 ms polling sleep missed 10–15 ms acoustic impulse transients; (3) 600 ms window was too tight for deliberate human tempo.
+  - **`[DONE]` Task 24.3 — Cadence Timing Optimization (80ms Debounce, 5ms Polling, 700ms Window):** Tightened refractory debounce to 80 ms (`wait 0.08`) to reject electret echo (<50 ms) while keeping the detection window wide open for natural follow-up claps; increased polling rate to ~200 Hz (`wait 0.005`) to reliably capture 10–15 ms impulse spikes; widened cadence window to 700 ms (`timer() - t_start > 0.7`).
+  - **`[DONE]` Task 24.4 — Cross-Language Implementation Parity & Slot 255 Deployment:** Updated `acoustic_cadence_control.kbas`, `acoustic_cadence_control.py`, `KnexBox.wait_for_cadence()`, and `Microphone.wait_for_cadence()`. Uploaded and verified on physical Control Box Slot 255.
+  - **`[DONE]` Task 24.5 — Non-Blocking Timing & Interrupt Architecture Documentation:** Documented PIC16F1527 non-blocking hardware timer (`0x06 0xFA` `timer()` / `elapsed_time()`), hardware multi-threading (16 concurrent threads via `thread <name>:`), and reactive interrupt handlers (`when sound > 70:`, `when button(...) pressed:`, `every N seconds:`). All 774/774 tests passing.
+
+---
+
 ## 3. Open Investigations & On-Hold Items
 
 - **`[INVESTIGATION — Standalone Enhancement]` Differential Sensing & Dynamic Ambient Tare (`lightdiff` & Startup Calibrations):**
@@ -260,12 +283,13 @@ Status updated: 2026-11-11 17:35
     - Introduce high-level KinexBasic command `beacon <color>` / `beacon status <ok|caution|alert|off>` and Blockly block `[set robot beacon to (OK / Green | Caution / Yellow | Alert / Red | Off)]`.
     - Compiles directly to single-instruction Opcode `0x08` (`SET_OUTPUTS [ch0_val] [ch1_val]`) driving both outputs synchronously (e.g., Green = nominal path tracking, Yellow = obstacle avoidance / calibration, Red = stall / E-stop). Zero register pressure, 3-byte bytecode footprint.
 
-- **`[COMPLETED — Milestone 71]` Standalone Acoustic Cadence / Pulse Detection (`mic()` / Port 7):**
+- **`[COMPLETED — Milestones 71–73]` Standalone Acoustic Cadence / Pulse Detection & Motor Load Characterization (`mic()` / Port 7):**
   - **Context:** Due to analog envelope-only sampling on ADC channel 6 and ~20–50 Hz interpreter loop rates, the PIC16F1527 cannot perform frequency-domain speech recognition (e.g., distinguishing phonetic formants of "Go" vs. sibilant /s/ in "Stop"). Rhythmic burst cadence counting provides reliable acoustic state control.
   - **Delivered Architecture:**
-    - Standardized temporal cadence detection: **1 sharp burst** (sound level $> 70$ with no follow-up within 600 ms) triggers `"Go"`; **2 quick bursts** within 600 ms triggers `"Stop"`.
-    - Implemented with an 180 ms refractory debounce delay and `elapsed_time()` timing window to prevent acoustic reverberation, echo decay, and motor gear vibration from double-triggering.
-    - Delivered via non-unrolled backward GOTO loops (`loop:` with `break`), `box.wait_for_cadence()`, `Microphone.wait_for_cadence()`, and DSL `when sound > <threshold>:`. Verified on physical hardware (`examples/acoustic_cadence_control.py`).
+    - Standardized temporal cadence detection: **1 sharp burst** (sound level $> 70$ with no follow-up within 700 ms) triggers `"Go"`; **2 quick bursts** within 700 ms triggers `"Stop"`.
+    - Characterized 100% dual-motor acoustic noise (+1774.6 count DC shift, 4× AC jitter, $\pm 1973$ count ripple) and verified motor running does not exceed firmware threshold $> 70$.
+    - Implemented with an 80 ms refractory debounce delay (tuned down from 180 ms to allow 120–180 ms natural human double claps without electret ringing), a 5 ms (~200 Hz) loop polling rate to catch 10–15 ms acoustic impulses, and a 700 ms cadence timing window (`timer() - t_start > 0.7`).
+    - Delivered via non-unrolled backward GOTO loops (`loop:` with `break`), `box.wait_for_cadence()`, `Microphone.wait_for_cadence()`, and DSL `when sound > <threshold>:`. Verified on physical hardware (`examples/acoustic_cadence_control.py`, `examples/acoustic_cadence_control.kbas`) on Slot 255.
 
 - **`[INVESTIGATION — Studio / Teleop Enhancement]` Host-Tethered Natural Voice Control ("Go", "Stop", "Turn") via Web Speech API & Python:**
   - **Context:** True natural language voice recognition of spoken commands offloaded to the host PC/laptop microphone, bypassing microcontroller DSP and memory constraints completely.
@@ -552,3 +576,8 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
     - Implemented dynamic EWMA DC baseline tracking ($\alpha = 0.02$) with 40-count ambient noise gating, 500-count full-scale calibration, and smooth envelope decay ($\approx 0.88$ factor) for responsive real-time VU meter feedback in Web Studio and Python monitor.
     - Documented physical hardware electret DC bias characteristics and standalone PIC16F1527 opcode transfer functions across `REVERSE_ENGINEERING_GUIDE.md` and technical specifications.
     - Added comprehensive Node.js and Python test coverage (35/35 hid-engine tests, 440/440 Python tests, 774/774 total tests passing).
+73. **`[DONE]` Milestone 73 — Dual-Motor Load Acoustic Characterization & Cadence Debounce Optimization (Phase 24, `examples/acoustic_cadence_control.kbas`, `examples/acoustic_cadence_control.py`, `box.py`, `devices.py`):**
+    - Live telemetry characterization under 100% dual-motor load (Motors A & B at full forward speed via `0x49 0x49` reports): measured +1774.6 count (+89.4 mV) DC baseline shift caused by dual H-bridge switching current, 4.0× increase in AC jitter ($\pm 172 \to \pm 692$ counts), $\pm 1973.3$ count noise ripple, and 0.28V battery voltage sag.
+    - Diagnosed and fixed double-clap detection failure: tightened refractory debounce from 180 ms to 80 ms (rejecting electret echo without swallowing human 120–180 ms double claps), increased polling duty cycle to 200 Hz (`wait 0.005`) to reliably capture 10–15 ms acoustic impulse transients, and widened cadence window from 600 ms to 700 ms.
+    - Achieved cross-language parity across `acoustic_cadence_control.kbas`, `acoustic_cadence_control.py`, `KnexBox.wait_for_cadence()`, and `Microphone.wait_for_cadence()`. Compiled (524 bytes bytecode footprint) and verified on physical Control Box Slot 255.
+    - Documented PIC16F1527 non-blocking timing architecture (`0x06 0xFA` hardware timer), hardware round-robin multi-threading (16 threads via `thread <name>:`), and reactive event interrupts (`when sound > ...`, `when button(...) pressed`, `every N seconds:`) with 774/774 tests passing.
