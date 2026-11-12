@@ -347,7 +347,12 @@ The simulator routes runtime faults such as divide-by-zero, unset-variable reads
    - **Browser-only light predicates:** Connected-controller Blockly and text live execution support `light(port)` (first light channel), `light2(port)` (second light channel), and `lightdiff(port)` (absolute channel difference), each calibrated to 0–100%, for example `lightdiff(1) > 30`. Conditions check fresh telemetry and reject missing, wrong-type, invalid, stale, or disconnected sensor data. Simulator execution and official controller package uploads reject them; this does not confirm the controller's native light-read behavior.
 
 4. **Sound Level Sensor (`SensorID = 4`; Port 7 is the onboard microphone):**
-   - $$\text{Sound \%} = \min\left(100, \max\left(0, \text{round}\left(\frac{(raw_0 - 26624) \times 100}{65536 - 26624}\right)\right)\right)$$
+   - **Official Legacy DLL / Firmware Formula:**
+     $$\text{Sound \%} = \min\left(100, \max\left(0, \text{round}\left(\frac{(raw_0 - 26624) \times 100}{65536 - 26624}\right)\right)\right)$$
+   - **Physical Hardware Behavior & Calibrated Normalization:**
+     - The physical onboard electret condenser microphone on Port 7 operates through an analog op-amp AC amplifier biased at a quiescent DC level of $\approx 26080$ ($\approx 1.31\text{ V}$, ADC $407.5 \times 64$).
+     - Ambient silence and normal acoustic claps produce symmetrical AC swings ($\pm 300$ to $\pm 600$ ADC counts, $25600 \dots 26500$). Because quiescent baseline $26080 < 26624$ ($0\text{x}6800$), the legacy subtraction formula clamps quiet ambient and acoustic claps to $0\%$ in host telemetry and in standalone microcontroller opcode `0x08 0x76` (`mic()`) unless the brick enclosure receives a sharp physical impact exceeding $26624$.
+     - Host-side telemetry (`KnexHidEngine`, `monitor_sensors`) normalizes acoustic levels ($0\text{--}100\%$) via dynamic EWMA baseline tracking ($\alpha = 0.02$), AC deviation $\Delta = |raw_0 - \text{baseline}|$, a 40-count ambient electrical/noise gate, a 500-count full-scale span, and peak hold with smooth envelope decay ($\approx 0.88$ factor per report), delivering responsive real-time VU meter and clap burst detection.
 
 ### 5.6 Color Sensor White LED Illumination Command (`'IK'`)
 

@@ -458,6 +458,40 @@ test('classifies the four empirically validated object hues', () => {
   assert.equal(engine.getKnexColorInfo(8).name, 'Yellow');
 });
 
+test('initializes port 7 as onboard microphone sound sensor and normalizes acoustic readings', () => {
+  const engine = new KnexHidEngine();
+  assert.equal(engine.sensors[6].port, 7);
+  assert.equal(engine.sensors[6].id, 4);
+  assert.equal(engine.sensors[6].connected, true);
+  assert.equal(engine.sensors[6].name, 'Sound Level');
+
+  // Initial quiet DC bias reading (~1.31V quiescent point)
+  engine.sensors[6].raw[0] = 26080;
+  engine.calibrateSensor(6);
+  assert.equal(engine.sensors[6].value, 0);
+  assert.equal(engine.sensors[6].pct, 0);
+  assert.match(engine.sensors[6].displayVal, /0% SOUND/);
+
+  // Small electrical/acoustic jitter within 40-count noise gate
+  engine.sensors[6].raw[0] = 26110;
+  engine.calibrateSensor(6);
+  assert.equal(engine.sensors[6].value, 0);
+  assert.equal(engine.sensors[6].pct, 0);
+
+  // Sharp clap burst (swings raw ADC to ~26500)
+  engine.sensors[6].raw[0] = 26500;
+  engine.calibrateSensor(6);
+  assert.ok(engine.sensors[6].value >= 70 && engine.sensors[6].value <= 80, `Expected ~74%, got ${engine.sensors[6].value}%`);
+  assert.equal(engine.sensors[6].pct, engine.sensors[6].value);
+  assert.match(engine.sensors[6].displayVal, /% SOUND \(ADC: 26500\)/);
+
+  // Smooth decay on return to quiet ambient
+  const peakVal = engine.sensors[6].value;
+  engine.sensors[6].raw[0] = 26080;
+  engine.calibrateSensor(6);
+  assert.equal(engine.sensors[6].value, Math.round(peakVal * 0.88));
+});
+
 test('detects color sensors on any input port when the controller omits their sensor ID', () => {
   const engine = Object.create(KnexHidEngine.prototype);
   engine.sensors = new Array(7).fill(null).map((_, index) => ({

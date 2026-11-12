@@ -446,7 +446,11 @@ $$\text{State} = \begin{cases} 1 \text{ (Pressed)}, & \text{if } \text{raw}_0 < 
 
 #### 4. Sound Level Sensor / Microphone (`SensorID = 4` / Port 7)
 
-$$\text{Sound \%} = \min\left(100, \max\left(0, \text{round}\left(\frac{(\text{raw}_0 - 26624) \times 100}{65536 - 26624}\right)\right)\right)$$
+- **Legacy DLL / Microcontroller Firmware Transfer Function:**
+  $$\text{Sound \%} = \min\left(100, \max\left(0, \text{round}\left(\frac{(\text{raw}_0 - 26624) \times 100}{65536 - 26624}\right)\right)\right)$$
+
+- **Physical Electret Bias & Calibrated Normalization:**
+  The physical onboard microphone on Port 7 is an electret capsule AC-coupled to an analog op-amp biased at a quiescent DC baseline of $\approx 26080$ ($\approx 1.31\text{ V}$, ADC $407.5 \times 64$). Acoustic waves produce AC swings of $\pm 300$ to $\pm 600$ ADC counts around this baseline ($25600 \dots 26500$). Because quiescent baseline $26080 < 26624$ ($0\text{x}6800$), the legacy subtraction formula evaluates to $0\%$ in quiet ambient and normal claps in both host telemetry and standalone opcode `0x08 0x76` (`mic()`). Host telemetry (`KnexHidEngine`, `monitor_sensors`) normalizes acoustic levels ($0\text{--}100\%$) via dynamic EWMA baseline tracking ($\alpha = 0.02$), AC amplitude deviation $\Delta = |raw_0 - \text{baseline}|$, a 40-count ambient electrical/noise gate, a 500-count full-scale span, and peak hold with smooth envelope decay ($\approx 0.88$ factor per report).
 
 ---
 

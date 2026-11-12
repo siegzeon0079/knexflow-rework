@@ -19,8 +19,18 @@ from .transport import (
 from .visual.telemetry_replay import TelemetryDecoder, TelemetryState
 
 
-def calibrate_sensor(sensor_id: int, raw_adc: int) -> tuple[Any, str]:
+def calibrate_sensor(
+    sensor_id: int,
+    raw_adc: int,
+    baseline: float | None = None,
+) -> tuple[Any, str]:
     """Calibrate raw ADC reading according to sensor type.
+
+    Args:
+        sensor_id: Hardware sensor identifier.
+        raw_adc: Unsigned 16-bit raw ADC reading.
+        baseline: Optional quiescent DC baseline for acoustic microphone normalization.
+            If None, uses the standard legacy linear scale (26624..65536).
 
     Returns:
         (calibrated_value, human_display_string)
@@ -36,9 +46,35 @@ def calibrate_sensor(sensor_id: int, raw_adc: int) -> tuple[Any, str]:
         light_pct = max(0, min(100, round((raw_adc / 19456.0) * 100)))
         return light_pct, f"{light_pct}% light"
     elif sensor_id == 4:  # Sound Level (Port 7 Onboard Microphone)
+        if baseline is not None:
+            delta = abs(raw_adc - baseline)
+            noise_gate = 40.0
+            signal = max(0.0, delta - noise_gate)
+            sound_pct = min(100, max(0, round((signal / 500.0) * 100)))
+            return sound_pct, f"{sound_pct}% sound"
         sound_pct = max(0, min(100, round(((raw_adc - 26624) * 100) / (65536 - 26624))))
         return sound_pct, f"{sound_pct}% sound"
     return raw_adc, f"raw {raw_adc}"
+
+
+def calibrate_microphone(
+    raw_adc: int,
+    baseline: float = 26080.0,
+) -> tuple[int, str]:
+    """Calibrate Port 7 electret microphone with dynamic DC bias & acoustic normalization.
+
+    Args:
+        raw_adc: Unsigned 16-bit left-justified ADC count.
+        baseline: Quiescent DC bias (default ~26080, ~1.31V).
+
+    Returns:
+        (sound_pct, display_string)
+    """
+    delta = abs(raw_adc - baseline)
+    noise_gate = 40.0
+    signal = max(0.0, delta - noise_gate)
+    sound_pct = min(100, max(0, round((signal / 500.0) * 100)))
+    return sound_pct, f"{sound_pct}% sound (ADC: {raw_adc})"
 
 
 def format_sensor_summary(state: TelemetryState) -> str:
@@ -71,6 +107,7 @@ def monitor_sensors(
     callback: Callable[[TelemetryState], None] | None = None,
     show_dashboard: bool = True,
     emit_json: bool = False,
+    normalize_mic: bool = False,
 ) -> TelemetryState:
     """Monitor real-time sensor inputs and telemetry stream.
 
@@ -95,6 +132,7 @@ def monitor_sensors(
     last_display_time = 0.0
     last_values: dict[int, Any] = {}
     last_keypad: int = 0
+    sound_baseline: float | None = None
 
     if show_dashboard and not emit_json:
         print("┌────────────────────────────────────────────────────────────────────────┐")
@@ -143,7 +181,14 @@ def monitor_sensors(
                     if len(report) >= 52 and decoder.state.sensors[7].get("connected"):
                         sound_raw = (report[50] << 8) | report[51]
                         decoder.state.sensors[7]["raw"] = sound_raw
-                        val, disp = calibrate_sensor(4, sound_raw)
+                        if normalize_mic:
+                            if sound_baseline is None:
+                                sound_baseline = float(sound_raw)
+                            else:
+                                sound_baseline = 0.98 * sound_baseline + 0.02 * float(sound_raw)
+                            val, disp = calibrate_sensor(4, sound_raw, baseline=sound_baseline)
+                        else:
+                            val, disp = calibrate_sensor(4, sound_raw)
                         decoder.state.sensors[7]["value"] = val
                         decoder.state.sensors[7]["display"] = disp
 

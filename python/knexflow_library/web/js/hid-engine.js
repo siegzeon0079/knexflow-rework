@@ -82,18 +82,20 @@ class KnexHidEngine {
     // Hardware state
     this.sensors = new Array(7).fill(null).map((_, i) => ({
       port: i + 1,
-      id: 0,
-      detectedId: 0,
-      reportedId: 0,
-      name: 'No Sensor',
-      connected: false,
+      id: i === 6 ? 4 : 0,
+      detectedId: i === 6 ? 4 : 0,
+      reportedId: i === 6 ? 4 : 0,
+      name: i === 6 ? 'Sound Level' : 'No Sensor',
+      connected: i === 6,
       raw: new Array(8).fill(0),
       value: 0,
       rawBase: 0,
-      displayVal: 'NO SENSOR',
-      unit: '',
+      displayVal: i === 6 ? '0% SOUND' : 'NO SENSOR',
+      unit: i === 6 ? '%' : '',
       pct: 0
     }));
+    this.soundBaseline = null;
+    this.soundEnvelope = 0;
     this.motors = new Array(4).fill(null).map((_, i) => ({
       port: String.fromCharCode(65 + i), // A, B, C, D
       present: false,
@@ -380,7 +382,7 @@ class KnexHidEngine {
     this.sensors[6].raw[0] = soundRaw;
     this.calibrateSensor(6);
 
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 7; i++) {
       this.updateDetectedSensor(i, SENSOR_NAMES);
       this.calibrateSensor(i);
     }
@@ -399,7 +401,9 @@ class KnexHidEngine {
     const sensor = this.sensors[sensorIndex];
     if (!sensor || sensorIndex > 6) return;
     const hasColorSignals = sensorIndex < 6 && sensor.raw[1] > 100 && sensor.raw[2] > 100 && sensor.raw[3] > 100;
-    const detectedId = sensor.reportedId === 0 && hasColorSignals ? 2 : sensor.reportedId;
+    const detectedId = sensor.reportedId === 0 && hasColorSignals
+      ? 2
+      : (sensorIndex === 6 && sensor.reportedId === 0 ? 4 : sensor.reportedId);
     sensor.id = detectedId;
     sensor.detectedId = detectedId;
     sensor.name = detectedId === 2 ? 'Colour / Light Sensor' : sensorNames[detectedId] || `Unknown (${detectedId})`;
@@ -522,13 +526,39 @@ class KnexHidEngine {
         s.pct = pressed ? 100 : 0;
         break;
       }
-      case 4: { // Sound Level
-        const soundPct = Math.min(100, Math.max(0, Math.round(((raw0 - 26624) * 100) / (65536 - 26624))));
-        s.value = soundPct;
+      case 4: { // Sound Level / Onboard Microphone
+        // Physical electret op-amp quiescent DC bias is ~26080 (~1.31V).
+        // Acoustic waves produce AC swings (+/-300 to +/-600 counts).
+        // Dynamic baseline tracking (EWMA alpha=0.02) compensates for thermal/supply drift.
+        if (s.soundBaseline === undefined || s.soundBaseline === null) {
+          s.soundBaseline = raw0;
+          s.soundEnvelope = 0;
+        } else {
+          s.soundBaseline = (0.98 * s.soundBaseline) + (0.02 * raw0);
+        }
+        if (sensorIndex === 6) {
+          this.soundBaseline = s.soundBaseline;
+        }
+
+        const delta = Math.abs(raw0 - s.soundBaseline);
+        const noiseGate = 40; // Ambient electrical/acoustic noise rejection
+        const signal = Math.max(0, delta - noiseGate);
+        const instantPct = Math.min(100, Math.max(0, Math.round((signal / 500) * 100)));
+
+        // Peak hold and smooth envelope decay (~0.88 decay factor per report)
+        s.soundEnvelope = instantPct >= (s.soundEnvelope || 0)
+          ? instantPct
+          : Math.max(0, Math.round((s.soundEnvelope || 0) * 0.88));
+
+        if (sensorIndex === 6) {
+          this.soundEnvelope = s.soundEnvelope;
+        }
+
+        s.value = s.soundEnvelope;
         s.rawBase = raw0;
-        s.displayVal = `${soundPct}% SOUND (ADC: ${raw0})`;
+        s.displayVal = `${s.soundEnvelope}% SOUND (ADC: ${raw0})`;
         s.unit = '%';
-        s.pct = soundPct;
+        s.pct = s.soundEnvelope;
         break;
       }
       default: {

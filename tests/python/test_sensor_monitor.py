@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "python"))
 
 from knexflow_library.monitor import (
+    calibrate_microphone,
     calibrate_sensor,
     format_sensor_summary,
     monitor_sensors,
@@ -82,6 +83,32 @@ class SensorMonitorTests(unittest.TestCase):
         val, disp = calibrate_sensor(4, 46080)
         self.assertEqual(val, 50)
         self.assertIn("50% sound", disp)
+
+    def test_calibrate_microphone_acoustic_normalization(self) -> None:
+        # Quiescent DC bias baseline: 26080 raw -> 0% sound
+        val, disp = calibrate_microphone(26080)
+        self.assertEqual(val, 0)
+        self.assertIn("0% sound", disp)
+
+        # Ambient electrical/acoustic jitter within noise gate: 26110 raw -> 0% sound
+        val, disp = calibrate_microphone(26110)
+        self.assertEqual(val, 0)
+        self.assertIn("0% sound", disp)
+
+        # Moderate sound / speech: 26330 raw (delta=250 -> signal=210) -> 42% sound
+        val, disp = calibrate_microphone(26330)
+        self.assertEqual(val, 42)
+        self.assertIn("42% sound", disp)
+
+        # Loud clap peak: 26620 raw (delta=540 -> signal=500) -> 100% sound
+        val, disp = calibrate_microphone(26620)
+        self.assertEqual(val, 100)
+        self.assertIn("100% sound", disp)
+
+        # Negative acoustic swing: 25540 raw (delta=540 -> signal=500) -> 100% sound
+        val, disp = calibrate_microphone(25540)
+        self.assertEqual(val, 100)
+        self.assertIn("100% sound", disp)
 
     def test_format_sensor_summary(self) -> None:
         state = TelemetryState()
@@ -180,6 +207,41 @@ class SensorMonitorTests(unittest.TestCase):
         summary = format_sensor_summary(state)
         self.assertIn("Port 7 [mic]: 50% sound", summary)
         self.assertIn("Keypad: [START]", summary)
+
+    def test_monitor_sensors_acoustic_mic_normalization(self) -> None:
+        p0 = bytearray(64)
+        p0[0] = 0xFF
+        p0[1] = 0x00
+        p0[8] = 4  # Port 7 sensor type = 4 (sound)
+
+        # Packet 1 with quiescent bias ~26080
+        p1_quiet = bytearray(64)
+        p1_quiet[0] = 0xFF
+        p1_quiet[1] = 0x01
+        p1_quiet[50] = 0x65  # 26080 = 0x65E0
+        p1_quiet[51] = 0xE0
+
+        # Packet 2 with clap burst ~26500
+        p1_clap = bytearray(64)
+        p1_clap[0] = 0xFF
+        p1_clap[1] = 0x01
+        p1_clap[50] = 0x67  # 26500 = 0x6784
+        p1_clap[51] = 0x84
+
+        transport = MockMonitorTransport([bytes(p0), bytes(p1_quiet), bytes(p1_clap)])
+
+        state = monitor_sensors(
+            transport=transport,
+            duration=0.2,
+            poll_interval=0.01,
+            show_dashboard=False,
+            normalize_mic=True,
+        )
+
+        self.assertTrue(state.sensors[7]["connected"])
+        # Should detect clap pulse above noise gate (~70-85%)
+        self.assertTrue(state.sensors[7]["value"] >= 70)
+        self.assertIn("% sound", state.sensors[7]["display"])
 
 
 if __name__ == "__main__":
