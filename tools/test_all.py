@@ -72,6 +72,20 @@ def run_python_tests() -> tuple[bool, int, int, float, str]:
     return success, passed, failed, duration, output
 
 
+def check_asset_freshness() -> tuple[bool, str]:
+    """Verify that root assets and python/knexflow_library/web/ assets are synchronized."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        from sync_web_assets import check_asset_parity
+        ok, mismatches = check_asset_parity()
+        if ok:
+            return True, "100% synchronized"
+        return False, f"{len(mismatches)} desynchronized files: " + ", ".join(mismatches[:3])
+    finally:
+        if str(Path(__file__).resolve().parent) in sys.path:
+            sys.path.remove(str(Path(__file__).resolve().parent))
+
+
 def main() -> int:
     print("=" * 68)
     print("  K'NEX FLOW // UNIFIED REGRESSION & CODE HEALTH TEST RUNNER")
@@ -80,7 +94,14 @@ def main() -> int:
     print(f"  Python Runtime:    {sys.version.split()[0]}")
     print("-" * 68)
 
-    print("[1/2] Running Node.js test suite...", end="", flush=True)
+    print("[1/3] Checking Web Studio asset synchronization...", end="", flush=True)
+    asset_ok, asset_msg = check_asset_freshness()
+    if asset_ok:
+        print(f" PASS ({asset_msg})")
+    else:
+        print(f" FAIL ({asset_msg})")
+
+    print("[2/3] Running Node.js test suite...", end="", flush=True)
     node_ok, node_pass, node_fail, node_dur, node_out = run_node_tests()
     if node_ok:
         print(f" PASS ({node_pass} tests in {node_dur:.2f}s)")
@@ -88,7 +109,7 @@ def main() -> int:
         print(f" FAIL ({node_fail} failed, {node_pass} passed in {node_dur:.2f}s)")
         print(node_out)
 
-    print("[2/2] Running Python test suite...", end="", flush=True)
+    print("[3/3] Running Python test suite...", end="", flush=True)
     py_ok, py_pass, py_fail, py_dur, py_out = run_python_tests()
     if py_ok:
         print(f" PASS ({py_pass} tests in {py_dur:.2f}s)")
@@ -101,7 +122,7 @@ def main() -> int:
     total_time = node_dur + py_dur
 
     print("=" * 68)
-    if node_ok and py_ok:
+    if asset_ok and node_ok and py_ok:
         print(f"  RESULT: ALL PASS! ({total_pass}/{total_pass} tests passed in {total_time:.2f}s)")
         print("=" * 68)
         return 0
