@@ -133,6 +133,13 @@
         <span id="connectBtnText">CONNECT CONTROLLER</span>
       </button>
 
+      <!-- Workspace Perspective Selector (F1 / F2 / F3) -->
+      <div id="workspaceViewSelector" class="flex items-center gap-0.5 bg-slate-950/70 border border-slate-800 rounded-lg p-0.5 text-[11px] font-mono font-bold" role="group" aria-label="Workspace view">
+        <button type="button" data-view-option="programming" aria-pressed="false" title="Programming view (F1)" class="workspace-view-btn px-2 py-1 rounded-md text-slate-400 hover:text-slate-100 transition">PROGRAM</button>
+        <button type="button" data-view-option="debugging" aria-pressed="false" title="Debugging view (F2)" class="workspace-view-btn px-2 py-1 rounded-md text-slate-400 hover:text-slate-100 transition">DEBUG</button>
+        <button type="button" data-view-option="advanced" aria-pressed="true" title="Advanced view (F3)" class="workspace-view-btn px-2 py-1 rounded-md text-slate-400 hover:text-slate-100 transition">ADVANCED</button>
+      </div>
+
       <!-- Settings Dropdown Toggle -->
       <button id="toggleSettingsBtn" title="Serial & Protocol Settings" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors">
         <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
@@ -2045,6 +2052,7 @@
   </aside>
 
   <!-- Scripts -->
+  <script src="js/workspace-views.js?v=20261112a"></script>
   <script src="js/hid-engine.js?v=20261109a"></script>
   <script src="js/studio-client.js?v=20261109a"></script>
   <script src="js/teleop-controller.js?v=20261109a"></script>
