@@ -95,24 +95,24 @@ Any AI model or contributor working on this phase MUST adhere to the following s
 
 ## 📦 Phase 3: Standalone Packaging & Portability Pipeline
 
-- [ ] **3.1 PyInstaller Build Script (`tools/build_standalone.py`)**
-  - [ ] Create PyInstaller specification bundling Python interpreter, `knexflow_library`, and `web/` assets.
-  - [ ] Configure `onefile` and `onedir` portable output profiles.
-  - [ ] Output targets:
+- [x] **3.1 PyInstaller Build Script (`tools/build_standalone.py`)**
+  - [x] Create PyInstaller specification bundling Python interpreter, `knexflow_library`, and `web/` assets.
+  - [x] Configure `onefile` and `onedir` portable output profiles.
+  - [x] Output targets:
     - Windows: `knexflow-app.exe`
     - Linux: `knexflow-app.bin` / AppImage
     - macOS: `K'NEX Flow.app` bundle
 
-- [ ] **3.2 Asset Sync Automation (Node-Free)**
-  - [ ] Implement pure-Python asset synchronizer (`tools/sync_web_assets.py`) copying root assets to `python/knexflow_library/web/`.
-  - [ ] Add automated asset-freshness verification test in `tools/test_all.py`.
+- [x] **3.2 Asset Sync Automation (Node-Free)**
+  - [x] Implement pure-Python asset synchronizer (`tools/sync_web_assets.py`) copying root assets to `python/knexflow_library/web/`.
+  - [x] Add automated asset-freshness verification test in `tools/test_all.py`.
 
-- [ ] **3.3 Linux & Raspberry Pi Setup Helper**
-  - [ ] Create `tools/99-knexflow.rules` for USB HID permissions (`VID: 0x2A3A`, `PID: 0x03E8`).
-  - [ ] Add `knexflow setup-linux-permissions` command to CLI.
+- [x] **3.3 Linux & Raspberry Pi Setup Helper**
+  - [x] Create `tools/99-knexflow.rules` for USB HID permissions (`VID: 0x2A3A`, `PID: 0x03E8`).
+  - [x] Add `knexflow setup-linux-permissions` command to CLI.
 
-- [ ] **3.4 CI/CD GitHub Actions**
-  - [ ] Create `.github/workflows/build-standalone.yml` matrix building Windows, Ubuntu, and macOS binaries on release tags.
+- [x] **3.4 CI/CD GitHub Actions**
+  - [x] Create `.github/workflows/build-standalone.yml` matrix building Windows, Ubuntu, and macOS binaries on release tags.
 
 ---
 
