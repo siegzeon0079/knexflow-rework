@@ -57,11 +57,11 @@ Any AI model or contributor working on this phase MUST adhere to the following s
   - [x] Apply `data-workspace-view` attribute on `document.documentElement` to control layout via CSS.
   - [x] Add keyboard shortcuts (`F1` Programming, `F2` Debugging, `F3` Advanced).
 
-- [ ] **1.2 Decouple & Resizable 2D Arena**
-  - [ ] Extract `#dockArenaView` from `#liveHardwareDock` tabs into a standalone container (`#arenaSplitPane`).
-  - [ ] Implement smooth drag-to-resize divider handle (`divider-handle`) between Code Editor and 2D Arena.
-  - [ ] Bind resize listener to call `Blockly.svgResize(workspace)` and `virtualArena.resize()` on pointer drag.
-  - [ ] Ensure 2D physics loop runs whenever the arena pane is visible (regardless of dock state).
+- [x] **1.2 Decouple & Resizable 2D Arena**
+  - [x] Extract `#dockArenaView` from `#liveHardwareDock` tabs into a standalone container (`#arenaSplitPane`).
+  - [x] Implement smooth drag-to-resize divider handle (`divider-handle`) between Code Editor and 2D Arena.
+  - [x] Bind resize listener to call `Blockly.svgResize(workspace)` and `virtualArena.resize()` on pointer drag.
+  - [x] Ensure 2D physics loop runs whenever the arena pane is visible (regardless of dock state).
 
 - [ ] **1.3 SFC Companion View**
   - [ ] Add side-by-side or stacked split toggle for Sequential Function Chart (`#sfcPreviewPanel`) alongside Blocks / KinexBasic.

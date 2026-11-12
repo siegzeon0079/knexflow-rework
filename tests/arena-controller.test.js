@@ -79,13 +79,10 @@ function buildMockArena() {
   };
 }
 
-test('KnexArenaController toggles dock views and updates HUD sensor & challenge status', () => {
+test('KnexArenaController renders HUD sensor & challenge status in its own always-on pane', () => {
   const virtualArena = buildMockArena();
-  const dockTabBrick = createMockElement('button');
-  const dockTabArena = createMockElement('button');
-  const dockBrickView = createMockElement('div');
-  const dockArenaView = createMockElement('div');
-  dockArenaView.classList.add('hidden');
+  const arenaSplitPane = createMockElement('aside');
+  const programmingPanel = createMockElement('main');
 
   const virtualArenaCanvas = createMockElement('canvas');
   virtualArenaCanvas.width = 400;
@@ -102,10 +99,8 @@ test('KnexArenaController toggles dock views and updates HUD sensor & challenge 
     virtualArena,
     autoStartLoop: false,
     elements: {
-      dockTabBrick,
-      dockTabArena,
-      dockBrickView,
-      dockArenaView,
+      arenaSplitPane,
+      programmingPanel,
       virtualArenaCanvas,
       arenaUltrasonicText,
       arenaOpticalText,
@@ -115,14 +110,8 @@ test('KnexArenaController toggles dock views and updates HUD sensor & challenge 
     }
   });
 
-  assert.equal(controller.isArenaActive, false);
-
-  // Switch to arena view via click
-  dockTabArena.dispatchEvent({ type: 'click' });
-  assert.equal(controller.isArenaActive, true);
-  assert.equal(dockBrickView.classList.contains('hidden'), true);
-  assert.equal(dockArenaView.classList.contains('hidden'), false);
-  assert.equal(dockTabArena.getAttribute('aria-selected'), 'true');
+  assert.equal(controller._isArenaPaneOpen(), true);
+  controller.renderArena();
   assert.equal(arenaUltrasonicText.textContent, '34.5 cm');
   assert.equal(arenaOpticalText.textContent, 'L: 420 | R: 610');
   assert.equal(arenaBumperText.textContent, 'RELEASED');
@@ -137,12 +126,54 @@ test('KnexArenaController toggles dock views and updates HUD sensor & challenge 
   assert.equal(arenaBumperText.textContent, 'COLLISION (P1+P2)');
   assert.equal(arenaChallengeStatus.textContent, 'Mission Complete!');
   assert.match(arenaChallengeStatus.className, /text-emerald-400/);
+});
 
-  // Switch back to brick view
-  dockTabBrick.dispatchEvent({ type: 'click' });
-  assert.equal(controller.isArenaActive, false);
-  assert.equal(dockBrickView.classList.contains('hidden'), false);
-  assert.equal(dockArenaView.classList.contains('hidden'), true);
+test('KnexArenaController arena pane visibility is independent of the hardware dock', () => {
+  const arenaSplitPane = createMockElement('aside');
+  const programmingPanel = createMockElement('main');
+  const liveHardwareDock = createMockElement('aside');
+  const controller = new KnexArenaController({
+    virtualArena: buildMockArena(),
+    autoStartLoop: false,
+    elements: { arenaSplitPane, programmingPanel, liveHardwareDock }
+  });
+
+  // Collapsing the dock must NOT stop the arena
+  liveHardwareDock.classList.add('hidden');
+  assert.equal(controller._isArenaPaneOpen(), true);
+
+  // The pane, its perspective, or the Programming tab can hide the arena
+  arenaSplitPane.classList.add('workspace-view-hidden');
+  assert.equal(controller._isArenaPaneOpen(), false);
+  arenaSplitPane.classList.remove('workspace-view-hidden');
+  programmingPanel.classList.add('hidden');
+  assert.equal(controller._isArenaPaneOpen(), false);
+});
+
+test('KnexArenaController repaints on visibility change and resize only while the pane is open', () => {
+  const virtualArena = buildMockArena();
+  let renderRequests = 0;
+  virtualArena.requestRender = () => { renderRequests++; };
+  const arenaSplitPane = createMockElement('aside');
+  const virtualArenaCanvas = createMockElement('canvas');
+  virtualArenaCanvas.getContext = () => ({});
+  const controller = new KnexArenaController({
+    virtualArena,
+    autoStartLoop: false,
+    elements: { arenaSplitPane, virtualArenaCanvas }
+  });
+
+  controller.onArenaResize();
+  assert.equal(renderRequests, 1);
+  assert.equal(virtualArena.calls.rendered > 0, true);
+
+  arenaSplitPane.classList.add('hidden');
+  controller.onArenaResize();
+  assert.equal(renderRequests, 1, 'hidden arena must not repaint on resize');
+
+  arenaSplitPane.classList.remove('hidden');
+  controller.onArenaVisibilityChange(true);
+  assert.equal(renderRequests, 2);
 });
 
 test('KnexArenaController handles preset, challenge, reset, trail clear, and physics loop', () => {
@@ -197,14 +228,19 @@ test('KnexArenaController handles preset, challenge, reset, trail clear, and phy
   virtualArenaCanvas.dispatchEvent({ type: 'mousedown', clientX: 50, clientY: 30 });
   assert.deepEqual(virtualArena.calls.pointerDown, { x: 100, y: 60, w: 400, h: 300 });
 
-  // Physics loop only updates when simulated, moving, or arena active
+  // Physics loop only updates when simulated, moving, or the user is dragging in the arena
   const prevUpdated = virtualArena.calls.updated;
   controller.arenaPhysicsLoop();
-  assert.equal(virtualArena.calls.updated, prevUpdated);
+  assert.equal(virtualArena.calls.updated, prevUpdated + 1, 'an active pointer drag keeps the physics loop updating');
+
+  virtualArena.handlePointerUp();
+  const idleUpdated = virtualArena.calls.updated;
+  controller.arenaPhysicsLoop();
+  assert.equal(virtualArena.calls.updated, idleUpdated);
 
   simulated = true;
   controller.arenaPhysicsLoop();
-  assert.equal(virtualArena.calls.updated, prevUpdated + 1);
+  assert.equal(virtualArena.calls.updated, idleUpdated + 1);
 });
 
 test('KnexArenaController sleeps rAF loop when idle and wakes on motor motion or active challenge (GPU 3D fix)', () => {
@@ -277,11 +313,10 @@ test('KnexArenaController sleeps rAF loop when idle and wakes on motor motion or
     assert.equal(controller.isLoopRunning, false);
     assert.equal(rafScheduled, 0, 'Idle Studio launch must schedule 0 requestAnimationFrame callbacks');
 
-    // 2. Switching to Arena view renders 1 static frame and stays in IDLE_SLEEP (0 rAF scheduled)
-    controller.setDockView('arena');
-    assert.ok(drawCount > 0, 'Switching to Arena view renders static scene once');
+    // 2. The always-visible arena renders 1 static frame on launch and stays in IDLE_SLEEP (0 rAF scheduled)
+    assert.ok(drawCount > 0, 'Always-visible arena renders its static scene once');
     assert.equal(controller.loopState, 'IDLE_SLEEP');
-    assert.equal(rafScheduled, 0, 'Stationary Arena view must not start continuous rAF loop');
+    assert.equal(rafScheduled, 0, 'Stationary arena must not start continuous rAF loop');
 
     // 3. Starting motor motion automatically wakes the rAF physics loop
     arena.setMotor('A', 'fwd', 60);

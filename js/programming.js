@@ -85,9 +85,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     if (showProgramming) {
       scheduleWorkspaceResize();
-      if (window.__knexArenaController && typeof window.__knexArenaController.onDockVisibilityChange === 'function') {
-        const dockHidden = liveHardwareDock && liveHardwareDock.classList && liveHardwareDock.classList.contains('hidden');
-        window.__knexArenaController.onDockVisibilityChange(!dockHidden);
+      if (window.__knexArenaController && typeof window.__knexArenaController.onArenaVisibilityChange === 'function') {
+        window.__knexArenaController.onArenaVisibilityChange(true);
       }
     }
     if (window.__knexTelemetryUi && typeof window.__knexTelemetryUi.invalidateCanvases === 'function') {
@@ -416,9 +415,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!isHidden && window.__knexTelemetryUi && typeof window.__knexTelemetryUi.invalidateCanvases === 'function') {
         window.__knexTelemetryUi.invalidateCanvases();
       }
-      if (window.__knexArenaController && typeof window.__knexArenaController.onDockVisibilityChange === 'function') {
-        window.__knexArenaController.onDockVisibilityChange(!isHidden);
-      }
       scheduleWorkspaceResize();
     }
   };
@@ -549,6 +545,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
   window.addEventListener('resize', scheduleWorkspaceResize);
+  window.addEventListener('knex:layout-resize', scheduleWorkspaceResize);
   scheduleWorkspaceResize();
 
   const starterProgram = `

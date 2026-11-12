@@ -29,10 +29,8 @@
       const els = options.elements || {};
 
       this.elements = {
-        dockTabBrick: els.dockTabBrick !== undefined ? els.dockTabBrick : getDocElement('dockTabBrick'),
-        dockTabArena: els.dockTabArena !== undefined ? els.dockTabArena : getDocElement('dockTabArena'),
-        dockBrickView: els.dockBrickView !== undefined ? els.dockBrickView : getDocElement('dockBrickView'),
-        dockArenaView: els.dockArenaView !== undefined ? els.dockArenaView : getDocElement('dockArenaView'),
+        arenaSplitPane: els.arenaSplitPane !== undefined ? els.arenaSplitPane : getDocElement('arenaSplitPane'),
+        programmingPanel: els.programmingPanel !== undefined ? els.programmingPanel : getDocElement('programmingPanel'),
         arenaPresetSelect: els.arenaPresetSelect !== undefined ? els.arenaPresetSelect : getDocElement('arenaPresetSelect'),
         arenaChallengeSelect: els.arenaChallengeSelect !== undefined ? els.arenaChallengeSelect : getDocElement('arenaChallengeSelect'),
         arenaChallengeStatus: els.arenaChallengeStatus !== undefined ? els.arenaChallengeStatus : getDocElement('arenaChallengeStatus'),
@@ -42,8 +40,7 @@
         arenaUltrasonicText: els.arenaUltrasonicText !== undefined ? els.arenaUltrasonicText : getDocElement('arenaUltrasonicText'),
         arenaOpticalText: els.arenaOpticalText !== undefined ? els.arenaOpticalText : getDocElement('arenaOpticalText'),
         arenaBumperText: els.arenaBumperText !== undefined ? els.arenaBumperText : getDocElement('arenaBumperText'),
-        arenaColorText: els.arenaColorText !== undefined ? els.arenaColorText : getDocElement('arenaColorText'),
-        liveHardwareDock: els.liveHardwareDock !== undefined ? els.liveHardwareDock : getDocElement('liveHardwareDock')
+        arenaColorText: els.arenaColorText !== undefined ? els.arenaColorText : getDocElement('arenaColorText')
       };
 
       this.callbacks = Object.assign({
@@ -52,7 +49,6 @@
 
       const canvas = this.elements.virtualArenaCanvas;
       this.arenaCtx = options.arenaCtx || (canvas && typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null);
-      this.isArenaActive = false;
       this.lastPhysicsTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
       this.arenaLoopDepth = 0;
       this.isLoopRunning = false;
@@ -70,9 +66,14 @@
       }
     }
 
-    _isDockOpen() {
-      const liveHardwareDock = this.elements.liveHardwareDock || getDocElement('liveHardwareDock');
-      return !liveHardwareDock || !liveHardwareDock.classList || !liveHardwareDock.classList.contains('hidden');
+    /**
+     * The arena lives in its own always-on pane (#arenaSplitPane), independent of the hardware dock.
+     * It counts as open unless the pane, its view perspective, or the Programming tab hides it.
+     */
+    _isArenaPaneOpen() {
+      const hiddenClasses = ['hidden', 'workspace-view-hidden'];
+      const isHidden = (el) => Boolean(el && el.classList && hiddenClasses.some((c) => el.classList.contains(c)));
+      return !isHidden(this.elements.arenaSplitPane) && !isHidden(this.elements.programmingPanel);
     }
 
     _hasActiveMotion() {
@@ -111,7 +112,7 @@
         return false;
       }
       const isInteracting = Boolean(
-        this.isArenaActive && this.virtualArena && (this.virtualArena.isDraggingRobot || this.virtualArena.selectedObstacle)
+        this.virtualArena && (this.virtualArena.isDraggingRobot || this.virtualArena.selectedObstacle)
       );
       if (this._hasActiveMotion() || isInteracting || this._hasActiveChallenge()) {
         this.loopState = 'RUNNING';
@@ -121,8 +122,9 @@
       return false;
     }
 
-    onDockVisibilityChange(isOpen) {
-      if (isOpen && this.isArenaActive && this.virtualArena) {
+    /** Call when the arena pane is shown/hidden (Programming tab, perspective switch). */
+    onArenaVisibilityChange(isOpen) {
+      if (isOpen && this.virtualArena) {
         if (typeof this.virtualArena.requestRender === 'function') {
           this.virtualArena.requestRender();
         }
@@ -133,40 +135,13 @@
       }
     }
 
-    setDockView(view) {
-      const { dockBrickView, dockArenaView, dockTabBrick, dockTabArena } = this.elements;
-      if (view === 'arena') {
-        this.isArenaActive = true;
-        if (dockBrickView && dockBrickView.classList) dockBrickView.classList.add('hidden');
-        if (dockArenaView && dockArenaView.classList) dockArenaView.classList.remove('hidden');
-        if (dockTabBrick) {
-          if (dockTabBrick.classList) dockTabBrick.classList.remove('active');
-          if (typeof dockTabBrick.setAttribute === 'function') dockTabBrick.setAttribute('aria-selected', 'false');
-        }
-        if (dockTabArena) {
-          if (dockTabArena.classList) dockTabArena.classList.add('active');
-          if (typeof dockTabArena.setAttribute === 'function') dockTabArena.setAttribute('aria-selected', 'true');
-        }
-        if (this.virtualArena && typeof this.virtualArena.requestRender === 'function') {
-          this.virtualArena.requestRender();
-        }
-        this.renderArena();
-        if (this._shouldContinueLoop()) {
-          this.wakePhysicsLoop();
-        }
-      } else {
-        this.isArenaActive = false;
-        if (dockBrickView && dockBrickView.classList) dockBrickView.classList.remove('hidden');
-        if (dockArenaView && dockArenaView.classList) dockArenaView.classList.add('hidden');
-        if (dockTabBrick) {
-          if (dockTabBrick.classList) dockTabBrick.classList.add('active');
-          if (typeof dockTabBrick.setAttribute === 'function') dockTabBrick.setAttribute('aria-selected', 'true');
-        }
-        if (dockTabArena) {
-          if (dockTabArena.classList) dockTabArena.classList.remove('active');
-          if (typeof dockTabArena.setAttribute === 'function') dockTabArena.setAttribute('aria-selected', 'false');
-        }
+    /** Call after the arena pane is resized; the canvas is CSS-scaled so only a repaint is needed. */
+    onArenaResize() {
+      if (!this._isArenaPaneOpen() || !this.virtualArena) return;
+      if (typeof this.virtualArena.requestRender === 'function') {
+        this.virtualArena.requestRender();
       }
+      this.renderArena();
     }
 
     renderArena() {
@@ -219,21 +194,12 @@
 
     bindEvents() {
       const {
-        dockTabBrick,
-        dockTabArena,
         arenaPresetSelect,
         arenaChallengeSelect,
         arenaResetBtn,
         arenaClearTrailBtn,
         virtualArenaCanvas
       } = this.elements;
-
-      if (dockTabBrick && typeof dockTabBrick.addEventListener === 'function') {
-        dockTabBrick.addEventListener('click', () => this.setDockView('brick'));
-      }
-      if (dockTabArena && typeof dockTabArena.addEventListener === 'function') {
-        dockTabArena.addEventListener('click', () => this.setDockView('arena'));
-      }
 
       if (arenaPresetSelect && this.virtualArena && typeof arenaPresetSelect.addEventListener === 'function') {
         arenaPresetSelect.addEventListener('change', () => {
@@ -337,7 +303,7 @@
             if (typeof this.virtualArena.requestRender === 'function') {
               this.virtualArena.requestRender();
             }
-            if (this.isArenaActive && this._isDockOpen()) {
+            if (this._isArenaPaneOpen()) {
               this.renderArena();
             }
             if (this._shouldContinueLoop()) {
@@ -364,7 +330,7 @@
         return false;
       }
       if (!this._shouldContinueLoop()) {
-        if (this.isArenaActive && this._isDockOpen() && this.virtualArena && this.virtualArena.needsRender) {
+        if (this._isArenaPaneOpen() && this.virtualArena && this.virtualArena.needsRender) {
           this.renderArena();
         }
         return false;
@@ -383,7 +349,7 @@
     startPhysicsLoop() {
       if (this._shouldContinueLoop()) {
         this.wakePhysicsLoop();
-      } else if (this.isArenaActive && this._isDockOpen()) {
+      } else if (this._isArenaPaneOpen()) {
         this.renderArena();
       }
     }
@@ -400,22 +366,22 @@
         this.lastPhysicsTime = now;
 
         const isDocHidden = typeof document !== 'undefined' && Boolean(document.hidden);
-        const isDockOpen = this._isDockOpen();
+        const isArenaOpen = this._isArenaPaneOpen();
 
         if (this.virtualArena && !isDocHidden) {
           const hasMotorMotion = this._hasActiveMotion();
           const isInteracting = Boolean(
-            this.isArenaActive && (this.virtualArena.isDraggingRobot || this.virtualArena.selectedObstacle)
+            this.virtualArena.isDraggingRobot || this.virtualArena.selectedObstacle
           );
           const hasActiveChallenge = this._hasActiveChallenge();
           const isSimulated = Boolean(this.callbacks.isSimulated && this.callbacks.isSimulated());
 
           if (isSimulated || hasMotorMotion || isInteracting || hasActiveChallenge) {
             this.virtualArena.update(dt);
-            if (this.isArenaActive && isDockOpen && this.virtualArena.needsRender !== false) {
+            if (isArenaOpen && this.virtualArena.needsRender !== false) {
               this.renderArena();
             }
-          } else if (this.isArenaActive && isDockOpen && this.virtualArena.needsRender) {
+          } else if (isArenaOpen && this.virtualArena.needsRender) {
             this.renderArena();
           }
         }
