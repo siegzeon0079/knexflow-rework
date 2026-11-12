@@ -35,25 +35,25 @@ def build_robot_eyes_box() -> KnexBox:
 
     # Initial display setup
     box.display_clear()
-    box.display_text(1, "ROBOT EYES DEMO")
-    box.display_text(2, "STARTING...")
     box.output(0, "green")
     box.show_expression("neutral")
-    box.wait(0.8)
+    box.display_text(3, "ROBOT EYES READY")
+    box.wait(1.0)
 
     # Main supervisory loop
     with box.loop():
         # 1. Glance Left
-        box.display_text(2, "SCANNING LEFT...")
+        box.display_text(3, "LOOKING LEFT")
         box.show_expression("left")
         box.wait(0.6)
 
         # 2. Glance Right
-        box.display_text(2, "SCANNING RIGHT...")
+        box.display_text(3, "LOOKING RIGHT")
         box.show_expression("right")
         box.wait(0.6)
 
         # 3. Natural Blink Cycle
+        box.display_text(3, "BLINKING...")
         box.show_expression("blink")
         box.wait(0.15)
         box.show_expression("neutral")
@@ -64,7 +64,7 @@ def build_robot_eyes_box() -> KnexBox:
             # Surprise / Alert state when an obstacle is within 200 mm
             box.output(0, "red")
             box.show_expression("alert")
-            box.display_text(2, "OBSTACLE DETECT!")
+            box.display_text(3, "ALERT: OBSTACLE!")
             box.tone(1200, 0.15, volume=60)
             box.wait(0.8)
 
@@ -75,7 +75,7 @@ def build_robot_eyes_box() -> KnexBox:
             # Content / Happy state when path is clear
             box.output(0, "green")
             box.show_expression("happy")
-            box.display_text(2, "PATH CLEAR :)")
+            box.display_text(3, "PATH CLEAR :)")
             box.wait(0.8)
 
     return box

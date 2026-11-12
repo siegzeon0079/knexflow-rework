@@ -298,22 +298,22 @@ def generate_robot_eyes_animation() -> list[bytes]:
         draw_rectangle(grid, right_x, right_y, w, h, fill=True)
         return encode_bitmap_frame(grid)
 
-    # 1. Neutral Center: two 36x36 rounded blocks
-    f_center = make_eye_pair(20, 14, 72, 14, 36, 36)
+    # 1. Neutral Center: two 36x36 rounded blocks (y=6..42, leaving Line 4 y=48..63 clean)
+    f_center = make_eye_pair(20, 6, 72, 6, 36, 36)
     frames.append(f_center)
 
     # 2. Glance Left
-    frames.append(make_eye_pair(10, 14, 62, 14, 36, 36))
+    frames.append(make_eye_pair(10, 6, 62, 6, 36, 36))
     frames.append(f_center)
 
     # 3. Glance Right
-    frames.append(make_eye_pair(30, 14, 82, 14, 36, 36))
+    frames.append(make_eye_pair(30, 6, 82, 6, 36, 36))
     frames.append(f_center)
 
     # 4. Blink: squeeze vertically
-    frames.append(make_eye_pair(20, 24, 72, 24, 36, 16))
-    frames.append(make_eye_pair(20, 30, 72, 30, 36, 4))   # Fully closed slit
-    frames.append(make_eye_pair(20, 24, 72, 24, 36, 16))
+    frames.append(make_eye_pair(20, 16, 72, 16, 36, 16))
+    frames.append(make_eye_pair(20, 22, 72, 22, 36, 4))   # Fully closed slit
+    frames.append(make_eye_pair(20, 16, 72, 16, 36, 16))
     frames.append(f_center)
 
     # 5. Happy squint: bottom halves cut out
@@ -322,29 +322,29 @@ def generate_robot_eyes_animation() -> list[bytes]:
         for y in range(24):
             # inverted curve arc for happy eyes
             if y < (x * (35 - x)) // 35 + 8:
-                grid_happy[16 + y][20 + x] = 1
-                grid_happy[16 + y][72 + x] = 1
+                grid_happy[10 + y][20 + x] = 1
+                grid_happy[10 + y][72 + x] = 1
     frames.append(encode_bitmap_frame(grid_happy))
     frames.append(f_center)
 
-    # 6. Alert / Surprise / Shock: wide blocks with white pupil cutouts
+    # 6. Alert / Surprise / Shock: wide blocks with white pupil cutouts (y=4..42)
     grid_alert = create_blank_grid(0)
-    draw_rectangle(grid_alert, 16, 10, 42, 42, fill=True)
-    draw_rectangle(grid_alert, 70, 10, 42, 42, fill=True)
-    draw_rectangle(grid_alert, 28, 22, 18, 18, fill=False)
-    draw_rectangle(grid_alert, 82, 22, 18, 18, fill=False)
+    draw_rectangle(grid_alert, 16, 4, 42, 38, fill=True)
+    draw_rectangle(grid_alert, 70, 4, 42, 38, fill=True)
+    draw_rectangle(grid_alert, 28, 14, 18, 18, fill=False)
+    draw_rectangle(grid_alert, 82, 14, 18, 18, fill=False)
     frames.append(encode_bitmap_frame(grid_alert))
 
     # 7. Wink: left eye open, right eye closed slit
     grid_wink = create_blank_grid(0)
-    draw_rectangle(grid_wink, 20, 14, 36, 36, fill=True)
-    draw_rectangle(grid_wink, 72, 30, 36, 4, fill=True)
+    draw_rectangle(grid_wink, 20, 6, 36, 36, fill=True)
+    draw_rectangle(grid_wink, 72, 22, 36, 4, fill=True)
     frames.append(encode_bitmap_frame(grid_wink))
 
     # 8. Sleepy / Droopy: lowered eyelids
     grid_sleepy = create_blank_grid(0)
-    draw_rectangle(grid_sleepy, 20, 26, 36, 22, fill=True)
-    draw_rectangle(grid_sleepy, 72, 26, 36, 22, fill=True)
+    draw_rectangle(grid_sleepy, 20, 18, 36, 22, fill=True)
+    draw_rectangle(grid_sleepy, 72, 18, 36, 22, fill=True)
     frames.append(encode_bitmap_frame(grid_sleepy))
     frames.append(f_center)
 
