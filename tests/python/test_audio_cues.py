@@ -160,5 +160,69 @@ class AudioCuesTests(unittest.TestCase):
         self.assertGreater(compiled.sound_checksum, 0)
 
 
+    def test_compile_workspace_audio_cue_and_voice_say(self) -> None:
+        """Verify that compile_workspace accepts and compiles knex_audio_cue and knex_voice_say XML."""
+        from knexflow_library.compiler import compile_workspace
+
+        xml = (
+            '<xml xmlns="https://developers.google.com/blockly/xml">'
+            '<block type="knex_start" x="30" y="30">'
+            '<statement name="DO">'
+            '<block type="knex_audio_cue">'
+            '<field name="CUE">ready</field>'
+            '<field name="WAIT">TRUE</field>'
+            '<field name="VOLUME">100</field>'
+            '<next>'
+            '<block type="knex_voice_say">'
+            '<field name="PROMPT">go</field>'
+            '<field name="WAIT">FALSE</field>'
+            '<field name="VOLUME">90</field>'
+            '</block>'
+            '</next>'
+            '</block>'
+            '</statement>'
+            '</block>'
+            '</xml>'
+        )
+        manifest = compile_workspace(xml, "AudioCueTest")
+        self.assertEqual(manifest["name"], "AudioCueTest")
+        self.assertIn("soundArea", manifest)
+        self.assertGreater(manifest["soundLength"], 0)
+
+    def test_compiler_fallback_lowers_audio_cue_without_pipeline(self) -> None:
+        """Verify that even if audio synthesis is bypassed or unavailable, knex_audio_cue lowers cleanly."""
+        from unittest.mock import patch
+        from knexflow_library.compiler import compile_workspace
+
+        xml = (
+            '<xml xmlns="https://developers.google.com/blockly/xml">'
+            '<block type="knex_start" x="30" y="30">'
+            '<statement name="DO">'
+            '<block type="knex_audio_cue">'
+            '<field name="CUE">ready</field>'
+            '<field name="WAIT">TRUE</field>'
+            '<field name="VOLUME">100</field>'
+            '</block>'
+            '</statement>'
+            '</block>'
+            '</xml>'
+        )
+        with patch("knexflow_library.audio_compiler.is_audio_compiler_available", return_value=False):
+            manifest = compile_workspace(xml, "FallbackTest")
+            self.assertEqual(manifest["name"], "FallbackTest")
+            self.assertIn("controlProgram", manifest)
+
+    def test_standalone_audio_telemetry_example_compiles_cleanly(self) -> None:
+        """Verify that examples/standalone_audio_telemetry.kbas compiles without errors."""
+        example_path = Path(__file__).resolve().parents[2] / "examples" / "standalone_audio_telemetry.kbas"
+        self.assertTrue(example_path.exists())
+        source = example_path.read_text(encoding="utf-8")
+        compiled = compile_text(source, name="AudioTelemetry")
+        manifest = compiled.to_manifest()
+        self.assertEqual(manifest["name"], "AudioTelemetry")
+        self.assertGreater(manifest["soundLength"], 10000)
+        self.assertEqual(manifest["resourceProfile"]["soundClipsUsed"], 11)
+
+
 if __name__ == "__main__":
     unittest.main()

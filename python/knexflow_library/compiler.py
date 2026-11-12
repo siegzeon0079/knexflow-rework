@@ -401,9 +401,8 @@ def compile_workspace(
             ch, val = _compile_output_value(block)
             required_outputs.add(ch)
             output_commands[id(block)] = (ch, val)
-        elif block_type in ("knex_sound_output", "knex_play_sound", "knex_stop_sound"):
+        elif block_type in ("knex_sound_output", "knex_play_sound", "knex_stop_sound", "knex_audio_cue", "knex_voice_say"):
             sound_index, action, volume = _compile_sound_block(block)
-            sound_commands[id(block)] = (sound_index, action, volume)
             sound_commands[id(block)] = (sound_index, action, volume)
         elif block_type == "knex_wait":
             expression = _field(block, "SECONDS", "1")
@@ -517,7 +516,7 @@ def compile_workspace(
                 code.extend(bytes((val, 128)))
             else:
                 code.extend(bytes((128, val)))
-        elif block_type in ("knex_sound_output", "knex_play_sound", "knex_stop_sound"):
+        elif block_type in ("knex_sound_output", "knex_play_sound", "knex_stop_sound", "knex_audio_cue", "knex_voice_say"):
             s_idx, s_act, s_vol = sound_commands[id(block)]
             code.extend(b"\x0a")
             code.extend(item_ids[exec_index].to_bytes(2, "big"))

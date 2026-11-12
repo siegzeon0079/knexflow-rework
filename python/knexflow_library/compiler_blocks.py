@@ -132,6 +132,16 @@ def _compile_sound_block(block: ET.Element) -> tuple[int, int, int]:
     btype = block.get("type")
     if btype == "knex_stop_sound":
         return 0, 3, 0
+    if btype in ("knex_audio_cue", "knex_voice_say"):
+        wait_val = _field(block, "WAIT", "TRUE").strip().upper()
+        s_act = 0 if wait_val in ("FALSE", "0", "NOWAIT", "ONCE") else 1
+        s_vol = int(_field(block, "VOLUME", "100"))
+        sound_field = _field(block, "SOUND_INDEX", "") or _field(block, "SOUND_ID", "0")
+        try:
+            s_idx = int(sound_field)
+        except (ValueError, TypeError):
+            s_idx = 0
+        return s_idx, s_act, s_vol
     sound_field = _field(block, "SOUND_INDEX", "") or _field(block, "SOUND_ID", "0")
     try:
         s_idx = int(sound_field)
@@ -327,6 +337,15 @@ def _expand_navigation_block(
         vol = _field(cur, "VOLUME", "100")
         sound_block = ET.Element("block", {"type": "knex_sound_output"})
         for k, v in [("SOUND_INDEX", "0"), ("ACTION", "1"), ("VOLUME", vol)]:
+            f = ET.SubElement(sound_block, "field", {"name": k})
+            f.text = v
+        return sound_block
+    elif btype in ("knex_audio_cue", "knex_voice_say"):
+        vol = _field(cur, "VOLUME", "100")
+        wait_val = _field(cur, "WAIT", "TRUE").strip().upper()
+        act = "0" if wait_val in ("FALSE", "0", "NOWAIT", "ONCE") else "1"
+        sound_block = ET.Element("block", {"type": "knex_sound_output"})
+        for k, v in [("SOUND_INDEX", "0"), ("ACTION", act), ("VOLUME", vol)]:
             f = ET.SubElement(sound_block, "field", {"name": k})
             f.text = v
         return sound_block

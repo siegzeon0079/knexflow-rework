@@ -45,7 +45,7 @@ def preprocess_audio_synth_blocks(root: ET.Element, *, quality: str = "high") ->
     }
     audio_blocks = [
         el for el in root.iter()
-        if _local_name(el.tag) == "block" and el.get("type") in audio_types
+        if _local_name(el.tag) in ("block", "shadow") and (el.get("type") or "").strip() in audio_types
     ]
     if not audio_blocks:
         return []

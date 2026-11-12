@@ -369,7 +369,7 @@ def _compile_procedure_workspace(
                 pcode.extend(cur_item.id.to_bytes(2, "big"))
                 pcode.append(sel)
                 cur_item.pcode = pcode
-            elif btype in ("knex_sound_output", "knex_play_sound", "knex_stop_sound"):
+            elif btype in ("knex_sound_output", "knex_play_sound", "knex_stop_sound", "knex_audio_cue", "knex_voice_say"):
                 s_idx, s_act, s_vol = _compile_sound_block(block)
                 pcode = bytearray(b"\x0a")
                 pcode.extend(cur_item.id.to_bytes(2, "big"))
@@ -954,7 +954,7 @@ def _compile_multithread_workspace(
                 item.next1 = entry
                 items_list.append(item)
                 entry = item
-            elif btype in ("knex_sound_output", "knex_play_sound", "knex_stop_sound"):
+            elif btype in ("knex_sound_output", "knex_play_sound", "knex_stop_sound", "knex_audio_cue", "knex_voice_say"):
                 s_idx, s_act, s_vol = _compile_sound_block(b)
                 item = _WhileFlowItem("sound", current_id)
                 current_id += 1

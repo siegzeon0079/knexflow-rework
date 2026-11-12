@@ -59,7 +59,7 @@ def _compile_numeric_if_chart(
         "knex_wait", "knex_if_variable", "knex_if_sensor_distance",
         "knex_if_boolean", "knex_stop_motors", "knex_variable_set",
         "knex_output_value",
-        "knex_sound_output", "knex_play_sound", "knex_stop_sound", "knex_sensor_led", "knex_sensor_gain",
+        "knex_sound_output", "knex_play_sound", "knex_stop_sound", "knex_audio_cue", "knex_voice_say", "knex_sensor_led", "knex_sensor_gain",
         "knex_display_text", "knex_display_clear", "knex_display_image",
     ) for block in blocks):
         raise ValueError(
@@ -273,6 +273,8 @@ def _compile_numeric_if_chart(
                     "knex_sound_output",
                     "knex_play_sound",
                     "knex_stop_sound",
+                    "knex_audio_cue",
+                    "knex_voice_say",
                     "knex_sensor_led",
                     "knex_sensor_gain",
                     "knex_display_text",
@@ -312,7 +314,7 @@ def _compile_numeric_if_chart(
                 ch, _ = _compile_output_value(current)
                 required_outputs.add(ch)
                 branch.append(current)
-            elif current.get("type") in ("knex_sound_output", "knex_play_sound", "knex_stop_sound"):
+            elif current.get("type") in ("knex_sound_output", "knex_play_sound", "knex_stop_sound", "knex_audio_cue", "knex_voice_say"):
                 branch.append(current)
             elif current.get("type") == "knex_stop_motors":
                 target = _normalize_stop_target(_field(current, "MOTOR", "all"))
@@ -520,7 +522,7 @@ def _compile_numeric_if_chart(
                 nodes.append(node)
                 entry = node
                 continue
-            if block_type in ("knex_sound_output", "knex_play_sound", "knex_stop_sound"):
+            if block_type in ("knex_sound_output", "knex_play_sound", "knex_stop_sound", "knex_audio_cue", "knex_voice_say"):
                 s_idx, s_act, s_vol = _compile_sound_block(block)
                 node = {
                     "kind": "sound",
@@ -1124,7 +1126,7 @@ def _compile_while_chart(
                 item.next1 = entry
                 items_list.append(item)
                 entry = item
-            elif btype in ("knex_sound_output", "knex_play_sound", "knex_stop_sound"):
+            elif btype in ("knex_sound_output", "knex_play_sound", "knex_stop_sound", "knex_audio_cue", "knex_voice_say"):
                 s_idx, s_act, s_vol = _compile_sound_block(b)
                 item = _WhileFlowItem("sound", current_id)
                 current_id += 1
