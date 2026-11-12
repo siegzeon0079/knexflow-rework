@@ -837,6 +837,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (normalized.blockId && window.__knexWorkspace && typeof window.__knexWorkspace.highlightBlock === 'function') {
         window.__knexWorkspace.highlightBlock(normalized.blockId);
       }
+      if (normalized.blockId && typeof KnexSfcView !== 'undefined' && typeof KnexSfcView.highlightStepByBlockId === 'function') {
+        KnexSfcView.highlightStepByBlockId(normalized.blockId);
+      }
       const gutter = document.getElementById('textCodeGutter');
       if (gutter && Array.isArray(gutter.children)) {
         gutter.children.forEach((child, idx) => {

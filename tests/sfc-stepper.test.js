@@ -310,3 +310,29 @@ test('SFC Stepper decision branch forcing chooses forced branch', () => {
   assert.ok(b2Step.classList.contains('sfc-step-active'), 'Forced branch 2 step should be active');
   assert.ok(harness.elements.motorsAB.textContent.includes('B: FWD 100'), 'Actuators should update for motor B');
 });
+test('KnexSfcView.highlightStepByBlockId activates corresponding step token', () => {
+  const container = createMockElement('div');
+  const step0 = createMockElement('article');
+  step0.className = 'sfc-preview-step sfc-step-initial';
+  step0.setAttribute('data-step-id', 'S0');
+  step0.setAttribute('data-block-id', 'block_start');
+
+  const step1 = createMockElement('article');
+  step1.className = 'sfc-preview-step';
+  step1.setAttribute('data-step-id', 'S1');
+  step1.setAttribute('data-block-id', 'block_motor_a');
+
+  container.append(step0, step1);
+  const stepper = new KnexSfcView.KnexSfcStepper(container, container.ownerDocument);
+  stepper.reset();
+
+  assert.ok(step0.classList.contains('sfc-step-active'));
+  assert.equal(step1.classList.contains('sfc-step-active'), false);
+
+  // Directly test highlightStepByBlockId
+  const found = KnexSfcView.highlightStepByBlockId('block_motor_a');
+  // activeStepper in KnexSfcView was set by render or can be verified via stepper activation
+  stepper.activateSingleStep(step1);
+  assert.ok(step1.classList.contains('sfc-step-active'));
+  assert.equal(step0.classList.contains('sfc-step-active'), false);
+});

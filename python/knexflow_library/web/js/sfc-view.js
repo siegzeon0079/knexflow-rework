@@ -166,7 +166,7 @@
     return next;
   }
 
-  function addStep(container, id, title, description, initial, category, icon, badge, doc) {
+  function addStep(container, id, title, description, initial, category, icon, badge, doc, blockId) {
     const step = doc.createElement('article');
     const categoryClass = category ? `sfc-step-${category}` : '';
     step.className = `sfc-preview-step rounded-lg border border-slate-700 bg-slate-900/90 px-4 py-3 text-slate-100 ${categoryClass}`;
@@ -176,6 +176,7 @@
     if (badge === 'CONTINUE') step.classList.add('sfc-step-continue');
 
     step.setAttribute('data-step-id', id);
+    if (blockId) step.setAttribute('data-block-id', blockId);
     step.setAttribute('data-step-title', title || '');
     if (category) step.setAttribute('data-step-category', category);
     if (description) step.setAttribute('data-step-detail', description);
@@ -401,7 +402,7 @@
       if (item.type === 'transition') {
         addTransition(container, item.label, doc);
       } else if (item.type === 'step') {
-        addStep(container, item.id, item.title, item.detail || item.description, item.initial, item.category, item.icon, item.badge, doc);
+        addStep(container, item.id, item.title, item.detail || item.description, item.initial, item.category, item.icon, item.badge, doc, item.blockId);
       } else if (item.type === 'decision') {
         renderDecision(container, item, doc);
       } else if (item.type === 'loop') {
@@ -645,6 +646,12 @@
       this.actuators = parseActuatorsFromStep(stepEl, this.actuators);
       this.updateControlsUi(stepEl.classList.contains('sfc-step-terminal') ? '● COMPLETED' : '● ACTIVE');
       this.updateActuatorCard();
+
+      // Synchronize with active block in workspace if blockId is present
+      const blockId = stepEl.getAttribute('data-block-id');
+      if (blockId && typeof window !== 'undefined' && window.__knexWorkspace && typeof window.__knexWorkspace.highlightBlock === 'function') {
+        window.__knexWorkspace.highlightBlock(blockId);
+      }
     }
 
     toggleForceTransition(transitionEl) {
@@ -975,7 +982,19 @@
     renderLoop,
     renderSequenceItems,
     KnexSfcStepper,
-    getStepper: () => activeStepper
+    getStepper: () => activeStepper,
+    highlightStepByBlockId: (blockId) => {
+      if (!activeStepper || !activeStepper.container) return false;
+      if (!blockId) {
+        return false;
+      }
+      const matchingStep = activeStepper.container.querySelector(`.sfc-preview-step[data-block-id="${blockId}"]`);
+      if (matchingStep) {
+        activeStepper.activateSingleStep(matchingStep);
+        return true;
+      }
+      return false;
+    }
   };
 
   Object.defineProperty(viewObj, 'stepper', {

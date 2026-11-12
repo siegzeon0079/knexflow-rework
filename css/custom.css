@@ -1426,3 +1426,9 @@ input[type="range"]::-webkit-slider-thumb:hover {
   outline: 2px solid #22d3ee;
   outline-offset: 1px;
 }
+
+/* SFC chart pinned below the Blocks / KinexBasic editor (Phase 1.3) */
+#sfcPreviewPanel.sfc-companion {
+  max-height: 42vh;
+  overflow: auto;
+}

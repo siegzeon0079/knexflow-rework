@@ -197,3 +197,4 @@
 
   return { SplitResizer, clampWidth, STORAGE_KEY, DEFAULT_WIDTH, MIN_WIDTH, MAX_FRACTION };
 });
+

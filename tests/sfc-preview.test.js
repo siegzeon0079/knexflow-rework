@@ -48,9 +48,10 @@ function setupSfcPreviewHarness() {
   let domContentLoadedHandler = null;
   let topBlocks = [];
 
+  const storageWrites = {};
   const mockStorage = {
     getItem: () => null,
-    setItem: () => {},
+    setItem: (key, value) => { storageWrites[key] = value; },
     removeItem: () => {}
   };
 
@@ -72,6 +73,7 @@ function setupSfcPreviewHarness() {
     Blocks: {},
     Workspace: function () {
       this.dispose = () => {};
+      this.getTopBlocks = () => topBlocks;
     },
     svgResize: () => {},
     JavaScript: {
@@ -136,6 +138,7 @@ function setupSfcPreviewHarness() {
     setTopBlocks: (blocks) => { topBlocks = blocks; },
     flow: elements.sfcPreviewFlow,
     status: elements.sfcPreviewStatus,
+    storageWrites,
     elements
   };
 }
@@ -302,4 +305,46 @@ test('Possible commands list remains visible, unhidden, and options are clickabl
   const suggestionText = optionButton.textContent;
   optionButton.dispatchEvent('click');
   assert.ok(textEditor.value.includes(suggestionText), 'textEditor value should include clicked suggestion');
+});
+
+test('Pin SFC toggles a live companion chart below the editor and persists the choice', () => {
+  const harness = setupSfcPreviewHarness();
+  const panel = harness.elements.sfcPreviewPanel;
+  const pinButton = harness.elements.sfcPinBtn;
+
+  // Default editor mode is KinexBasic text, SFC hidden until pinned
+  assert.equal(panel.classList.contains('hidden'), true);
+
+  pinButton.dispatchEvent({ type: 'click' });
+  assert.equal(panel.classList.contains('hidden'), false);
+  assert.equal(panel.classList.contains('sfc-companion'), true);
+  assert.equal(pinButton.getAttribute('aria-pressed'), 'true');
+  assert.equal(harness.storageWrites['knexflow.sfcPinned'], '1');
+
+  pinButton.dispatchEvent({ type: 'click' });
+  assert.equal(panel.classList.contains('hidden'), true);
+  assert.equal(panel.classList.contains('sfc-companion'), false);
+  assert.equal(pinButton.getAttribute('aria-pressed'), 'false');
+  assert.equal(harness.storageWrites['knexflow.sfcPinned'], '0');
+});
+
+test('Pinned SFC companion builds its chart from KinexBasic text, not the stale block workspace', () => {
+  const harness = setupSfcPreviewHarness();
+  const motor = createMockBlock('knex_motor_run', { MOTOR: 'A', DIRECTION: 'fwd', SPEED: '40' });
+  const startBlock = createMockBlock('knex_start', {}, { DO: motor });
+  harness.setTopBlocks([startBlock]);
+  harness.elements.textProgramEditor.value = 'drive forward 20 cm';
+
+  harness.elements.sfcPinBtn.dispatchEvent({ type: 'click' });
+  assert.ok(harness.flow.children.length > 0, 'chart renders from the staged text program');
+});
+
+test('Pinned SFC companion shows a hint instead of a chart for empty or unparseable text', () => {
+  const harness = setupSfcPreviewHarness();
+  harness.setTopBlocks([createMockBlock('knex_start')]);
+  harness.elements.textProgramEditor.value = '';
+
+  harness.elements.sfcPinBtn.dispatchEvent({ type: 'click' });
+  assert.equal(harness.flow.children.length, 0);
+  assert.match(harness.status.textContent, /KinexBasic program/);
 });

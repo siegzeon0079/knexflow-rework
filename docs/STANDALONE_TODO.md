@@ -46,7 +46,7 @@ Any AI model or contributor working on this phase MUST adhere to the following s
   * Dock / Telemetry: `js/telemetry-ui.js`.
 * **New Files to Create**:
   * `js/workspace-views.js` (Perspective switcher state, `data-workspace-view` attribute, dock density toggle).
-  * `js/split-layout.js` (Divider drag handle between editor and 2D Arena; triggers `Blockly.svgResize` and `virtualArena.resize()`).
+  * `js/split-layout.js` (Divider drag handle between editor and 2D Arena; dispatches `knex:layout-resize` for Blockly and calls `KnexArenaController.onArenaResize()`).
 
 ---
 
@@ -60,12 +60,12 @@ Any AI model or contributor working on this phase MUST adhere to the following s
 - [x] **1.2 Decouple & Resizable 2D Arena**
   - [x] Extract `#dockArenaView` from `#liveHardwareDock` tabs into a standalone container (`#arenaSplitPane`).
   - [x] Implement smooth drag-to-resize divider handle (`divider-handle`) between Code Editor and 2D Arena.
-  - [x] Bind resize listener to call `Blockly.svgResize(workspace)` and `virtualArena.resize()` on pointer drag.
+  - [x] Bind resize listener to call `Blockly.svgResize(workspace)` and repaint the arena (`KnexArenaController.onArenaResize()`) on pointer drag; the splitter dispatches a `knex:layout-resize` event that `programming.js` turns into `Blockly.svgResize`.
   - [x] Ensure 2D physics loop runs whenever the arena pane is visible (regardless of dock state).
 
 - [ ] **1.3 SFC Companion View**
-  - [ ] Add side-by-side or stacked split toggle for Sequential Function Chart (`#sfcPreviewPanel`) alongside Blocks / KinexBasic.
-  - [ ] Synchronize active step highlight tokens with active code blocks during simulation / stepping.
+  - [x] Add stacked companion toggle (`#sfcPinBtn`, **Pin SFC**) showing the SFC chart (`#sfcPreviewPanel`) below Blocks / KinexBasic; text mode builds the chart live from the KinexBasic source. (Side-by-side deferred: the arena pane already uses the horizontal space.)
+  - [x] Synchronize active step highlight tokens with active code blocks during simulation / stepping.
 
 - [ ] **1.4 Hardware Dock Density Modes (`data-dock-density`)**
   - [ ] Create `essential` mode: compact horizontal motor A–D bars, live sensors 1–7 values, connection status, and battery pill.

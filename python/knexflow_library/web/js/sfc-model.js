@@ -654,6 +654,7 @@
         items.push({
           type: 'step',
           id: stepId,
+          blockId: block.id || '',
           title: action.title,
           detail: action.detail,
           category: action.category,

@@ -16,6 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const blocksModeButton = document.getElementById('blocksModeBtn');
   const textModeButton = document.getElementById('textModeBtn');
   const sfcModeButton = document.getElementById('sfcModeBtn');
+  const sfcPinButton = document.getElementById('sfcPinBtn');
   const sfcPreviewPanel = document.getElementById('sfcPreviewPanel');
   const sfcPreviewStatus = document.getElementById('sfcPreviewStatus');
   const sfcPreviewFlow = document.getElementById('sfcPreviewFlow');
@@ -65,6 +66,14 @@ document.addEventListener('DOMContentLoaded', () => {
   let lcdStudioEditor = null;
   let lcdStudioTheme = 'green';
   let lcdStudioInitialized = false;
+  const SFC_PIN_STORAGE_KEY = 'knexflow.sfcPinned';
+  let sfcPinned = false;
+  let sfcRefreshTimer = null;
+  try {
+    sfcPinned = window.localStorage.getItem(SFC_PIN_STORAGE_KEY) === '1';
+  } catch (_) {
+    sfcPinned = false;
+  }
 
   function scheduleWorkspaceResize() {
     if (!workspace || editorMode !== 'blocks' || programmingPanel.classList.contains('hidden') || resizeFrame !== null) return;
@@ -160,7 +169,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const textMode = mode === 'text';
     workspaceElement.classList.toggle('hidden', mode !== 'blocks');
     textEditorPanel.classList.toggle('hidden', !textMode);
-    sfcPreviewPanel.classList.toggle('hidden', mode !== 'sfc');
     if (lcdStudioPanel) lcdStudioPanel.classList.toggle('hidden', mode !== 'lcd');
     const inFlightDebuggerPanel = document.getElementById('inFlightDebuggerPanel');
     const debuggerModeButton = document.getElementById('debuggerModeBtn');
@@ -182,7 +190,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!textMode) {
       completionList.classList.add('hidden');
       if (mode === 'blocks') scheduleWorkspaceResize();
-      if (mode === 'sfc') renderSfcPreview();
       if (mode === 'lcd') initLcdStudio();
     } else {
       completionList.classList.remove('hidden');
@@ -191,6 +198,46 @@ document.addEventListener('DOMContentLoaded', () => {
       renderCompletions();
       updateCodeGutter();
     }
+    updateSfcCompanion();
+  }
+
+  /**
+   * The SFC chart can be shown as the main view (mode 'sfc') or pinned below the Blocks / KinexBasic
+   * editor as a live companion so code changes are reflected in the chart while editing.
+   */
+  function updateSfcCompanion() {
+    const companion = sfcPinned && (editorMode === 'blocks' || editorMode === 'text');
+    const showSfc = editorMode === 'sfc' || companion;
+    sfcPreviewPanel.classList.toggle('hidden', !showSfc);
+    sfcPreviewPanel.classList.toggle('sfc-companion', companion);
+    if (sfcPinButton) {
+      sfcPinButton.classList.toggle('active', sfcPinned);
+      sfcPinButton.setAttribute('aria-pressed', String(sfcPinned));
+    }
+    if (showSfc) renderSfcPreview();
+    if (editorMode === 'blocks') scheduleWorkspaceResize();
+  }
+
+  /** Coalesce rapid edits (typing, block drags) into one chart refresh. */
+  function scheduleSfcRefresh() {
+    if (!sfcPinned || (editorMode !== 'blocks' && editorMode !== 'text')) return;
+    if (sfcRefreshTimer !== null) window.clearTimeout(sfcRefreshTimer);
+    sfcRefreshTimer = window.setTimeout(() => {
+      sfcRefreshTimer = null;
+      if (sfcPinned && (editorMode === 'blocks' || editorMode === 'text')) renderSfcPreview();
+    }, 250);
+  }
+
+  if (sfcPinButton) {
+    sfcPinButton.addEventListener('click', () => {
+      sfcPinned = !sfcPinned;
+      try {
+        window.localStorage.setItem(SFC_PIN_STORAGE_KEY, sfcPinned ? '1' : '0');
+      } catch (_) {
+        // Storage unavailable; the pin still applies for this session.
+      }
+      updateSfcCompanion();
+    });
   }
 
   blocksModeButton.addEventListener('click', () => setEditorMode('blocks'));
@@ -628,9 +675,30 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderSfcPreview() {
     sfcPreviewFlow.replaceChildren();
     if (typeof KnexSfcModel === 'undefined' || typeof KnexSfcView === 'undefined') return;
-    const topBlocks = workspace.getTopBlocks(true);
-    const model = KnexSfcModel.buildSfcModel(topBlocks);
-    KnexSfcView.render(model, sfcPreviewFlow, sfcPreviewStatus);
+    if (editorMode !== 'text') {
+      const model = KnexSfcModel.buildSfcModel(workspace.getTopBlocks(true));
+      KnexSfcView.render(model, sfcPreviewFlow, sfcPreviewStatus);
+      return;
+    }
+    // KinexBasic is the source of truth in text mode (the block workspace is only synced on a mode
+    // switch), so stage the text into a throwaway workspace to build the chart without touching it.
+    let staged = null;
+    try {
+      const sourceText = textEditor.value;
+      const parsed = hasExecutableCode(sourceText) ? KnexTextProgramming.parse(sourceText) : [];
+      if (!parsed || parsed.length === 0) {
+        if (sfcPreviewStatus) sfcPreviewStatus.textContent = 'Write a KinexBasic program to see its chart.';
+        return;
+      }
+      staged = new Blockly.Workspace();
+      Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(KnexTextProgramming.toBlocklyXml(parsed)), staged);
+      const model = KnexSfcModel.buildSfcModel(staged.getTopBlocks(true));
+      KnexSfcView.render(model, sfcPreviewFlow, sfcPreviewStatus);
+    } catch (error) {
+      if (sfcPreviewStatus) sfcPreviewStatus.textContent = `Chart paused until the program parses: ${error.message}`;
+    } finally {
+      if (staged) staged.dispose();
+    }
   }
 
   // --- Visual 128x64 LCD Pixel Canvas & Sprite Studio Integration ---
@@ -1058,6 +1126,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   workspace.addChangeListener(() => {
     if (editorMode === 'sfc') renderSfcPreview();
+    else if (editorMode === 'blocks') scheduleSfcRefresh();
     if (editorMode === 'blocks') updateWorkspaceResourceEstimate();
   });
 
@@ -1270,6 +1339,7 @@ document.addEventListener('DOMContentLoaded', () => {
     completionActivateButton.setAttribute('aria-pressed', 'false');
     renderCompletions();
     scheduleTextDraftRecovery();
+    scheduleSfcRefresh();
   });
 
   function showTextDraftRecovery(draft) {
