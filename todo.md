@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-11 21:15
+Status updated: 2026-11-11 21:50
 
 ---
 
@@ -280,7 +280,8 @@ Status updated: 2026-11-11 21:15
   - **`[DONE]` Task 26.3 — Python SDK & KnexBox Integration:** Added `box.cue(name, volume=100, wait=True)` and `box.say(prompt, volume=100, wait=True)` to `KnexBox` fluent API and AST builders.
   - **`[DONE]` Task 26.4 — KinexBasic & Blockly Visual DSL Parity:** Extended KinexBasic text parser with `cue <name> [nowait] [at <vol>%]` and `say <prompt> [nowait] [at <vol>%]`. Added Blockly visual blocks `knex_audio_cue` and `knex_voice_say`, runtime generators, SFC step inspection badges, Web Audio browser preview, and bidirectional roundtrip decompilation.
   - **`[DONE]` Task 26.5 — Physical Hardware Audition (Slot 255):** Staged and flashed `examples/standalone_audio_telemetry.kbas` to volatile Development Slot 255 (748 bytes bytecode, 13,527 bytes ADPCM audio). Auditioned crisp boot chimes, sonar pings, obstacle alarms, and clear robotic vocal prompts directly from the physical Control Box onboard speaker.
-  - **`[DONE]` Task 26.6 — Unified Test Health & Full Regression Pass:** Added dedicated unit tests (`test_audio_cues.py`, `blocks-and-generators.test.js`, `text-programming.test.js`, `text-xml-compiler.test.js`, `web-audio-runtime.test.js`), achieving 100% pass rate (787/787 tests passing: 339 Node.js + 448 Python).
+  - **`[DONE]` Task 26.6 — Unified Test Health & Full Regression Pass:** Added dedicated unit tests (`test_audio_cues.py`, `blocks-and-generators.test.js`, `text-programming.test.js`, `text-xml-compiler.test.js`, `web-audio-runtime.test.js`), achieving 100% pass rate.
+  - **`[DONE]` Task 26.7 — Full Compiler Pipeline Lowering & Native Fallback Support (`compiler.py`, `compiler_blocks.py`, `compiler_charts.py`, `compiler_flow.py`, `audio_pipeline.py`):** Resolved `Compile/upload failed: Block 'knex_audio_cue' is not supported by the Python compiler yet` when compiling standalone programs (such as `examples/standalone_audio_telemetry.kbas`) directly from Blockly XML or KinexBasic text without prior audio pipeline lowering. Added native parameter extraction (`WAIT`, `VOLUME`) and fallback expansion in `compiler_blocks.py`, and permitted audio cue and voice say blocks across linear code, numeric conditional branches, while flowchart loops, and concurrent multithreading charts in `compiler.py`, `compiler_charts.py`, and `compiler_flow.py`. Synchronized `js/audio-cues.js` with `python/knexflow_library/web/js/audio-cues.js`. Added unit tests verifying direct compilation without pipeline preprocessing and end-to-end example compilation, expanding the Python test suite to 451 tests (790/790 unified tests passing: 339 Node.js + 451 Python).
 
 ---
 
@@ -381,9 +382,9 @@ Status updated: 2026-11-11 21:15
 
 ## 5. Validation & Test Health
 
-- **Unified Automated Test Suite (`python tools/test_all.py`):** **787 / 787 tests passing (100% pass rate)**
+- **Unified Automated Test Suite (`python tools/test_all.py`):** **790 / 790 tests passing (100% pass rate)**
   - **Node.js Test Suite (`node --test`):** **339 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control UIs, LCD pixel editor, project bundler, audio telemetry / formant voice synthesis, webpage integration, and cross-language DSL conformance.
-  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **448 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, procedural audio cues / voice synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, CAD, ROS 2 bridge, LD core/transpiler, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, formatter/linter CLI, acoustic cadence detection, and math lowering.
+  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **451 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, procedural audio cues / voice synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, CAD, ROS 2 bridge, LD core/transpiler, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, formatter/linter CLI, acoustic cadence detection, and math lowering.
 - **Official Vendor Fixture Parity:** **57 / 57 official `.knexpackage` fixtures** matched byte-for-byte (`tests/fixtures/compiler/`).
 - **Physical Hardware Verification Matrix (`VID: 0x2A3A, PID: 0x03E8`):**
   - **Stored Slot 0:** Verified `motor_ab_test`, `closed_loop_button_test`, `obstacle_avoidance_test`, `sound_motion_test`, `sound_obstacle_avoidance`, `lion_mascot`, `WaypointPath`, and `PatrolHoming` (Motor Action 4 origin tare + multi-loop ultrasonic waypoint patrol).
@@ -628,4 +629,5 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
     - Extended KinexBasic DSL with `cue <name> [nowait] [at <vol>%]` and `say <prompt> [nowait] [at <vol>%]` (with `speak` alias) across Python and JavaScript parsers, AST compilers, and decompiler.
     - Added Blockly visual blocks `knex_audio_cue` and `knex_voice_say` to Sound category with dropdown menus, SFC step inspection badges, and Web Audio runtime preview.
     - Created runnable showcase examples `examples/standalone_audio_telemetry.kbas` and `examples/standalone_audio_telemetry.py`; compiled (748 bytes bytecode, 13,527 bytes ADPCM) and auditioned live on physical Control Box Slot 255 onboard speaker.
-    - Expanded test suites across Python (`test_audio_cues.py`) and Node.js (`blocks-and-generators.test.js`, `text-programming.test.js`, `text-xml-compiler.test.js`, `web-audio-runtime.test.js`) achieving 100% pass rate (787/787 tests passing: 339 Node.js + 448 Python).
+    - Expanded test suites across Python (`test_audio_cues.py`) and Node.js (`blocks-and-generators.test.js`, `text-programming.test.js`, `text-xml-compiler.test.js`, `web-audio-runtime.test.js`).
+    - Added full compiler pipeline lowering and fallback expansion for `knex_audio_cue` and `knex_voice_say` across linear compilation, numeric conditional branches, while flowchart loops, and concurrent multithreading charts (`compiler.py`, `compiler_blocks.py`, `compiler_charts.py`, `compiler_flow.py`, `audio_pipeline.py`), resolving direct compilation from text/Blockly XML and achieving 100% pass rate (790/790 tests passing: 339 Node.js + 451 Python).
