@@ -316,6 +316,20 @@ Status updated: 2026-11-11 21:15
     - Integrate a voice command toggle in the Web Studio Live Dock leveraging the browser's native **Web Speech API** (`webkitSpeechRecognition` / `SpeechRecognition`) or Python SDK keyword listener.
     - Directly maps recognized speech tokens (`"go"`, `"stop"`, `"forward"`, `"reverse"`, `"turn left"`, `"turn right"`, `"speed up"`, `"slow down"`) into sub-10 ms USB HID reports (`'II'` direct motor drive, `'CB'` + zero-speed `'II'` emergency stop). Fully hands-free operation with zero microcontroller overhead.
 
+- **`[INVESTIGATION — Studio Performance / GPU Optimization]` Intel UHD Graphics (GPU 1) 3D Engine Spikes During KnexFlow Studio Execution:**
+  - **Context & Empirical Observation:**
+    - On systems with integrated Intel UHD Graphics (typically enumerated as GPU 1 in Windows Task Manager alongside discrete GPUs), launching KnexFlow Studio (`knexflow studio`) causes an immediate and sustained spike in GPU 1 "3D" engine utilization.
+    - GPU 3D utilization remains elevated continuously for the entire duration Studio is open in the browser, and drops back to idle baseline immediately upon closing the Studio tab or terminating the server process.
+  - **Potential Root Causes & Technical Hypotheses:**
+    - *Unconditional Physics `requestAnimationFrame` Loop (`js/arena-controller.js`):* `startPhysicsLoop()` schedules `this._boundPhysicsLoop` via `requestAnimationFrame` at the monitor's native refresh rate (60 Hz to 144 Hz+). Even when the virtual robot is stationary, the arena tab is inactive, or the dock is collapsed, the continuous rAF callback wakes the browser compositor process (Direct3D11 / ANGLE), forcing the integrated GPU 3D engine to re-composite canvas swap-chains on every frame.
+    - *Simultaneous High-DPI HTML5 Canvases in Live Hardware Dock (`index.html`):* Up to 6 active 2D canvas contexts (`#virtualLcdCanvas` 512×256, `#virtualArenaCanvas` 600×420, `#telemetryCanvas` 460×85, `#dockMiniScopeCanvas` 280×70, `#lcdPixelCanvas`, `#synthWaveCanvas`) with CSS scaling and rounded borders force continuous texture uploads and Direct2D/Direct3D rasterization passes.
+    - *Continuous CSS Keyframe Animations (`animate-pulse` / `animate-ping`):* Looping Tailwind CSS animations on the header CPU icon (`animate-pulse`), connection status beacons (`animate-ping`), and telemetry badges force continuous GPU compositing layer repaints and style recalculations at 60 FPS.
+    - *50 Hz Telemetry DOM & Canvas Mutations (`js/telemetry-ui.js`):* Live USB HID Packet 0/1/2 streaming or mock loops redrawing `#dockMiniScopeCanvas` and updating gauges at 50 Hz drive sustained compositor invalidation.
+  - **Proposed Architecture & Mitigation Strategy:**
+    - *Event-Driven Physics Loop Sleep/Idle Gate:* Refactor `KnexArenaController.arenaPhysicsLoop()` to pause `requestAnimationFrame` recursion when: (1) `#dockArenaView` is hidden/inactive (`!this.isArenaActive`), (2) `#liveHardwareDock` is collapsed, or (3) all robot motors are stationary and no pointer drag is active. Wake the loop on-demand via dock tab clicks, motor command dispatches, or simulation starts.
+    - *CSS Keyframe Animation Pruning:* Audit and replace continuous `@keyframes animate-pulse` / `animate-ping` with static accent styling or reduced-motion-friendly low-frequency state toggles.
+    - *Canvas Redraw Gating:* Ensure `#dockMiniScopeCanvas`, `#virtualLcdCanvas`, and `#telemetryCanvas` only invoke 2D context drawing operations when underlying telemetry or pixel buffers have genuinely mutated, avoiding redundant redraw cycles.
+
 - **`[FROZEN — Hardware Constraints]` Milestone 49 — ESP32 Wireless / Serial Bridge & Co-Processor Connection (`js/esp32-client.js`, `python/knexflow_library/esp32.py`, `firmware/esp32_knex_bridge/`):**
   - **Status:** Frozen per user request pending external power hardware & connection delay architecture.
   - **Hardware Findings & Prerequisites:**
