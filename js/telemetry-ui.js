@@ -64,12 +64,75 @@
       this._elemCache = new Map();
       this._selectorCache = new Map();
 
+      // Canvas dirty-checking & layout cache to eliminate redundant GPU 3D rasterization
+      this._lastLcdRenderKey = null;
+      this._lcdDirty = true;
+      this._lcdSizeDirty = true;
+      this._hasRenderedScopeOnce = false;
+      this._scopeDirty = true;
+      this._lastFlatScopeVal = null;
+      this._hasRenderedDockScopeOnce = false;
+      this._dockScopeDirty = true;
+      this._lastFlatDockScopeVal = null;
+
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('resize', () => {
+          this._lcdSizeDirty = true;
+          this._lcdDirty = true;
+        }, { passive: true });
+      }
+
       this.initOscilloscope();
     }
 
     clearDomCache() {
       if (this._elemCache) this._elemCache.clear();
       if (this._selectorCache) this._selectorCache.clear();
+      this._lcdSizeDirty = true;
+    }
+
+    invalidateCanvases() {
+      this._lcdDirty = true;
+      this._lcdSizeDirty = true;
+      this._scopeDirty = true;
+      this._dockScopeDirty = true;
+      if (this.virtualLcdCanvas && this.virtualLcdCtx) {
+        this.renderVirtualLcd(this.latestTelemetry);
+      }
+      const lastVal = this.scopeBuffer.length > 0 ? this.scopeBuffer[this.scopeBuffer.length - 1] : 0;
+      if (this.canvas && this.ctx) {
+        this._drawMainOscilloscope();
+        this._hasRenderedScopeOnce = true;
+        this._scopeDirty = false;
+        this._lastFlatScopeVal = this._isScopeBufferFlat(lastVal) ? lastVal : null;
+      }
+      if (this.dockMiniCanvas && this.dockMiniCtx) {
+        this.renderDockMiniOscilloscope(lastVal);
+      }
+    }
+
+    _isDocHidden() {
+      return typeof document !== 'undefined' && Boolean(document.hidden);
+    }
+
+    _isPanelHidden(id) {
+      const el = this._getElement(id);
+      return Boolean(el && el.classList && typeof el.classList.contains === 'function' && el.classList.contains('hidden'));
+    }
+
+    _isScopeBufferFlat(val) {
+      for (let i = 0; i < this.scopeBuffer.length; i++) {
+        if (this.scopeBuffer[i] !== val) return false;
+      }
+      return true;
+    }
+
+    _setHtmlIfChanged(el, key, html) {
+      if (!el) return;
+      if (el._knexHtmlKey !== key) {
+        el._knexHtmlKey = key;
+        el.innerHTML = html;
+      }
     }
 
     _getElement(id) {
@@ -122,10 +185,20 @@
 
     renderVirtualLcd(data) {
       if (!this.virtualLcdCanvas || !this.virtualLcdCtx) return;
-      const ctx = this.virtualLcdCtx;
 
-      // HiDPI / Retina native resolution buffer alignment
-      if (typeof window !== 'undefined' && this.virtualLcdCanvas.getBoundingClientRect) {
+      if (
+        this._lastLcdRenderKey !== null &&
+        (this._isDocHidden() ||
+          this._isPanelHidden('programmingPanel') ||
+          this._isPanelHidden('liveHardwareDock') ||
+          this._isPanelHidden('dockBrickView'))
+      ) {
+        this._lcdDirty = true;
+        return;
+      }
+
+      // HiDPI / Retina native resolution buffer alignment (cached between window resizes)
+      if (this._lcdSizeDirty && typeof window !== 'undefined' && this.virtualLcdCanvas.getBoundingClientRect) {
         const rect = this.virtualLcdCanvas.getBoundingClientRect();
         const dpr = window.devicePixelRatio || 1;
         if (rect.width > 0 && rect.height > 0) {
@@ -135,11 +208,25 @@
             this.virtualLcdCanvas.width = targetW;
             this.virtualLcdCanvas.height = targetH;
           }
+          this._lcdSizeDirty = false;
         }
       }
 
       const w = this.virtualLcdCanvas.width;
       const h = this.virtualLcdCanvas.height;
+
+      const line1 = ((this.lcdLines && this.lcdLines[1]) || "K'NEX FLOW 2.0").slice(0, 20);
+      const line2 = ((this.lcdLines && this.lcdLines[2]) || (data && data.interpreterState ? `STATE: ${data.interpreterState}` : "STUDIO READY")).slice(0, 20);
+      const line3 = ((this.lcdLines && this.lcdLines[3]) || (data && typeof data.batteryVoltage === 'number' ? `BATT: ${data.batteryVoltage.toFixed(1)}V [OK]` : "PWR: STANDBY")).slice(0, 20);
+      const activeMotors = data && Array.isArray(data.motors) ? data.motors.filter(m => m.present).length : 0;
+      const line4 = ((this.lcdLines && this.lcdLines[4]) || `MOTORS: ${activeMotors}/4 ACTIVE`).slice(0, 20);
+
+      const renderKey = `${w}x${h}|${line1}|${line2}|${line3}|${line4}`;
+      if (!this._lcdDirty && this._lastLcdRenderKey === renderKey) {
+        return;
+      }
+
+      const ctx = this.virtualLcdCtx;
 
       // Authentic deep-matrix LCD dark green background
       ctx.fillStyle = '#041007';
@@ -152,40 +239,46 @@
         ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
       }
 
-      // Crisp phosphor green typography with self-hosted JetBrains Mono
+      // Crisp phosphor green typography without GPU shadowBlur shader passes
       const fontSize = Math.max(10, Math.round(h * 0.125));
       ctx.font = `700 ${fontSize}px "JetBrains Mono", Consolas, "Liberation Mono", monospace`;
-      ctx.fillStyle = '#22c55e'; // Bright vibrant phosphor emerald
+      ctx.fillStyle = '#22c55e';
       ctx.textBaseline = 'middle';
-
-      // Subtle phosphor glow for authentic backlit LCD look without fuzziness
-      ctx.shadowColor = 'rgba(34, 197, 94, 0.35)';
-      ctx.shadowBlur = Math.round(h * 0.015);
-
-      const line1 = (this.lcdLines && this.lcdLines[1]) || "K'NEX FLOW 2.0";
-      const line2 = (this.lcdLines && this.lcdLines[2]) || (data && data.interpreterState ? `STATE: ${data.interpreterState}` : "STUDIO READY");
-      const line3 = (this.lcdLines && this.lcdLines[3]) || (data && typeof data.batteryVoltage === 'number' ? `BATT: ${data.batteryVoltage.toFixed(1)}V [OK]` : "PWR: STANDBY");
-      const activeMotors = data && Array.isArray(data.motors) ? data.motors.filter(m => m.present).length : 0;
-      const line4 = (this.lcdLines && this.lcdLines[4]) || `MOTORS: ${activeMotors}/4 ACTIVE`;
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
 
       if (typeof ctx.fillText === 'function') {
         const padX = Math.round(w * 0.05);
         const lineStep = (h - (h * 0.12)) / 4;
         const startY = (h * 0.06) + lineStep * 0.5;
 
-        ctx.fillText(line1.slice(0, 20), padX, startY);
-        ctx.fillText(line2.slice(0, 20), padX, startY + lineStep);
-        ctx.fillText(line3.slice(0, 20), padX, startY + lineStep * 2);
-        ctx.fillText(line4.slice(0, 20), padX, startY + lineStep * 3);
+        ctx.fillText(line1, padX, startY);
+        ctx.fillText(line2, padX, startY + lineStep);
+        ctx.fillText(line3, padX, startY + lineStep * 2);
+        ctx.fillText(line4, padX, startY + lineStep * 3);
       }
 
-      // Reset shadow for subsequent canvas operations
-      ctx.shadowColor = 'transparent';
-      ctx.shadowBlur = 0;
+      this._lastLcdRenderKey = renderKey;
+      this._lcdDirty = false;
     }
 
     renderDockMiniOscilloscope(val) {
       if (!this.dockMiniCanvas || !this.dockMiniCtx) return;
+      if (
+        this._hasRenderedDockScopeOnce &&
+        (this._isDocHidden() ||
+          this._isPanelHidden('programmingPanel') ||
+          this._isPanelHidden('liveHardwareDock') ||
+          this._isPanelHidden('dockBrickView'))
+      ) {
+        this._dockScopeDirty = true;
+        return;
+      }
+      const isFlat = this._isScopeBufferFlat(val);
+      if (this._hasRenderedDockScopeOnce && !this._dockScopeDirty && isFlat && this._lastFlatDockScopeVal === val) {
+        return;
+      }
+
       const w = this.dockMiniCanvas.width;
       const h = this.dockMiniCanvas.height;
       const ctx = this.dockMiniCtx;
@@ -209,13 +302,13 @@
       ctx.strokeStyle = '#22d3ee';
       ctx.lineWidth = 1.5;
       ctx.stroke();
+
+      this._hasRenderedDockScopeOnce = true;
+      this._dockScopeDirty = false;
+      this._lastFlatDockScopeVal = isFlat ? val : null;
     }
 
-    renderOscilloscope(val) {
-      if (!this.canvas || !this.ctx) return;
-      this.scopeBuffer.push(val);
-      if (this.scopeBuffer.length > 100) this.scopeBuffer.shift();
-
+    _drawMainOscilloscope() {
       const w = this.canvas.width;
       const h = this.canvas.height;
       const ctx = this.ctx;
@@ -281,9 +374,30 @@
       ctx.beginPath();
       ctx.arc(lastX - 2, lastY, 3.5, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    renderOscilloscope(val) {
+      if (!this.canvas || !this.ctx) return;
+      this.scopeBuffer.push(val);
+      if (this.scopeBuffer.length > 100) this.scopeBuffer.shift();
+
+      const isFlat = this._isScopeBufferFlat(val);
+      if (this._hasRenderedScopeOnce && (this._isDocHidden() || this._isPanelHidden('directControlPanel'))) {
+        this._scopeDirty = true;
+      } else if (this._hasRenderedScopeOnce && !this._scopeDirty && isFlat && this._lastFlatScopeVal === val) {
+        // Flatline unchanged — skip redundant GPU gradient + 200-vertex path redraw
+      } else {
+        this._drawMainOscilloscope();
+        this._hasRenderedScopeOnce = true;
+        this._scopeDirty = false;
+        this._lastFlatScopeVal = isFlat ? val : null;
+      }
 
       if (this.elements.scopeCurrentValEl) {
-        this.elements.scopeCurrentValEl.textContent = `${Number(val || 0).toFixed(1)} cm`;
+        const text = `${Number(val || 0).toFixed(1)} cm`;
+        if (this.elements.scopeCurrentValEl.textContent !== text) {
+          this.elements.scopeCurrentValEl.textContent = text;
+        }
       }
       this.renderDockMiniOscilloscope(val);
     }
@@ -338,10 +452,17 @@
             const presenceBadge = card.querySelector('.motor-presence-badge');
             if (presenceBadge) {
               if (m.present) {
-                presenceBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block animate-pulse"></span> CONNECTED';
+                this._setHtmlIfChanged(
+                  presenceBadge,
+                  'present',
+                  '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span> CONNECTED'
+                );
                 presenceBadge.className = 'motor-presence-badge text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-700 font-bold flex items-center gap-1';
               } else {
-                presenceBadge.textContent = 'NO MOTOR';
+                if (presenceBadge._knexHtmlKey !== 'absent') {
+                  presenceBadge._knexHtmlKey = 'absent';
+                  presenceBadge.textContent = 'NO MOTOR';
+                }
                 presenceBadge.className = 'motor-presence-badge text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-500 font-semibold';
               }
             }
@@ -360,20 +481,27 @@
               if (s.connected) {
                 if (s.id === 1) { // Ultrasonic Distance
                   typeBadge.className = 'sensor-type-badge text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-950/80 text-cyan-300 border border-cyan-700 font-bold flex items-center gap-1';
-                  typeBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span> ULTRASONIC DISTANCE';
+                  this._setHtmlIfChanged(typeBadge, 's1', '<span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span> ULTRASONIC DISTANCE');
                 } else if (s.id === 3) { // Push Button
                   typeBadge.className = 'sensor-type-badge text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-700 font-bold flex items-center gap-1';
-                  typeBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> PUSH BUTTON';
+                  this._setHtmlIfChanged(typeBadge, 's3', '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> PUSH BUTTON');
                 } else if (s.id === 2) { // Colour / Light
                   typeBadge.className = 'sensor-type-badge text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-700 font-bold flex items-center gap-1';
-                  typeBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span> LIGHT / COLOUR';
+                  this._setHtmlIfChanged(typeBadge, 's2', '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> LIGHT / COLOUR');
                 } else {
+                  const label = (s.name || this.sensorNames[s.id] || 'SENSOR').toUpperCase();
                   typeBadge.className = 'sensor-type-badge text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-950/80 text-blue-300 border border-blue-700 font-bold';
-                  typeBadge.textContent = (s.name || this.sensorNames[s.id] || 'SENSOR').toUpperCase();
+                  if (typeBadge._knexHtmlKey !== `other:${label}`) {
+                    typeBadge._knexHtmlKey = `other:${label}`;
+                    typeBadge.textContent = label;
+                  }
                 }
               } else {
                 typeBadge.className = 'sensor-type-badge text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-900 border border-slate-800 text-slate-500 font-semibold';
-                typeBadge.textContent = 'NO SENSOR';
+                if (typeBadge._knexHtmlKey !== 'none') {
+                  typeBadge._knexHtmlKey = 'none';
+                  typeBadge.textContent = 'NO SENSOR';
+                }
               }
             }
 
@@ -383,7 +511,7 @@
               if (s.connected && s.id === 1) {
                 if (proxBadge.classList) proxBadge.classList.remove('hidden');
                 if (s.value < 15) {
-                  proxBadge.className = 'sensor-proximity-badge text-[9px] font-mono px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-700 font-bold animate-pulse';
+                  proxBadge.className = 'sensor-proximity-badge text-[9px] font-mono px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-700 font-bold';
                   proxBadge.textContent = 'CLOSE (<15cm)';
                 } else if (s.value < 30) {
                   proxBadge.className = 'sensor-proximity-badge text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-700 font-bold';
@@ -528,7 +656,7 @@
               const dot = ledButton.querySelector('.led-state-dot');
               const text = ledButton.querySelector('.led-btn-text');
               if (text) text.textContent = `WHITE LED: ${enabled ? 'ON' : 'OFF'}`;
-              if (dot) dot.className = `led-state-dot w-2 h-2 rounded-full ${enabled ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'} inline-block`;
+              if (dot) dot.className = `led-state-dot w-2 h-2 rounded-full ${enabled ? 'bg-emerald-400' : 'bg-slate-600'} inline-block`;
             }
 
             if (isColorSensor) {

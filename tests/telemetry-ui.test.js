@@ -204,5 +204,112 @@ test('KnexTelemetryUi caches DOM elements to eliminate 50 Hz selector thrashing'
   }
 });
 
+test('KnexTelemetryUi skips redundant LCD, flatline oscilloscope, and hidden panel GPU redraws', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+
+  let mainScopeDraws = 0;
+  let lcdDraws = 0;
+  let lcdShadowBlurs = 0;
+
+  const mainCanvas = {
+    width: 460,
+    height: 85,
+    getContext: () => ({
+      fillRect: () => { mainScopeDraws++; },
+      beginPath: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      stroke: () => {},
+      fill: () => {},
+      arc: () => {},
+      closePath: () => {},
+      createLinearGradient: () => ({ addColorStop: () => {} })
+    })
+  };
+
+  const lcdCanvas = {
+    width: 512,
+    height: 256,
+    getContext: () => ({
+      set shadowBlur(v) {
+        if (v > 0) lcdShadowBlurs++;
+      },
+      fillRect: () => { lcdDraws++; },
+      strokeRect: () => {},
+      fillText: () => {}
+    })
+  };
+
+  const directPanelClasses = new Set();
+  const directPanel = {
+    isConnected: true,
+    classList: { contains: (c) => directPanelClasses.has(c) }
+  };
+
+  const origDoc = global.document;
+  global.document = {
+    hidden: false,
+    getElementById: (id) => (id === 'directControlPanel' ? directPanel : null),
+    querySelector: () => null
+  };
+
+  try {
+    const ui = new KnexTelemetryUi({
+      canvas: mainCanvas,
+      virtualLcdCanvas: lcdCanvas
+    });
+
+    const lcdAfterInit = lcdDraws;
+    assert.equal(lcdAfterInit, 1);
+    assert.equal(lcdShadowBlurs, 0, 'Virtual LCD must not invoke GPU shadowBlur shaders');
+
+    // Identical LCD telemetry should skip redundant canvas repaint
+    ui.renderVirtualLcd({ batteryVoltage: 9.0, interpreterState: 'STOPPED', motors: [] });
+    assert.equal(lcdDraws, lcdAfterInit + 1);
+    ui.renderVirtualLcd({ batteryVoltage: 9.0, interpreterState: 'STOPPED', motors: [] });
+    ui.renderVirtualLcd({ batteryVoltage: 9.0, interpreterState: 'STOPPED', motors: [] });
+    assert.equal(lcdDraws, lcdAfterInit + 1, 'Unchanged LCD lines must not trigger GPU canvas repaints');
+
+    // Changing LCD content triggers immediate repaint
+    ui.renderVirtualLcd({ batteryVoltage: 8.4, interpreterState: 'RUNNING', motors: [] });
+    assert.equal(lcdDraws, lcdAfterInit + 2);
+
+    // Fill oscilloscope with 100 flat samples of 0 -> once flat, subsequent 0s skip redraws
+    for (let i = 0; i < 105; i++) {
+      ui.renderOscilloscope(0);
+    }
+    const drawsWhenFlat = mainScopeDraws;
+    ui.renderOscilloscope(0);
+    ui.renderOscilloscope(0);
+    assert.equal(mainScopeDraws, drawsWhenFlat, 'Flatline oscilloscope must skip redundant 50 Hz GPU redraws');
+
+    // New distance sample immediately wakes oscilloscope canvas drawing
+    ui.renderOscilloscope(48.2);
+    assert.equal(mainScopeDraws, drawsWhenFlat + 1);
+
+    // Hiding directControlPanel gates main oscilloscope canvas drawing while keeping buffer updated
+    directPanelClasses.add('hidden');
+    ui.renderOscilloscope(62.5);
+    assert.equal(mainScopeDraws, drawsWhenFlat + 1, 'Hidden directControlPanel must skip main scope GPU draw');
+    assert.equal(ui.scopeBuffer[ui.scopeBuffer.length - 1], 62.5);
+
+    // Switching back to Direct Control tab (invalidateCanvases) immediately repaints
+    directPanelClasses.delete('hidden');
+    ui.invalidateCanvases();
+    assert.equal(mainScopeDraws, drawsWhenFlat + 2);
+  } finally {
+    global.document = origDoc;
+  }
+
+  // Verify index.html & custom.css are free of continuous idle GPU 3D blur/keyframe triggers
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'custom.css'), 'utf8');
+  assert.equal(html.includes('backdrop-blur'), false, 'Sticky header/modals must not use continuous backdrop-blur');
+  assert.equal(html.includes('animate-bounce'), false, 'Header E-STOP must not run infinite animate-bounce');
+  assert.equal(html.includes('animate-ping'), false, 'Header/Dock beacons must not run infinite animate-ping');
+  assert.equal(css.includes('sfc-token-pulse'), false, 'SFC token badge must not run infinite box-shadow pulse');
+});
+
 
 

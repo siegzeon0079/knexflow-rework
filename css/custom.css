@@ -310,21 +310,7 @@ body {
   padding: 0.15rem 0.45rem;
   border-radius: 9999px;
   letter-spacing: 0.05em;
-  box-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
-  animation: sfc-token-pulse 1.6s infinite ease-in-out;
-}
-
-@keyframes sfc-token-pulse {
-  0%, 100% {
-    opacity: 1;
-    transform: scale(1);
-    box-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
-  }
-  50% {
-    opacity: 0.8;
-    transform: scale(0.96);
-    box-shadow: 0 0 4px rgba(16, 185, 129, 0.3);
-  }
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.55);
 }
 
 .sfc-preview-transition.sfc-transition-enabled {

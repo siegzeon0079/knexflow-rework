@@ -83,7 +83,16 @@ document.addEventListener('DOMContentLoaded', () => {
       tab.setAttribute('aria-selected', String(selected));
       tab.classList.toggle('active', selected);
     });
-    if (showProgramming) scheduleWorkspaceResize();
+    if (showProgramming) {
+      scheduleWorkspaceResize();
+      if (window.__knexArenaController && typeof window.__knexArenaController.onDockVisibilityChange === 'function') {
+        const dockHidden = liveHardwareDock && liveHardwareDock.classList && liveHardwareDock.classList.contains('hidden');
+        window.__knexArenaController.onDockVisibilityChange(!dockHidden);
+      }
+    }
+    if (window.__knexTelemetryUi && typeof window.__knexTelemetryUi.invalidateCanvases === 'function') {
+      window.__knexTelemetryUi.invalidateCanvases();
+    }
   }
 
   function hasExecutableCode(sourceText) {
@@ -403,6 +412,12 @@ document.addEventListener('DOMContentLoaded', () => {
       if (toggleHardwareDockBtn) {
         toggleHardwareDockBtn.classList.toggle('active', !isHidden);
         toggleHardwareDockBtn.setAttribute('aria-pressed', String(!isHidden));
+      }
+      if (!isHidden && window.__knexTelemetryUi && typeof window.__knexTelemetryUi.invalidateCanvases === 'function') {
+        window.__knexTelemetryUi.invalidateCanvases();
+      }
+      if (window.__knexArenaController && typeof window.__knexArenaController.onDockVisibilityChange === 'function') {
+        window.__knexArenaController.onDockVisibilityChange(!isHidden);
       }
       scheduleWorkspaceResize();
     }

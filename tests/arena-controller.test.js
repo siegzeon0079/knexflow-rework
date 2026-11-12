@@ -206,3 +206,111 @@ test('KnexArenaController handles preset, challenge, reset, trail clear, and phy
   controller.arenaPhysicsLoop();
   assert.equal(virtualArena.calls.updated, prevUpdated + 1);
 });
+
+test('KnexArenaController sleeps rAF loop when idle and wakes on motor motion or active challenge (GPU 3D fix)', () => {
+  const KnexVirtualArena = require('../js/virtual-arena.js');
+  const arena = new KnexVirtualArena({ preset: 'open' });
+  const virtualArenaCanvas = createMockElement('canvas');
+  virtualArenaCanvas.width = 400;
+  virtualArenaCanvas.height = 300;
+  let drawCount = 0;
+  virtualArenaCanvas.getContext = () => ({
+    save() {},
+    restore() {},
+    clearRect() {},
+    fillRect() { drawCount++; },
+    strokeRect() {},
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+    stroke() {},
+    fill() {},
+    arc() {},
+    closePath() {},
+    fillText() {},
+    setLineDash() {},
+    translate() {},
+    rotate() {},
+    rect() {}
+  });
+
+  const origRaf = global.requestAnimationFrame;
+  const origCaf = global.cancelAnimationFrame;
+  const origDoc = global.document;
+
+  let rafScheduled = 0;
+  let rafCancelled = 0;
+  let lastRafCb = null;
+  let nextId = 1;
+  const docListeners = new Map();
+  const mockDoc = {
+    hidden: false,
+    getElementById: () => null,
+    addEventListener(type, fn) {
+      if (!docListeners.has(type)) docListeners.set(type, []);
+      docListeners.get(type).push(fn);
+    },
+    dispatch(type) {
+      for (const fn of (docListeners.get(type) || [])) fn();
+    }
+  };
+
+  global.requestAnimationFrame = (cb) => {
+    rafScheduled++;
+    lastRafCb = cb;
+    return nextId++;
+  };
+  global.cancelAnimationFrame = () => {
+    rafCancelled++;
+  };
+  global.document = mockDoc;
+
+  try {
+    const controller = new KnexArenaController({
+      virtualArena: arena,
+      autoStartLoop: true,
+      elements: { virtualArenaCanvas }
+    });
+
+    // 1. On initial load with stationary robot, rAF loop must NOT run continuously (0 frames scheduled)
+    assert.equal(controller.loopState, 'IDLE_SLEEP');
+    assert.equal(controller.isLoopRunning, false);
+    assert.equal(rafScheduled, 0, 'Idle Studio launch must schedule 0 requestAnimationFrame callbacks');
+
+    // 2. Switching to Arena view renders 1 static frame and stays in IDLE_SLEEP (0 rAF scheduled)
+    controller.setDockView('arena');
+    assert.ok(drawCount > 0, 'Switching to Arena view renders static scene once');
+    assert.equal(controller.loopState, 'IDLE_SLEEP');
+    assert.equal(rafScheduled, 0, 'Stationary Arena view must not start continuous rAF loop');
+
+    // 3. Starting motor motion automatically wakes the rAF physics loop
+    arena.setMotor('A', 'fwd', 60);
+    assert.equal(controller.loopState, 'RUNNING');
+    assert.equal(controller.isLoopRunning, true);
+    assert.equal(rafScheduled, 1, 'Motor motion wakes requestAnimationFrame loop');
+
+    // Execute one physics tick while motor is running -> schedules next frame
+    lastRafCb();
+    assert.equal(rafScheduled, 2, 'Active motor motion continues scheduling next rAF frame');
+
+    // 4. Stopping motor motion renders final stopped state and puts loop back to IDLE_SLEEP
+    arena.setMotor('A', 'stop', 0);
+    lastRafCb();
+    assert.equal(controller.loopState, 'IDLE_SLEEP');
+    assert.equal(controller.isLoopRunning, false);
+    assert.equal(rafScheduled, 2, 'Stopped motors put physics loop back to sleep with 0 extra rAFs');
+
+    // 5. Hiding document while running suspends and cancels pending rAF
+    arena.setMotor('B', 'fwd', 50);
+    assert.equal(rafScheduled, 3);
+    mockDoc.hidden = true;
+    mockDoc.dispatch('visibilitychange');
+    assert.equal(controller.loopState, 'SUSPENDED');
+    assert.equal(controller.isLoopRunning, false);
+    assert.equal(rafCancelled, 1);
+  } finally {
+    global.requestAnimationFrame = origRaf;
+    global.cancelAnimationFrame = origCaf;
+    global.document = origDoc;
+  }
+});

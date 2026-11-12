@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-11 21:50
+Status updated: 2026-11-11 22:15
 
 ---
 
@@ -285,6 +285,17 @@ Status updated: 2026-11-11 21:50
 
 ---
 
+### Phase 27 — Intel UHD Graphics (GPU 1) 3D Engine Optimization & Event-Driven Compositor Lifecycle (Milestone 76) [COMPLETED]
+*Eliminated sustained integrated GPU 3D engine utilization spikes during Web Studio execution by replacing unconditional 60–144 Hz `requestAnimationFrame` polling with an event-driven sleep/wake state machine, removing full-width D3D11 `backdrop-blur` and infinite `@keyframes` compositor thrashing, and introducing dirty-checked canvas & DOM rendering.*
+
+- **`[DONE]` Milestone 76: Web Studio Integrated GPU 3D Engine Optimization (`js/arena-controller.js`, `js/virtual-arena.js`, `js/telemetry-ui.js`, `js/app.js`, `js/programming.js`, `js/debugger-ui.js`, `index.html`, `css/custom.css`, `tests/`):**
+  - **`[DONE]` Task 27.1 — Event-Driven Physics Loop State Machine (`RUNNING` / `IDLE_SLEEP` / `SUSPENDED`):** Refactored `KnexArenaController` and `KnexVirtualArena` (`setWakeHandler`, `hasActiveMotion`, `wakePhysicsLoop`, `stopPhysicsLoop`) so launching Studio schedules **0 `requestAnimationFrame` callbacks** when idle (`loopState = 'IDLE_SLEEP'`). Opening the 2D Arena tab while stationary renders a single static frame and sleeps at 0 FPS; motor commands (`setMotor`), pointer drags, or active classroom challenges automatically wake the 60 Hz physics loop and return to `IDLE_SLEEP` the instant motion ceases, while `document.hidden` cancels in-flight frames (`SUSPENDED`).
+  - **`[DONE]` Task 27.2 — Direct3D 11 `backdrop-blur` & Infinite CSS `@keyframes` Pruning (`index.html`, `css/custom.css`, `js/app.js`, `js/debugger-ui.js`, `js/telemetry-ui.js`):** Removed sticky full-width `backdrop-blur` / `backdrop-blur-md` Gaussian blur render passes and eliminated always-on 60–144 FPS infinite CSS animations (`animate-bounce` on E-STOP, `animate-ping` on header/dock/teleop beacons, `animate-pulse` on header CPU/oscilloscope/motor/sensor badges, and `sfc-token-pulse` `box-shadow` animation), allowing Chromium's GPU compositor to enter true 0 FPS idle sleep.
+  - **`[DONE]` Task 27.3 — Dirty-Checked Canvas Rasterization, Zero `shadowBlur` & 50 Hz DOM Diffing (`js/telemetry-ui.js`, `js/programming.js`):** Added content-key dirty checking and resize caching on `#virtualLcdCanvas` (eliminating 50 Hz `getBoundingClientRect()` layout reflows and `ctx.shadowBlur` D3D11 Gaussian blur shaders), flatline and hidden-panel draw gating on `#telemetryCanvas` and `#dockMiniScopeCanvas` with `invalidateCanvases()` tab/dock sync, and `_setHtmlIfChanged` badge diffing to eliminate 500/sec `.innerHTML` node churn.
+  - **`[DONE]` Task 27.4 — Web Asset Sync & Automated GPU Regression Suite:** Synchronized packaged Studio assets (`python/knexflow_library/web/`) via `tools/sync-web-assets.js` and added unit tests in `tests/arena-controller.test.js` and `tests/telemetry-ui.test.js`, achieving **792 / 792 passing tests (341 Node.js + 451 Python)**.
+
+---
+
 ## 3. Open Investigations & On-Hold Items
 
 - **`[INVESTIGATION — Standalone Enhancement]` Differential Sensing & Dynamic Ambient Tare (`lightdiff` & Startup Calibrations):**
@@ -317,19 +328,7 @@ Status updated: 2026-11-11 21:50
     - Integrate a voice command toggle in the Web Studio Live Dock leveraging the browser's native **Web Speech API** (`webkitSpeechRecognition` / `SpeechRecognition`) or Python SDK keyword listener.
     - Directly maps recognized speech tokens (`"go"`, `"stop"`, `"forward"`, `"reverse"`, `"turn left"`, `"turn right"`, `"speed up"`, `"slow down"`) into sub-10 ms USB HID reports (`'II'` direct motor drive, `'CB'` + zero-speed `'II'` emergency stop). Fully hands-free operation with zero microcontroller overhead.
 
-- **`[INVESTIGATION — Studio Performance / GPU Optimization]` Intel UHD Graphics (GPU 1) 3D Engine Spikes During KnexFlow Studio Execution:**
-  - **Context & Empirical Observation:**
-    - On systems with integrated Intel UHD Graphics (typically enumerated as GPU 1 in Windows Task Manager alongside discrete GPUs), launching KnexFlow Studio (`knexflow studio`) causes an immediate and sustained spike in GPU 1 "3D" engine utilization.
-    - GPU 3D utilization remains elevated continuously for the entire duration Studio is open in the browser, and drops back to idle baseline immediately upon closing the Studio tab or terminating the server process.
-  - **Potential Root Causes & Technical Hypotheses:**
-    - *Unconditional Physics `requestAnimationFrame` Loop (`js/arena-controller.js`):* `startPhysicsLoop()` schedules `this._boundPhysicsLoop` via `requestAnimationFrame` at the monitor's native refresh rate (60 Hz to 144 Hz+). Even when the virtual robot is stationary, the arena tab is inactive, or the dock is collapsed, the continuous rAF callback wakes the browser compositor process (Direct3D11 / ANGLE), forcing the integrated GPU 3D engine to re-composite canvas swap-chains on every frame.
-    - *Simultaneous High-DPI HTML5 Canvases in Live Hardware Dock (`index.html`):* Up to 6 active 2D canvas contexts (`#virtualLcdCanvas` 512×256, `#virtualArenaCanvas` 600×420, `#telemetryCanvas` 460×85, `#dockMiniScopeCanvas` 280×70, `#lcdPixelCanvas`, `#synthWaveCanvas`) with CSS scaling and rounded borders force continuous texture uploads and Direct2D/Direct3D rasterization passes.
-    - *Continuous CSS Keyframe Animations (`animate-pulse` / `animate-ping`):* Looping Tailwind CSS animations on the header CPU icon (`animate-pulse`), connection status beacons (`animate-ping`), and telemetry badges force continuous GPU compositing layer repaints and style recalculations at 60 FPS.
-    - *50 Hz Telemetry DOM & Canvas Mutations (`js/telemetry-ui.js`):* Live USB HID Packet 0/1/2 streaming or mock loops redrawing `#dockMiniScopeCanvas` and updating gauges at 50 Hz drive sustained compositor invalidation.
-  - **Proposed Architecture & Mitigation Strategy:**
-    - *Event-Driven Physics Loop Sleep/Idle Gate:* Refactor `KnexArenaController.arenaPhysicsLoop()` to pause `requestAnimationFrame` recursion when: (1) `#dockArenaView` is hidden/inactive (`!this.isArenaActive`), (2) `#liveHardwareDock` is collapsed, or (3) all robot motors are stationary and no pointer drag is active. Wake the loop on-demand via dock tab clicks, motor command dispatches, or simulation starts.
-    - *CSS Keyframe Animation Pruning:* Audit and replace continuous `@keyframes animate-pulse` / `animate-ping` with static accent styling or reduced-motion-friendly low-frequency state toggles.
-    - *Canvas Redraw Gating:* Ensure `#dockMiniScopeCanvas`, `#virtualLcdCanvas`, and `#telemetryCanvas` only invoke 2D context drawing operations when underlying telemetry or pixel buffers have genuinely mutated, avoiding redundant redraw cycles.
+- **`[COMPLETED — Milestone 76]` Intel UHD Graphics (GPU 1) 3D Engine Spikes During KnexFlow Studio Execution:** Delivered in Phase 27 / Milestone 76. Replaced unconditional 60–144 Hz `requestAnimationFrame` loop with an event-driven `RUNNING` / `IDLE_SLEEP` / `SUSPENDED` state machine, removed sticky `backdrop-blur` and infinite CSS `@keyframes` (`animate-bounce`, `animate-ping`, `animate-pulse`, `sfc-token-pulse` `box-shadow`) compositor thrashing, and added dirty-checked/flatline-gated canvas rendering with zero `ctx.shadowBlur` shaders across `#virtualLcdCanvas`, `#telemetryCanvas`, and `#dockMiniScopeCanvas`.
 
 - **`[FROZEN — Hardware Constraints]` Milestone 49 — ESP32 Wireless / Serial Bridge & Co-Processor Connection (`js/esp32-client.js`, `python/knexflow_library/esp32.py`, `firmware/esp32_knex_bridge/`):**
   - **Status:** Frozen per user request pending external power hardware & connection delay architecture.
@@ -382,8 +381,8 @@ Status updated: 2026-11-11 21:50
 
 ## 5. Validation & Test Health
 
-- **Unified Automated Test Suite (`python tools/test_all.py`):** **790 / 790 tests passing (100% pass rate)**
-  - **Node.js Test Suite (`node --test`):** **339 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control UIs, LCD pixel editor, project bundler, audio telemetry / formant voice synthesis, webpage integration, and cross-language DSL conformance.
+- **Unified Automated Test Suite (`python tools/test_all.py`):** **792 / 792 tests passing (100% pass rate)**
+  - **Node.js Test Suite (`node --test`):** **341 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control UIs, LCD pixel editor, project bundler, audio telemetry / formant voice synthesis, GPU 3D compositor lifecycle optimization, webpage integration, and cross-language DSL conformance.
   - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **451 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, procedural audio cues / voice synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, CAD, ROS 2 bridge, LD core/transpiler, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, formatter/linter CLI, acoustic cadence detection, and math lowering.
 - **Official Vendor Fixture Parity:** **57 / 57 official `.knexpackage` fixtures** matched byte-for-byte (`tests/fixtures/compiler/`).
 - **Physical Hardware Verification Matrix (`VID: 0x2A3A, PID: 0x03E8`):**
@@ -631,3 +630,8 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
     - Created runnable showcase examples `examples/standalone_audio_telemetry.kbas` and `examples/standalone_audio_telemetry.py`; compiled (748 bytes bytecode, 13,527 bytes ADPCM) and auditioned live on physical Control Box Slot 255 onboard speaker.
     - Expanded test suites across Python (`test_audio_cues.py`) and Node.js (`blocks-and-generators.test.js`, `text-programming.test.js`, `text-xml-compiler.test.js`, `web-audio-runtime.test.js`).
     - Added full compiler pipeline lowering and fallback expansion for `knex_audio_cue` and `knex_voice_say` across linear compilation, numeric conditional branches, while flowchart loops, and concurrent multithreading charts (`compiler.py`, `compiler_blocks.py`, `compiler_charts.py`, `compiler_flow.py`, `audio_pipeline.py`), resolving direct compilation from text/Blockly XML and achieving 100% pass rate (790/790 tests passing: 339 Node.js + 451 Python).
+76. **`[DONE]` Milestone 76 — Intel UHD Graphics (GPU 1) 3D Engine Optimization & Event-Driven Compositor Lifecycle (Phase 27, `js/arena-controller.js`, `js/virtual-arena.js`, `js/telemetry-ui.js`, `js/app.js`, `js/programming.js`, `js/debugger-ui.js`, `index.html`, `css/custom.css`, `tests/`):**
+    - Replaced unconditional 60–144 Hz `requestAnimationFrame` recursion in `KnexArenaController` with an event-driven `RUNNING` / `IDLE_SLEEP` / `SUSPENDED` state machine (`wakePhysicsLoop`, `stopPhysicsLoop`, `KnexVirtualArena.setWakeHandler`), dropping idle Studio rAF frequency to 0 FPS and waking automatically on motor commands (`setMotor`), pointer drags, or active classroom challenges.
+    - Eliminated Direct3D 11 Gaussian blur render passes (`backdrop-blur` / `backdrop-blur-md`) on sticky headers/overlays and removed continuous 60–144 FPS infinite CSS `@keyframes` (`animate-bounce`, `animate-ping`, `animate-pulse`, and `sfc-token-pulse` `box-shadow` animations) so the browser GPU compositor sleeps completely when idle.
+    - Added content-key dirty checking, resize caching, and `ctx.shadowBlur = 0` on `#virtualLcdCanvas`, flatline and hidden-panel draw gating across `#telemetryCanvas` and `#dockMiniScopeCanvas` (`invalidateCanvases`), and `_setHtmlIfChanged` badge diffing to eliminate 50 Hz layout reflows and DOM node churn.
+    - Synchronized `python/knexflow_library/web/` assets and added automated regression tests in `tests/arena-controller.test.js` and `tests/telemetry-ui.test.js` (792/792 unified tests passing: 341 Node.js + 451 Python).

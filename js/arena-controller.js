@@ -55,12 +55,81 @@
       this.isArenaActive = false;
       this.lastPhysicsTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
       this.arenaLoopDepth = 0;
+      this.isLoopRunning = false;
+      this.loopState = 'IDLE_SLEEP';
+      this._rafId = null;
 
       this._boundPhysicsLoop = () => this.arenaPhysicsLoop();
+      if (this.virtualArena && typeof this.virtualArena.setWakeHandler === 'function') {
+        this.virtualArena.setWakeHandler(() => this.wakePhysicsLoop());
+      }
       this.bindEvents();
 
       if (options.autoStartLoop !== false) {
         this.startPhysicsLoop();
+      }
+    }
+
+    _isDockOpen() {
+      const liveHardwareDock = this.elements.liveHardwareDock || getDocElement('liveHardwareDock');
+      return !liveHardwareDock || !liveHardwareDock.classList || !liveHardwareDock.classList.contains('hidden');
+    }
+
+    _hasActiveMotion() {
+      if (!this.virtualArena) return false;
+      if (typeof this.virtualArena.hasActiveMotion === 'function') {
+        return this.virtualArena.hasActiveMotion();
+      }
+      const robot = this.virtualArena.robot;
+      if (!robot) return false;
+      if (robot.motors) {
+        for (const port of ['A', 'B', 'C', 'D']) {
+          const m = robot.motors[port];
+          if (m && m.dir !== 0 && (m.speed === undefined || m.speed > 0)) {
+            return true;
+          }
+        }
+      }
+      return Boolean(
+        (robot.leftMotor && robot.leftMotor.dir !== 0 && (robot.leftMotor.speed === undefined || robot.leftMotor.speed > 0)) ||
+        (robot.rightMotor && robot.rightMotor.dir !== 0 && (robot.rightMotor.speed === undefined || robot.rightMotor.speed > 0))
+      );
+    }
+
+    _hasActiveChallenge() {
+      if (!this.virtualArena) return false;
+      const ch = typeof this.virtualArena.getChallengeStatus === 'function'
+        ? this.virtualArena.getChallengeStatus()
+        : this.virtualArena.challenge;
+      return Boolean(ch && ch.state === 'ACTIVE');
+    }
+
+    _shouldContinueLoop() {
+      const isDocHidden = typeof document !== 'undefined' && Boolean(document.hidden);
+      if (isDocHidden) {
+        this.loopState = 'SUSPENDED';
+        return false;
+      }
+      const isInteracting = Boolean(
+        this.isArenaActive && this.virtualArena && (this.virtualArena.isDraggingRobot || this.virtualArena.selectedObstacle)
+      );
+      if (this._hasActiveMotion() || isInteracting || this._hasActiveChallenge()) {
+        this.loopState = 'RUNNING';
+        return true;
+      }
+      this.loopState = 'IDLE_SLEEP';
+      return false;
+    }
+
+    onDockVisibilityChange(isOpen) {
+      if (isOpen && this.isArenaActive && this.virtualArena) {
+        if (typeof this.virtualArena.requestRender === 'function') {
+          this.virtualArena.requestRender();
+        }
+        this.renderArena();
+      }
+      if (isOpen && this._shouldContinueLoop()) {
+        this.wakePhysicsLoop();
       }
     }
 
@@ -82,6 +151,9 @@
           this.virtualArena.requestRender();
         }
         this.renderArena();
+        if (this._shouldContinueLoop()) {
+          this.wakePhysicsLoop();
+        }
       } else {
         this.isArenaActive = false;
         if (dockBrickView && dockBrickView.classList) dockBrickView.classList.remove('hidden');
@@ -184,6 +256,7 @@
             this.virtualArena.stopChallenge();
           }
           this.renderArena();
+          if (this._shouldContinueLoop()) this.wakePhysicsLoop();
         });
       }
 
@@ -195,6 +268,7 @@
             this.virtualArena.resetRobot();
           }
           this.renderArena();
+          if (this._shouldContinueLoop()) this.wakePhysicsLoop();
         });
       }
 
@@ -224,6 +298,9 @@
           const pos = getCanvasPos(evt);
           this.virtualArena.handlePointerDown(pos.x, pos.y, virtualArenaCanvas.width, virtualArenaCanvas.height);
           this.renderArena();
+          if (this._shouldContinueLoop()) {
+            this.wakePhysicsLoop();
+          }
         };
 
         const onPointerMove = (evt) => {
@@ -237,6 +314,7 @@
         const onPointerUp = () => {
           this.virtualArena.handlePointerUp();
           this.renderArena();
+          this._shouldContinueLoop();
         };
 
         virtualArenaCanvas.addEventListener('mousedown', onPointerDown);
@@ -253,27 +331,68 @@
       if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
         document.addEventListener('visibilitychange', () => {
           this.lastPhysicsTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
-          if (!document.hidden && this.virtualArena) {
+          if (document.hidden) {
+            this.stopPhysicsLoop('SUSPENDED');
+          } else if (this.virtualArena) {
             if (typeof this.virtualArena.requestRender === 'function') {
               this.virtualArena.requestRender();
             }
-            if (this.isArenaActive) {
+            if (this.isArenaActive && this._isDockOpen()) {
               this.renderArena();
+            }
+            if (this._shouldContinueLoop()) {
+              this.wakePhysicsLoop();
             }
           }
         });
       }
     }
 
-    startPhysicsLoop() {
+    stopPhysicsLoop(nextState = 'IDLE_SLEEP') {
+      if (this._rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(this._rafId);
+      }
+      this._rafId = null;
+      this.isLoopRunning = false;
+      this.loopState = nextState;
+    }
+
+    wakePhysicsLoop() {
+      const isDocHidden = typeof document !== 'undefined' && Boolean(document.hidden);
+      if (isDocHidden) {
+        this.stopPhysicsLoop('SUSPENDED');
+        return false;
+      }
+      if (!this._shouldContinueLoop()) {
+        if (this.isArenaActive && this._isDockOpen() && this.virtualArena && this.virtualArena.needsRender) {
+          this.renderArena();
+        }
+        return false;
+      }
+      if (this.isLoopRunning) return true;
+      this.lastPhysicsTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
       if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(this._boundPhysicsLoop);
+        this.isLoopRunning = true;
+        this.loopState = 'RUNNING';
+        this._rafId = requestAnimationFrame(this._boundPhysicsLoop);
+        return true;
+      }
+      return false;
+    }
+
+    startPhysicsLoop() {
+      if (this._shouldContinueLoop()) {
+        this.wakePhysicsLoop();
+      } else if (this.isArenaActive && this._isDockOpen()) {
+        this.renderArena();
       }
     }
 
     arenaPhysicsLoop() {
       if (this.arenaLoopDepth > 0) return;
       this.arenaLoopDepth++;
+      this.isLoopRunning = false;
+      this._rafId = null;
       try {
         const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
         const rawDt = (now - this.lastPhysicsTime) / 1000.0;
@@ -281,25 +400,29 @@
         this.lastPhysicsTime = now;
 
         const isDocHidden = typeof document !== 'undefined' && Boolean(document.hidden);
-        const liveHardwareDock = this.elements.liveHardwareDock || getDocElement('liveHardwareDock');
-        const isDockOpen = !liveHardwareDock || !liveHardwareDock.classList || !liveHardwareDock.classList.contains('hidden');
+        const isDockOpen = this._isDockOpen();
 
         if (this.virtualArena && !isDocHidden) {
-          const robot = this.virtualArena.robot;
-          const hasMotorMotion = Boolean(
-            robot &&
-            ((robot.leftMotor && robot.leftMotor.dir !== 0) || (robot.rightMotor && robot.rightMotor.dir !== 0))
+          const hasMotorMotion = this._hasActiveMotion();
+          const isInteracting = Boolean(
+            this.isArenaActive && (this.virtualArena.isDraggingRobot || this.virtualArena.selectedObstacle)
           );
+          const hasActiveChallenge = this._hasActiveChallenge();
           const isSimulated = Boolean(this.callbacks.isSimulated && this.callbacks.isSimulated());
-          if (isSimulated || hasMotorMotion || this.isArenaActive) {
+
+          if (isSimulated || hasMotorMotion || isInteracting || hasActiveChallenge) {
             this.virtualArena.update(dt);
             if (this.isArenaActive && isDockOpen && this.virtualArena.needsRender !== false) {
               this.renderArena();
             }
+          } else if (this.isArenaActive && isDockOpen && this.virtualArena.needsRender) {
+            this.renderArena();
           }
         }
-        if (typeof requestAnimationFrame === 'function') {
-          requestAnimationFrame(this._boundPhysicsLoop);
+
+        if (this._shouldContinueLoop() && typeof requestAnimationFrame === 'function') {
+          this.isLoopRunning = true;
+          this._rafId = requestAnimationFrame(this._boundPhysicsLoop);
         }
       } finally {
         this.arenaLoopDepth--;

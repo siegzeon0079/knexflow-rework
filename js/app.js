@@ -347,11 +347,16 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Header Real-time Clock
-  setInterval(() => {
-    const now = new Date();
-    headerClock.textContent = now.toTimeString().split(' ')[0];
-  }, 1000);
+  // Header Real-time Clock (visibility-gated to avoid background DOM wakeups)
+  const updateHeaderClock = () => {
+    if (!headerClock || (typeof document !== 'undefined' && document.hidden)) return;
+    const nextStr = new Date().toTimeString().split(' ')[0];
+    if (headerClock.textContent !== nextStr) {
+      headerClock.textContent = nextStr;
+    }
+  };
+  updateHeaderClock();
+  setInterval(updateHeaderClock, 1000);
 
   // Settings Tray Toggle
   toggleSettingsBtn.addEventListener('click', () => {
@@ -623,7 +628,7 @@ document.addEventListener('DOMContentLoaded', () => {
         toggleButton.dataset.enabled = String(enabled);
         const dot = toggleButton.querySelector('.led-state-dot');
         const text = toggleButton.querySelector('.led-btn-text');
-        if (dot) dot.className = `led-state-dot w-2 h-2 rounded-full ${enabled ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'} inline-block`;
+        if (dot) dot.className = `led-state-dot w-2 h-2 rounded-full ${enabled ? 'bg-emerald-400' : 'bg-slate-600'} inline-block`;
         if (text) text.textContent = `WHITE LED: ${enabled ? 'ON' : 'OFF'}`;
         appendLog(enabled ? 'success' : 'sys', `Colour sensor illumination LED on input port ${port}: ${enabled ? 'ON' : 'OFF'}`);
       } catch (err) {
@@ -719,8 +724,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (connected) {
       comStatusText.innerHTML = `
         <span class="relative flex h-2 w-2">
-          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-          <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+          <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.7)]"></span>
         </span>
         ${label}
       `;
@@ -1681,7 +1685,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       })
     : null;
-  void arenaController;
+  if (arenaController) window.__knexArenaController = arenaController;
+  if (telemetryUi) window.__knexTelemetryUi = telemetryUi;
 
   // Check for already-paired HID devices on initial page load
   hid.autoConnect().catch(() => {});

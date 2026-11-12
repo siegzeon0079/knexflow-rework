@@ -237,7 +237,7 @@
       if (connected && interpreter) {
         if (interpreter.state === 1) {
           stateLabel = 'RUNNING';
-          stateClass = 'text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-500/50 animate-pulse';
+          stateClass = 'text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-500/50';
         } else if (interpreter.state === 2) {
           stateLabel = 'PAUSED';
           stateClass = 'text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-500/50';

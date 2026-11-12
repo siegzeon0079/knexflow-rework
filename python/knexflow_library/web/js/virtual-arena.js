@@ -175,10 +175,37 @@
       };
       // Dirty flag to avoid unnecessary redraws when idle
       this.needsRender = true;
+      this.onWake = typeof options.onWake === 'function' ? options.onWake : null;
 
       if (options.challenge) {
         this.startChallenge(options.challenge);
       }
+    }
+
+    /**
+     * Register a wake callback invoked when motors start or an active challenge begins
+     */
+    setWakeHandler(handler) {
+      this.onWake = typeof handler === 'function' ? handler : null;
+    }
+
+    /**
+     * Return true if any drive motor (A..D) has non-zero direction and speed
+     */
+    hasActiveMotion() {
+      const r = this.robot;
+      if (!r) return false;
+      if (r.motors) {
+        for (const port of ['A', 'B', 'C', 'D']) {
+          const m = r.motors[port];
+          if (m && m.dir !== 0 && (m.speed === undefined || m.speed > 0)) {
+            return true;
+          }
+        }
+      }
+      if (r.leftMotor && r.leftMotor.dir !== 0 && (r.leftMotor.speed === undefined || r.leftMotor.speed > 0)) return true;
+      if (r.rightMotor && r.rightMotor.dir !== 0 && (r.rightMotor.speed === undefined || r.rightMotor.speed > 0)) return true;
+      return false;
     }
 
     /**
@@ -213,6 +240,7 @@
         summaryText: `Checkpoints: 0/${def.checkpoints.length} | Collisions: 0 | Time: 0.0s | Status: ACTIVE`
       };
       this.needsRender = true;
+      if (typeof this.onWake === 'function') this.onWake();
       return this.getChallengeStatus();
     }
 
@@ -443,13 +471,18 @@
         : (dir === 1 ? 1 : dir === 2 ? 2 : 0);
       const normalizedSpeed = Math.max(0, Math.min(100, Number(speed) || 0));
 
-      if (this.robot.motors[port].dir !== normalizedDir || this.robot.motors[port].speed !== normalizedSpeed) {
+      const changed = this.robot.motors[port].dir !== normalizedDir || this.robot.motors[port].speed !== normalizedSpeed;
+      if (changed) {
         this.needsRender = true;
       }
 
       this.robot.motors[port] = { dir: normalizedDir, speed: normalizedSpeed };
       if (port === 'A') this.robot.leftMotor = this.robot.motors.A;
       if (port === 'B') this.robot.rightMotor = this.robot.motors.B;
+
+      if (changed && typeof this.onWake === 'function') {
+        this.onWake();
+      }
     }
 
     /**
