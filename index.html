@@ -1756,12 +1756,17 @@
       <span>•</span>
       <span>BAUD: <span id="footerBaud">9600</span>-8-N-1</span>
     </div>
-    <div class="flex items-center gap-4">
-      <a href="REVERSE_ENGINEERING_GUIDE.md" target="_blank" class="text-orange-400 hover:underline flex items-center gap-1">
+    <div class="flex items-center gap-3">
+      <button id="footerGuideBtn" type="button" class="text-orange-400 hover:text-orange-300 hover:underline flex items-center gap-1 bg-transparent border-0 p-0 font-mono text-xs cursor-pointer" title="Open Hardware &amp; Protocol Guide">
         <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
-        <span>Hardware & Protocol Guide</span>
-      </a>
-      <span class="text-slate-600">v1.4.0-arm9</span>
+        <span>Hardware Guide</span>
+      </button>
+      <span>•</span>
+      <button id="footerUsbPermsBtn" type="button" class="text-orange-400 hover:text-orange-300 hover:underline flex items-center gap-1 bg-transparent border-0 p-0 font-mono text-xs cursor-pointer" title="Open OS USB Permissions Guide">
+        <i data-lucide="usb" class="w-3.5 h-3.5"></i>
+        <span>USB Permissions</span>
+      </button>
+      <span class="text-slate-600">v1.0.0</span>
     </div>
   </footer>
 
@@ -2063,6 +2068,35 @@
     </div>
   </aside>
 
+  <!-- Offline Documentation Reader Modal -->
+  <aside id="docReaderModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-4 animate-in fade-in" aria-label="Documentation Reader" role="dialog" aria-modal="true">
+    <div class="relative w-full max-w-4xl max-h-[85vh] bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100 font-sans">
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between border-b border-slate-800 px-6 py-4 bg-slate-950/60">
+        <div class="flex items-center gap-3">
+          <div class="p-2 rounded-xl bg-orange-500/10 text-orange-400 border border-orange-500/30">
+            <i data-lucide="book-open" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 id="docReaderTitle" class="text-sm font-bold text-white tracking-wide">Offline Documentation</h2>
+            <div class="flex items-center gap-2 mt-1">
+              <button id="docTabGuide" type="button" class="text-xs px-2.5 py-0.5 rounded-full font-mono transition border bg-orange-500/20 text-orange-300 border-orange-500/40">Hardware Guide</button>
+              <button id="docTabUsb" type="button" class="text-xs px-2.5 py-0.5 rounded-full font-mono transition border bg-slate-800 text-slate-400 hover:text-white border-slate-700">OS USB Permissions</button>
+            </div>
+          </div>
+        </div>
+        <button id="docReaderCloseBtn" type="button" class="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-slate-800 transition" title="Close Documentation Reader" aria-label="Close">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body / Content -->
+      <div id="docReaderContent" class="flex-1 overflow-y-auto p-6 md:p-8 space-y-4 font-sans text-sm leading-relaxed text-slate-300">
+        <!-- Rendered markdown injected here -->
+      </div>
+    </div>
+  </aside>
+
   <!-- Scripts -->
   <script src="js/workspace-views.js?v=20261112a"></script>
   <script src="js/split-layout.js?v=20261112a"></script>
@@ -2108,9 +2142,15 @@
   <script src="js/generators.js?v=20261109a"></script>
   <script src="js/program-repository.js?v=20261109a"></script>
   <script src="js/programming.js?v=20261109a"></script>
+  <script src="js/doc-reader.js?v=20261112a"></script>
   <script>
     // Initialize Lucide icons
     lucide.createIcons();
+    // Initialize offline documentation reader
+    if (typeof KnexDocReader !== 'undefined') {
+      window.knexDocReader = new KnexDocReader();
+      window.knexDocReader.init();
+    }
   </script>
 </body>
 </html>

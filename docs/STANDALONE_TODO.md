@@ -134,5 +134,5 @@ Any AI model or contributor working on this phase MUST adhere to the following s
 
 - [ ] Add native OS system tray icon with quick Start / E-Stop controller actions.
 - [x] Support saving window geometry and split divider positions across desktop app restarts.
-- [ ] Offline documentation reader tab for the Reverse Engineering Guide.
+- [x] Offline documentation reader modal/tab for the Reverse Engineering Guide and OS USB Permissions.
 

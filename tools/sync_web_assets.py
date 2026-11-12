@@ -23,6 +23,7 @@ SYNC_ITEMS = [
     "css",
     "js",
     "vendor",
+    "docs",
 ]
 
 
