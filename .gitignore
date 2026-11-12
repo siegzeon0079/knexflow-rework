@@ -52,3 +52,16 @@ scratch/chrome_profile/
 K'NEX_Control/
 K'NEX_SupportClasses/
 
+# Rust / Cargo / Tauri
+src-tauri/target/
+**/target/
+
+# Android Gradle outputs & local config
+.gradle/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/app/src/main/assets/web/
+

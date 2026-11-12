@@ -10,7 +10,8 @@
     "build:vendor": "node tools/build-vendor.js",
     "build:css": "tailwindcss -c tailwind.config.js -i css/tailwind.src.css -o vendor/tailwind.css --minify",
     "sync:web": "node tools/sync-web-assets.js",
-    "build:web": "npm run build:vendor && npm run build:css && npm run sync:web"
+    "build:web": "npm run build:vendor && npm run build:css && npm run sync:web",
+    "tauri": "tauri"
   },
   "keywords": [],
   "author": "",
@@ -19,6 +20,7 @@
   "devDependencies": {
     "@fontsource/jetbrains-mono": "5.3.0",
     "@fontsource/rajdhani": "5.3.0",
+    "@tauri-apps/cli": "^2.0.0",
     "blockly": "11.2.2",
     "eslint": "^10.13.0",
     "lucide": "1.70.0",
