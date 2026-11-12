@@ -23,6 +23,7 @@ from .box import ASCII_ANIMATIONS, KnexBox
 from .parser import compile_text, parse_text
 from .formatter import format_kinexbasic, highlight_kinexbasic, lint_kinexbasic, LintDiagnostic
 from .studio import find_document_root, run_studio, start_studio_server
+from .desktop import launch_desktop, is_pywebview_available
 from .image import (
     FRAME_BYTES,
     FRAME_HEIGHT,
