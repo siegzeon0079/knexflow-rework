@@ -126,9 +126,12 @@ Any AI model or contributor working on this phase MUST adhere to the following s
   - [x] Implement WebHID polyfill (`js/android-bridge.js`) allowing untouched execution of `KnexHidEngine` over Android USB-OTG.
   - [x] Test on tablet hardware with USB-C OTG cable connected to Control Box.
 
-- [ ] **4.2 Tauri v2 (Rust) Evaluation (Optional Micro-Binary)**
-  - [ ] Test compiling Studio web assets with Tauri v2 + `nusb` or `hidapi-rs`.
-  - [ ] Evaluate binary size reduction (~10–15 MB) vs. Python bundle.
+- [x] **4.2 Tauri v2 (Rust) Evaluation (Optional Micro-Binary)**
+  - [x] Test compiling Studio web assets with Tauri v2 + GNU toolchain (`BrechtSanders.WinLibs.POSIX.UCRT`).
+  - [x] Evaluate binary size reduction:
+    - Raw release binary: ~22.3 MB
+    - Stripped release binary: ~13.8 MB (vs. ~30–40 MB for PyInstaller single-file bundle).
+    - Native Windows WebView2 embedding with zero external Python/Node runtime needed.
 
 ---
 

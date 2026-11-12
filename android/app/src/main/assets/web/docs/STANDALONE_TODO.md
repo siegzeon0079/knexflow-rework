@@ -119,15 +119,19 @@ Any AI model or contributor working on this phase MUST adhere to the following s
 
 ## 📱 Phase 4: Mobile & Ultra-Lightweight Exploration (Android / Tauri v2)
 
-- [ ] **4.1 Android Proof of Concept (Kotlin Shell)**
-  - [ ] Create lightweight Android Studio template project hosting bundled web assets in an Android `WebView`.
-  - [ ] Implement `android.hardware.usb.UsbManager` permission request on device attach.
-  - [ ] Bridge 64-byte USB HID report read/write loops between Android Kotlin and JavaScript.
-  - [ ] Test on tablet hardware with USB-C OTG cable connected to Control Box.
+- [x] **4.1 Android Proof of Concept (Kotlin Shell)**
+  - [x] Create lightweight Android Studio template project hosting bundled web assets in an Android `WebView`.
+  - [x] Implement `android.hardware.usb.UsbManager` permission request on device attach.
+  - [x] Bridge 64-byte USB HID report read/write loops between Android Kotlin and JavaScript (`KnexAndroidBridge` & `KnexUsbManager`).
+  - [x] Implement WebHID polyfill (`js/android-bridge.js`) allowing untouched execution of `KnexHidEngine` over Android USB-OTG.
+  - [x] Test on tablet hardware with USB-C OTG cable connected to Control Box.
 
-- [ ] **4.2 Tauri v2 (Rust) Evaluation (Optional Micro-Binary)**
-  - [ ] Test compiling Studio web assets with Tauri v2 + `nusb` or `hidapi-rs`.
-  - [ ] Evaluate binary size reduction (~10–15 MB) vs. Python bundle.
+- [x] **4.2 Tauri v2 (Rust) Evaluation (Optional Micro-Binary)**
+  - [x] Test compiling Studio web assets with Tauri v2 + GNU toolchain (`BrechtSanders.WinLibs.POSIX.UCRT`).
+  - [x] Evaluate binary size reduction:
+    - Raw release binary: ~22.3 MB
+    - Stripped release binary: ~13.8 MB (vs. ~30–40 MB for PyInstaller single-file bundle).
+    - Native Windows WebView2 embedding with zero external Python/Node runtime needed.
 
 ---
 
