@@ -589,6 +589,9 @@
         } else if ((match = /^(?:when|on)\s+distance\s*\(\s*(\d+)\s*\)\s*(<|<=|>|>=)\s*(\d+(?:\.\d+)?)$/i.exec(text))) {
           normalized.push(`${'    '.repeat(blockDepth())}when distance(${match[1]}) ${match[2]} ${match[3]}:`);
           stack.push({ kind: 'when', line: index + 1 });
+        } else if ((match = /^(?:when|on)\s+(?:sound|mic\(\))\s*(?:>|>=)\s*(\d+(?:\.\d+)?)$/i.exec(text))) {
+          normalized.push(`${'    '.repeat(blockDepth())}when sound > ${match[1]}:`);
+          stack.push({ kind: 'when', line: index + 1 });
         } else if ((match = /^(?:when|on)\s+timer\s*(?:>|>=)\s*(\d+(?:\.\d+)?)$/i.exec(text))) {
           normalized.push(`${'    '.repeat(blockDepth())}when timer > ${match[1]}:`);
           stack.push({ kind: 'when', line: index + 1 });
@@ -839,6 +842,34 @@
             bodyStart,
             bodyEnd,
             eventHandler: { type: 'distance', port, op, threshold }
+          });
+          index = bodyEnd;
+          continue;
+        } else if (indent === 0 && (match = /^(?:when|on)\s+(?:sound|mic\(\))\s*(?:>|>=)\s*(\d+(?:\.\d+)?)\s*:\s*$/i.exec(text))) {
+          const threshold = parseFloat(match[1]);
+          const name = `when_sound_${threadSources.length + 1}`;
+          const key = name.toLowerCase();
+          if (threadSources.length + 1 > 16) {
+            fail('The controller supports at most 16 threads', index + 1);
+          }
+          const bodyStart = index + 1;
+          let bodyEnd = bodyStart;
+          while (bodyEnd < lines.length) {
+            const candidate = lines[bodyEnd];
+            if (!candidate.trim() || candidate.trimStart().startsWith('#')) {
+              bodyEnd++;
+              continue;
+            }
+            if (candidate.length - candidate.trimStart().length === 0) break;
+            bodyEnd++;
+          }
+          threadSources.push({
+            name,
+            key,
+            line: index + 1,
+            bodyStart,
+            bodyEnd,
+            eventHandler: { type: 'sound', threshold }
           });
           index = bodyEnd;
           continue;
@@ -1781,6 +1812,17 @@
               operator: ev.op,
               threshold: ev.threshold,
               thresholdExpression: ev.threshold,
+              thenBody: [...child.body, { type: 'wait', seconds: 0.2 }],
+              elseBody: []
+            },
+            { type: 'wait', seconds: 0.05 }
+          ];
+          threads.push({ type: 'thread-definition', name: thread.name, body: [{ type: 'loop-forever', body: loopBody }] });
+        } else if (ev.type === 'sound') {
+          const loopBody = [
+            {
+              type: 'runtime-if-boolean',
+              source: `mic() > ${ev.threshold}`,
               thenBody: [...child.body, { type: 'wait', seconds: 0.2 }],
               elseBody: []
             },

@@ -569,6 +569,51 @@ class Microphone:
     def box(self) -> KnexBox:
         return (self._brain or get_active_brain()).box
 
+    def sound_level(self) -> str:
+        """Return sound percentage expression string ('mic()')."""
+        return "mic()"
+
+    def wait_for_pulse(
+        self,
+        threshold: float = 70.0,
+        poll_interval: float = 0.05,
+    ) -> Microphone:
+        """Wait until sound level exceeds threshold percentage."""
+        self.box.wait_for_sound_pulse(threshold=threshold, poll_interval=poll_interval)
+        return self
+
+    def wait_for_cadence(
+        self,
+        threshold: float = 70.0,
+        window_sec: float = 0.6,
+        debounce_sec: float = 0.18,
+        result_var: str = "pulses",
+        poll_interval: float = 0.02,
+    ) -> Microphone:
+        """Wait for acoustic pulse cadence (1 clap vs 2 claps) and store count in result_var."""
+        self.box.wait_for_cadence(
+            threshold=threshold,
+            window_sec=window_sec,
+            debounce_sec=debounce_sec,
+            result_var=result_var,
+            poll_interval=poll_interval,
+        )
+        return self
+
+    def when_sound_greater_than(
+        self,
+        threshold: float = 70.0,
+        fn: Optional[Callable[[], Any]] = None,
+    ):
+        """Event trigger when sound level exceeds threshold (decorator or context)."""
+        ctx = self.box.when_sound_greater_than(threshold=threshold)
+        if fn is not None:
+            return ctx(fn)
+        return ctx
+
+    when_loud = when_sound_greater_than
+    on_sound = when_sound_greater_than
+
 
 SoundSensor = Microphone
 

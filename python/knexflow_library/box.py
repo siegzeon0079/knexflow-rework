@@ -681,6 +681,10 @@ class KnexBox:
             raise ValueError("else_branch() must be preceded by an if block.")
         return _ElseBranchContext(self._last_if_context)
 
+    def else_condition(self) -> _ElseBranchContext:
+        """Alias for else_branch()."""
+        return self.else_branch()
+
     def repeat_until(self, condition: str, max_iterations: int = 10) -> _RepeatUntilContext:
         """Create a bounded repeat-until loop using Python's 'with' statement.
 
@@ -728,6 +732,59 @@ class KnexBox:
             statements={"DO": [wait_node]},
         )
         self._current_scope.append(while_node)
+        return self
+
+    def wait_for_sound_pulse(
+        self,
+        threshold: float = 70.0,
+        poll_interval: float = 0.05,
+    ) -> KnexBox:
+        """Wait in a tight loop until Port 7 microphone registers sound above threshold (%)."""
+        with self.loop_forever():
+            with self.if_condition(f"mic() > {float(threshold)}"):
+                self.break_loop()
+            self.wait(poll_interval)
+        return self
+
+    def wait_for_cadence(
+        self,
+        threshold: float = 70.0,
+        window_sec: float = 0.6,
+        debounce_sec: float = 0.18,
+        result_var: str = "pulses",
+        poll_interval: float = 0.02,
+    ) -> KnexBox:
+        """Lower standalone acoustic cadence (burst/pulse counting) detection logic.
+
+        Monitors Port 7 onboard microphone (mic()) for acoustic claps/bursts:
+        - Waits until first sound pulse exceeds threshold (default 70%).
+        - Debounces for debounce_sec (default 0.18s = 180ms) to reject reverberation.
+        - Records start time and checks for a second pulse within window_sec (default 0.6s = 600ms).
+        - If a second pulse occurs within the window, increments pulses to 2 and debounces.
+        - Stores the detected count (1 for single clap, 2 for double clap) in result_var.
+        """
+        # 1. Wait for pulse 1
+        with self.loop_forever():
+            with self.if_condition(f"mic() > {float(threshold)}"):
+                self.break_loop()
+            self.wait(0.05)
+
+        # 2. Record pulse 1 and debounce
+        t_var = f"__{result_var}_t0"
+        self.set_var(t_var, "timer()")
+        self.set_var(result_var, 1)
+        self.wait(debounce_sec)
+
+        # 3. Check for pulse 2 within window_sec
+        with self.loop_forever():
+            with self.if_condition(f"timer() - {t_var} >= {float(window_sec)}"):
+                self.break_loop()
+            with self.if_condition(f"mic() > {float(threshold)}"):
+                self.set_var(result_var, 2)
+                self.wait(debounce_sec)
+                self.break_loop()
+            self.wait(poll_interval)
+
         return self
 
     def for_range(
@@ -1804,6 +1861,15 @@ class KnexBox:
         return _EventHandlerContext(self, "distance_greater_than", port=port, threshold=threshold_mm, fn=fn)
 
     on_distance_above = when_distance_greater_than
+
+    def when_sound_greater_than(
+        self, threshold: float = 70.0, fn: Any | None = None
+    ) -> _EventHandlerContext:
+        """Register an interrupt handler triggered when microphone sound level exceeds threshold (mic() > N)."""
+        return _EventHandlerContext(self, "sound_greater_than", threshold=threshold, fn=fn)
+
+    on_sound_above = when_sound_greater_than
+    when_loud = when_sound_greater_than
 
     def when_timer_elapsed(self, seconds: float = 5.0, fn: Any | None = None) -> _EventHandlerContext:
         """Register a single-shot timed interrupt handler executing after duration expires (VEXcode: When timer > N)."""

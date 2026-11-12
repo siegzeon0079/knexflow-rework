@@ -1070,7 +1070,11 @@ def _compile_while_chart(
                 next_iter_entry = loop_exit
 
                 for it in range(max_iter - 1, -1, -1):
-                    body_entry = build_chain(do_blocks, next_iter_entry, depth + 1)
+                    sub_ctx = {
+                        "exit": loop_exit,
+                        "continue_goto": next_iter_entry,
+                    }
+                    body_entry = build_chain(do_blocks, next_iter_entry, depth + 1, loop_ctx=sub_ctx)
                     next_iter_entry = compile_condition_tree(cond_tree, body_entry, loop_exit)
                     if len(items_list) > 250:
                         raise ValueError("Bounded while expansion exceeds 250 native flowchart items; reduce the loop maximum or body size.")
@@ -1219,32 +1223,7 @@ def _compile_while_chart(
                 item.next1 = entry
                 items_list.append(item)
                 entry = item
-            elif btype == "knex_while":
-                max_iter_text = _field(b, "MAX_ITERATIONS", "10")
-                try:
-                    max_iter = int(max_iter_text)
-                except ValueError as err:
-                    raise ValueError("While max iterations must be an integer from 1 to 100.") from err
-                if not 1 <= max_iter <= 100:
-                    raise ValueError("While max iterations must be an integer from 1 to 100.")
-                cond_str = _field(b, "CONDITION", "")
-                cond_tree = _parse_while_condition(cond_str)
-                do_head = _first_statement_block(b, "DO")
-                if do_head is None:
-                    raise ValueError("Bounded while blocks need at least one command in the loop body.")
-                do_blocks = expand_chain(do_head, depth + 1)
-                if not do_blocks:
-                    raise ValueError("Bounded while blocks need at least one command in the loop body.")
 
-                loop_exit = entry
-                next_iter_entry = loop_exit
-
-                for it in range(max_iter - 1, -1, -1):
-                    body_entry = build_chain(do_blocks, next_iter_entry, depth + 1, loop_ctx=loop_ctx)
-                    next_iter_entry = compile_condition_tree(cond_tree, body_entry, loop_exit)
-                    if len(items_list) > 250:
-                        raise ValueError("Bounded while expansion exceeds 250 native flowchart items; reduce the loop maximum or body size.")
-                entry = next_iter_entry
             elif btype == "knex_loop_forever":
                 do_head = _first_statement_block(b, "DO")
                 if do_head is None:

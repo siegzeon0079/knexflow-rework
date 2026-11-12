@@ -670,6 +670,20 @@ class _EventHandlerContext:
             ]
             thread_body = [_BlockNode("knex_loop_forever", statements={"DO": body})]
 
+        elif self.event_type in ("sound_greater_than", "sound_above", "sound", "loud"):
+            thresh = float(self.threshold if self.threshold is not None else 70.0)
+            body = [
+                _BlockNode(
+                    "knex_if_condition",
+                    fields={"CONDITION": f"mic() > {thresh}"},
+                    statements={
+                        "THEN": list(self.sub_blocks) + [_BlockNode("knex_wait", fields={"SECONDS": "0.2"})]
+                    },
+                ),
+                _BlockNode("knex_wait", fields={"SECONDS": "0.05"}),
+            ]
+            thread_body = [_BlockNode("knex_loop_forever", statements={"DO": body})]
+
         elif self.event_type in ("timer", "timer_elapsed"):
             sec = float(self.seconds if self.seconds is not None else 5.0)
             thread_body = [

@@ -221,6 +221,19 @@ Status updated: 2026-11-11 17:35
 
 ---
 
+### Phase 22 — Standalone Acoustic Cadence / Pulse Detection & Microcontroller While-Loop Break Lowering (Milestone 71) [COMPLETED]
+*Autonomous temporal acoustic burst counting on Port 7 microphone (`mic()`), refractory reverberation debouncing, backward GOTO loop lowering, and while-loop break target routing on PIC16F1527.*
+
+- **`[DONE]` Milestone 71: Standalone Acoustic Cadence Detection & While-Loop Break Lowering (`python/knexflow_library/box.py`, `devices.py`, `builder.py`, `parser.py`, `compiler_flow.py`, `compiler_charts.py`, `js/text-programming.js`, `examples/acoustic_cadence_control.py`, `examples/acoustic_cadence_control.kbas`):**
+  - **`[DONE]` Task 22.1 — Standalone Compiler While-Loop Break Lowering Fix (`compiler_flow.py`, `compiler_charts.py`):** Fixed CFG jump lowering for `break` statements inside bounded while loops (`sub_ctx = {"exit": loop_exit, ...}`), routing branch jumps cleanly to the outer loop exit label instead of raising compiler errors; purged duplicate unreachable `knex_while` block in `compiler_flow.py`.
+  - **`[DONE]` Task 22.2 — Acoustic Cadence & Pulse Detection in Python SDK (`box.py`, `devices.py`):** Implemented `box.wait_for_sound_pulse()`, `box.wait_for_cadence(threshold=70.0, window_sec=0.6, debounce_sec=0.18, result_var="pulses")`, and `box.when_sound_greater_than()` in `KnexBox`, along with corresponding educational methods on `Microphone` (`sound_level()`, `wait_for_pulse()`, `wait_for_cadence()`, and `@when_sound_greater_than`). Added `box.else_condition()` alias for ergonomic parity with `if_condition`.
+  - **`[DONE]` Task 22.3 — Text Programming & Reactive Sound Event Parity (`parser.py`, `js/text-programming.js`):** Extended KinexBasic DSL to parse and lower `when sound > <threshold>:` and `when mic() > <threshold>:` across both Python and JavaScript compilers into background event monitor loops.
+  - **`[DONE]` Task 22.4 — Standalone Microcontroller Optimization & Compact GOTO Loops:** Avoided flowchart unrolling limits (250-node ceiling) by implementing cadence detection using non-unrolled backward GOTO loops (`loop:` with `break`), compiling into an ultra-compact ~388-byte control program bytecode.
+  - **`[DONE]` Task 22.5 — Example Scripts & Hardware Verification (`examples/acoustic_cadence_control.py`, `examples/acoustic_cadence_control.kbas`):** Authored standalone reference examples demonstrating clap cadence (1 clap = Go, 2 claps = Stop with 180 ms refractory debounce). Uploaded and verified on physical Control Box (`VID: 0x2A3A, PID: 0x03E8`) over volatile Development Slot 255.
+  - **`[DONE]` Task 22.6 — Cross-Language Test Health:** Added unit test coverage across Python SDK, AST builder, and DSL parser, achieving 770/770 tests passing (332 Node.js + 438 Python) with 0 regressions.
+
+---
+
 ## 3. Open Investigations & On-Hold Items
 
 - **`[INVESTIGATION — Standalone Enhancement]` Differential Sensing & Dynamic Ambient Tare (`lightdiff` & Startup Calibrations):**
@@ -247,11 +260,12 @@ Status updated: 2026-11-11 17:35
     - Introduce high-level KinexBasic command `beacon <color>` / `beacon status <ok|caution|alert|off>` and Blockly block `[set robot beacon to (OK / Green | Caution / Yellow | Alert / Red | Off)]`.
     - Compiles directly to single-instruction Opcode `0x08` (`SET_OUTPUTS [ch0_val] [ch1_val]`) driving both outputs synchronously (e.g., Green = nominal path tracking, Yellow = obstacle avoidance / calibration, Red = stall / E-stop). Zero register pressure, 3-byte bytecode footprint.
 
-- **`[INVESTIGATION — Standalone Enhancement]` Standalone Acoustic Cadence / Pulse Detection (`mic()` / Port 7):**
-  - **Context:** Due to analog envelope-only sampling on ADC channel 6 and ~20–50 Hz interpreter loop rates, the PIC16F1527 cannot perform frequency-domain speech recognition (e.g., distinguishing phonetic formants of "Go" vs. sibilant /s/ in "Stop"). However, temporal burst counting (cadence) can reliably recognize rhythmic sound patterns.
-  - **Proposed Architecture:**
-    - Standardize a temporal cadence detection pattern: **1 sharp burst** (sound level $> 70$ with no follow-up within 600 ms) triggers `"Go"`; **2 quick bursts** within 600 ms triggers `"Stop"`.
-    - Implemented using a 200 ms debounce window and `elapsed_time()` timeout check to prevent motor noise self-triggering while remaining fully autonomous on the brick.
+- **`[COMPLETED — Milestone 71]` Standalone Acoustic Cadence / Pulse Detection (`mic()` / Port 7):**
+  - **Context:** Due to analog envelope-only sampling on ADC channel 6 and ~20–50 Hz interpreter loop rates, the PIC16F1527 cannot perform frequency-domain speech recognition (e.g., distinguishing phonetic formants of "Go" vs. sibilant /s/ in "Stop"). Rhythmic burst cadence counting provides reliable acoustic state control.
+  - **Delivered Architecture:**
+    - Standardized temporal cadence detection: **1 sharp burst** (sound level $> 70$ with no follow-up within 600 ms) triggers `"Go"`; **2 quick bursts** within 600 ms triggers `"Stop"`.
+    - Implemented with an 180 ms refractory debounce delay and `elapsed_time()` timing window to prevent acoustic reverberation, echo decay, and motor gear vibration from double-triggering.
+    - Delivered via non-unrolled backward GOTO loops (`loop:` with `break`), `box.wait_for_cadence()`, `Microphone.wait_for_cadence()`, and DSL `when sound > <threshold>:`. Verified on physical hardware (`examples/acoustic_cadence_control.py`).
 
 - **`[INVESTIGATION — Studio / Teleop Enhancement]` Host-Tethered Natural Voice Control ("Go", "Stop", "Turn") via Web Speech API & Python:**
   - **Context:** True natural language voice recognition of spoken commands offloaded to the host PC/laptop microphone, bypassing microcontroller DSP and memory constraints completely.
@@ -310,9 +324,9 @@ Status updated: 2026-11-11 17:35
 
 ## 5. Validation & Test Health
 
-- **Unified Automated Test Suite (`python tools/test_all.py`):** **766 / 766 tests passing (100% pass rate)**
+- **Unified Automated Test Suite (`python tools/test_all.py`):** **770 / 770 tests passing (100% pass rate)**
   - **Node.js Test Suite (`node --test`):** **332 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control UIs, LCD pixel editor, project bundler, webpage integration, and cross-language DSL conformance.
-  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **434 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, CAD, ROS 2 bridge, LD core/transpiler, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, and formatter/linter CLI.
+  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **438 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, CAD, ROS 2 bridge, LD core/transpiler, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, formatter/linter CLI, acoustic cadence detection, and math lowering.
 - **Official Vendor Fixture Parity:** **57 / 57 official `.knexpackage` fixtures** matched byte-for-byte (`tests/fixtures/compiler/`).
 - **Physical Hardware Verification Matrix (`VID: 0x2A3A, PID: 0x03E8`):**
   - **Stored Slot 0:** Verified `motor_ab_test`, `closed_loop_button_test`, `obstacle_avoidance_test`, `sound_motion_test`, `sound_obstacle_avoidance`, `lion_mascot`, `WaypointPath`, and `PatrolHoming` (Motor Action 4 origin tare + multi-loop ultrasonic waypoint patrol).
@@ -531,3 +545,4 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
 68. **`[DONE]` Milestone 68 — Development Slot 255 Upload Acceleration, USB HID Pipelining & Audio Differential Staging (Phase 19, `studio.py`, `transport.py`, `js/hid-engine.js`):** Reduced Development Slot 255 upload cycle latency from ~1.5s down to sub-100ms by pooling Studio transport connections, pipelining non-acknowledged WebHID chunk reports, implementing a persistent FIFO ACK dispatcher, and adding in-memory differential audio staging to skip redundant `'ME'` transfers when sound assets are unchanged (753/753 tests passing).
 69. **`[DONE]` Milestone 69 — Playback Volume Control, Sound Area Deduplication & KinexBasic Syntax Flexibility (Phase 20, `box.py`, `media.py`, `builder.py`, `audio_pipeline.py`, `js/text-programming.js`, `js/blocks.js`, `js/generators.js`, `js/web-audio-runtime.js`):** Added universal volume attenuation (0–100%, Opcode `0x0A` volume bytes `0x00..0x0F`), zero-flash ISD2130 ADPCM sound deduplication (identical pitch/duration shares single partition entry across distinct volume opcodes), KinexBasic `at <vol>%` DSL syntax, Web Audio gain scaling, Blockly `<field name="VOLUME">` roundtrip, and relaxed duration syntax (`play note C4 0.5s at 30%` without mandatory `for` keyword); physically auditioned on Control Box speaker (766/766 tests passing).
 70. **`[DONE]` Milestone 70 — Compiler Math Statement Lowering (`sqrt`, Integer `pow`, Fast `log2`) (Phase 21, `compiler_expressions.py`, `compiler_blocks.py`, `box.py`, `parser.py`, `formatter.py`, `js/text-lexer.js`, `js/text-programming.js`, `js/text-runtime.js`):** Implemented inline statement lowering for non-linear mathematical operations on PIC16F1527: 4 unrolled Heron iterations for `sqrt(x)` in single parenthesized RPN `MAKE` (`0x0D`) instructions, balanced binary multiplication trees and decision trees for integer `pow(b, e)` ($e \in [0, 8]$), and 4-stage binary range reduction with boundary-exact Padé rational approximants for `log2(x)` with zero loops and bounded scratch register pressure.
+71. **`[DONE]` Milestone 71 — Standalone Acoustic Cadence / Pulse Detection & Microcontroller While-Loop Break Lowering (Phase 22, `box.py`, `devices.py`, `builder.py`, `parser.py`, `compiler_flow.py`, `compiler_charts.py`, `js/text-programming.js`, `examples/acoustic_cadence_control.py`, `examples/acoustic_cadence_control.kbas`):** Delivered standalone temporal burst cadence detection for Port 7 microphone (`mic()`), fixing compiler CFG while loop break lowering, adding refractory debounce filtering (180 ms), implementing non-unrolled backward GOTO loop lowering (~388 bytes bytecode footprint), authoring educational Python and KinexBasic examples, adding `when sound > <threshold>:` DSL parity, and verifying live on physical Control Box Slot 255 (770/770 tests passing).

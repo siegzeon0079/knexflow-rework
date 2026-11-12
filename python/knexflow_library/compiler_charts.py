@@ -859,7 +859,8 @@ def _compile_multithread_workspace(
                 next_iter_entry = loop_exit
 
                 for it in range(max_iter - 1, -1, -1):
-                    body_entry = build_chain(do_blocks, next_iter_entry, depth + 1, loop_ctx=loop_ctx)
+                    sub_ctx = {"exit": loop_exit, "header": next_iter_entry}
+                    body_entry = build_chain(do_blocks, next_iter_entry, depth + 1, loop_ctx=sub_ctx)
                     next_iter_entry = compile_condition_tree(cond_tree, body_entry, loop_exit)
                     if len(items_list) > 250:
                         raise ValueError("Bounded while expansion exceeds 250 native flowchart items; reduce the loop maximum or body size.")

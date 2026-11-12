@@ -906,6 +906,79 @@ class KnexBoxTests(unittest.TestCase):
         # RPN multiplication tree for pow(dist, 3)
         self.assertIn("(var8 * var8) * var8", disasm)
 
+    def test_while_loop_break_lowering(self):
+        """Verify break statements inside bounded while loops compile cleanly to exit."""
+        box = KnexBox("WhileBreakTest")
+        with box.while_loop("mic() < 70", max_iterations=3):
+            box.wait(0.1)
+            with box.if_condition("mic() > 80"):
+                box.break_loop()
+        box.stop_all()
+
+        compiled = box.compile()
+        disasm = compiled.disassemble()
+        self.assertIn("DECISION", disasm)
+        self.assertIn("mic() < 70", disasm)
+        self.assertIn("mic() > 80", disasm)
+        self.assertIn("SET_MOTORS", disasm)
+
+    def test_acoustic_cadence_lowering(self):
+        """Verify standalone acoustic cadence pulse counting lowering."""
+        box = KnexBox("CadenceTest")
+        box.wait_for_cadence(threshold=70.0, window_sec=0.6, debounce_sec=0.18, result_var="claps")
+        with box.if_condition("claps == 1"):
+            box.output(0, "green")
+            box.motor("A", speed=40)
+        with box.else_condition():
+            box.output(0, "red")
+            box.stop_motor("A")
+
+        compiled = box.compile()
+        disasm = compiled.disassemble()
+        self.assertIn("mic() > 70", disasm)
+        self.assertIn("elapsed_time()", disasm)
+        self.assertIn("0.18 s", disasm)
+        self.assertIn("0.6", disasm)
+        self.assertIn("ch0=green", disasm)
+        self.assertIn("ch0=red", disasm)
+
+    def test_microphone_device_cadence_and_events(self):
+        """Verify Microphone device methods and event decorators."""
+        from knexflow_library.devices import Microphone, Brain
+
+        brain = Brain()
+        mic = Microphone(brain=brain)
+        self.assertEqual(mic.sound_level(), "mic()")
+
+        mic.wait_for_pulse(threshold=75.0)
+        mic.wait_for_cadence(threshold=75.0, window_sec=0.5, debounce_sec=0.15, result_var="beats")
+        compiled = brain.box.compile()
+        self.assertGreater(compiled.control_program_length, 0)
+
+        # Reactive sound event handler
+        brain2 = Brain()
+        mic2 = Microphone(brain=brain2)
+        @mic2.when_sound_greater_than(72.0)
+        def on_clap():
+            brain2.box.output(0, "green")
+
+        compiled2 = brain2.box.compile()
+        disasm2 = compiled2.disassemble()
+        self.assertIn("mic() > 72", disasm2)
+        self.assertIn("ch0=green", disasm2)
+
+    def test_text_dsl_when_sound_event(self):
+        """Verify text programming language parsing for reactive sound events."""
+        code = """
+when sound > 70:
+    output 0 green
+"""
+        box = KnexBox.from_text(code, name="SoundEventTest")
+        compiled = box.compile()
+        disasm = compiled.disassemble()
+        self.assertIn("mic() > 70", disasm)
+        self.assertIn("ch0=green", disasm)
+
 
 if __name__ == "__main__":
     unittest.main()

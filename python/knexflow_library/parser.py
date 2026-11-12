@@ -176,6 +176,7 @@ def normalize_basic_to_indentation(raw_lines: list[str]) -> list[str]:
         m_when_started = re.match(r"^(?:when|on)\s+started$", text, re.IGNORECASE)
         m_when_btn = re.match(r"^(?:when|on)\s+button\s*\(\s*(\d+)\s*\)\s+(pressed|released)$", text, re.IGNORECASE)
         m_when_dist = re.match(r"^(?:when|on)\s+distance\s*\(\s*(\d+)\s*\)\s*(<|<=|>|>=)\s*(\d+(?:\.\d+)?)$", text, re.IGNORECASE)
+        m_when_sound = re.match(r"^(?:when|on)\s+(?:sound|mic\(\))\s*(?:>|>=)\s*(\d+(?:\.\d+)?)$", text, re.IGNORECASE)
         m_when_timer = re.match(r"^(?:when|on)\s+timer\s*(?:>|>=)\s*(\d+(?:\.\d+)?)$", text, re.IGNORECASE)
         m_every = re.match(r"^every\s+(\d+(?:\.\d+)?)(?:\s*(?:seconds?|s))?$", text, re.IGNORECASE)
         m_end = re.match(r"^(endfor|endwhile|wend|endrepeat|endwaituntil|endif|endprocedure|endthread|endswitch|endwhen|endevery|next(?:\s+[a-z_][a-z0-9_]*)?)$", text, re.IGNORECASE)
@@ -239,6 +240,9 @@ def normalize_basic_to_indentation(raw_lines: list[str]) -> list[str]:
             stack.append({"kind": "when"})
         elif m_when_dist:
             output.append("    " * len(stack) + f"when distance({m_when_dist.group(1)}) {m_when_dist.group(2)} {m_when_dist.group(3)}:")
+            stack.append({"kind": "when"})
+        elif m_when_sound:
+            output.append("    " * len(stack) + f"when sound > {m_when_sound.group(1)}:")
             stack.append({"kind": "when"})
         elif m_when_timer:
             output.append("    " * len(stack) + f"when timer > {m_when_timer.group(1)}:")
@@ -1110,6 +1114,17 @@ def parse_text(source: str, name: str = "Text Program") -> KnexBox:
                     else target_box.when_distance_greater_than(p_num, t_val)
                 )
                 with ctx:
+                    i = parse_block_lines(i + 1, indent_level + 4, target_box)
+                continue
+
+            m_wsound = re.match(
+                r"^(?:when|on)\s+(?:sound|mic\(\))\s*(?:>|>=)\s*(\d+(?:\.\d+)?)\s*:$",
+                text,
+                re.IGNORECASE,
+            )
+            if m_wsound:
+                s_thresh = float(m_wsound.group(1))
+                with target_box.when_sound_greater_than(s_thresh):
                     i = parse_block_lines(i + 1, indent_level + 4, target_box)
                 continue
 
