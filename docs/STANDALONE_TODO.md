@@ -77,19 +77,19 @@ Any AI model or contributor working on this phase MUST adhere to the following s
 
 ## 🚀 Phase 2: Python Desktop Launcher (`knexflow_library/desktop.py`)
 
-- [ ] **2.1 Desktop Window Manager**
-  - [ ] Create `python/knexflow_library/desktop.py` using `pywebview`.
-  - [ ] Launch local `studio.py` server in background daemon thread.
-  - [ ] Auto-configure default transport to `studio` (Python local HID bridge) to eliminate WebHID prompts.
-  - [ ] Add window title, default dimensions (1280×800), and application icon.
+- [x] **2.1 Desktop Window Manager**
+  - [x] Create `python/knexflow_library/desktop.py` using `pywebview`.
+  - [x] Launch local `studio.py` server in background daemon thread.
+  - [x] Auto-configure default transport to `studio` (Python local HID bridge) to eliminate WebHID prompts.
+  - [x] Add window title, default dimensions (1280×800), and application icon.
 
-- [ ] **2.2 CLI Integration**
-  - [ ] Add `knexflow app` subcommand to `knexflow_library/__main__.py`.
-  - [ ] Support `--view [programming|debugging|advanced]` and `--port` CLI arguments.
-  - [ ] Implement fallback to browser `--app` chromeless window if `pywebview` is not installed.
+- [x] **2.2 CLI Integration**
+  - [x] Add `knexflow app` subcommand to `knexflow_library/__main__.py`.
+  - [x] Support `--view [programming|debugging|advanced]` and `--port` CLI arguments.
+  - [x] Implement fallback to browser `--app` chromeless window if `pywebview` is not installed.
 
-- [ ] **2.3 Dependencies Update**
-  - [ ] Add `desktop = ["pywebview>=5.0"]` under `[project.optional-dependencies]` in `python/pyproject.toml`.
+- [x] **2.3 Dependencies Update**
+  - [x] Add `desktop = ["pywebview>=5.0"]` under `[project.optional-dependencies]` in `python/pyproject.toml`.
 
 ---
 
