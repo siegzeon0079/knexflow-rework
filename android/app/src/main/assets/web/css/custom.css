@@ -1,0 +1,1511 @@
+/* K'NEX Robotics Laboratory Console Styling */
+/* Fonts are self-hosted via vendor/fonts/fonts.css (linked from index.html). */
+
+:root {
+  --knex-orange: #FF5E00;
+  --knex-yellow: #FFB800;
+  --knex-blue: #0072CE;
+  --knex-green: #00A859;
+  --knex-red: #E52420;
+}
+
+body {
+  background-color: #080c14;
+  background-image: 
+    radial-gradient(circle at 50% 0%, rgba(255, 94, 0, 0.08) 0%, transparent 45%),
+    radial-gradient(rgba(30, 41, 59, 0.4) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
+}
+
+.app-tab.active {
+  border-bottom-color: #0f172a;
+  background-color: #0f172a;
+  color: #fdba74;
+}
+
+.program-workspace {
+  height: min(68vh, 680px);
+  min-height: 420px;
+  min-width: 0;
+  width: 100%;
+}
+
+.program-workspace .blocklySvg {
+  background-color: #0b1220;
+}
+
+.program-workspace .blocklyToolboxDiv {
+  background-color: #111827;
+  color: #cbd5e1;
+}
+
+.program-workspace .blocklyTreeLabel {
+  color: #cbd5e1;
+}
+
+.program-workspace .blocklyTreeRow:not(.blocklyTreeSelected):hover {
+  background-color: #1e293b;
+}
+
+.program-workspace .blocklyTreeSelected {
+  background-color: #334155;
+}
+
+.sfc-preview-flow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  overflow-x: auto;
+  padding: 0.75rem;
+}
+
+.sfc-preview-chart {
+  width: 100%;
+  min-width: 26rem;
+  border: 1px solid #334155;
+  border-radius: 0.75rem;
+  background: rgba(15, 23, 42, 0.75);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  padding: 1.25rem;
+}
+
+.sfc-preview-chart-flow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding: 0.5rem 0;
+}
+
+.sfc-preview-step {
+  width: min(100%, 34rem);
+  position: relative;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  border-left-width: 4px;
+}
+
+.sfc-preview-step:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+/* Category Accent Borders & Backgrounds for SFC Steps */
+.sfc-step-initial {
+  border: 4px double #38bdf8 !important;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.12), rgba(15, 23, 42, 0.95)) !important;
+}
+
+.sfc-step-terminal {
+  border-color: #475569 !important;
+  border-left-color: #94a3b8 !important;
+  background: rgba(30, 41, 59, 0.8) !important;
+}
+
+.sfc-step-motor {
+  border-left-color: #3b82f6 !important;
+}
+
+.sfc-step-sound {
+  border-left-color: #d946ef !important;
+}
+
+.sfc-step-hardware {
+  border-left-color: #10b981 !important;
+}
+
+.sfc-step-display {
+  border-left-color: #a855f7 !important;
+}
+
+.sfc-step-variable {
+  border-left-color: #06b6d4 !important;
+}
+
+.sfc-step-procedure {
+  border-left-color: #6366f1 !important;
+}
+
+.sfc-step-thread {
+  border-left-color: #f59e0b !important;
+}
+
+.sfc-step-flow {
+  border-left-color: #f43f5e !important;
+}
+
+.sfc-step-break {
+  border-left-color: #ef4444 !important;
+  background: rgba(69, 10, 10, 0.3) !important;
+}
+
+.sfc-step-continue {
+  border-left-color: #06b6d4 !important;
+  background: rgba(8, 51, 68, 0.3) !important;
+}
+
+/* IEC 61131-3 Simultaneous Divergence & Convergence (Parallel Threads) */
+.sfc-parallel-divergence,
+.sfc-parallel-convergence {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin: 0.75rem 0;
+}
+
+.sfc-parallel-bar {
+  width: 95%;
+  max-width: 58rem;
+  height: 3px;
+  background: #38bdf8;
+  border-radius: 2px;
+  margin: 2px 0;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+}
+
+.sfc-parallel-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #7dd3fc;
+  padding: 0.25rem 0.85rem;
+  background: rgba(14, 165, 233, 0.15);
+  border-radius: 9999px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  margin: 0.35rem 0;
+}
+
+.sfc-parallel-threads-grid {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1.25rem;
+  width: 100%;
+  overflow-x: auto;
+  padding: 0.75rem 0;
+}
+
+.sfc-thread-column {
+  flex: 1 1 20rem;
+  min-width: 18rem;
+  max-width: 32rem;
+  border: 1px solid #334155;
+  border-radius: 0.75rem;
+  background: rgba(2, 6, 23, 0.75);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+/* SFC Loops with Loopback Arcs */
+.sfc-preview-loop {
+  width: min(100%, 56rem);
+  border: 2px solid #7c3aed;
+  border-radius: 0.75rem;
+  background: rgba(15, 12, 38, 0.65);
+  box-shadow: 0 0 16px rgba(124, 58, 237, 0.18);
+  padding: 1rem;
+  position: relative;
+}
+
+.sfc-loop-track {
+  border-left: 3px dashed #8b5cf6;
+  padding-left: 1rem;
+  margin-left: 0.5rem;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sfc-loopback-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: min(100%, 30rem);
+  padding: 0.5rem 1rem;
+  margin-top: 0.75rem;
+  background: rgba(124, 58, 237, 0.2);
+  border: 1px solid #8b5cf6;
+  border-radius: 0.5rem;
+  color: #ddd6fe;
+  font-size: 0.8rem;
+  font-weight: 600;
+  box-shadow: 0 0 10px rgba(139, 92, 246, 0.25);
+}
+
+.sfc-preview-branches {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(12rem, 1fr));
+  gap: 0.75rem;
+  width: min(100%, 56rem);
+}
+
+.sfc-preview-branches-many {
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+}
+
+.sfc-preview-branch {
+  min-width: 0;
+  border: 1px solid #475569;
+  border-radius: 0.5rem;
+  background: rgba(2, 6, 23, 0.7);
+  padding: 0.75rem;
+}
+
+.sfc-preview-branch-flow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+}
+
+@media (max-width: 760px) {
+  .sfc-preview-chart {
+    min-width: 18rem;
+    padding: 0.75rem;
+  }
+
+  .sfc-parallel-threads-grid {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sfc-thread-column {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .sfc-preview-branches {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- Interactive SFC State Machine Simulation & Stepper (Phase 17 / Milestone 66) --- */
+.sfc-step-active {
+  border-color: #10b981 !important;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(15, 23, 42, 0.98)) !important;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.5), 0 0 22px rgba(16, 185, 129, 0.35) !important;
+  transform: scale(1.015);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sfc-token-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: #059669;
+  color: #ecfdf5;
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 0.15rem 0.45rem;
+  border-radius: 9999px;
+  letter-spacing: 0.05em;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.55);
+}
+
+.sfc-preview-transition.sfc-transition-enabled {
+  cursor: pointer;
+}
+
+.sfc-preview-transition.sfc-transition-enabled:hover .sfc-transition-condition {
+  background: rgba(245, 158, 11, 0.25) !important;
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
+}
+
+.sfc-preview-transition.sfc-transition-forced .sfc-transition-condition {
+  background: rgba(6, 182, 212, 0.3) !important;
+  border-color: #06b6d4 !important;
+  color: #67e8f9 !important;
+  box-shadow: 0 0 12px rgba(6, 182, 212, 0.6) !important;
+}
+
+.sfc-preview-step {
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Studio 2.0 Segmented Mode Control Track */
+.program-mode-tabs {
+  background-color: #0b1322 !important;
+  border: 1px solid #1e293b !important;
+  border-radius: 0.55rem !important;
+  padding: 3px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  height: 2.15rem;
+  box-sizing: border-box;
+}
+
+.editor-mode-button {
+  height: 100%;
+  padding: 0 0.65rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #94a3b8;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.38rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  box-sizing: border-box;
+}
+
+.editor-mode-button:hover:not(.active) {
+  color: #f1f5f9;
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+/* Active Segmented Tab Pill (Blocks, KinexBasic, SFC) */
+.editor-mode-button.active {
+  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%) !important;
+  border: 1px solid rgba(249, 115, 22, 0.5) !important;
+  color: #fb923c !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 10px rgba(249, 115, 22, 0.22) !important;
+}
+
+/* Debugger Tab Pill */
+#debuggerModeBtn {
+  color: #38bdf8;
+}
+
+#debuggerModeBtn:hover:not(.active) {
+  color: #7dd3fc;
+  background-color: rgba(56, 189, 248, 0.08);
+}
+
+#debuggerModeBtn.active {
+  background: linear-gradient(180deg, #0e2a38 0%, #081d26 100%) !important;
+  border: 1px solid rgba(6, 182, 212, 0.6) !important;
+  color: #22d3ee !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 10px rgba(6, 182, 212, 0.25) !important;
+}
+
+/* Eliminate Harsh Browser White Focus Rings */
+.editor-mode-button:focus,
+.editor-mode-button:focus-visible,
+#toggleHardwareDockBtn:focus,
+#toggleHardwareDockBtn:focus-visible {
+  outline: none !important;
+}
+
+.editor-mode-button:focus-visible {
+  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.4) !important;
+}
+
+/* Hardware Dock Toggle Button */
+#toggleHardwareDockBtn {
+  height: 2.15rem;
+  padding: 0 0.75rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border-radius: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  box-sizing: border-box;
+}
+
+/* Dock Open (Active State) */
+#toggleHardwareDockBtn.active {
+  background: linear-gradient(180deg, rgba(249, 115, 22, 0.18) 0%, rgba(194, 65, 12, 0.25) 100%) !important;
+  border: 1px solid rgba(249, 115, 22, 0.55) !important;
+  color: #fb923c !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 10px rgba(249, 115, 22, 0.2) !important;
+}
+
+#toggleHardwareDockBtn:not(.active) {
+  background-color: #0b1322 !important;
+  border: 1px solid #1e293b !important;
+  color: #94a3b8 !important;
+  box-shadow: none !important;
+}
+
+#toggleHardwareDockBtn:hover {
+  border-color: rgba(249, 115, 22, 0.75) !important;
+  color: #fdba74 !important;
+}
+
+.text-editor-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16rem;
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.command-suggestions-panel {
+  position: sticky;
+  top: 0.75rem;
+  max-height: min(68vh, 680px);
+  z-index: 10;
+}
+
+.completion-list {
+  max-height: min(56vh, 560px);
+}
+
+.completion-list button {
+  overflow-wrap: anywhere;
+}
+
+.text-program-editor:focus {
+  border-color: #8b5cf6;
+  outline: 2px solid rgba(139, 92, 246, 0.2);
+}
+
+@media (max-width: 760px) {
+  .text-editor-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .command-suggestions-panel {
+    position: static;
+    max-height: 14rem;
+  }
+
+  .completion-list {
+    max-height: 8rem;
+  }
+}
+
+@media (min-width: 1200px) and (min-height: 800px) {
+  .app-shell-header {
+    padding-block: 0.4rem;
+    column-gap: 0.5rem;
+  }
+
+  .app-shell-header > div:nth-child(2) {
+    gap: 0.35rem;
+  }
+
+  .app-shell-header > div:nth-child(2) > div {
+    padding: 0.3rem 0.5rem;
+  }
+
+  .app-shell-header > div:nth-child(3) {
+    gap: 0.4rem;
+  }
+
+  #uploadPackageBtn,
+  #startProgramBtn,
+  #resumeProgramBtn {
+    display: none;
+  }
+
+  #eStopBtn,
+  #connectBtn {
+    padding-inline: 0.7rem;
+  }
+
+  #powerWarningBanner {
+    padding-block: 0.35rem;
+  }
+
+  #settingsTray {
+    padding: 0.55rem 1rem;
+  }
+
+  #settingsTray > .settings-grid {
+    max-width: 1840px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  #settingsTray .settings-grid > div {
+    min-width: 0;
+  }
+
+  #settingsTray select {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #settingsTray .grid > div:nth-child(-n+2) > span:last-child {
+    display: none;
+  }
+
+  .app-section-tabs {
+    max-width: 1840px;
+    padding-top: 0.5rem;
+  }
+
+  nav.app-section-tabs {
+    max-width: 1840px;
+  }
+
+  #directControlPanel:not(.hidden),
+  #programmingPanel:not(.hidden) {
+    max-width: 1840px;
+    padding: 0.75rem 1.25rem 1rem;
+  }
+
+  #programmingPanel .program-editor-shell {
+    display: flex;
+    flex-direction: column;
+    padding: 1rem;
+  }
+
+  #programmingPanel .program-editor-heading {
+    margin-bottom: 0.5rem;
+    gap: 0.5rem;
+  }
+
+  #programmingPanel .program-safety-note {
+    margin-bottom: 0.5rem;
+    padding-block: 0.4rem;
+  }
+
+  .program-workspace {
+    height: clamp(480px, calc(100vh - 460px), 760px);
+    min-height: 0;
+  }
+
+}
+
+/* Studio 2.0 Code Gutter & Gutter Numbers */
+.text-editor-gutter-wrap {
+  min-height: clamp(480px, calc(100vh - 460px), 760px);
+}
+
+.text-code-gutter {
+  min-width: 2.75rem;
+  user-select: none;
+}
+
+.gutter-line {
+  height: 1.5rem;
+  line-height: 1.5rem;
+  padding-right: 0.5rem;
+  color: #475569;
+  box-sizing: border-box;
+}
+
+.gutter-line.active-line {
+  color: #f97316;
+  font-weight: bold;
+  background: rgba(249, 115, 22, 0.2);
+}
+
+.gutter-line.breakpoint-line {
+  color: #f43f5e;
+  font-weight: bold;
+}
+
+.gutter-line.active-exec-line {
+  color: #38bdf8;
+  font-weight: bold;
+  background: rgba(56, 189, 248, 0.25);
+  border-left: 2px solid #38bdf8;
+}
+
+/* In-Gutter Diagnostic Semantic Linter Badges & Tooltips */
+.gutter-line.gutter-error {
+  color: #f43f5e !important;
+  font-weight: bold;
+  background: rgba(244, 63, 94, 0.2);
+  border-left: 3px solid #f43f5e;
+  cursor: pointer;
+  position: relative;
+}
+
+.gutter-line.gutter-warning {
+  color: #fbbf24 !important;
+  font-weight: bold;
+  background: rgba(251, 191, 36, 0.15);
+  border-left: 3px solid #fbbf24;
+  cursor: pointer;
+  position: relative;
+}
+
+.gutter-line.gutter-error::after {
+  content: ' •';
+  color: #f43f5e;
+}
+
+.gutter-line.gutter-warning::after {
+  content: ' •';
+  color: #fbbf24;
+}
+
+.gutter-tooltip {
+  position: absolute;
+  left: 3.25rem;
+  top: 0;
+  z-index: 50;
+  max-width: 24rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.375rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  white-space: normal;
+  pointer-events: none;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+}
+
+.gutter-tooltip-error {
+  background-color: #450a0a;
+  border: 1px solid #f43f5e;
+  color: #fecdd3;
+}
+
+.gutter-tooltip-warning {
+  background-color: #451a03;
+  border: 1px solid #f59e0b;
+  color: #fef3c7;
+}
+
+/* Studio 2.0 KinexBasic Zero-Dependency Syntax Highlighting Overlay */
+.text-editor-code-container {
+  position: relative;
+  flex: 1 1 0%;
+  width: 100%;
+  height: 100%;
+  min-height: clamp(480px, calc(100vh - 460px), 760px);
+  overflow: hidden;
+}
+
+.text-code-highlight,
+.text-program-editor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 1rem;
+  border: 0;
+  outline: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 0.875rem; /* 14px */
+  line-height: 1.5rem; /* 24px */
+  tab-size: 4;
+  white-space: pre;
+  word-wrap: normal;
+  overflow: auto;
+  box-sizing: border-box;
+}
+
+.text-code-highlight {
+  pointer-events: none;
+  user-select: none;
+  background: transparent;
+  color: #f1f5f9;
+  z-index: 1;
+}
+
+.text-code-highlight code {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  display: block;
+}
+
+.text-program-editor {
+  background: transparent !important;
+  background-color: transparent !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  caret-color: #22d3ee !important; /* cyan-400 */
+  z-index: 2;
+  resize: none;
+}
+
+.text-program-editor::selection {
+  background: rgba(34, 211, 238, 0.28) !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+/* KinexBasic Syntax Theme Tokens */
+.token-comment {
+  color: #64748b; /* slate-500 */
+  font-style: italic;
+}
+
+.token-string {
+  color: #34d399; /* emerald-400 */
+}
+
+.token-keyword {
+  color: #c084fc; /* purple-400 */
+  font-weight: 600;
+}
+
+.token-actuator {
+  color: #38bdf8; /* sky-400 */
+  font-weight: 600;
+}
+
+.token-sensor {
+  color: #fbbf24; /* amber-400 */
+}
+
+.token-output {
+  color: #f472b6; /* pink-400 */
+  font-weight: 600;
+}
+
+.token-math {
+  color: #60a5fa; /* blue-400 */
+}
+
+.token-port {
+  color: #fb923c; /* orange-400 */
+  font-weight: 700;
+}
+
+.token-number {
+  color: #fde047; /* yellow-300 */
+}
+
+.token-operator {
+  color: #94a3b8; /* slate-400 */
+}
+
+.token-punct {
+  color: #64748b; /* slate-500 */
+}
+
+.token-ident {
+  color: #f1f5f9; /* slate-100 */
+}
+
+.token-error-line {
+  text-decoration: underline wavy #f43f5e;
+  text-underline-offset: 3px;
+}
+
+/* Studio 2.0 Virtual Control Box Preview */
+.virtual-lcd-canvas {
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  height: auto !important;
+  display: block;
+  border-radius: 4px;
+}
+
+.image-rendering-pixelated {
+  image-rendering: pixelated;
+}
+
+.membrane-key:active {
+  transform: scale(0.96);
+}
+
+/* Studio 2.0 Workbench & Live Hardware Dock Responsive Layout */
+#programmingPanel:not(.hidden) {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+@media (min-width: 1280px) {
+  #programmingPanel:not(.hidden) {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+  #programmingPanel .program-editor-shell {
+    flex: 1 1 0%;
+    min-width: 0;
+    width: auto;
+    box-sizing: border-box;
+  }
+  #liveHardwareDock {
+    width: 22rem;
+    max-width: 24rem;
+    flex-shrink: 0;
+    box-sizing: border-box;
+  }
+  #arenaSplitPane {
+    flex: 0 0 auto;
+    min-width: 240px;
+    max-width: 60%;
+    box-sizing: border-box;
+  }
+  #arenaSplitHandle {
+    display: block;
+  }
+}
+
+@media (max-width: 1279px) {
+  #programmingPanel:not(.hidden) {
+    flex-direction: column;
+    gap: 1rem;
+  }
+  #programmingPanel .program-editor-shell {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  #liveHardwareDock {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  #arenaSplitPane {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  #arenaSplitHandle {
+    display: none;
+  }
+}
+
+/* Studio 2.0 Action Bar Menus Positioning & Overflow Prevention */
+#libraryDropdownMenu {
+  position: absolute;
+  left: 0 !important;
+  right: auto !important;
+  top: 100%;
+  width: 20rem !important;
+  min-width: 18rem !important;
+  max-width: min(20rem, calc(100vw - 2rem));
+  box-sizing: border-box;
+  z-index: 100 !important;
+  background-color: #0f172a !important;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(56, 189, 248, 0.25) !important;
+}
+
+#packageDropdownMenu {
+  position: absolute;
+  right: 0 !important;
+  left: auto !important;
+  top: 100%;
+  width: 24rem !important;
+  min-width: 20rem !important;
+  max-width: min(24rem, calc(100vw - 2rem));
+  box-sizing: border-box;
+  z-index: 100 !important;
+  background-color: #0f172a !important;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(139, 92, 246, 0.35) !important;
+}
+
+.text-editor-gutter-wrap {
+  background-color: #020617;
+  border-color: #334155;
+  box-sizing: border-box;
+}
+
+.text-code-gutter {
+  background-color: #090d16;
+  border-color: #1e293b;
+  box-sizing: border-box;
+}
+
+.program-workspace {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0d1117;
+}
+::-webkit-scrollbar-thumb {
+  background: #30363d;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #ff5e00;
+}
+
+/* Glowing LED Styles */
+.sensor-led {
+  transition: all 0.15s ease-in-out;
+}
+
+.sensor-led.active-digital {
+  background-color: #10b981 !important;
+  border-color: #34d399 !important;
+  box-shadow: 0 0 10px #10b981, 0 0 20px #10b981;
+}
+
+.sensor-led.active-analog {
+  background-color: #06b6d4 !important;
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 10px #06b6d4, 0 0 16px rgba(6, 182, 212, 0.6);
+}
+
+.sensor-led.active-warning {
+  background-color: #f59e0b !important;
+  border-color: #fbbf24 !important;
+  box-shadow: 0 0 8px #f59e0b;
+}
+
+/* Motor Animation Spinner */
+@keyframes spin-cw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes spin-ccw {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+.motor-spinning-cw {
+  animation: spin-cw 0.6s linear infinite;
+}
+
+.motor-spinning-ccw {
+  animation: spin-ccw 0.6s linear infinite;
+}
+
+/* Custom Range Input (Slider) Styling */
+input[type="range"] {
+  -webkit-appearance: none;
+  background: #1e293b;
+  border-radius: 4px;
+  height: 6px;
+  outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: #ff5e00;
+  cursor: pointer;
+  border: 1px solid #ffedd5;
+  box-shadow: 0 0 8px rgba(255, 94, 0, 0.8);
+  transition: transform 0.1s ease;
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+/* Serial Log Color Coding */
+.log-tx {
+  color: #fb923c; /* Orange / Amber for TX */
+}
+.log-rx {
+  color: #38bdf8; /* Cyan for RX */
+}
+.log-sys {
+  color: #94a3b8; /* Slate for System */
+}
+.log-err {
+  color: #f87171; /* Red for Error */
+}
+.log-warn {
+  color: #facc15; /* Yellow for Warning */
+}
+
+/* Selected Direction Active Button Glow */
+.dir-btn.active-fwd {
+  background-color: rgba(255, 94, 0, 0.25) !important;
+  border-color: #ff5e00 !important;
+  color: #ffedd5 !important;
+  font-weight: 700;
+  box-shadow: 0 0 8px rgba(255, 94, 0, 0.4);
+}
+
+.dir-btn.active-rev {
+  background-color: rgba(56, 189, 248, 0.25) !important;
+  border-color: #38bdf8 !important;
+  color: #e0f2fe !important;
+  font-weight: 700;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.4);
+}
+
+.dir-btn.active-stop {
+  background-color: rgba(239, 68, 68, 0.25) !important;
+  border-color: #ef4444 !important;
+  color: #fee2e2 !important;
+  font-weight: 700;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.4);
+}
+
+.dir-btn.active-coast {
+  background-color: rgba(148, 163, 184, 0.25) !important;
+  border-color: #94a3b8 !important;
+  color: #f8fafc !important;
+  font-weight: 700;
+}
+
+/* Studio 2.0 Action Bar Multi-Resolution Architecture */
+#ideActionBar {
+  position: relative;
+  z-index: 100 !important;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  row-gap: 0.5rem;
+  background-color: rgba(2, 6, 23, 0.95);
+  box-sizing: border-box;
+}
+
+/* Explicit Stacking Context Isolation for IDE Workbench Panels (prevents z-index leak) */
+#programWorkspace,
+#textEditorPanel,
+#sfcPreviewPanel,
+#ldWorkbenchPanel,
+#inFlightDebuggerPanel {
+  position: relative;
+  z-index: 1;
+}
+
+/* Hero RUN Button Tactical Styling */
+#runProgramBtn {
+  min-width: 5.25rem;
+  height: 2.15rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-weight: 800;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 0.5rem;
+  border: 1px solid #10b981;
+  background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 10px rgba(16, 185, 129, 0.35);
+  cursor: pointer;
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  box-sizing: border-box;
+}
+
+#runProgramBtn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+  border-color: #34d399;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4), 0 0 16px rgba(52, 211, 153, 0.5);
+  transform: translateY(-1px);
+}
+
+#runProgramBtn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+#runProgramBtn:disabled {
+  background: #06190f !important;
+  border-color: #0d381e !important;
+  color: #34d399 !important;
+  box-shadow: none !important;
+  cursor: not-allowed;
+  opacity: 0.65 !important;
+}
+
+#runProgramBtn:disabled svg,
+#runProgramBtn:disabled i {
+  color: #34d399 !important;
+  fill: #34d399 !important;
+}
+
+/* STOP Button Hardware Styling */
+#editorStopProgramBtn {
+  min-width: 5.25rem;
+  height: 2.15rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-weight: 800;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 0.5rem;
+  border: 1px solid #f43f5e;
+  background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%);
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 10px rgba(244, 63, 94, 0.35);
+  cursor: pointer;
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  box-sizing: border-box;
+}
+
+#editorStopProgramBtn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #fb7185 0%, #be123c 100%);
+  border-color: #fb7185;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4), 0 0 16px rgba(251, 113, 133, 0.5);
+  transform: translateY(-1px);
+}
+
+#editorStopProgramBtn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+#editorStopProgramBtn:disabled {
+  background: #17070a !important;
+  border-color: #380f18 !important;
+  color: #9f1239 !important;
+  box-shadow: none !important;
+  cursor: not-allowed;
+  opacity: 0.65 !important;
+}
+
+#editorStopProgramBtn:disabled svg,
+#editorStopProgramBtn:disabled i {
+  color: #9f1239 !important;
+  fill: #9f1239 !important;
+}
+
+/* Action Bar Height Uniformity & Proportions */
+#clearProgramBtn,
+#saveProgramBtn,
+#libraryDropdownBtn,
+#packageDropdownBtn,
+#toggleHardwareDockBtn {
+  height: 2.15rem;
+  box-sizing: border-box;
+}
+
+#programNameInput {
+  height: 2.15rem;
+  box-sizing: border-box;
+  min-width: 9.5rem;
+  flex-shrink: 0;
+}
+
+.program-editor-shell {
+  container-type: inline-size;
+}
+
+/* Action Bar 2-Tier Responsive Layout for Laptops, Dock-Open & Compact Widths */
+#ideActionBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  row-gap: 0.5rem;
+}
+
+.ide-action-cluster-left {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+.ide-action-cluster-center {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.ide-action-cluster-right {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-left: 0 !important;
+  padding-top: 0.35rem;
+  border-top: 1px solid rgba(30, 41, 59, 0.6);
+  flex-shrink: 0;
+}
+
+/* Single-row layout only when the workbench container has sufficient inline width (>= 1280px) */
+@container (min-width: 1280px) {
+  #ideActionBar {
+    flex-wrap: nowrap;
+  }
+
+  .ide-action-cluster-right {
+    width: auto;
+    margin-left: auto !important;
+    padding-top: 0;
+    border-top: none;
+  }
+}
+
+/* Media query fallback for viewport-based sizing */
+@media (min-width: 1750px) {
+  #ideActionBar {
+    flex-wrap: nowrap;
+  }
+
+  .ide-action-cluster-right {
+    width: auto;
+    margin-left: auto !important;
+    padding-top: 0;
+    border-top: none;
+  }
+}
+
+/* Heading & Safety Note Adaptive Sizing */
+.program-editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+/* ====================================================================
+   2D Virtual Arena Styling (Milestone 50)
+   ==================================================================== */
+
+.arena-canvas-container {
+  border-color: #1e293b;
+  background: #070d18;
+  position: relative;
+}
+
+.arena-canvas-container canvas {
+  image-rendering: auto;
+  touch-action: none;
+}
+
+/* Live Hardware Dock Center-Zero Motor Telemetry Gauges */
+.dock-motor-track {
+  position: relative;
+  background-color: #0b1329;
+}
+
+.dock-motor-center {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background-color: rgba(148, 163, 184, 0.4);
+  z-index: 5;
+}
+
+.dock-motor-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 0;
+  transition: left 75ms ease-out, width 75ms ease-out;
+}
+
+.dock-motor-item[data-motor="A"] .dock-motor-bar,
+.bg-orange-500 {
+  background-color: #f97316;
+}
+
+.dock-motor-item[data-motor="B"] .dock-motor-bar,
+.bg-amber-500 {
+  background-color: #f59e0b;
+}
+
+.dock-motor-item[data-motor="C"] .dock-motor-bar,
+.bg-blue-500 {
+  background-color: #3b82f6;
+}
+
+.dock-motor-item[data-motor="D"] .dock-motor-bar,
+.bg-cyan-500 {
+  background-color: #06b6d4;
+}
+
+/* Reverse directional indicator on motor bar */
+.dock-motor-bar.is-reverse {
+  background-image: linear-gradient(270deg, rgba(255, 255, 255, 0.25) 0%, transparent 100%);
+  box-shadow: 0 0 6px rgba(6, 182, 212, 0.5);
+}
+
+/* ==========================================================================
+   128x64 LCD Canvas & Sprite Studio (Phase 15 / Milestone 64)
+   ========================================================================== */
+
+.lcd-pixel-canvas {
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: block;
+}
+
+.lcd-tool-btn {
+  background-color: #0f172a;
+  border: 1px solid #1e293b;
+  color: #94a3b8;
+}
+
+.lcd-tool-btn:hover {
+  background-color: #1e293b;
+  color: #f1f5f9;
+}
+
+.lcd-tool-btn.active {
+  background-color: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.6);
+  color: #fbbf24;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.2);
+}
+
+.lcd-canvas-bezel.theme-green {
+  border-color: rgba(16, 185, 129, 0.6);
+  background-color: #022c22;
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.2);
+}
+
+.lcd-canvas-bezel.theme-amber {
+  border-color: rgba(245, 158, 11, 0.6);
+  background-color: #1a1200;
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.2);
+}
+
+.lcd-canvas-bezel.theme-mono {
+  border-color: rgba(100, 116, 139, 0.6);
+  background-color: #0f172a;
+  box-shadow: 0 0 24px rgba(100, 116, 139, 0.2);
+}
+
+
+
+/* Workspace perspectives (Phase 1) */
+.workspace-view-hidden {
+  display: none !important;
+}
+
+/* Fallback & instant layout rules driven by html[data-workspace-view] */
+html[data-workspace-view="simplified"] #arenaSplitPane,
+html[data-workspace-view="simplified"] #arenaSplitHandle,
+html[data-workspace-view="simplified"] #directTab,
+html[data-workspace-view="simplified"] #toneBtn,
+html[data-workspace-view="simplified"] #uploadPackageBtn,
+html[data-workspace-view="simplified"] #teleopToggleBtn,
+html[data-workspace-view="simplified"] #synthStudioBtn,
+html[data-workspace-view="simplified"] #toggleSettingsBtn,
+html[data-workspace-view="simplified"] #resourceProfileBar,
+html[data-workspace-view="simplified"] #inFlightDebuggerPanel,
+html[data-workspace-view="simplified"] #debuggerModeBtn,
+html[data-workspace-view="simplified"] #lcdModeBtn,
+html[data-workspace-view="simplified"] #textModeBtn,
+html[data-workspace-view="simplified"] #sfcModeBtn,
+html[data-workspace-view="simplified"] #sfcPinBtn,
+html[data-workspace-view="simplified"] #packageDropdownBtn,
+html[data-workspace-view="simplified"] #tetheredModeToggle {
+  display: none !important;
+}
+
+html[data-workspace-view="simplified"] #runProgramBtn {
+  font-size: 0.875rem;
+  padding: 0.5rem 1.25rem;
+}
+
+html[data-workspace-view="simplified"] #editorStopProgramBtn {
+  font-size: 0.875rem;
+  padding: 0.5rem 1.25rem;
+}
+
+html[data-workspace-view="programming"] #directTab,
+html[data-workspace-view="programming"] #toneBtn,
+html[data-workspace-view="programming"] #uploadPackageBtn,
+html[data-workspace-view="programming"] #teleopToggleBtn,
+html[data-workspace-view="programming"] #synthStudioBtn,
+html[data-workspace-view="programming"] #toggleSettingsBtn,
+html[data-workspace-view="programming"] #resourceProfileBar,
+html[data-workspace-view="programming"] #inFlightDebuggerPanel,
+html[data-workspace-view="programming"] #debuggerModeBtn,
+html[data-workspace-view="programming"] #lcdModeBtn {
+  display: none !important;
+}
+
+html[data-workspace-view="debugging"] #directTab,
+html[data-workspace-view="debugging"] #toneBtn,
+html[data-workspace-view="debugging"] #uploadPackageBtn,
+html[data-workspace-view="debugging"] #teleopToggleBtn,
+html[data-workspace-view="debugging"] #synthStudioBtn,
+html[data-workspace-view="debugging"] #lcdModeBtn {
+  display: none !important;
+}
+
+html[data-workspace-view="debugging"] #resourceProfileBar {
+  display: flex !important;
+}
+
+.workspace-view-btn.active {
+  background-color: rgba(249, 115, 22, 0.2);
+  color: #fdba74;
+  box-shadow: inset 0 0 0 1px rgba(249, 115, 22, 0.5);
+}
+
+.workspace-view-btn:focus-visible {
+  outline: 2px solid #22d3ee;
+  outline-offset: 1px;
+}
+
+/* 2D arena split pane + drag handle (Phase 1.2) */
+.arena-split-handle {
+  display: none;
+  flex: 0 0 8px;
+  align-self: stretch;
+  min-height: 4rem;
+  margin: 0 -0.5rem;
+  border-radius: 4px;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+  transition: background-color 0.15s ease;
+}
+
+@media (min-width: 1280px) {
+  .arena-split-handle {
+    display: block;
+  }
+}
+
+.arena-split-handle:hover,
+.arena-split-handle.dragging {
+  background: rgba(34, 211, 238, 0.35);
+}
+
+.arena-split-handle:focus-visible {
+  outline: 2px solid #22d3ee;
+  outline-offset: 1px;
+}
+
+/* SFC chart pinned below the Blocks / KinexBasic editor (Phase 1.3) */
+#sfcPreviewPanel.sfc-companion {
+  max-height: 42vh;
+  overflow: auto;
+}
+
+/* Hardware Dock Density Modes (Phase 1.4) */
+[data-dock-density="essential"] #virtualControlBoxPreview,
+[data-dock-density="essential"] #dockMiniScopeContainer,
+[data-dock-density="minimal"] #virtualControlBoxPreview,
+[data-dock-density="minimal"] #dockMiniScopeContainer {
+  display: none !important;
+}
+
+[data-dock-density="essential"] #dockEssentialBattery,
+[data-dock-density="minimal"] #dockEssentialBattery {
+  display: inline-flex !important;
+}
+

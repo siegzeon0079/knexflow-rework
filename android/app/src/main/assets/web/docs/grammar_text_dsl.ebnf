@@ -1,0 +1,151 @@
+(* ========================================================================== *)
+(* Formal EBNF Grammar Specification for the K'NEX Text Programming Language  *)
+(* Supports both Python-style 4-space indentation and BASIC-style terminators *)
+(* ========================================================================== *)
+
+program             = { top_level_item } ;
+
+top_level_item      = procedure_def
+                    | thread_def
+                    | event_handler
+                    | statement
+                    | comment ;
+
+(* --- Block Delimiters (Indented or Explicit BASIC-style) --- *)
+block_body          = INDENT, { statement }, DEDENT
+                    | { statement }, block_terminator ;
+
+block_terminator    = "endif" | "endfor" | "next", [ identifier ]
+                    | "endwhile" | "wend" | "endrepeat" | "endwaituntil"
+                    | "endprocedure" | "endthread" | "endswitch"
+                    | "endwhen" | "endevery" ;
+
+(* --- Top-Level & Concurrent Constructs --- *)
+procedure_def       = "procedure", identifier, [ ":" ], EOL, block_body ;
+
+thread_def          = "thread", identifier, [ ":" ], EOL, block_body ;
+
+event_handler       = ( "when" | "on" ), event_trigger, [ ":" ], EOL, block_body
+                    | "every", number, [ "seconds" | "second" | "s" ], [ ":" ], EOL, block_body ;
+
+event_trigger       = "started"
+                    | "button", "(", port_id, ")", ( "pressed" | "released" )
+                    | "distance", "(", port_id, ")", rel_op, number
+                    | "timer", ( ">" | ">=" ), number ;
+
+(* --- Statements --- *)
+statement           = motor_stmt
+                    | motor_pair_stmt
+                    | drivetrain_stmt
+                    | stop_stmt
+                    | wait_stmt
+                    | wait_until_stmt
+                    | sensor_hw_stmt
+                    | display_stmt
+                    | sound_stmt
+                    | variable_stmt
+                    | array_decl_stmt
+                    | const_decl_stmt
+                    | procedure_call_stmt
+                    | thread_ctrl_stmt
+                    | repeat_stmt
+                    | while_stmt
+                    | repeat_until_stmt
+                    | for_range_stmt
+                    | loop_forever_stmt
+                    | loop_ctrl_stmt
+                    | if_stmt
+                    | switch_stmt ;
+
+(* --- Motors & Drivetrain --- *)
+motor_stmt          = "motor", motor_port, motor_direction, [ "at", expr ], [ "for", number, "rotations" ]
+                    | "motor", motor_port, "rotations", number ;
+
+motor_pair_stmt     = "motors", motor_port, motor_direction, [ expr ], "and", motor_port, motor_direction, [ expr ], [ "for", number, "rotations" ] ;
+
+drivetrain_stmt     = "drive", ( "forward" | "reverse" ), number, [ "cm" | "mm" | "inches" ], [ "at", number ]
+                    | "turn", ( "left" | "right" ), number, [ "deg" | "degrees" ], [ "at", number ]
+                    | "steer", signed_number, [ "at", number ], [ "for", number, "rotations" ] ;
+
+stop_stmt           = "stop", [ "all" | "motor", motor_port | motor_port ] ;
+
+(* --- Timing & Synchronization --- *)
+wait_stmt           = "wait", number, [ "s" | "sec" | "seconds" ] ;
+
+wait_until_stmt     = "wait", "until", condition, [ "max", integer ] ;
+
+(* --- Sensors & Hardware Outputs (Line-Following Light/Colour & Ultrasonic) --- *)
+sensor_hw_stmt      = "led", port_id, ( "on" | "off" )
+                    | "gain", port_id, ( "0" | "1" | "2" | "3" | "S0" | "S1" | "S2" | "S3" )
+                    | "output", output_port, expr ;
+
+sensor_expr         = "distance", "(", port_id, ")"
+                    | "button", "(", port_id, ")"
+                    | "light", "(", port_id, ")"
+                    | "light2", "(", port_id, ")"
+                    | "lightdiff", "(", port_id, ")"
+                    | "color", "(", port_id, ")" ;
+
+(* --- LCD Display & Graphics --- *)
+display_stmt        = "display", [ "line", lcd_line ], string_or_expr
+                    | "clear", [ "display" | "lcd" ]
+                    | "image", ( integer | "clear" ) ;
+
+(* --- Audio & Sound Synthesis --- *)
+sound_stmt          = "sound", integer, [ "action", integer ], [ "volume", integer ]
+                    | "stop", "sound"
+                    | "tone", number, [ "for" ], number
+                    | "note", identifier, [ "for" ], number
+                    | "synth", identifier
+                    | "melody", identifier ;
+
+(* --- Control Flow --- *)
+repeat_stmt         = ( "repeat", expr | "for", expr, "times" ), [ ":" ], EOL, block_body ;
+
+while_stmt          = "while", condition, "max", integer, [ ":" ], EOL, block_body ;
+
+repeat_until_stmt   = "repeat", "until", condition, "max", integer, [ ":" ], EOL, block_body ;
+
+for_range_stmt      = "for", identifier, "=", expr, "to", expr, [ "step", expr ], [ ":" ], EOL, block_body ;
+
+loop_forever_stmt   = ( "loop", [ "forever" ] | "forever" ), [ ":" ], EOL, block_body ;
+
+loop_ctrl_stmt      = "break" | "continue" ;
+
+if_stmt             = "if", condition, ( ":" | "then" ), EOL, block_body,
+                      { ( "elif" | "elseif" ), condition, ( ":" | "then" ), EOL, block_body },
+                      [ "else", [ ":" ], EOL, block_body ] ;
+
+switch_stmt         = "switch", expr, [ ":" ], EOL,
+                      { "case", expr, [ ":" ], EOL, { statement } },
+                      [ ( "default" | "case", "else" ), [ ":" ], EOL, { statement } ] ;
+
+(* --- Expressions & Conditions --- *)
+condition           = boolean_or ;
+boolean_or          = boolean_and, { "or", boolean_and } ;
+boolean_and         = boolean_not, { "and", boolean_not } ;
+boolean_not         = [ "not" ], comparison ;
+comparison          = expr, rel_op, expr
+                    | "(", condition, ")" ;
+
+rel_op              = "==" | "!=" | "<" | "<=" | ">" | ">=" ;
+
+expr                = term, { ( "+" | "-" ), term } ;
+term                = factor, { ( "*" | "/" | "%" ), factor } ;
+factor              = [ "-" ], primary ;
+primary             = number
+                    | identifier
+                    | sensor_expr
+                    | "(", expr, ")" ;
+
+(* --- Lexical Primitives --- *)
+motor_port          = "A" | "B" | "C" | "D" ;
+motor_direction     = "forward" | "reverse" | "fwd" | "rev" ;
+port_id             = "1" | "2" | "3" | "4" | "5" | "6" ;
+output_port         = "0" | "1" | "2" | "3" ;
+lcd_line            = "0" | "1" | "2" | "3" ;
+identifier          = ( letter | "_" ), { letter | digit | "_" } ;
+integer             = digit, { digit } ;
+number              = integer, [ ".", integer ] ;
+signed_number       = [ "-" ], number ;
+

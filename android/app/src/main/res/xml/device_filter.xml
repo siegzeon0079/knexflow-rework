@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- K'NEX Education Robotics Control Box (VID: 0x2A3A = 10810, PID: 0x03E8 = 1000) -->
+    <usb-device vendor-id="10810" product-id="1000" />
+</resources>

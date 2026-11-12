@@ -371,6 +371,12 @@ document.addEventListener('DOMContentLoaded', () => {
         hint.textContent = 'WebHID unavailable in this browser — auto-configured to Local Python Studio Proxy';
         hint.className = 'text-[10px] text-amber-400 block font-bold';
       }
+    } else if (typeof window !== 'undefined' && window.KnexAndroidNative) {
+      const hint = document.getElementById('transportModeHint');
+      if (hint) {
+        hint.textContent = 'Android USB-OTG Native Host Bridge active';
+        hint.className = 'text-[10px] text-emerald-400 block font-bold';
+      }
     }
     transportSelect.addEventListener('change', (e) => {
       state.transportMode = e.target.value;
@@ -673,7 +679,10 @@ document.addEventListener('DOMContentLoaded', () => {
           try {
             appendLog('sys', `Requesting USB HID connection for K'NEX Education Controller (VID: 0x2A3A, PID: 0x03E8)...`);
             await hid.connect();
-            updateConnectionStatus(true, `K'NEX BOX (USB HID)`);
+            const connLabel = (typeof window !== 'undefined' && window.KnexAndroidNative)
+              ? `K'NEX BOX (ANDROID USB-OTG)`
+              : `K'NEX BOX (USB HID)`;
+            updateConnectionStatus(true, connLabel);
             return;
           } catch (err) {
             const msg = err && err.message ? err.message : String(err);

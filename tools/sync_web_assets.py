@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = ROOT
 DST_DIR = ROOT / "python" / "knexflow_library" / "web"
 
+ANDROID_DST_DIR = ROOT / "android" / "app" / "src" / "main" / "assets" / "web"
+
 SYNC_ITEMS = [
     "index.html",
     "favicon.ico",
@@ -86,10 +88,45 @@ def sync_assets(dry_run: bool = False) -> int:
     return 0
 
 
+def sync_android_assets(dry_run: bool = False) -> int:
+    """Copy root web assets into android/app/src/main/assets/web/."""
+    ANDROID_DST_DIR.mkdir(parents=True, exist_ok=True)
+    synced_count = 0
+
+    for item in SYNC_ITEMS:
+        src = SRC_DIR / item
+        dst = ANDROID_DST_DIR / item
+
+        if not src.exists():
+            continue
+
+        if src.is_file():
+            if not dst.exists() or not filecmp.cmp(src, dst, shallow=False):
+                synced_count += 1
+                if not dry_run:
+                    shutil.copy2(src, dst)
+                print(f"{'[DRY-RUN] ' if dry_run else ''}Synced Android asset: {item}")
+        elif src.is_dir():
+            for src_file in src.rglob("*"):
+                if src_file.is_file():
+                    rel = src_file.relative_to(SRC_DIR)
+                    dst_file = ANDROID_DST_DIR / rel
+                    dst_file.parent.mkdir(parents=True, exist_ok=True)
+                    if not dst_file.exists() or not filecmp.cmp(src_file, dst_file, shallow=False):
+                        synced_count += 1
+                        if not dry_run:
+                            shutil.copy2(src_file, dst_file)
+                        print(f"{'[DRY-RUN] ' if dry_run else ''}Synced Android: {rel.as_posix()}")
+
+    print(f"Android asset sync complete. {synced_count} asset(s) {'would be ' if dry_run else ''}updated.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Synchronize and verify Web Studio assets.")
     parser.add_argument("--check", action="store_true", help="Verify assets match without copying")
     parser.add_argument("--dry-run", action="store_true", help="Simulate sync without modifying files")
+    parser.add_argument("--android", action="store_true", help="Also synchronize to Android assets directory")
     args = parser.parse_args(argv)
 
     if args.check:
@@ -103,7 +140,10 @@ def main(argv: list[str] | None = None) -> int:
         print("\nRun 'python tools/sync_web_assets.py' to synchronize assets.", file=sys.stderr)
         return 1
 
-    return sync_assets(dry_run=args.dry_run)
+    code = sync_assets(dry_run=args.dry_run)
+    if args.android and code == 0:
+        code = sync_android_assets(dry_run=args.dry_run)
+    return code
 
 
 if __name__ == "__main__":

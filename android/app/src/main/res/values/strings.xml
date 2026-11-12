@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">K\'NEX Flow</string>
+    <string name="usb_permission_prompt">Allow K\'NEX Flow to access the K\'NEX Robotics Control Box?</string>
+</resources>
