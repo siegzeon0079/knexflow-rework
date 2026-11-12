@@ -3,12 +3,12 @@
 
 Demonstrates standalone microphone burst and cadence detection running directly
 on the K'NEX Control Box PIC16F1527 microcontroller without host tethering:
-  - 1 sharp clap (sound level > 70 with no follow-up in 600 ms) -> "GO"
+  - 1 sharp clap (sound level > 70 with no follow-up in 700 ms) -> "GO"
     (Motor A forward at 40%, TriLED Green, LCD: "1 CLAP: GO")
-  - 2 quick claps within 600 ms -> "STOP"
+  - 2 quick claps within 700 ms -> "STOP"
     (Motor A stop, TriLED Red, LCD: "2 CLAPS: STOP")
-  - Refractory debounce window (180 ms) to suppress acoustic reverberation,
-    echo decay, and motor gear vibration.
+  - Refractory debounce window (80 ms) to suppress acoustic reverberation
+    while maintaining responsiveness to natural double-claps (120-180 ms).
 
 Uses:
   - `knexflow_library.devices.Microphone` with `wait_for_cadence()`
@@ -42,13 +42,13 @@ def build_cadence_box() -> KnexBox:
     # Main infinite supervisory loop
     with box.loop():
         # Standalone cadence detection:
-        # Measures burst pulses within a 0.6s window with 0.18s debounce refractory delay
+        # Measures burst pulses within a 0.7s window with 0.08s debounce refractory delay
         box.wait_for_cadence(
             threshold=70.0,
-            window_sec=0.6,
-            debounce_sec=0.18,
+            window_sec=0.7,
+            debounce_sec=0.08,
             result_var="claps",
-            poll_interval=0.02,
+            poll_interval=0.005,
         )
 
         with box.if_condition("claps == 1"):
@@ -77,7 +77,7 @@ def build_cadence_robot() -> Brain:
     brain.box.output(0, "off")
 
     with brain.box.loop():
-        mic.wait_for_cadence(threshold=70.0, window_sec=0.6, debounce_sec=0.18, result_var="claps")
+        mic.wait_for_cadence(threshold=70.0, window_sec=0.7, debounce_sec=0.08, result_var="claps")
 
         with brain.box.if_condition("claps == 1"):
             brain.screen.print_line(2, "1 CLAP: GO")

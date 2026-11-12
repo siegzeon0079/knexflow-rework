@@ -749,17 +749,18 @@ class KnexBox:
     def wait_for_cadence(
         self,
         threshold: float = 70.0,
-        window_sec: float = 0.6,
-        debounce_sec: float = 0.18,
+        window_sec: float = 0.7,
+        debounce_sec: float = 0.08,
         result_var: str = "pulses",
-        poll_interval: float = 0.02,
+        poll_interval: float = 0.005,
     ) -> KnexBox:
         """Lower standalone acoustic cadence (burst/pulse counting) detection logic.
 
         Monitors Port 7 onboard microphone (mic()) for acoustic claps/bursts:
         - Waits until first sound pulse exceeds threshold (default 70%).
-        - Debounces for debounce_sec (default 0.18s = 180ms) to reject reverberation.
-        - Records start time and checks for a second pulse within window_sec (default 0.6s = 600ms).
+        - Debounces for debounce_sec (default 0.08s = 80ms) to reject reverberation
+          while remaining responsive to fast natural double-claps (120-180ms).
+        - Records start time and checks for a second pulse within window_sec (default 0.7s = 700ms).
         - If a second pulse occurs within the window, increments pulses to 2 and debounces.
         - Stores the detected count (1 for single clap, 2 for double clap) in result_var.
         """
@@ -767,7 +768,7 @@ class KnexBox:
         with self.loop_forever():
             with self.if_condition(f"mic() > {float(threshold)}"):
                 self.break_loop()
-            self.wait(0.05)
+            self.wait(0.01)
 
         # 2. Record pulse 1 and debounce
         t_var = f"__{result_var}_t0"

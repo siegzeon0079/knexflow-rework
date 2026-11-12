@@ -585,10 +585,10 @@ class Microphone:
     def wait_for_cadence(
         self,
         threshold: float = 70.0,
-        window_sec: float = 0.6,
-        debounce_sec: float = 0.18,
+        window_sec: float = 0.7,
+        debounce_sec: float = 0.08,
         result_var: str = "pulses",
-        poll_interval: float = 0.02,
+        poll_interval: float = 0.005,
     ) -> Microphone:
         """Wait for acoustic pulse cadence (1 clap vs 2 claps) and store count in result_var."""
         self.box.wait_for_cadence(

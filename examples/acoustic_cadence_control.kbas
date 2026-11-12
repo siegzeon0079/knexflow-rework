@@ -1,6 +1,6 @@
 # Acoustic Cadence Control (KinexBasic)
-# 1 sharp clap (mic > 70 with no follow-up within 0.6s) -> Go (Motor A forward 40%, TriLED Green)
-# 2 quick claps within 0.6s -> Stop (Motor A stop, TriLED Red)
+# 1 sharp clap (mic > 70 with no follow-up within 0.7s) -> Go (Motor A forward 40%, TriLED Green)
+# 2 quick claps within 0.7s -> Stop (Motor A stop, TriLED Red)
 
 display clear
 display line 1 "CLAP DETECT"
@@ -12,22 +12,23 @@ loop:
     loop:
         if mic() > 70:
             break
-        wait 0.02
+        wait 0.01
     
-    # 2. Refractory debounce window (suppress acoustic reverberation & echo)
-    wait 0.18
+    # 2. Refractory debounce window (80 ms) - suppresses acoustic reverberation
+    # while keeping window open for brisk natural follow-up claps (120-180 ms)
+    wait 0.08
     
-    # 3. 600 ms window to count follow-up claps
+    # 3. 700 ms window with high-rate polling (5 ms) to capture follow-up clap
     set claps = 1
     set t_start = timer()
     loop:
-        if timer() - t_start > 0.6:
+        if timer() - t_start > 0.7:
             break
         if mic() > 70:
             set claps = 2
-            wait 0.18
+            wait 0.08
             break
-        wait 0.02
+        wait 0.005
     
     # 4. Act on cadence count
     if claps == 1:
@@ -40,4 +41,5 @@ loop:
         stop motor A
     
     wait 0.2
+
 
