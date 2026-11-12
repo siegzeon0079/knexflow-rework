@@ -71,15 +71,15 @@ Status updated: 2026-11-11 22:50
 
 ## 2. Active Roadmap
 
-### Phase 28 — Release Preflight, Packaging & Cross-Platform/Browser Verification (Milestone 77) [PLANNED]
+### Phase 28 — Release Preflight, Packaging & Cross-Platform/Browser Verification (Milestone 77) [IN PROGRESS]
 *Comprehensive preflight release hardening, cross-platform USB HID permission provisioning, offline wheel packaging audit, and browser/OS verification matrix.*
 
-- **Milestone 77: Release Preflight, Packaging & Cross-Platform/Browser Verification (`package.json`, `python/pyproject.toml`, `python/knexflow_library/__init__.py`, `docs/`, `tools/`) [PLANNED]:**
-  - **Stage 28.1 — Version Alignment & Metadata Sync:** Synchronize release version across `package.json`, `python/pyproject.toml`, and `python/knexflow_library/__init__.py`.
-  - **Stage 28.2 — Linux USB HID Permissions (`udev` Rules) & OS Setup Guide:** Author `docs/99-knexflow.rules` (`VID: 0x2A3A`, `PID: 0x03E8`, `MODE="0666"`, `TAG+="uaccess"`) and document Linux (`libhidapi-hidraw0`) and macOS Input Monitoring permissions.
-  - **Stage 28.3 — Python Wheel Build & Offline Static Asset Audit:** Verify `python -m build` and clean venv `pip install` bundle 100% of `python/knexflow_library/web/` assets (`vendor/`, `js/`, `css/`, `index.html`) with zero external CDN requests.
-  - **Stage 28.4 — Cross-Browser Compatibility Matrix Verification:** Test Chromium (Chrome, Edge — native WebHID) and non-WebHID browsers (Firefox, Safari — automatic fallback to `KnexStudioClient` local Python proxy over SSE/HTTP + WebKit `AudioContext` user-gesture resume).
-  - **Stage 28.5 — Cross-OS Hardware Verification Matrix:** End-to-end validation across Windows 10/11 (`pywinusb`), Linux (`hidapi` + `udev`), and macOS (`hidapi` + Retina DPI canvas scaling).
+- **Milestone 77: Release Preflight, Packaging & Cross-Platform/Browser Verification (`package.json`, `python/pyproject.toml`, `python/knexflow_library/__init__.py`, `docs/`, `tools/`) [IN PROGRESS]:**
+  - **[x] Stage 28.1 — Version Alignment & Metadata Sync:** Synchronize release version across `package.json`, `python/pyproject.toml`, and `python/knexflow_library/__init__.py` (all aligned to `1.0.0`).
+  - **[x] Stage 28.2 — Linux USB HID Permissions (`udev` Rules) & OS Setup Guide:** Author `tools/99-knexflow.rules` (`VID: 0x2A3A`, `PID: 0x03E8`, `MODE="0666"`, `TAG+="uaccess"`), `knexflow setup-linux-permissions` CLI tool, and author comprehensive `docs/OS_USB_PERMISSIONS.md` (Linux udev, macOS Input Monitoring, Windows driverless).
+  - **[ ] Stage 28.3 — Python Wheel Build & Offline Static Asset Audit:** Verify `python -m build` and clean venv `pip install` bundle 100% of `python/knexflow_library/web/` assets (`vendor/`, `js/`, `css/`, `index.html`) with zero external CDN requests.
+  - **[ ] Stage 28.4 — Cross-Browser Compatibility Matrix Verification:** Test Chromium (Chrome, Edge — native WebHID) and non-WebHID browsers (Firefox, Safari — automatic fallback to `KnexStudioClient` local Python proxy over SSE/HTTP + WebKit `AudioContext` user-gesture resume).
+  - **[ ] Stage 28.5 — Cross-OS Hardware Verification Matrix:** End-to-end validation across Windows 10/11 (`pywinusb`), Linux (`hidapi` + `udev`), and macOS (`hidapi` + Retina DPI canvas scaling).
 
 ---
 

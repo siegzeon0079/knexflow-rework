@@ -133,6 +133,6 @@ Any AI model or contributor working on this phase MUST adhere to the following s
 ## 📋 Backlog / Deferred Ideas
 
 - [ ] Add native OS system tray icon with quick Start / E-Stop controller actions.
-- [ ] Support saving window geometry and split divider positions across desktop app restarts.
+- [x] Support saving window geometry and split divider positions across desktop app restarts.
 - [ ] Offline documentation reader tab for the Reverse Engineering Guide.
 
