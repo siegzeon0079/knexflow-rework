@@ -27,6 +27,30 @@
   const HIDDEN_CLASS = 'workspace-view-hidden';
   const SHORTCUTS = Object.freeze({ F1: 'programming', F2: 'debugging', F3: 'advanced' });
 
+  const DEFAULT_PANELS = Object.freeze([
+    // Advanced-only lab tools and direct control tab
+    { id: 'directTab', allowedViews: ['advanced'] },
+    { id: 'toneBtn', allowedViews: ['advanced'] },
+    { id: 'uploadPackageBtn', allowedViews: ['advanced'] },
+    { id: 'teleopToggleBtn', allowedViews: ['advanced'] },
+    { id: 'synthStudioBtn', allowedViews: ['advanced'] },
+    { id: 'lcdModeBtn', allowedViews: ['advanced'] },
+
+    // Debugging and Advanced diagnostics
+    { id: 'toggleSettingsBtn', allowedViews: ['debugging', 'advanced'] },
+    { id: 'resourceProfileBar', allowedViews: ['debugging', 'advanced'] },
+    { id: 'debuggerModeBtn', allowedViews: ['debugging', 'advanced'] }
+  ]);
+
+  function triggerClick(el) {
+    if (!el) return;
+    if (typeof el.click === 'function') {
+      el.click();
+    } else if (typeof el.dispatchEvent === 'function') {
+      el.dispatchEvent({ type: 'click' });
+    }
+  }
+
   function isValidView(view) {
     return VIEWS.includes(view);
   }
@@ -37,6 +61,7 @@
      * @param {Document} [options.document]
      * @param {Storage} [options.storage]
      * @param {string} [options.search] URL query string, e.g. '?view=programming'.
+     * @param {boolean} [options.registerDefaults] Whether to register DEFAULT_PANELS.
      */
     constructor(options = {}) {
       this.document = options.document !== undefined ? options.document : (typeof document !== 'undefined' ? document : null);
@@ -44,6 +69,9 @@
       this.search = options.search !== undefined ? options.search : (typeof location !== 'undefined' ? location.search : '');
       this.panels = new Map();
       this.listeners = new Set();
+      if (options.registerDefaults !== false) {
+        this.registerDefaultPanels();
+      }
       this.view = this._resolveInitialView();
       this._apply();
     }
@@ -110,6 +138,11 @@
       return () => this.listeners.delete(listener);
     }
 
+    /** Register standard studio panels according to the Phase 1 spec. */
+    registerDefaultPanels() {
+      DEFAULT_PANELS.forEach((entry) => this.registerPanel(entry));
+    }
+
     /**
      * Register a panel so it is hidden outside its allowed views. Uses a dedicated
      * class so it never conflicts with the existing `hidden` toggles of each panel.
@@ -130,6 +163,60 @@
       }
       this._applyPanels();
       this._syncSelector();
+      this._applyPerspectiveBehaviors();
+    }
+
+    _applyPerspectiveBehaviors() {
+      const doc = this.document;
+      if (!doc || typeof doc.getElementById !== 'function') return;
+
+      // When switching to programming or debugging, ensure we leave Direct Control
+      if (this.view === 'programming' || this.view === 'debugging') {
+        const programmingTab = doc.getElementById('programmingTab');
+        if (programmingTab && programmingTab.getAttribute('aria-selected') !== 'true') {
+          triggerClick(programmingTab);
+        }
+      }
+
+      // In debugging perspective, activate the in-flight debugger workbench
+      if (this.view === 'debugging') {
+        const debuggerBtn = doc.getElementById('debuggerModeBtn');
+        if (debuggerBtn && !debuggerBtn.classList.contains('active')) {
+          triggerClick(debuggerBtn);
+        }
+      } else if (this.view === 'programming') {
+        // In programming perspective, ensure we return to blocks if previously on debugger
+        const debuggerBtn = doc.getElementById('debuggerModeBtn');
+        if (debuggerBtn && debuggerBtn.classList.contains('active')) {
+          const blocksBtn = doc.getElementById('blocksModeBtn');
+          if (blocksBtn) triggerClick(blocksBtn);
+        }
+      }
+
+      // Signal layout resizers (Blockly, 2D Arena, Telemetry canvases)
+      if (typeof window !== 'undefined') {
+        if (typeof window.dispatchEvent === 'function') {
+          try {
+            window.dispatchEvent(new Event('knex:layout-resize'));
+          } catch {
+            // Synthetic / test window
+          }
+        }
+        if (window.Blockly && window.__knexWorkspace && typeof window.Blockly.svgResize === 'function') {
+          try {
+            window.Blockly.svgResize(window.__knexWorkspace);
+          } catch {
+            // Blockly not rendered yet
+          }
+        }
+        if (window.__knexTelemetryUi && typeof window.__knexTelemetryUi.invalidateCanvases === 'function') {
+          try {
+            window.__knexTelemetryUi.invalidateCanvases();
+          } catch {
+            // Telemetry UI not rendered yet
+          }
+        }
+      }
     }
 
     _applyPanels() {
@@ -164,6 +251,7 @@
         this.document.addEventListener('keydown', (event) => this.handleKeydown(event));
       }
       this._syncSelector();
+      this._apply();
     }
 
     handleKeydown(event) {
@@ -188,11 +276,17 @@
   // Browser bootstrap: one shared manager on window.
   if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     const manager = new ViewManager();
-    const init = () => manager.bindUi();
+    const init = () => {
+      manager.bindUi();
+      manager._apply();
+    };
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', init);
     } else {
       init();
+    }
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('load', () => manager._apply());
     }
     window.__knexViewManager = manager;
   }

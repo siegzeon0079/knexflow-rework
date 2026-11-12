@@ -116,3 +116,77 @@ test('storage failures do not break view switching', () => {
   assert.equal(manager.getView(), 'programming');
 });
 
+test('registers default panels and applies visibility rules in programming and debugging views', () => {
+  const panelIds = [
+    'directTab', 'toneBtn', 'uploadPackageBtn', 'teleopToggleBtn',
+    'synthStudioBtn', 'lcdModeBtn', 'toggleSettingsBtn',
+    'resourceProfileBar', 'debuggerModeBtn'
+  ];
+  const env = buildEnv({ panelIds });
+  const manager = new ViewManager(env);
+
+  // In Advanced view (default), all panels are shown
+  panelIds.forEach((id) => {
+    assert.equal(env.panels[id].classList.contains(HIDDEN_CLASS), false, `${id} should be visible in advanced`);
+  });
+
+  // Switch to Programming view
+  manager.setView('programming');
+  const programmingHidden = [
+    'directTab', 'toneBtn', 'uploadPackageBtn', 'teleopToggleBtn',
+    'synthStudioBtn', 'lcdModeBtn', 'toggleSettingsBtn',
+    'resourceProfileBar', 'debuggerModeBtn'
+  ];
+  programmingHidden.forEach((id) => {
+    assert.equal(env.panels[id].classList.contains(HIDDEN_CLASS), true, `${id} should be hidden in programming`);
+  });
+
+  // Switch to Debugging view
+  manager.setView('debugging');
+  // directTab and lab toys remain hidden
+  ['directTab', 'toneBtn', 'uploadPackageBtn', 'teleopToggleBtn', 'synthStudioBtn', 'lcdModeBtn'].forEach((id) => {
+    assert.equal(env.panels[id].classList.contains(HIDDEN_CLASS), true, `${id} should be hidden in debugging`);
+  });
+  // Diagnostics & Debugger button are visible
+  ['toggleSettingsBtn', 'resourceProfileBar', 'debuggerModeBtn'].forEach((id) => {
+    assert.equal(env.panels[id].classList.contains(HIDDEN_CLASS), false, `${id} should be visible in debugging`);
+  });
+});
+
+test('automatically switches to programming tab and handles debugger mode transitions', () => {
+  const panelIds = ['programmingTab', 'debuggerModeBtn', 'blocksModeBtn'];
+  const env = buildEnv({ panelIds });
+  let programmingTabClicked = 0;
+  let debuggerBtnClicked = 0;
+  let blocksBtnClicked = 0;
+
+  env.panels.programmingTab.addEventListener('click', () => {
+    programmingTabClicked += 1;
+    env.panels.programmingTab.setAttribute('aria-selected', 'true');
+  });
+  env.panels.debuggerModeBtn.addEventListener('click', () => {
+    debuggerBtnClicked += 1;
+    env.panels.debuggerModeBtn.classList.add('active');
+  });
+  env.panels.blocksModeBtn.addEventListener('click', () => {
+    blocksBtnClicked += 1;
+    env.panels.debuggerModeBtn.classList.remove('active');
+  });
+
+  const manager = new ViewManager(env);
+
+  // Switching to programming triggers programmingTab click
+  manager.setView('programming');
+  assert.equal(programmingTabClicked, 1);
+
+  // Switching to debugging triggers debuggerModeBtn click
+  manager.setView('debugging');
+  assert.equal(debuggerBtnClicked, 1);
+  assert.equal(env.panels.debuggerModeBtn.classList.contains('active'), true);
+
+  // Switching back to programming triggers blocksModeBtn to exit debugger mode
+  manager.setView('programming');
+  assert.equal(blocksBtnClicked, 1);
+  assert.equal(env.panels.debuggerModeBtn.classList.contains('active'), false);
+});
+

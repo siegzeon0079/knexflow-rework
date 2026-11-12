@@ -63,7 +63,7 @@ Any AI model or contributor working on this phase MUST adhere to the following s
   - [x] Bind resize listener to call `Blockly.svgResize(workspace)` and repaint the arena (`KnexArenaController.onArenaResize()`) on pointer drag; the splitter dispatches a `knex:layout-resize` event that `programming.js` turns into `Blockly.svgResize`.
   - [x] Ensure 2D physics loop runs whenever the arena pane is visible (regardless of dock state).
 
-- [ ] **1.3 SFC Companion View**
+- [x] **1.3 SFC Companion View**
   - [x] Add stacked companion toggle (`#sfcPinBtn`, **Pin SFC**) showing the SFC chart (`#sfcPreviewPanel`) below Blocks / KinexBasic; text mode builds the chart live from the KinexBasic source. (Side-by-side deferred: the arena pane already uses the horizontal space.)
   - [x] Synchronize active step highlight tokens with active code blocks during simulation / stepping.
 

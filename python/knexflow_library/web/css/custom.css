@@ -1392,6 +1392,33 @@ input[type="range"]::-webkit-slider-thumb:hover {
   display: none !important;
 }
 
+/* Fallback & instant layout rules driven by html[data-workspace-view] */
+html[data-workspace-view="programming"] #directTab,
+html[data-workspace-view="programming"] #toneBtn,
+html[data-workspace-view="programming"] #uploadPackageBtn,
+html[data-workspace-view="programming"] #teleopToggleBtn,
+html[data-workspace-view="programming"] #synthStudioBtn,
+html[data-workspace-view="programming"] #toggleSettingsBtn,
+html[data-workspace-view="programming"] #resourceProfileBar,
+html[data-workspace-view="programming"] #inFlightDebuggerPanel,
+html[data-workspace-view="programming"] #debuggerModeBtn,
+html[data-workspace-view="programming"] #lcdModeBtn {
+  display: none !important;
+}
+
+html[data-workspace-view="debugging"] #directTab,
+html[data-workspace-view="debugging"] #toneBtn,
+html[data-workspace-view="debugging"] #uploadPackageBtn,
+html[data-workspace-view="debugging"] #teleopToggleBtn,
+html[data-workspace-view="debugging"] #synthStudioBtn,
+html[data-workspace-view="debugging"] #lcdModeBtn {
+  display: none !important;
+}
+
+html[data-workspace-view="debugging"] #resourceProfileBar {
+  display: flex !important;
+}
+
 .workspace-view-btn.active {
   background-color: rgba(249, 115, 22, 0.2);
   color: #fdba74;
@@ -1415,6 +1442,12 @@ input[type="range"]::-webkit-slider-thumb:hover {
   cursor: col-resize;
   touch-action: none;
   transition: background-color 0.15s ease;
+}
+
+@media (min-width: 1280px) {
+  .arena-split-handle {
+    display: block;
+  }
 }
 
 .arena-split-handle:hover,

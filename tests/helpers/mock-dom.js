@@ -63,6 +63,9 @@ function createMockElement(tagName = 'div', ownerDocument = null) {
         listeners[type].forEach(h => h(evt));
       }
     },
+    click: function () {
+      this.dispatchEvent({ type: 'click' });
+    },
     focus: () => {},
     blur: () => {},
     append: (...items) => {
@@ -179,6 +182,9 @@ function createMockWindow(mockDoc) {
       if (listeners[type]) {
         listeners[type].forEach(h => h(evt));
       }
+    },
+    click: function () {
+      this.dispatchEvent({ type: 'click' });
     },
     requestAnimationFrame: fn => fn(),
     setTimeout: (fn, ms) => { if (typeof fn === 'function') fn(); return 1; },
