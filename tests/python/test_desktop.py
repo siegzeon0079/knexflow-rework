@@ -140,6 +140,20 @@ class TestDesktopLauncher(unittest.TestCase):
         )
 
     @patch("knexflow_library.desktop.launch_desktop")
+    def test_cli_app_student_flag(self, mock_launch: MagicMock) -> None:
+        from knexflow_library.__main__ import main
+
+        mock_launch.return_value = 0
+        code = main(["app", "--student"])
+        self.assertEqual(code, 0)
+        mock_launch.assert_called_once_with(
+            host="localhost",
+            port=8080,
+            view="simplified",
+            doc_root=None,
+        )
+
+    @patch("knexflow_library.desktop.launch_desktop")
     def test_cli_desktop_alias(self, mock_launch: MagicMock) -> None:
         from knexflow_library.__main__ import main
 

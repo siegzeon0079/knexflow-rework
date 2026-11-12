@@ -1393,6 +1393,36 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 /* Fallback & instant layout rules driven by html[data-workspace-view] */
+html[data-workspace-view="simplified"] #arenaSplitPane,
+html[data-workspace-view="simplified"] #arenaSplitHandle,
+html[data-workspace-view="simplified"] #directTab,
+html[data-workspace-view="simplified"] #toneBtn,
+html[data-workspace-view="simplified"] #uploadPackageBtn,
+html[data-workspace-view="simplified"] #teleopToggleBtn,
+html[data-workspace-view="simplified"] #synthStudioBtn,
+html[data-workspace-view="simplified"] #toggleSettingsBtn,
+html[data-workspace-view="simplified"] #resourceProfileBar,
+html[data-workspace-view="simplified"] #inFlightDebuggerPanel,
+html[data-workspace-view="simplified"] #debuggerModeBtn,
+html[data-workspace-view="simplified"] #lcdModeBtn,
+html[data-workspace-view="simplified"] #textModeBtn,
+html[data-workspace-view="simplified"] #sfcModeBtn,
+html[data-workspace-view="simplified"] #sfcPinBtn,
+html[data-workspace-view="simplified"] #packageDropdownBtn,
+html[data-workspace-view="simplified"] #tetheredModeToggle {
+  display: none !important;
+}
+
+html[data-workspace-view="simplified"] #runProgramBtn {
+  font-size: 0.875rem;
+  padding: 0.5rem 1.25rem;
+}
+
+html[data-workspace-view="simplified"] #editorStopProgramBtn {
+  font-size: 0.875rem;
+  padding: 0.5rem 1.25rem;
+}
+
 html[data-workspace-view="programming"] #directTab,
 html[data-workspace-view="programming"] #toneBtn,
 html[data-workspace-view="programming"] #uploadPackageBtn,
@@ -1468,11 +1498,14 @@ html[data-workspace-view="debugging"] #resourceProfileBar {
 
 /* Hardware Dock Density Modes (Phase 1.4) */
 [data-dock-density="essential"] #virtualControlBoxPreview,
-[data-dock-density="essential"] #dockMiniScopeContainer {
+[data-dock-density="essential"] #dockMiniScopeContainer,
+[data-dock-density="minimal"] #virtualControlBoxPreview,
+[data-dock-density="minimal"] #dockMiniScopeContainer {
   display: none !important;
 }
 
-[data-dock-density="essential"] #dockEssentialBattery {
+[data-dock-density="essential"] #dockEssentialBattery,
+[data-dock-density="minimal"] #dockEssentialBattery {
   display: inline-flex !important;
 }
 

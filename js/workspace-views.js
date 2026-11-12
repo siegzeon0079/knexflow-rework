@@ -4,6 +4,7 @@
  * K'NEX Flow Studio — Workspace Perspectives Manager
  *
  * Controls which Studio panels are shown for the selected perspective:
+ *   - simplified  : distraction-free student mode (Blockly editor + minimal dock, no 2D arena)
  *   - programming : code editor + SFC + 2D arena + essential hardware dock
  *   - debugging   : programming + in-flight debugger + full hardware dock
  *   - advanced    : full lab console (the original Studio layout)
@@ -21,13 +22,22 @@
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
 
-  const VIEWS = Object.freeze(['programming', 'debugging', 'advanced']);
+  const VIEWS = Object.freeze(['simplified', 'programming', 'debugging', 'advanced']);
   const DEFAULT_VIEW = 'advanced';
   const STORAGE_KEY = 'knexflow.workspaceView';
   const HIDDEN_CLASS = 'workspace-view-hidden';
-  const SHORTCUTS = Object.freeze({ F1: 'programming', F2: 'debugging', F3: 'advanced' });
+  const SHORTCUTS = Object.freeze({
+    F1: 'simplified',
+    F2: 'programming',
+    F3: 'debugging',
+    F4: 'advanced'
+  });
 
   const DEFAULT_PANELS = Object.freeze([
+    // Arena and resizer: hidden in simplified to avoid distractions
+    { id: 'arenaSplitPane', allowedViews: ['programming', 'debugging', 'advanced'] },
+    { id: 'arenaSplitHandle', allowedViews: ['programming', 'debugging', 'advanced'] },
+
     // Advanced-only lab tools and direct control tab
     { id: 'directTab', allowedViews: ['advanced'] },
     { id: 'toneBtn', allowedViews: ['advanced'] },
@@ -39,7 +49,14 @@
     // Debugging and Advanced diagnostics
     { id: 'toggleSettingsBtn', allowedViews: ['debugging', 'advanced'] },
     { id: 'resourceProfileBar', allowedViews: ['debugging', 'advanced'] },
-    { id: 'debuggerModeBtn', allowedViews: ['debugging', 'advanced'] }
+    { id: 'debuggerModeBtn', allowedViews: ['debugging', 'advanced'] },
+
+    // Student/simplified exclusions: hide complex language modes & package tools
+    { id: 'textModeBtn', allowedViews: ['programming', 'debugging', 'advanced'] },
+    { id: 'sfcModeBtn', allowedViews: ['programming', 'debugging', 'advanced'] },
+    { id: 'sfcPinBtn', allowedViews: ['programming', 'debugging', 'advanced'] },
+    { id: 'packageDropdownBtn', allowedViews: ['programming', 'debugging', 'advanced'] },
+    { id: 'tetheredModeToggle', allowedViews: ['programming', 'debugging', 'advanced'] }
   ]);
 
   function triggerClick(el) {
@@ -157,8 +174,13 @@
       const doc = this.document;
       if (doc && doc.documentElement && typeof doc.documentElement.setAttribute === 'function') {
         doc.documentElement.setAttribute('data-workspace-view', this.view);
-        // Programming perspective defaults to essential dock density; debugging & advanced use full
-        const density = this.view === 'programming' ? 'essential' : 'full';
+        // Density: simplified uses minimal, programming uses essential, debugging/advanced use full
+        let density = 'full';
+        if (this.view === 'simplified') {
+          density = 'minimal';
+        } else if (this.view === 'programming') {
+          density = 'essential';
+        }
         doc.documentElement.setAttribute('data-dock-density', density);
       }
       this._applyPanels();
@@ -170,12 +192,18 @@
       const doc = this.document;
       if (!doc || typeof doc.getElementById !== 'function') return;
 
-      // When switching to programming or debugging, ensure we leave Direct Control
-      if (this.view === 'programming' || this.view === 'debugging') {
+      // When switching to simplified, programming, or debugging, ensure we leave Direct Control
+      if (this.view === 'simplified' || this.view === 'programming' || this.view === 'debugging') {
         const programmingTab = doc.getElementById('programmingTab');
         if (programmingTab && programmingTab.getAttribute('aria-selected') !== 'true') {
           triggerClick(programmingTab);
         }
+      }
+
+      // In simplified perspective, force Blocks mode
+      if (this.view === 'simplified') {
+        const blocksBtn = doc.getElementById('blocksModeBtn');
+        if (blocksBtn) triggerClick(blocksBtn);
       }
 
       // In debugging perspective, activate the in-flight debugger workbench
@@ -184,8 +212,8 @@
         if (debuggerBtn && !debuggerBtn.classList.contains('active')) {
           triggerClick(debuggerBtn);
         }
-      } else if (this.view === 'programming') {
-        // In programming perspective, ensure we return to blocks if previously on debugger
+      } else if (this.view === 'programming' || this.view === 'simplified') {
+        // Return to blocks if previously on debugger
         const debuggerBtn = doc.getElementById('debuggerModeBtn');
         if (debuggerBtn && debuggerBtn.classList.contains('active')) {
           const blocksBtn = doc.getElementById('blocksModeBtn');

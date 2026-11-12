@@ -52,10 +52,11 @@ Any AI model or contributor working on this phase MUST adhere to the following s
 
 - [x] **1.1 Workspace Perspectives Engine (`js/workspace-views.js`)**
 
-  - [x] Implement `KnexViewManager` class to manage active perspective (`programming` | `debugging` | `advanced`).
+  - [x] Implement `KnexViewManager` class to manage active perspective (`simplified` | `programming` | `debugging` | `advanced`).
+  - [x] Distraction-free Simplified Student Perspective (`F1` Student mode with no 2D arena, minimal dock density, enlarged accessible action buttons, and hidden advanced tools to help learners with diverse cognitive/sensory needs).
   - [x] Bind perspective selector in top navigation header (persisted in `localStorage` and `?view=` URL param).
   - [x] Apply `data-workspace-view` attribute on `document.documentElement` to control layout via CSS.
-  - [x] Add keyboard shortcuts (`F1` Programming, `F2` Debugging, `F3` Advanced).
+  - [x] Add keyboard shortcuts (`F1` Student, `F2` Programming, `F3` Debugging, `F4` Advanced).
 
 - [x] **1.2 Decouple & Resizable 2D Arena**
   - [x] Extract `#dockArenaView` from `#liveHardwareDock` tabs into a standalone container (`#arenaSplitPane`).
@@ -85,7 +86,7 @@ Any AI model or contributor working on this phase MUST adhere to the following s
 
 - [x] **2.2 CLI Integration**
   - [x] Add `knexflow app` subcommand to `knexflow_library/__main__.py`.
-  - [x] Support `--view [programming|debugging|advanced]` and `--port` CLI arguments.
+  - [x] Support `--view [simplified|programming|debugging|advanced]`, `--student` / `--simplified` shortcut, and `--port` CLI arguments.
   - [x] Implement fallback to browser `--app` chromeless window if `pywebview` is not installed.
 
 - [x] **2.3 Dependencies Update**

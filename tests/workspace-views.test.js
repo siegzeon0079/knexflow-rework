@@ -92,20 +92,24 @@ test('selector buttons reflect state and switch views on click', () => {
   assert.equal(programmingBtn.classList.contains('active'), true);
 });
 
-test('F1/F2/F3 switch views and modified keys are ignored', () => {
+test('F1/F2/F3/F4 switch views and modified keys are ignored', () => {
   const env = buildEnv();
   const manager = new ViewManager(env);
   let prevented = 0;
   const press = (key, extra = {}) => manager.handleKeydown({ key, preventDefault: () => { prevented += 1; }, ...extra });
 
   assert.equal(press('F1'), true);
-  assert.equal(manager.getView(), 'programming');
+  assert.equal(manager.getView(), 'simplified');
   assert.equal(press('F2'), true);
+  assert.equal(manager.getView(), 'programming');
+  assert.equal(press('F3'), true);
   assert.equal(manager.getView(), 'debugging');
+  assert.equal(press('F4'), true);
+  assert.equal(manager.getView(), 'advanced');
   assert.equal(press('F3', { ctrlKey: true }), false);
   assert.equal(press('a'), false);
-  assert.equal(manager.getView(), 'debugging');
-  assert.equal(prevented, 2);
+  assert.equal(manager.getView(), 'advanced');
+  assert.equal(prevented, 4);
 });
 
 test('storage failures do not break view switching', () => {
@@ -116,11 +120,14 @@ test('storage failures do not break view switching', () => {
   assert.equal(manager.getView(), 'programming');
 });
 
-test('registers default panels and applies visibility rules in programming and debugging views', () => {
+test('registers default panels and applies visibility rules in simplified, programming and debugging views', () => {
   const panelIds = [
+    'arenaSplitPane', 'arenaSplitHandle',
     'directTab', 'toneBtn', 'uploadPackageBtn', 'teleopToggleBtn',
     'synthStudioBtn', 'lcdModeBtn', 'toggleSettingsBtn',
-    'resourceProfileBar', 'debuggerModeBtn'
+    'resourceProfileBar', 'debuggerModeBtn',
+    'textModeBtn', 'sfcModeBtn', 'sfcPinBtn',
+    'packageDropdownBtn', 'tetheredModeToggle'
   ];
   const env = buildEnv({ panelIds });
   const manager = new ViewManager(env);
@@ -130,8 +137,25 @@ test('registers default panels and applies visibility rules in programming and d
     assert.equal(env.panels[id].classList.contains(HIDDEN_CLASS), false, `${id} should be visible in advanced`);
   });
 
+  // Switch to Simplified student view
+  manager.setView('simplified');
+  assert.equal(env.root.getAttribute('data-dock-density'), 'minimal');
+  // In simplified view, 2D arena and complex controls are hidden to avoid distractions
+  assert.equal(env.panels.arenaSplitPane.classList.contains(HIDDEN_CLASS), true, 'arenaSplitPane must be hidden in simplified');
+  assert.equal(env.panels.arenaSplitHandle.classList.contains(HIDDEN_CLASS), true, 'arenaSplitHandle must be hidden in simplified');
+  assert.equal(env.panels.textModeBtn.classList.contains(HIDDEN_CLASS), true, 'textModeBtn must be hidden in simplified');
+  assert.equal(env.panels.sfcModeBtn.classList.contains(HIDDEN_CLASS), true, 'sfcModeBtn must be hidden in simplified');
+  assert.equal(env.panels.debuggerModeBtn.classList.contains(HIDDEN_CLASS), true, 'debuggerModeBtn must be hidden in simplified');
+
   // Switch to Programming view
   manager.setView('programming');
+  assert.equal(env.root.getAttribute('data-dock-density'), 'essential');
+  // In programming view, 2D arena and text/sfc are available
+  assert.equal(env.panels.arenaSplitPane.classList.contains(HIDDEN_CLASS), false, 'arenaSplitPane must be visible in programming');
+  assert.equal(env.panels.arenaSplitHandle.classList.contains(HIDDEN_CLASS), false, 'arenaSplitHandle must be visible in programming');
+  assert.equal(env.panels.textModeBtn.classList.contains(HIDDEN_CLASS), false, 'textModeBtn must be visible in programming');
+  assert.equal(env.panels.sfcModeBtn.classList.contains(HIDDEN_CLASS), false, 'sfcModeBtn must be visible in programming');
+
   const programmingHidden = [
     'directTab', 'toneBtn', 'uploadPackageBtn', 'teleopToggleBtn',
     'synthStudioBtn', 'lcdModeBtn', 'toggleSettingsBtn',
@@ -187,6 +211,11 @@ test('automatically switches to programming tab and handles debugger mode transi
   // Switching back to programming triggers blocksModeBtn to exit debugger mode
   manager.setView('programming');
   assert.equal(blocksBtnClicked, 1);
+  assert.equal(env.panels.debuggerModeBtn.classList.contains('active'), false);
+
+  // Switching to simplified also triggers blocksModeBtn and ensures blocks active
+  manager.setView('simplified');
+  assert.equal(blocksBtnClicked, 2);
   assert.equal(env.panels.debuggerModeBtn.classList.contains('active'), false);
 });
 

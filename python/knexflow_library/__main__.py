@@ -940,10 +940,11 @@ def _cmd_app(args: argparse.Namespace) -> int:
     """Launch standalone desktop application window."""
     from .desktop import launch_desktop
     port = args.port_pos if getattr(args, "port_pos", None) is not None else args.port
+    view = "simplified" if getattr(args, "student_mode", False) else getattr(args, "view", None)
     return launch_desktop(
         host=args.host,
         port=port,
-        view=getattr(args, "view", None),
+        view=view,
         doc_root=args.dir,
     )
 
@@ -1340,8 +1341,14 @@ def main(argv: list[str] | None = None) -> int:
     p_app.add_argument(
         "-v", "--view",
         type=str,
-        choices=["programming", "debugging", "advanced"],
-        help="Initial workspace perspective (programming, debugging, advanced)",
+        choices=["simplified", "programming", "debugging", "advanced"],
+        help="Initial workspace perspective (simplified, programming, debugging, advanced)",
+    )
+    p_app.add_argument(
+        "--student", "--simplified",
+        dest="student_mode",
+        action="store_true",
+        help="Shortcut to launch in simplified distraction-free student programming perspective",
     )
     p_app.add_argument("--dir", type=Path, help="Override web asset document root")
 
