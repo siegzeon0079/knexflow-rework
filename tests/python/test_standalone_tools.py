@@ -30,8 +30,12 @@ class TestStandalonePackagingTools(unittest.TestCase):
         self.assertIn("knexflow_library.__main__", content)
         self.assertIn("app", content)
 
+    @patch("platform.machine", return_value="AMD64")
+    @patch("platform.system", return_value="Windows")
     @patch("subprocess.run")
-    def test_build_standalone_invokes_pyinstaller(self, mock_run: MagicMock) -> None:
+    def test_build_standalone_invokes_pyinstaller(
+        self, mock_run: MagicMock, _mock_system: MagicMock, _mock_machine: MagicMock
+    ) -> None:
         mock_run.return_value = MagicMock(returncode=0)
         ret = build_standalone(mode="onefile", clean=True)
         self.assertEqual(ret, 0)

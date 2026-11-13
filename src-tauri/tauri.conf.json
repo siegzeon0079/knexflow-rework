@@ -6,7 +6,7 @@
   "build": {
     "frontendDist": "../python/knexflow_library/web",
     "beforeDevCommand": "",
-    "beforeBuildCommand": "python ../tools/sync_web_assets.py"
+    "beforeBuildCommand": "python tools/sync_web_assets.py"
   },
   "app": {
     "withGlobalTauri": true,
