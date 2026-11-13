@@ -48,54 +48,66 @@ class KnexUsbManager(
 
     private val permissionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == ACTION_USB_PERMISSION) {
-                synchronized(this) {
-                    val device: UsbDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
-                    } else {
-                        @Suppress("DEPRECATION")
-                        intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
-                    }
+            val action = intent?.action ?: return
+            val device: UsbDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
+            }
 
-                    if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
-                        device?.let { connectToDevice(it) }
-                    } else {
-                        Log.w(TAG, "USB permission denied for device: $device")
-                        onStateChanged(false, "Permission denied by user")
+            when (action) {
+                ACTION_USB_PERMISSION -> {
+                    synchronized(this) {
+                        if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
+                            device?.let { connectToDevice(it) }
+                        } else {
+                            Log.w(TAG, "USB permission denied for device: $device")
+                            onStateChanged(false, "Permission denied by user")
+                        }
                     }
                 }
-            } else if (intent?.action == UsbManager.ACTION_USB_DEVICE_DETACHED) {
-                val device: UsbDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
-                } else {
-                    @Suppress("DEPRECATION")
-                    intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
+                UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
+                    if (device != null && isKnexDevice(device)) {
+                        Log.i(TAG, "K'NEX device attached via hotplug")
+                        findAndConnect()
+                    }
                 }
-                if (device != null && device == currentDevice) {
-                    Log.i(TAG, "K'NEX device detached")
-                    disconnect()
+                UsbManager.ACTION_USB_DEVICE_DETACHED -> {
+                    if (device != null && device == currentDevice) {
+                        Log.i(TAG, "K'NEX device detached")
+                        disconnect()
+                    }
                 }
             }
         }
     }
 
+    private var receiversRegistered = false
+
     fun registerReceivers() {
-        val filter = IntentFilter().apply {
-            addAction(ACTION_USB_PERMISSION)
+        if (receiversRegistered) return
+        val permissionFilter = IntentFilter(ACTION_USB_PERMISSION)
+        val usbEventsFilter = IntentFilter().apply {
             addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
             addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(permissionReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            context.registerReceiver(permissionReceiver, permissionFilter, Context.RECEIVER_NOT_EXPORTED)
+            context.registerReceiver(permissionReceiver, usbEventsFilter, Context.RECEIVER_EXPORTED)
         } else {
-            context.registerReceiver(permissionReceiver, filter)
+            context.registerReceiver(permissionReceiver, permissionFilter)
+            context.registerReceiver(permissionReceiver, usbEventsFilter)
         }
+        receiversRegistered = true
     }
 
     fun unregisterReceivers() {
+        if (!receiversRegistered) return
         try {
             context.unregisterReceiver(permissionReceiver)
         } catch (_: IllegalArgumentException) {}
+        receiversRegistered = false
     }
 
     fun findAndConnect(): Boolean {
@@ -125,14 +137,15 @@ class KnexUsbManager(
 
     private fun requestPermission(device: UsbDevice) {
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            PendingIntent.FLAG_MUTABLE
+            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         } else {
-            0
+            PendingIntent.FLAG_UPDATE_CURRENT
         }
+        val explicitIntent = Intent(ACTION_USB_PERMISSION).setPackage(context.packageName)
         val permissionIntent = PendingIntent.getBroadcast(
             context,
             0,
-            Intent(ACTION_USB_PERMISSION),
+            explicitIntent,
             flags
         )
         usbManager.requestPermission(device, permissionIntent)

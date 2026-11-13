@@ -503,8 +503,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
   hid.onStateChange = ({ connected, device }) => {
     latestTelemetryReceivedAt = 0;
+    if (!connected) {
+      hid.motors.forEach((m) => {
+        m.speed = 0;
+        m.appliedPower = 0;
+      });
+      latestTelemetry = {
+        sensors: hid.sensors,
+        motors: hid.motors,
+        batteryVoltage: 0,
+        isHighPower: false,
+        firmware: hid.firmwareVersion,
+        interpreter: null,
+      };
+      scheduleTelemetryRender(latestTelemetry, false);
+    }
     updateConnectionStatus(connected, device ? `${device.productName || "K'NEX Controller"} (HID)` : 'DISCONNECTED');
   };
+
+  if (KnexHidEngine.isSupported() && state.transportMode === 'hid') {
+    hid.autoConnect().catch(() => {});
+  }
 
   hid.onTelemetry = (data) => {
     renderInterpreterStatus(data.interpreter);
@@ -730,6 +749,11 @@ document.addEventListener('DOMContentLoaded', () => {
     state.connected = connected;
     if (!connected) latestTelemetry.interpreter = null;
     renderInterpreterStatus(latestTelemetry.interpreter);
+    if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('knex:connection-status', {
+        detail: { connected: Boolean(connected), label: label || '' },
+      }));
+    }
     if (connected) {
       comStatusText.innerHTML = `
         <span class="relative flex h-2 w-2">
@@ -1334,9 +1358,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (audioRuntime && audioRuntime.sayVoicePrompt) return audioRuntime.sayVoicePrompt(promptText, wait, volume, signal);
       return true;
     },
-    storeCompiledProgram: async (slot, compiledProgram, signal) => {
+    storeCompiledProgram: async (slot, compiledProgram, signal, onProgress) => {
       if (!firmwareUi) throw new Error('Firmware UI module is not loaded.');
-      return firmwareUi.storeCompiledProgram(slot, compiledProgram, signal);
+      return firmwareUi.storeCompiledProgram(slot, compiledProgram, signal, onProgress);
     },
     prepareCompiledProgramPackage: (manifest, slotOverride) => {
       if (!firmwareUi) throw new Error('Firmware UI module is not loaded.');
@@ -1347,13 +1371,13 @@ document.addEventListener('DOMContentLoaded', () => {
       return firmwareUi.compileBlocklyWorkspace(workspaceXml, programName, options);
     },
     isPhysicalControllerConnected: () => hid.isConnected || (studio && studio.isConnected),
-    uploadCompiledProgram: async (slot, compiledProgram, signal) => {
+    uploadCompiledProgram: async (slot, compiledProgram, signal, onProgress) => {
       if (signal && signal.aborted) throw new Error('Program stopped.');
       if (!hid.isConnected && (!studio || !studio.isConnected)) {
         throw new Error('Connect the physical controller before uploading a compiled program.');
       }
 
-      const upload = await window.knexRobot.storeCompiledProgram(slot, compiledProgram, signal);
+      const upload = await window.knexRobot.storeCompiledProgram(slot, compiledProgram, signal, onProgress);
       if (signal && signal.aborted) throw new Error('Program stopped.');
       return upload;
     },
