@@ -132,10 +132,61 @@ jobs:
           path: ${{ matrix.upload_path }}
           if-no-files-found: error
 
+  build-android:
+    name: Build Android Sideloadable APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle 8.4
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.4'
+
+      - name: Verify Web Studio asset parity
+        run: python tools/sync_web_assets.py --check
+
+      - name: Build Android APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir -p ../dist/android
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/release-keystore.jks
+            export ANDROID_KEYSTORE_PATH=/tmp/release-keystore.jks
+            gradle assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk ../dist/android/knexflow-android.apk
+          else
+            gradle assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk ../dist/android/knexflow-android-debug.apk
+          fi
+          (cd ../dist/android && sha256sum *.apk > knexflow-android.apk.sha256)
+
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: knexflow-android-apk
+          path: dist/android/*
+          if-no-files-found: error
+
   release:
     name: Publish GitHub Release Assets
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-tauri, build-pyinstaller]
+    needs: [build-tauri, build-pyinstaller, build-android]
     runs-on: ubuntu-latest
     steps:
       - name: Download all build artifacts
@@ -158,3 +209,4 @@ jobs:
             | **macOS (Apple Silicon)** | `knexflow-macos-arm64-pyinstaller.zip` | Unzip, then right-click **`K'NEX Flow`** -> **Open** (or run `chmod +x "K'NEX Flow" && xattr -d com.apple.quarantine "K'NEX Flow" && "./K'NEX Flow"`). |
             | **Linux (Debian/Ubuntu)** | `*.deb` | Install with `sudo apt install ./knexflow_*.deb` and run `knexflow`. |
             | **Linux (Portable)** | `*.AppImage` or `knexflow-linux-x64-pyinstaller.tar.gz` | `chmod +x` and run; for USB HID access without `sudo`, install udev rules (`knexflow setup-linux-permissions`). |
+            | **Android (Sideload APK)** | `knexflow-android*.apk` | Verify `sha256sum -c knexflow-android.apk.sha256`, enable *Install unknown apps*, open APK, and connect via USB OTG adapter. |
