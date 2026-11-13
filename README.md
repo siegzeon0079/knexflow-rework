@@ -81,6 +81,16 @@ Originally created by a robotics teacher to rescue neglected classroom robotics 
 
 ---
 
+## Standalone Desktop Releases
+
+Pre-built desktop binaries are published on the [GitHub Releases](https://github.com/siegzeon0079/knexflow-rework/releases) page:
+
+- **Windows (Recommended):** Download `*-setup.exe` (NSIS installer) or `*.msi` and run it. *(Portable alternative: `knexflow-windows-x64-pyinstaller.exe`.)*
+- **macOS:** Download `knexflow-macos-arm64-pyinstaller.zip`, unzip it, and **Right-Click -> Open** `K'NEX Flow` (if Gatekeeper blocks an unsigned binary, run `chmod +x "K'NEX Flow" && xattr -d com.apple.quarantine "K'NEX Flow"` in Terminal).
+- **Linux:** Install the `*.deb` (`sudo apt install ./knexflow_*.deb`), run the `*.AppImage` (`chmod +x` first), or extract `knexflow-linux-x64-pyinstaller.tar.gz` and run `./knexflow-app`. For non-root USB HID access on Linux, install the udev rules in [tools/99-knexflow.rules](tools/99-knexflow.rules) (or run `knexflow setup-linux-permissions`).
+
+---
+
 ## Quick Start (Python)
 
 ### 1. Installation
