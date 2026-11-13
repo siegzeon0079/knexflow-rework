@@ -141,8 +141,28 @@ Any AI model or contributor working on this phase MUST adhere to the following s
 
 ---
 
+## ⚡ Phase 5: Hardware Ergonomics, Flash Progress & Desktop Polish
+
+- [ ] **5.1 Flash Progress & Tactile Feedback**
+  - [ ] Add transfer progress callback (`onProgress(percent, phase)`) to `KnexHidEngine.uploadCompiledProgram` tracking 32 KB control program, LCD image, and ISD2130 sound packets.
+  - [ ] Upgrade header `#headerFlashBtn` / `#headerFlashStatus` and Package & Flash dropdown to display incremental percentage (e.g. `25%` → `60%` → `100%` → `SLOT 2 OK`) instead of static `...`.
+  - [ ] Add inline compiler error diagnostics and highlight offending Blockly block or text DSL line on compilation failure.
+
+- [ ] **5.2 USB Plug-and-Play Hotplug & Auto-Reconnection**
+  - [ ] Implement `navigator.hid.addEventListener('connect', ...)` and `navigator.hid.addEventListener('disconnect', ...)` in WebHID transport layer.
+  - [ ] Auto-reconnect previously authorized K'NEX Control Box devices (`VID: 0x2A3A`, `PID: 0x03E8`) on cable plug-in without user prompt dialog.
+  - [ ] Cleanly unbind telemetry and update header connection badge to `DISCONNECTED` on physical unplug.
+  - [ ] Add controller wake-up handshake probe to seamlessly re-initialize telemetry upon sleep/wake cycle.
+
+- [ ] **5.3 Tauri Desktop Shell Polish & Installer Packaging**
+  - [ ] Add native OS system tray icon with controller connection indicator and global Emergency Stop action (`Spacebar` / tray click).
+  - [ ] Dynamic OS window title reflecting project name, active slot, and connection status (`K'NEX Flow — [Project] (Slot X) [USB Active]`).
+  - [ ] Configure NSIS / MSI bundler targets in `tauri.conf.json` for single-click classroom deployment.
+
+---
+
 ## 📋 Backlog / Deferred Ideas
 
-- [ ] Add native OS system tray icon with quick Start / E-Stop controller actions.
 - [x] Support saving window geometry and split divider positions across desktop app restarts.
 - [x] Offline documentation reader modal/tab for the Reverse Engineering Guide and OS USB Permissions.
+- [ ] Instant sound block auditioning via Web Audio API before flashing to ISD2130.
