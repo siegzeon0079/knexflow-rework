@@ -1195,6 +1195,43 @@ document.addEventListener('DOMContentLoaded', () => {
     if (tone === 'success') status.classList.add('text-emerald-300');
   }
 
+  window.addEventListener('knex:compiler-error', (ev) => {
+    const diagnostic = ev ? ev.detail : null;
+    if (!diagnostic) {
+      if (workspace && typeof workspace.highlightBlock === 'function') {
+        try { workspace.highlightBlock(null); } catch (_) {}
+      }
+      return;
+    }
+
+    const prefix = Number.isInteger(diagnostic.line) ? `Line ${diagnostic.line}: ` : '';
+    setProgramStatus(`Compile error — ${prefix}${diagnostic.message}`, 'error');
+
+    if (diagnostic.blockId && workspace && typeof workspace.highlightBlock === 'function') {
+      try {
+        workspace.highlightBlock(diagnostic.blockId);
+        if (typeof workspace.centerOnBlock === 'function') {
+          workspace.centerOnBlock(diagnostic.blockId);
+        }
+      } catch (_) {}
+    }
+
+    if (Number.isInteger(diagnostic.line) && diagnostic.line > 0 && textEditor) {
+      const lines = String(textEditor.value || '').split('\n');
+      if (diagnostic.line <= lines.length) {
+        let start = 0;
+        for (let i = 0; i < diagnostic.line - 1; i += 1) {
+          start += lines[i].length + 1;
+        }
+        const end = start + lines[diagnostic.line - 1].length;
+        try {
+          textEditor.focus();
+          textEditor.setSelectionRange(start, end);
+        } catch (_) {}
+      }
+    }
+  });
+
   function readSavedPrograms() {
     if (typeof KnexProgramRepository !== 'undefined' && KnexProgramRepository.readSavedPrograms) {
       return KnexProgramRepository.readSavedPrograms();

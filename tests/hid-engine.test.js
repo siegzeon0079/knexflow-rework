@@ -949,3 +949,103 @@ test('persistent ACK dispatcher resolves queued commands in FIFO order with sing
   assert.equal(r2[1], 0x4F);
   assert.equal(listeners.size, 0);
 });
+
+test('WebHID hotplug connect/disconnect auto-reconnects matching device and cleans up on unplug', async () => {
+  const hidListeners = {};
+  const mockNavigator = {
+    hid: {
+      addEventListener: (ev, fn) => { hidListeners[ev] = fn; },
+      removeEventListener: (ev, fn) => { if (hidListeners[ev] === fn) delete hidListeners[ev]; },
+      getDevices: async () => [],
+    },
+  };
+
+  const hotplugContext = {
+    window: { crypto: webcrypto },
+    navigator: mockNavigator,
+    KnexProtocolEngine: class {
+      buildHandshakeInit() { return Uint8Array.of(0x49, 0x41); }
+      buildHandshakeQuery() { return Uint8Array.of(0x41, 0x41); }
+      buildStatusQuery() { return Uint8Array.of(0x41, 0x43); }
+      buildTelemetryStreamPacket() { return Uint8Array.of(0x49, 0x42, 0x01); }
+    },
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+  };
+  vm.runInNewContext(hidSource, hotplugContext);
+  const Engine = hotplugContext.window.KnexHidEngine;
+
+  const engine = new Engine();
+  const stateEvents = [];
+  engine.onStateChange = (ev) => stateEvents.push(ev);
+
+  // Stub performHandshake to avoid 270ms sleep in unit test
+  engine.performHandshake = async () => {};
+
+  // Non-K'NEX device should be ignored
+  await hidListeners.connect({ device: { vendorId: 0x1234, productId: 0x5678 } });
+  assert.equal(engine.isConnected, false);
+
+  // Matching K'NEX device should auto-attach without prompt
+  const reportListeners = new Set();
+  const knexDevice = {
+    vendorId: 0x2A3A,
+    productId: 0x03E8,
+    productName: "K'NEX Control Box",
+    opened: false,
+    open: async () => { knexDevice.opened = true; },
+    addEventListener: (ev, fn) => { if (ev === 'inputreport') reportListeners.add(fn); },
+    removeEventListener: (ev, fn) => { if (ev === 'inputreport') reportListeners.delete(fn); },
+    sendReport: async () => {},
+  };
+
+  await hidListeners.connect({ device: knexDevice });
+  assert.equal(engine.isConnected, true);
+  assert.equal(knexDevice.opened, true);
+  assert.equal(reportListeners.size, 1);
+  assert.equal(stateEvents[0].connected, true);
+  assert.equal(stateEvents[0].device, knexDevice);
+
+  // Physical disconnect should unbind telemetry and update state
+  hidListeners.disconnect({ device: knexDevice });
+  assert.equal(engine.isConnected, false);
+  assert.equal(engine.device, null);
+  assert.equal(reportListeners.size, 0);
+  assert.equal(stateEvents[1].connected, false);
+  assert.equal(stateEvents[1].reason, 'unplugged');
+
+  engine.destroyHotplugListeners();
+});
+
+test('probeWakeup re-initializes telemetry and handles unreachable device after sleep', async () => {
+  const sent = [];
+  let shouldFail = false;
+  const engine = Object.create(KnexHidEngine.prototype);
+  engine.protocol = {
+    buildStatusQuery: () => Uint8Array.of(0x41, 0x43),
+    buildTelemetryStreamPacket: (enable) => Uint8Array.of(0x49, 0x42, enable ? 1 : 0),
+  };
+  engine.isConnected = true;
+  engine._ackQueue = [];
+  engine.interpreter = { stateReceivedAt: Date.now() };
+  engine.log = () => {};
+  engine.onStateChange = () => {};
+  engine.device = {
+    sendReport: async (_id, data) => {
+      if (shouldFail) throw new Error('Device disconnected during sleep');
+      sent.push(Array.from(data));
+    },
+  };
+
+  const ok = await engine.probeWakeup();
+  assert.equal(ok, true);
+  assert.deepEqual(sent, [[0x41, 0x43], [0x49, 0x42, 0x01]]);
+
+  shouldFail = true;
+  const failed = await engine.probeWakeup();
+  assert.equal(failed, false);
+  assert.equal(engine.isConnected, false);
+  assert.equal(engine.device, null);
+});

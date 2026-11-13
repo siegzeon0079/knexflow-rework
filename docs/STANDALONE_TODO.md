@@ -143,21 +143,21 @@ Any AI model or contributor working on this phase MUST adhere to the following s
 
 ## ⚡ Phase 5: Hardware Ergonomics, Flash Progress & Desktop Polish
 
-- [ ] **5.1 Flash Progress & Tactile Feedback**
-  - [ ] Add transfer progress callback (`onProgress(percent, phase)`) to `KnexHidEngine.uploadCompiledProgram` tracking 32 KB control program, LCD image, and ISD2130 sound packets.
-  - [ ] Upgrade header `#headerFlashBtn` / `#headerFlashStatus` and Package & Flash dropdown to display incremental percentage (e.g. `25%` → `60%` → `100%` → `SLOT 2 OK`) instead of static `...`.
-  - [ ] Add inline compiler error diagnostics and highlight offending Blockly block or text DSL line on compilation failure.
+- [x] **5.1 Flash Progress & Tactile Feedback**
+  - [x] Add transfer progress callback (`onProgress(percent, phase)`) to `KnexHidEngine.uploadCompiledProgram` tracking 32 KB control program, LCD image, and ISD2130 sound packets.
+  - [x] Upgrade header `#headerFlashBtn` / `#headerFlashStatus` and Package & Flash dropdown to display incremental percentage (e.g. `25%` → `60%` → `100%` → `SLOT 2 OK`) instead of static `...`.
+  - [x] Add inline compiler error diagnostics and highlight offending Blockly block or text DSL line on compilation failure.
 
-- [ ] **5.2 USB Plug-and-Play Hotplug & Auto-Reconnection**
-  - [ ] Implement `navigator.hid.addEventListener('connect', ...)` and `navigator.hid.addEventListener('disconnect', ...)` in WebHID transport layer.
-  - [ ] Auto-reconnect previously authorized K'NEX Control Box devices (`VID: 0x2A3A`, `PID: 0x03E8`) on cable plug-in without user prompt dialog.
-  - [ ] Cleanly unbind telemetry and update header connection badge to `DISCONNECTED` on physical unplug.
-  - [ ] Add controller wake-up handshake probe to seamlessly re-initialize telemetry upon sleep/wake cycle.
+- [x] **5.2 USB Plug-and-Play Hotplug & Auto-Reconnection**
+  - [x] Implement `navigator.hid.addEventListener('connect', ...)` and `navigator.hid.addEventListener('disconnect', ...)` in WebHID transport layer.
+  - [x] Auto-reconnect previously authorized K'NEX Control Box devices (`VID: 0x2A3A`, `PID: 0x03E8`) on cable plug-in without user prompt dialog.
+  - [x] Cleanly unbind telemetry and update header connection badge to `DISCONNECTED` on physical unplug.
+  - [x] Add controller wake-up handshake probe to seamlessly re-initialize telemetry upon sleep/wake cycle.
 
-- [ ] **5.3 Tauri Desktop Shell Polish & Installer Packaging**
-  - [ ] Add native OS system tray icon with controller connection indicator and tray-triggered Emergency Stop action (keep bare `Spacebar` window-scoped so it never hijacks typing in other apps or code editors).
-  - [ ] Dynamic OS window title reflecting project name, active slot, and connection status (`K'NEX Flow — [Project] (Slot X) [USB Active]`).
-  - [ ] Configure NSIS / MSI bundler targets in `tauri.conf.json` for single-click classroom deployment (including bundling or resolving the Python compiler sidecar so fresh PCs work out of the box).
+- [x] **5.3 Tauri Desktop Shell Polish & Installer Packaging**
+  - [x] Add native OS system tray icon with controller connection indicator and tray-triggered Emergency Stop action (keep bare `Spacebar` window-scoped so it never hijacks typing in other apps or code editors).
+  - [x] Dynamic OS window title reflecting project name, active slot, and connection status (`K'NEX Flow — [Project] (Slot X) [USB Active]`).
+  - [x] Configure NSIS / MSI bundler targets in `tauri.conf.json` for single-click classroom deployment (including bundling or resolving the Python compiler sidecar so fresh PCs work out of the box).
 
 ---
 

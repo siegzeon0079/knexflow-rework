@@ -108,6 +108,148 @@ class KnexHidEngine {
     this.onStateChange = null;
     this.onTelemetry = null;
     this.onLog = null;
+
+    // Hotplug & sleep/wake watchdog state
+    this._hotplugAttached = false;
+    this._reportListener = null;
+    this._lastReportAt = 0;
+    this._wakeupTimer = null;
+    this._autoReconnecting = false;
+    this._onHidConnect = null;
+    this._onHidDisconnect = null;
+    this._onVisibilityWake = null;
+
+    this.initHotplugListeners();
+  }
+
+  static isKnexDevice(device) {
+    return Boolean(device && Number(device.vendorId) === 0x2A3A && Number(device.productId) === 0x03E8);
+  }
+
+  initHotplugListeners() {
+    if (this._hotplugAttached || !KnexHidEngine.isSupported()) return;
+    if (!navigator.hid || typeof navigator.hid.addEventListener !== 'function') return;
+
+    this._onHidConnect = async (event) => {
+      const device = event && event.device ? event.device : null;
+      if (!KnexHidEngine.isKnexDevice(device)) return;
+      if (this.isConnected || this._autoReconnecting) return;
+
+      this._autoReconnecting = true;
+      try {
+        this.log("USB Control Box detected. Auto-reconnecting without prompt...", 'sys');
+        await this.attachDevice(device);
+      } catch (err) {
+        this.log(`USB hotplug auto-reconnect failed: ${err && err.message ? err.message : err}`, 'warning');
+      } finally {
+        this._autoReconnecting = false;
+      }
+    };
+
+    this._onHidDisconnect = (event) => {
+      const device = event && event.device ? event.device : null;
+      if (!this.isConnected && !this.device) return;
+      if (device && this.device && device !== this.device && !KnexHidEngine.isKnexDevice(device)) return;
+      this.handlePhysicalDisconnect(device || this.device);
+    };
+
+    navigator.hid.addEventListener('connect', this._onHidConnect);
+    navigator.hid.addEventListener('disconnect', this._onHidDisconnect);
+
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      this._onVisibilityWake = () => {
+        if (document.visibilityState === 'visible' && this.isConnected && this.device) {
+          if (Date.now() - this._lastReportAt > 2000) {
+            this.probeWakeup().catch(() => {});
+          }
+        }
+      };
+      document.addEventListener('visibilitychange', this._onVisibilityWake);
+    }
+
+    this._hotplugAttached = true;
+  }
+
+  destroyHotplugListeners() {
+    if (!this._hotplugAttached) return;
+    if (KnexHidEngine.isSupported() && navigator.hid && typeof navigator.hid.removeEventListener === 'function') {
+      if (this._onHidConnect) navigator.hid.removeEventListener('connect', this._onHidConnect);
+      if (this._onHidDisconnect) navigator.hid.removeEventListener('disconnect', this._onHidDisconnect);
+    }
+    if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function' && this._onVisibilityWake) {
+      document.removeEventListener('visibilitychange', this._onVisibilityWake);
+    }
+    this._stopWakeupWatchdog();
+    this._hotplugAttached = false;
+  }
+
+  _startWakeupWatchdog() {
+    this._stopWakeupWatchdog();
+    this._lastReportAt = Date.now();
+    this._wakeupTimer = setInterval(() => {
+      if (!this.isConnected || !this.device) return;
+      if (Date.now() - this._lastReportAt > 2500) {
+        this.probeWakeup().catch(() => {});
+      }
+    }, 2000);
+    if (this._wakeupTimer && typeof this._wakeupTimer.unref === 'function') {
+      this._wakeupTimer.unref();
+    }
+  }
+
+  _stopWakeupWatchdog() {
+    if (this._wakeupTimer) {
+      clearInterval(this._wakeupTimer);
+      this._wakeupTimer = null;
+    }
+  }
+
+  async probeWakeup() {
+    if (!this.isConnected || !this.device) return false;
+    try {
+      await this.device.sendReport(0x00, this.protocol.buildStatusQuery());
+      await this.device.sendReport(0x00, this.protocol.buildTelemetryStreamPacket(true));
+      this._lastReportAt = Date.now();
+      return true;
+    } catch (err) {
+      this.log(`Controller wake-up probe failed (${err && err.message ? err.message : err}); marking disconnected.`, 'warning');
+      this.handlePhysicalDisconnect(this.device);
+      return false;
+    }
+  }
+
+  handlePhysicalDisconnect(device) {
+    const targetDevice = device || this.device;
+    this._stopWakeupWatchdog();
+
+    if (targetDevice) {
+      if (this._reportListener && typeof targetDevice.removeEventListener === 'function') {
+        try { targetDevice.removeEventListener('inputreport', this._reportListener); } catch (_) {}
+      }
+      try { targetDevice.oninputreport = null; } catch (_) {}
+      this._teardownAckDispatcherIfIdle(targetDevice);
+    }
+
+    if (Array.isArray(this._ackQueue) && this._ackQueue.length > 0) {
+      const pending = this._ackQueue.splice(0, this._ackQueue.length);
+      for (const entry of pending) {
+        if (entry && entry.timer) clearTimeout(entry.timer);
+        if (entry && typeof entry.reject === 'function') {
+          try { entry.reject(new Error('USB controller was unplugged.')); } catch (_) {}
+        }
+      }
+    }
+
+    this._reportListener = null;
+    this.device = null;
+    this.isConnected = false;
+    this.stagedDevelopmentProgram = null;
+    this.stagedSoundChecksum = null;
+    this.stagedSoundLength = null;
+    this.interpreter.stateReceivedAt = null;
+    this.motorTelemetryReceivedAt = null;
+    this.log("USB Control Box unplugged. Telemetry unbound.", "warning");
+    if (this.onStateChange) this.onStateChange({ connected: false, reason: 'unplugged' });
   }
 
   log(msg, type = 'info') {
@@ -180,11 +322,13 @@ class KnexHidEngine {
 
     // Register incoming input reports listener (using both standard addEventListener and oninputreport)
     const reportListener = (e) => this.handleInputReport(e);
+    this._reportListener = reportListener;
     this.device.addEventListener('inputreport', reportListener);
     this.device.oninputreport = reportListener;
 
     // Perform the reverse-engineered initialization handshake
     await this.performHandshake();
+    this._startWakeupWatchdog();
 
     if (this.onStateChange) this.onStateChange({ connected: true, device: this.device });
   }
@@ -225,6 +369,7 @@ class KnexHidEngine {
    * Corresponds to ConnectionComms::ProcessPacket0..3
    */
   handleInputReport(event) {
+    this._lastReportAt = Date.now();
     let data = new Uint8Array(event.data.buffer, event.data.byteOffset, event.data.byteLength);
 
     // In some browser/OS WebHID implementations, reportId 0x00 is prepended
@@ -844,7 +989,7 @@ class KnexHidEngine {
     return { bytes, usableLength };
   }
 
-  async transferProgramArea(area, slot, bytes, usableLength) {
+  async transferProgramArea(area, slot, bytes, usableLength, onChunkProgress = null) {
     const chunkSize = 256;
     const paddedLength = Math.ceil(usableLength / chunkSize) * chunkSize;
     if (paddedLength > bytes.length) {
@@ -868,6 +1013,9 @@ class KnexHidEngine {
         bytes.subarray(offset + 192, offset + 256),
         `Area ${area} chunk for slot ${slot} at ${offset}`
       );
+      if (typeof onChunkProgress === 'function') {
+        onChunkProgress(Math.min(offset + chunkSize, paddedLength), paddedLength);
+      }
     }
   }
 
@@ -879,8 +1027,9 @@ class KnexHidEngine {
     soundArea,
     soundLength,
     soundChecksum,
-    programName
-  }) {
+    programName,
+    onProgress = null
+  }, options = {}) {
     if (!this.isConnected || !this.device) {
       throw new Error("Controller is not connected.");
     }
@@ -889,12 +1038,29 @@ class KnexHidEngine {
       throw new RangeError('Program slot must be between 0 and 9.');
     }
 
+    const progressCb = typeof onProgress === 'function'
+      ? onProgress
+      : (options && typeof options.onProgress === 'function' ? options.onProgress : null);
+    const emitProgress = (percent, phase) => {
+      if (progressCb) {
+        try {
+          progressCb(Math.max(0, Math.min(100, Math.round(percent))), phase);
+        } catch (_) {}
+      }
+    };
+
     const cp = KnexHidEngine.fixedArea(controlProgram, 32768, 'Control program', controlProgramLength);
     const image = KnexHidEngine.fixedArea(imageArea, 32768, 'Image area', imageLength);
     const sound = KnexHidEngine.fixedArea(soundArea, 131072, 'Sound area', soundLength);
     if (cp.usableLength === 0) {
       throw new RangeError('A compiled control-program area is required.');
     }
+
+    const cpPadded = Math.ceil(cp.usableLength / 256) * 256;
+    const imagePadded = Math.ceil(image.usableLength / 256) * 256;
+    const soundPadded = Math.ceil(sound.usableLength / 256) * 256;
+    const totalPaddedBytes = Math.max(1, cpPadded + imagePadded + soundPadded);
+    let completedBytes = 0;
 
     const checksums = {
       controlProgram: KnexHidEngine.checksum24(cp.bytes),
@@ -907,15 +1073,34 @@ class KnexHidEngine {
     this.unverifiedProgramSlots.add(slotValue);
     let result;
     try {
+      emitProgress(2, 'preflight');
       await this.device.sendReport(0x00, this.protocol.buildTelemetryStreamPacket(false));
       await this.sendCommandAndWaitForAck(
         this.protocol.buildDownloadPreflightPacket(slotValue),
         `Program download preflight for slot ${slotValue}`
       );
-      if (cp.usableLength > 0) await this.transferProgramArea(0, slotValue, cp.bytes, cp.usableLength);
-      if (image.usableLength > 0) await this.transferProgramArea(1, slotValue, image.bytes, image.usableLength);
-      if (sound.usableLength > 0) await this.transferProgramArea(2, slotValue, sound.bytes, sound.usableLength);
+      emitProgress(5, 'program');
 
+      if (cp.usableLength > 0) {
+        await this.transferProgramArea(0, slotValue, cp.bytes, cp.usableLength, (doneBytes) => {
+          emitProgress(5 + ((completedBytes + doneBytes) / totalPaddedBytes) * 90, 'program');
+        });
+        completedBytes += cpPadded;
+      }
+      if (image.usableLength > 0) {
+        await this.transferProgramArea(1, slotValue, image.bytes, image.usableLength, (doneBytes) => {
+          emitProgress(5 + ((completedBytes + doneBytes) / totalPaddedBytes) * 90, 'image');
+        });
+        completedBytes += imagePadded;
+      }
+      if (sound.usableLength > 0) {
+        await this.transferProgramArea(2, slotValue, sound.bytes, sound.usableLength, (doneBytes) => {
+          emitProgress(5 + ((completedBytes + doneBytes) / totalPaddedBytes) * 90, 'sound');
+        });
+        completedBytes += soundPadded;
+      }
+
+      emitProgress(96, 'finalize');
       await this.sendCommandAndWaitForAck(
         this.protocol.buildDownloadFinalizePacket(
           slotValue,
@@ -953,6 +1138,7 @@ class KnexHidEngine {
         );
       }
       this.log(`Uploaded compiled program and assets to slot ${slotValue}.`, 'success');
+      emitProgress(100, 'complete');
       result = {
         slot: slotValue,
         name: storedName,
@@ -1316,11 +1502,17 @@ class KnexHidEngine {
    * Disconnect the USB HID device
    */
   async disconnect() {
+    this._stopWakeupWatchdog();
     this.stagedDevelopmentProgram = null;
     this.stagedSoundChecksum = null;
     this.stagedSoundLength = null;
     if (this._ackQueue) this._ackQueue = [];
     if (this.device) {
+      if (this._reportListener && typeof this.device.removeEventListener === 'function') {
+        try { this.device.removeEventListener('inputreport', this._reportListener); } catch (_) {}
+      }
+      try { this.device.oninputreport = null; } catch (_) {}
+      this._reportListener = null;
       this._teardownAckDispatcherIfIdle(this.device);
       await this.emergencyStop();
       await this.device.close();

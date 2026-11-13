@@ -197,3 +197,83 @@ test('KnexFirmwareUi handles 1-click header flash in standalone desktop mode wit
     delete global.window;
   }
 });
+
+test('KnexFirmwareUi formats flash progress phases and parses compiler diagnostics', () => {
+  const fwUi = new KnexFirmwareUi({});
+
+  assert.equal(fwUi.formatFlashPhaseStatus(2, 0, 'preflight'), 'S2 PREP...');
+  assert.equal(fwUi.formatFlashPhaseStatus(2, 25, 'program'), 'S2 25%');
+  assert.equal(fwUi.formatFlashPhaseStatus(2, 60, 'image'), 'S2 LCD 60%');
+  assert.equal(fwUi.formatFlashPhaseStatus(2, 85, 'sound'), 'S2 SFX 85%');
+  assert.equal(fwUi.formatFlashPhaseStatus(2, 96, 'finalize'), 'VERIFYING...');
+  assert.equal(fwUi.formatFlashPhaseStatus(2, 100, 'complete'), 'SLOT 2 OK');
+
+  const d1 = fwUi.parseCompilerDiagnostic(new Error('Line 12, col 4: Unknown command "foo"'));
+  assert.equal(d1.line, 12);
+  assert.equal(d1.column, 4);
+
+  const d2 = fwUi.parseCompilerDiagnostic(new Error('Invalid motor port on block id "blk_99"'));
+  assert.equal(d2.blockId, 'blk_99');
+});
+
+test('KnexHidEngine.uploadCompiledProgram emits incremental onProgress callbacks', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const hidSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'hid-engine.js'), 'utf8');
+  const hidContext = {
+    window: {},
+    KnexProtocolEngine,
+    Uint8Array,
+    Number,
+    Math,
+    Promise,
+    RangeError,
+    Error,
+    Set,
+    Date,
+    String,
+    setTimeout,
+    clearTimeout,
+  };
+  vm.runInNewContext(hidSource, hidContext);
+  const KnexHidEngine = hidContext.window.KnexHidEngine;
+
+  const hid = new KnexHidEngine({ protocol: new KnexProtocolEngine() });
+  hid.isConnected = true;
+  hid.device = {
+    sendReport: async () => {},
+  };
+  hid.sendCommandAndWaitForAck = async (packet) => {
+    // Return valid slot metadata when queried (CMD 0x10 / query slot metadata)
+    const meta = new Uint8Array(24);
+    meta[2] = 1; // program present
+    meta[9] = 0; // 0-char name
+    return meta;
+  };
+
+  const progressEvents = [];
+  const cp = new Uint8Array(32768);
+  const img = new Uint8Array(32768);
+  const snd = new Uint8Array(131072);
+
+  await hid.uploadCompiledProgram(1, {
+    controlProgram: cp,
+    controlProgramLength: 512,
+    imageArea: img,
+    imageLength: 256,
+    soundArea: snd,
+    soundLength: 512,
+    onProgress: (percent, phase) => progressEvents.push({ percent, phase }),
+  });
+
+  assert.ok(progressEvents.length >= 6);
+  assert.equal(progressEvents[0].phase, 'preflight');
+  assert.ok(progressEvents.some((e) => e.phase === 'program' && e.percent > 5 && e.percent < 95));
+  assert.ok(progressEvents.some((e) => e.phase === 'image'));
+  assert.ok(progressEvents.some((e) => e.phase === 'sound'));
+  assert.ok(progressEvents.some((e) => e.phase === 'finalize' && e.percent === 96));
+  const last = progressEvents[progressEvents.length - 1];
+  assert.equal(last.phase, 'complete');
+  assert.equal(last.percent, 100);
+});

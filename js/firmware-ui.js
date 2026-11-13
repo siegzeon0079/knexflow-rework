@@ -141,7 +141,7 @@
       }
     }
 
-    async storeCompiledProgram(slot, compiledProgram, signal) {
+    async storeCompiledProgram(slot, compiledProgram, signal, onProgress = null) {
       if (signal && signal.aborted) throw new Error('Program stopped.');
       const hidConnected = Boolean(this.hid && this.hid.isConnected);
       const studioConnected = Boolean(this.studio && this.studio.isConnected);
@@ -150,11 +150,15 @@
       }
 
       if (hidConnected) {
-        const upload = await this.hid.uploadCompiledProgram(slot, compiledProgram);
+        const upload = await this.hid.uploadCompiledProgram(slot, {
+          ...compiledProgram,
+          onProgress: typeof onProgress === 'function' ? onProgress : compiledProgram.onProgress,
+        });
         if (signal && signal.aborted) throw new Error('Program stopped.');
         return upload;
       }
 
+      if (typeof onProgress === 'function') onProgress(10, 'program');
       const manifest = {
         name: compiledProgram.name || 'Studio Program',
         slot,
@@ -168,6 +172,7 @@
       };
       const res = await this.studio.upload(slot, manifest);
       if (signal && signal.aborted) throw new Error('Program stopped.');
+      if (typeof onProgress === 'function') onProgress(100, 'complete');
       return {
         slot: res.slot !== undefined ? res.slot : slot,
         nameVerified: true,
@@ -356,6 +361,45 @@
       return result;
     }
 
+    parseCompilerDiagnostic(err) {
+      const message = (err && err.message) ? String(err.message) : String(err || 'Compilation failed.');
+      let line = err && Number.isInteger(err.line) ? err.line : null;
+      let column = err && Number.isInteger(err.column) ? err.column : null;
+      let blockId = err && err.blockId ? String(err.blockId) : null;
+
+      if (line === null) {
+        const lineMatch = message.match(/\bline\s+(\d+)(?:(?:\s*,\s*|\s+)(?:col(?:umn)?\s+)?(\d+))?/i)
+          || message.match(/:(\d+):(\d+)\b/);
+        if (lineMatch) {
+          line = Number(lineMatch[1]);
+          if (lineMatch[2]) column = Number(lineMatch[2]);
+        }
+      }
+
+      if (!blockId) {
+        const blockMatch = message.match(/\bblock(?:\s+id)?\s+["']([^"']+)["']/i);
+        if (blockMatch) blockId = blockMatch[1];
+      }
+
+      return { message, line, column, blockId };
+    }
+
+    emitCompilerDiagnostic(diagnostic) {
+      if (typeof window !== 'undefined' && typeof CustomEvent === 'function' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('knex:compiler-error', { detail: diagnostic || null }));
+      }
+    }
+
+    formatFlashPhaseStatus(slot, percent, phase) {
+      const pct = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+      if (phase === 'preflight') return `S${slot} PREP...`;
+      if (phase === 'image') return `S${slot} LCD ${pct}%`;
+      if (phase === 'sound') return `S${slot} SFX ${pct}%`;
+      if (phase === 'finalize') return `VERIFYING...`;
+      if (phase === 'complete') return `SLOT ${slot} OK`;
+      return `S${slot} ${pct}%`;
+    }
+
     async handleHeaderFlash(slot, setFlashStatus) {
       const textEditor = this.elements.textProgramEditor || getDocElement('textProgramEditor');
       const programNameInput = this.elements.programNameInput || getDocElement('programNameInput');
@@ -365,6 +409,7 @@
 
       let workspaceXml = null;
       let sourceText = null;
+      let textParseError = null;
 
       if (typeof window !== 'undefined' && typeof window.getCurrentWorkspaceXml === 'function') {
         try {
@@ -377,8 +422,18 @@
         if (typeof KnexTextProgramming !== 'undefined' && typeof KnexTextProgramming.toBlocklyXml === 'function' && typeof KnexTextProgramming.parse === 'function') {
           try {
             workspaceXml = KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(sourceText));
-          } catch (_) {}
+          } catch (parseErr) {
+            textParseError = parseErr;
+          }
         }
+      }
+
+      if (textParseError && !workspaceXml) {
+        const diagnostic = this.parseCompilerDiagnostic(textParseError);
+        this.emitCompilerDiagnostic(diagnostic);
+        if (typeof setFlashStatus === 'function') setFlashStatus('SYNTAX ERR', 'error');
+        this.callbacks.onLog('err', `KinexBasic syntax error: ${diagnostic.message}`);
+        return;
       }
 
       if (!workspaceXml && !sourceText) {
@@ -387,10 +442,20 @@
         return;
       }
 
+      this.emitCompilerDiagnostic(null);
       if (headerFlashBtn) headerFlashBtn.disabled = true;
       if (headerFlashBtnText) headerFlashBtnText.textContent = '...';
       if (typeof setFlashStatus === 'function') setFlashStatus('COMPILING...', 'info');
       this.callbacks.onLog('sys', `Compiling "${progName}" via Studio compiler...`);
+
+      const onProgress = (percent, phase) => {
+        if (headerFlashBtnText && phase !== 'complete') {
+          headerFlashBtnText.textContent = `${Math.max(0, Math.min(100, Math.round(percent)))}%`;
+        }
+        if (typeof setFlashStatus === 'function') {
+          setFlashStatus(this.formatFlashPhaseStatus(targetSlot, percent, phase), phase === 'complete' ? 'success' : 'info');
+        }
+      };
 
       try {
         let manifest = null;
@@ -410,7 +475,7 @@
         }
 
         this.callbacks.onLog('success', `Compilation succeeded (${manifest.controlProgramLength} bytes). Flashing to slot ${targetSlot}...`);
-        if (typeof setFlashStatus === 'function') setFlashStatus(`FLASHING S${targetSlot}...`, 'info');
+        if (typeof setFlashStatus === 'function') setFlashStatus(`S${targetSlot} 0%`, 'info');
 
         let result;
         const hasDirectUploader = typeof window !== 'undefined' && window.knexRobot && typeof window.knexRobot.uploadCompiledProgram === 'function';
@@ -420,16 +485,21 @@
           const prepared = (typeof window.knexRobot.prepareCompiledProgramPackage === 'function')
             ? window.knexRobot.prepareCompiledProgramPackage(manifest, targetSlot)
             : this.prepareCompiledProgramPackage(manifest, targetSlot);
-          result = await window.knexRobot.uploadCompiledProgram(targetSlot, prepared.compiledProgram);
+          result = await window.knexRobot.uploadCompiledProgram(targetSlot, prepared.compiledProgram, null, onProgress);
         } else if (this.hid && this.hid.isConnected) {
           const prepared = this.prepareCompiledProgramPackage(manifest, targetSlot);
-          result = await this.hid.uploadCompiledProgram(targetSlot, prepared.compiledProgram);
+          result = await this.hid.uploadCompiledProgram(targetSlot, {
+            ...prepared.compiledProgram,
+            onProgress,
+          });
         } else {
           const client = this.studio || (this.studioClientClass ? new this.studioClientClass() : null);
           if (!client || typeof client.upload !== 'function') {
             throw new Error('Connect the physical controller before flashing a program.');
           }
+          onProgress(15, 'program');
           result = await client.upload(targetSlot, manifest);
+          onProgress(100, 'complete');
         }
 
         if (result && result.success !== false) {
@@ -443,8 +513,10 @@
           this.callbacks.onLog('err', `Flash error: ${(result && (result.error || result.message)) || 'Unknown upload error'}`);
         }
       } catch (err) {
+        const diagnostic = this.parseCompilerDiagnostic(err);
+        this.emitCompilerDiagnostic(diagnostic);
         if (typeof setFlashStatus === 'function') setFlashStatus('FAILED', 'error');
-        this.callbacks.onLog('err', `Studio compilation / flash failed: ${err.message}`);
+        this.callbacks.onLog('err', `Studio compilation / flash failed: ${diagnostic.message}`);
       } finally {
         if (headerFlashBtn) headerFlashBtn.disabled = false;
         if (headerFlashBtnText) headerFlashBtnText.textContent = 'FLASH';
@@ -478,6 +550,7 @@
         soundPackageInput.addEventListener('change', async () => {
           const file = soundPackageInput.files && soundPackageInput.files[0];
           if (!file) return;
+          const { headerFlashBtnText, headerFlashStatus } = this.elements;
 
           try {
             const manifest = JSON.parse(await file.text());
@@ -487,11 +560,24 @@
             const uploader = (typeof window !== 'undefined' && window.knexRobot && typeof window.knexRobot.uploadCompiledProgram === 'function')
               ? window.knexRobot.uploadCompiledProgram.bind(window.knexRobot)
               : this.callbacks.onUploadCompiledProgram;
-            const result = await uploader(prepared.slot, prepared.compiledProgram);
+            const onProgress = (percent, phase) => {
+              if (headerFlashStatus) {
+                headerFlashStatus.classList.remove('hidden');
+                headerFlashStatus.textContent = this.formatFlashPhaseStatus(prepared.slot, percent, phase);
+              }
+              if (headerFlashBtnText && phase !== 'complete') {
+                headerFlashBtnText.textContent = `${Math.max(0, Math.min(100, Math.round(percent)))}%`;
+              }
+            };
+            const result = await uploader(prepared.slot, {
+              ...prepared.compiledProgram,
+              onProgress,
+            }, null, onProgress);
             this.callbacks.onLog('success', `Uploaded compiled program to slot ${result.slot} (${prepared.soundCount} sound asset(s)); it was not started.`);
           } catch (err) {
             this.callbacks.onLog('err', `Compiled program load failed: ${err.message}`);
           } finally {
+            if (headerFlashBtnText) headerFlashBtnText.textContent = 'FLASH';
             soundPackageInput.value = '';
           }
         });
