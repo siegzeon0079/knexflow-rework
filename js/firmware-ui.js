@@ -297,6 +297,27 @@
         ))
       );
 
+      const jsCompiler = (typeof window !== 'undefined' && window.KnexBytecodeCompiler)
+        ? window.KnexBytecodeCompiler
+        : null;
+      const isAndroidWebView = typeof document !== 'undefined' && (
+        document.documentElement?.getAttribute('data-env') === 'android-webview' ||
+        (typeof window !== 'undefined' && Boolean(window.KnexAndroidNative))
+      );
+
+      // On Android WebView, compile 100% offline on-device via pure-JS bytecode compiler
+      if (isAndroidWebView && jsCompiler) {
+        const result = jsCompiler.compileWorkspace(workspaceXml, programName);
+        if (imageArea && (!result.imageArea || result.imageLength === 0)) {
+          result.imageArea = imageArea;
+          result.imageLength = imageLength || 32768;
+        }
+        if (result && result.resourceProfile) {
+          this.renderResourceProfileBar(result.resourceProfile);
+        }
+        return result;
+      }
+
       // In standalone desktop mode, always use native Tauri IPC
       if (typeof tauriInvoke === 'function') {
         try {
@@ -319,7 +340,8 @@
         throw new Error('Native compiler bridge is not initialized in standalone desktop mode.');
       }
 
-      // Web mode: use configured studio baseUrl or standard API endpoint
+      // Web mode: use configured studio baseUrl or standard API endpoint,
+      // falling back to offline JS compiler if backend is unreachable.
       const targetUrl = (this.studio && this.studio.baseUrl)
         ? `${this.studio.baseUrl}/api/compile`
         : '/api/compile';
@@ -332,6 +354,17 @@
           body: JSON.stringify(requestPayload)
         });
       } catch (err) {
+        if (jsCompiler) {
+          const result = jsCompiler.compileWorkspace(workspaceXml, programName);
+          if (imageArea && (!result.imageArea || result.imageLength === 0)) {
+            result.imageArea = imageArea;
+            result.imageLength = imageLength || 32768;
+          }
+          if (result && result.resourceProfile) {
+            this.renderResourceProfileBar(result.resourceProfile);
+          }
+          return result;
+        }
         throw new Error(`Compiler service unreachable (${err.message}). Ensure K'NEX Studio backend is active.`);
       }
 

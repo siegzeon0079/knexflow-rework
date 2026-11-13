@@ -194,7 +194,38 @@ class KnexStudioClient {
       }
     }
 
-    if (!this.baseUrl) {
+    const compileOffline = () => {
+      const compiler = (typeof window !== 'undefined') ? window.KnexBytecodeCompiler : null;
+      if (!compiler || typeof compiler.compileWorkspace !== 'function') {
+        return null;
+      }
+      let xml = payload?.workspaceXml || '';
+      if (!xml && payload?.sourceText) {
+        const textProg = (typeof window !== 'undefined') ? window.KnexTextProgramming : null;
+        if (!textProg || typeof textProg.parse !== 'function' || typeof textProg.toBlocklyXml !== 'function') {
+          throw new Error('Offline compiler cannot parse KinexBasic text: KnexTextProgramming is unavailable.');
+        }
+        const parsed = textProg.parse(payload.sourceText);
+        xml = textProg.toBlocklyXml(parsed);
+      }
+      if (!xml) {
+        throw new Error('Nothing to compile: workspaceXml and sourceText are both empty.');
+      }
+      return compiler.compileWorkspace(
+        xml,
+        payload?.programName || 'Blockly Program',
+        { slot: payload?.slot ?? 0 }
+      );
+    };
+
+    const isAndroidWebView = (typeof document !== 'undefined')
+      && document.documentElement?.getAttribute('data-env') === 'android-webview';
+
+    if (isAndroidWebView || !this.baseUrl) {
+      const offlineResult = compileOffline();
+      if (offlineResult) {
+        return offlineResult;
+      }
       throw new Error("Compiler service unreachable: no backend URL configured and native desktop compiler is unavailable.");
     }
 

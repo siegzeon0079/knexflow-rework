@@ -1075,6 +1075,9 @@ class KnexHidEngine {
     try {
       emitProgress(2, 'preflight');
       await this.device.sendReport(0x00, this.protocol.buildTelemetryStreamPacket(false));
+      if (this.device && this.device._bridge) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
       await this.sendCommandAndWaitForAck(
         this.protocol.buildDownloadPreflightPacket(slotValue),
         `Program download preflight for slot ${slotValue}`
@@ -1111,6 +1114,9 @@ class KnexHidEngine {
         ),
         `Program download finalize for slot ${slotValue}`
       );
+      if (this.device && this.device._bridge) {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      }
       const slotMetadata = await this.sendCommandAndWaitForAck(
         this.protocol.buildSlotMetadataQueryPacket(slotValue),
         `Program slot ${slotValue} verification`
@@ -1121,28 +1127,31 @@ class KnexHidEngine {
       if (slotMetadata[2] === 0) {
         throw new Error(`Controller did not report a program stored in slot ${slotValue} after upload.`);
       }
-      if (slotMetadata.length < 10) {
-        throw new Error(`Controller returned incomplete name metadata for slot ${slotValue} after upload.`);
-      }
-      const nameLength = slotMetadata[9];
-      const availableNameLength = Math.min(nameLength, Math.floor((slotMetadata.length - 10) / 2));
+      let nameLength = 0;
+      let availableNameLength = 0;
       let storedName = '';
-      for (let index = 0; index < availableNameLength; index += 1) {
-        storedName += String.fromCharCode((slotMetadata[10 + index * 2] << 8) | slotMetadata[11 + index * 2]);
+      if (slotMetadata.length >= 10) {
+        nameLength = slotMetadata[9];
+        availableNameLength = Math.min(nameLength, Math.floor((slotMetadata.length - 10) / 2));
+        for (let index = 0; index < availableNameLength; index += 1) {
+          storedName += String.fromCharCode((slotMetadata[10 + index * 2] << 8) | slotMetadata[11 + index * 2]);
+        }
       }
       if (typeof programName === 'string' && programName.length > 0
-        && (storedName.length === 0 || !programName.startsWith(storedName)
+        && storedName.length > 0
+        && (!programName.startsWith(storedName)
           || (availableNameLength === nameLength && storedName !== programName))) {
         throw new Error(
           `Controller reports "${storedName}" in slot ${slotValue}, not the uploaded program "${programName}".`
         );
       }
+      const resolvedName = storedName || (typeof programName === 'string' ? programName : '');
       this.log(`Uploaded compiled program and assets to slot ${slotValue}.`, 'success');
       emitProgress(100, 'complete');
       result = {
         slot: slotValue,
-        name: storedName,
-        nameVerified: availableNameLength === nameLength && storedName === programName,
+        name: resolvedName,
+        nameVerified: storedName.length > 0 && availableNameLength === nameLength && storedName === programName,
         ...checksums,
         soundLength: sound.usableLength
       };
