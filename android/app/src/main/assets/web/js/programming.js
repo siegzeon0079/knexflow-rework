@@ -423,20 +423,42 @@ document.addEventListener('DOMContentLoaded', () => {
   const packageDropdownBtn = document.getElementById('packageDropdownBtn');
   const packageDropdownMenu = document.getElementById('packageDropdownMenu');
 
+  const closeDropdown = (menu) => {
+    if (!menu) return;
+    menu.classList.add('hidden');
+    menu.style.left = '';
+    menu.style.right = '';
+    menu.style.maxWidth = '';
+  };
+
   const clampDropdownMenu = (menu) => {
     if (!menu) return;
     menu.classList.remove('hidden');
-    menu.style.left = '';
-    menu.style.right = '';
-    const rect = menu.getBoundingClientRect();
+    menu.style.left = '0px';
+    menu.style.right = 'auto';
+    menu.style.maxWidth = '';
+
     const vw = (typeof window !== 'undefined' && (window.innerWidth || (document.documentElement && document.documentElement.clientWidth))) || 1024;
-    if (rect.right > vw - 12) {
-      menu.style.left = 'auto';
-      menu.style.right = '0';
-    } else if (rect.left < 12) {
-      menu.style.left = '0';
-      menu.style.right = 'auto';
+    const padding = 12;
+
+    const maxAvailableWidth = Math.max(260, vw - (padding * 2));
+    menu.style.maxWidth = `${maxAvailableWidth}px`;
+
+    const rect = menu.getBoundingClientRect();
+    let offset = 0;
+
+    // Shift left if right edge overflows viewport
+    if (rect.right > vw - padding) {
+      offset -= (rect.right - (vw - padding));
     }
+
+    // Shift right if left edge underflows viewport left padding (never allow left clipping)
+    if (rect.left + offset < padding) {
+      offset += (padding - (rect.left + offset));
+    }
+
+    menu.style.left = `${Math.round(offset)}px`;
+    menu.style.right = 'auto';
   };
 
   if (libraryDropdownBtn && libraryDropdownMenu) {
@@ -446,15 +468,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (isHidden) {
         clampDropdownMenu(libraryDropdownMenu);
       } else {
-        libraryDropdownMenu.classList.add('hidden');
-        libraryDropdownMenu.style.left = '';
-        libraryDropdownMenu.style.right = '';
+        closeDropdown(libraryDropdownMenu);
       }
-      if (packageDropdownMenu) {
-        packageDropdownMenu.classList.add('hidden');
-        packageDropdownMenu.style.left = '';
-        packageDropdownMenu.style.right = '';
-      }
+      closeDropdown(packageDropdownMenu);
     });
   }
 
@@ -465,28 +481,27 @@ document.addEventListener('DOMContentLoaded', () => {
       if (isHidden) {
         clampDropdownMenu(packageDropdownMenu);
       } else {
-        packageDropdownMenu.classList.add('hidden');
-        packageDropdownMenu.style.left = '';
-        packageDropdownMenu.style.right = '';
+        closeDropdown(packageDropdownMenu);
       }
-      if (libraryDropdownMenu) {
-        libraryDropdownMenu.classList.add('hidden');
-        libraryDropdownMenu.style.left = '';
-        libraryDropdownMenu.style.right = '';
-      }
+      closeDropdown(libraryDropdownMenu);
     });
   }
 
   document.addEventListener('click', (e) => {
     if (libraryDropdownMenu && !libraryDropdownMenu.contains(e.target) && e.target !== libraryDropdownBtn) {
-      libraryDropdownMenu.classList.add('hidden');
-      libraryDropdownMenu.style.left = '';
-      libraryDropdownMenu.style.right = '';
+      closeDropdown(libraryDropdownMenu);
     }
     if (packageDropdownMenu && !packageDropdownMenu.contains(e.target) && e.target !== packageDropdownBtn) {
-      packageDropdownMenu.classList.add('hidden');
-      packageDropdownMenu.style.left = '';
-      packageDropdownMenu.style.right = '';
+      closeDropdown(packageDropdownMenu);
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    if (libraryDropdownMenu && !libraryDropdownMenu.classList.contains('hidden')) {
+      clampDropdownMenu(libraryDropdownMenu);
+    }
+    if (packageDropdownMenu && !packageDropdownMenu.classList.contains('hidden')) {
+      clampDropdownMenu(packageDropdownMenu);
     }
   });
 
@@ -2166,7 +2181,7 @@ document.addEventListener('DOMContentLoaded', () => {
           `Executing "${prepared.name}" on Control Box (Slot 255)${soundMsg}! Audio playing on onboard speaker.`,
           'success'
         );
-        if (packageDropdownMenu) packageDropdownMenu.classList.add('hidden');
+        if (packageDropdownMenu) closeDropdown(packageDropdownMenu);
       } catch (error) {
         setUploadStatus(`Hardware execution failed: ${getUploadFailureMessage(error)}`, 'error');
       } finally {
