@@ -6,7 +6,7 @@ For detailed architecture, layout diagrams, and platform specifications, refer t
 
 ---
 
-## 🎯 Active Phase: Phase 1 — Workspace Perspectives & Resizable Arena (UI)
+## 🎯 Active Phase: Phase 5 — Hardware Ergonomics, Flash Progress & Desktop Polish
 
 ### 🛡️ Repository & Git Discipline Requirements
 Any AI model or contributor working on this phase MUST adhere to the following standards:
@@ -26,7 +26,7 @@ Any AI model or contributor working on this phase MUST adhere to the following s
 2. **NEVER Sever the 60 Hz Physics Loop in `js/arena-controller.js`**: When moving `#dockArenaView` out of `#liveHardwareDock`, update `_isDockOpen()` / `_shouldContinueLoop()` so the virtual 2D physics loop doesn't go to sleep while the arena is on screen.
 3. **NEVER Bypass `Blockly.svgResize()`**: When the user drags the split pane divider between the editor and the arena, Blockly will clip or stop rendering blocks unless `Blockly.svgResize(workspace)` is explicitly fired on `pointermove` / `pointerup`.
 4. **NEVER Hardcode Absolute Pixel Widths**: Split pane widths/heights must use CSS flex-basis, percentage, or CSS Grid with min-constraints (`min-width: 280px`). School Chromebooks (1366×768) must not break or trigger horizontal scrollbars.
-5. **NEVER Break E-Stop Priority**: The Emergency Stop (`#eStopBtn` / `Spacebar`) and connection badges (`#connectBtn`) must remain permanently visible and accessible in the sticky header across ALL three views (`programming`, `debugging`, and `advanced`).
+5. **NEVER Break E-Stop Priority**: The Emergency Stop (`#eStopBtn` / `Spacebar`) and connection badges (`#connectBtn`) must remain permanently visible and accessible in the sticky header across ALL four views (`simplified`, `programming`, `debugging`, and `advanced`).
 
 
 
@@ -155,9 +155,9 @@ Any AI model or contributor working on this phase MUST adhere to the following s
   - [ ] Add controller wake-up handshake probe to seamlessly re-initialize telemetry upon sleep/wake cycle.
 
 - [ ] **5.3 Tauri Desktop Shell Polish & Installer Packaging**
-  - [ ] Add native OS system tray icon with controller connection indicator and global Emergency Stop action (`Spacebar` / tray click).
+  - [ ] Add native OS system tray icon with controller connection indicator and tray-triggered Emergency Stop action (keep bare `Spacebar` window-scoped so it never hijacks typing in other apps or code editors).
   - [ ] Dynamic OS window title reflecting project name, active slot, and connection status (`K'NEX Flow — [Project] (Slot X) [USB Active]`).
-  - [ ] Configure NSIS / MSI bundler targets in `tauri.conf.json` for single-click classroom deployment.
+  - [ ] Configure NSIS / MSI bundler targets in `tauri.conf.json` for single-click classroom deployment (including bundling or resolving the Python compiler sidecar so fresh PCs work out of the box).
 
 ---
 

@@ -9,9 +9,10 @@ This document outlines the architecture, layout specifications, packaging strate
 * **Zero Node.js Runtime Dependency**: The end-user desktop binary requires zero Node.js / npm installation. All compiler logic, USB HID communications, and file serving are powered by Python and native system WebViews.
 * **Studio as the Base**: Leverage the existing K'NEX Flow Studio web assets directly (`vendor/`, `css/`, `js/`), avoiding a UI fork or rewrite.
 * **Workspace Perspectives (View Switcher)**: Allow users (students, educators, developers) to pick what is shown on screen:
-  * **Programming View**: Minimalist workspace focusing on code authoring and execution (Blocks / KinexBasic + SFC preview, resizable 2D Arena, essential live hardware telemetry).
-  * **Debugging View**: Programming view + in-flight debugger workbench (PIC multi-thread PC tracker, RAM variable watch/injection, execution stepper/pause) + full live hardware dock.
-  * **Advanced View**: Full laboratory console (identical to the current Studio with Direct Control motor matrix, rotation request tool, sound synth, teleop drive, LCD sprite studio, and serial/HID packet monitors).
+  * **Simplified View (`F1` Student)**: Distraction-free workspace with enlarged accessible action buttons, minimal dock density, no 2D arena, and hidden advanced tools to support learners with diverse cognitive/sensory needs.
+  * **Programming View (`F2`)**: Minimalist workspace focusing on code authoring and execution (Blocks / KinexBasic + SFC preview, resizable 2D Arena, essential live hardware telemetry).
+  * **Debugging View (`F3`)**: Programming view + in-flight debugger workbench (PIC multi-thread PC tracker, RAM variable watch/injection, execution stepper/pause) + full live hardware dock.
+  * **Advanced View (`F4`)**: Full laboratory console (identical to the current Studio with Direct Control motor matrix, rotation request tool, sound synth, teleop drive, LCD sprite studio, and serial/HID packet monitors).
 * **Always-Visible Resizable 2D Arena**: Decoupled from the dock tabs so it can sit side-by-side or stacked with the code editor and resized smoothly via drag handles.
 * **Repository Strategy**: Developed within the **same repository** (`knexflow-rework`) to eliminate two-commit sync issues, keep frontend and compiler logic unified, and test both web and desktop modalities in one pipeline.
 
@@ -19,7 +20,26 @@ This document outlines the architecture, layout specifications, packaging strate
 
 ## 2. Desktop Packaging Strategy (Zero Node.js)
 
-### Recommended Architecture: Python + `pywebview` + PyInstaller
+Two complementary desktop targets share the same Studio frontend (`index.html`, `js/`, `css/`):
+
+### Primary Micro-Binary: Tauri v2 + Zero-Port IPC (Phase 4.2–4.3)
+
+```
++-------------------------------------------------------------+
+|        Native WebView Shell (Tauri v2 / Rust)               |
+|  - Windows: Edge WebView2 (~13.8 MB stripped binary)        |
+|  - WebHID direct to Control Box (no local HTTP server)      |
++-------------------------------------------------------------+
+       | Tauri IPC: invoke("compile_program") -> stdin/stdout
+       v
++-------------------------------------------------------------+
+|       On-Demand Python Compiler Subprocess                  |
+|  - Pure-Python compiler & bytecode assembler                |
+|  - Zero open TCP ports, zero port 8080 conflicts, no daemon |
++-------------------------------------------------------------+
+```
+
+### Python CLI & Fallback Launcher: Python + `pywebview` + PyInstaller (Phase 2–3)
 
 ```
 +-------------------------------------------------------------+
@@ -28,7 +48,7 @@ This document outlines the architecture, layout specifications, packaging strate
 |  - macOS: WebKit                                            |
 |  - Linux: WebKitGTK                                         |
 +-------------------------------------------------------------+
-       | (Local Loopback HTTP / SSE or Direct JS Bridge)
+       | (Local Loopback HTTP / SSE)
        v
 +-------------------------------------------------------------+
 |       Local Python Daemon Thread (knexflow_library)         |
@@ -39,35 +59,35 @@ This document outlines the architecture, layout specifications, packaging strate
 +-------------------------------------------------------------+
 ```
 
-### Why This Approach?
-1. **Lightweight Distribution**: ~20–30 MB standalone portable bundle (compared to 180 MB+ for Electron).
-2. **True Standalone Portability**: Ships as a single directory or single-file executable (`knexflow-app.exe` on Windows, `.app` bundle on macOS, AppImage on Linux).
-3. **OS-Level USB HID Access**: Python connects directly to the K'NEX Control Box (VID: `0x2A3A`, PID: `0x03E8`) without requiring browser-specific WebHID APIs, enabling smooth operation on Linux, Firefox, Safari, and headless setups.
-4. **Fallback Mode**: If `pywebview` is omitted, the CLI can fall back to launching the system default browser in chromeless application mode (`--app=http://localhost:PORT`).
+### Why This Dual Approach?
+1. **Ultra-Lightweight Distribution**: ~13.8 MB stripped Tauri v2 micro-binary, or ~25–40 MB PyInstaller portable bundle (`knexflow-app.exe` on Windows, `.app` bundle on macOS, AppImage on Linux) — compared to 180 MB+ for Electron.
+2. **Zero-Port Reliability (Tauri)**: Compilation runs over `stdin`/`stdout` pipes via `compile_program`, eliminating loopback port conflicts, firewall prompts, and zombie background daemons.
+3. **OS-Level USB HID Access (`pywebview` / CLI)**: `knexflow app` connects directly to the K'NEX Control Box (VID: `0x2A3A`, PID: `0x03E8`) via Python HID without browser WebHID prompts, ideal for Linux, Raspberry Pi, and headless setups.
+4. **Fallback Mode**: If `pywebview` is omitted, the CLI falls back to launching the system default browser in chromeless application mode (`--app=http://localhost:PORT`).
 
 ---
 
 ## 3. Workspace Perspectives & View Modes
 
-A view selector in the navigation bar (persisted in `localStorage` and URL parameters such as `?view=programming`) controls visibility using a root `data-workspace-view="programming|debugging|advanced"` attribute.
+A view selector in the navigation bar (persisted in `localStorage` and URL parameters such as `?view=programming`, or switched via `F1`–`F4`) controls visibility using a root `data-workspace-view="simplified|programming|debugging|advanced"` attribute.
 
 ### View Breakdown
 
-| Feature / Panel | Programming View | Debugging View | Advanced View (Current Studio) |
-| :--- | :---: | :---: | :---: |
-| **Blocks / KinexBasic Editor** | **Yes** (Primary) | **Yes** (Primary) | **Yes** |
-| **SFC Sequence Preview** | **Yes** (Pinned / Side-by-Side) | **Yes** (Pinned / Side-by-Side) | Tabbed |
-| **2D Virtual Robot Arena** | **Yes** (Always Visible, Resizable) | **Yes** (Always Visible, Resizable) | Tabbed inside Dock |
-| **Live Hardware Dock** | **Essential Mode** | **Full Mode** | **Full Mode** |
-| **In-Flight Debugger Panel** | Hidden | **Yes** (PC tracker, RAM watch) | Hidden / Tabbed |
-| **PIC Resource Profiler Bar** | Hidden | **Yes** | **Yes** |
-| **Direct Control Matrix (Motors A–D)** | Hidden | Hidden | **Yes** |
-| **Motion Sequencer / Rotation Tool** | Hidden | Hidden | **Yes** |
-| **Full Sensor Telemetry Matrix** | Hidden (Compact in Dock) | Hidden (Compact in Dock) | **Yes** |
-| **LCD Pixel & Sprite Studio** | Hidden | Hidden | **Yes** |
-| **8-Bit Sound Synthesizer Studio** | Hidden | Hidden | **Yes** |
-| **Gamepad / WASD Teleop Overlay** | Hidden | Hidden | **Yes** |
-| **Transport & Protocol Settings** | Simplified / Hidden | Available | **Yes** (Full) |
+| Feature / Panel | Simplified (`F1`) | Programming (`F2`) | Debugging (`F3`) | Advanced (`F4` / Full Studio) |
+| :--- | :---: | :---: | :---: | :---: |
+| **Blocks / KinexBasic Editor** | **Yes** (Enlarged UI) | **Yes** (Primary) | **Yes** (Primary) | **Yes** |
+| **SFC Sequence Preview** | Hidden | **Yes** (Pinned / Stacked) | **Yes** (Pinned / Stacked) | Tabbed |
+| **2D Virtual Robot Arena** | Hidden | **Yes** (Always Visible, Resizable) | **Yes** (Always Visible, Resizable) | Tabbed inside Dock |
+| **Live Hardware Dock** | **Essential Mode** | **Essential Mode** | **Full Mode** | **Full Mode** |
+| **In-Flight Debugger Panel** | Hidden | Hidden | **Yes** (PC tracker, RAM watch) | Hidden / Tabbed |
+| **PIC Resource Profiler Bar** | Hidden | Hidden | **Yes** | **Yes** |
+| **Direct Control Matrix (Motors A–D)** | Hidden | Hidden | Hidden | **Yes** |
+| **Motion Sequencer / Rotation Tool** | Hidden | Hidden | Hidden | **Yes** |
+| **Full Sensor Telemetry Matrix** | Hidden | Hidden (Compact in Dock) | Hidden (Compact in Dock) | **Yes** |
+| **LCD Pixel & Sprite Studio** | Hidden | Hidden | Hidden | **Yes** |
+| **8-Bit Sound Synthesizer Studio** | Hidden | Hidden | Hidden | **Yes** |
+| **Gamepad / WASD Teleop Overlay** | Hidden | Hidden | Hidden | **Yes** |
+| **Transport & Protocol Settings** | Hidden | Simplified / Hidden | Available | **Yes** (Full) |
 
 ---
 
@@ -104,21 +124,26 @@ Developing the standalone app within the current repository provides substantial
 
 ```
 knexflow-rework/
-├── index.html                   # Core studio layout (updated with view switcher & split arena)
+├── index.html                   # Core studio layout (view switcher & split arena)
 ├── js/
-│   ├── workspace-views.js       # NEW: Manages perspective switching & dock density
-│   ├── split-layout.js          # NEW: Handles drag-to-resize split panes for 2D Arena
+│   ├── workspace-views.js       # Manages perspective switching (F1-F4) & dock density
+│   ├── split-layout.js          # Drag-to-resize split panes for 2D Arena
+│   ├── android-bridge.js        # WebHID polyfill over Android USB-OTG bridge
 │   └── ...
 ├── python/
-│   ├── pyproject.toml           # Updated with optional [desktop] dependencies
+│   ├── pyproject.toml           # Optional [desktop] and [build] dependencies
 │   └── knexflow_library/
-│       ├── desktop.py           # NEW: pywebview launcher & desktop lifecycle management
-│       ├── studio.py            # Existing HTTP/SSE server (reused directly)
+│       ├── desktop.py           # pywebview launcher & desktop lifecycle management
+│       ├── studio.py            # HTTP/SSE server (Python CLI / fallback mode)
 │       └── ...
+├── src-tauri/                   # Tauri v2 Rust shell + zero-port stdin/stdout IPC
+│   └── src/lib.rs               # compile_program command & window management
 ├── tools/
-│   └── build_standalone.py      # NEW: PyInstaller build script for portable executable bundles
+│   ├── build_standalone.py      # PyInstaller build script for portable bundles
+│   └── sync_web_assets.py       # Pure-Python asset sync to python/knexflow_library/web/
 └── docs/
-    └── STANDALONE_APP_PLAN.md   # This planning document
+    ├── STANDALONE_APP_PLAN.md   # This planning document
+    └── STANDALONE_TODO.md       # Active phase & task tracking
 ```
 
 ### Dependency Configuration (`python/pyproject.toml`)
@@ -200,27 +225,18 @@ Android support is **100% technically feasible** because Android features a full
 
 ## 8. Implementation Milestones
 
-1. **Phase 1: Workspace Perspectives & Resizable Arena (Frontend UI)**
-   * Create `js/workspace-views.js` to manage `Programming`, `Debugging`, and `Advanced` view states.
-   * Restructure `#dockArenaView` into a resizable split container alongside `#programWorkspace` and `#textEditorPanel`.
-   * Implement `data-dock-density="essential"` for `#liveHardwareDock`.
-   * Add perspective switcher controls to the top navigation header.
+For granular task checkboxes and active progress, see [STANDALONE_TODO.md](STANDALONE_TODO.md).
 
-2. **Phase 2: Python Desktop Launcher (`knexflow_library/desktop.py`)**
-   * Implement Python desktop entry point using `pywebview`.
-   * Auto-select the local `studio` Python HID transport by default.
-   * Integrate CLI commands: `knexflow app --view [programming|debugging|advanced]`.
-   * Include fallback to browser `--app` mode if `pywebview` is unavailable.
-
-3. **Phase 3: Standalone Desktop Packaging Pipeline (`tools/build_standalone.py`)**
-   * Create PyInstaller specification bundling Python runtime, `knexflow_library`, and `web/` assets.
-   * Generate portable single-folder and single-file executables for Windows, Linux, and macOS.
-   * Add automated test verification in `tools/test_all.py`.
-
-4. **Phase 4: Mobile & Ultra-Lightweight Exploration (Android / Tauri v2)**
-   * Package bundled web assets into an Android Kotlin or Tauri v2 test shell.
-   * Implement `UsbManager` HID permission and streaming loop over USB-OTG.
-   * Validate tablet touch controls for Blockly, KinexBasic, and 2D Arena.
+1. **Phase 1: Workspace Perspectives & Resizable Arena (Frontend UI)** — *Completed*
+   * Implemented `js/workspace-views.js` (`simplified`, `programming`, `debugging`, `advanced` via `F1`–`F4`), `js/split-layout.js` for the resizable 2D Arena, stacked SFC companion view, and `data-dock-density="essential|full"`.
+2. **Phase 2: Python Desktop Launcher (`knexflow_library/desktop.py`)** — *Completed*
+   * Implemented `pywebview` desktop entry point, `knexflow app` CLI flags, and `--app` browser fallback.
+3. **Phase 3: Standalone Desktop Packaging Pipeline (`tools/build_standalone.py`)** — *Completed*
+   * Implemented PyInstaller packaging, pure-Python `sync_web_assets.py` + freshness test, Linux `udev` setup helper, and GitHub Actions release matrix.
+4. **Phase 4: Mobile & Ultra-Lightweight Micro-Binary (Android / Tauri v2)** — *Completed*
+   * Implemented Android Kotlin USB-OTG WebHID bridge (`js/android-bridge.js`), Tauri v2 micro-binary build (~13.8 MB stripped), and zero-port `stdin`/`stdout` `compile_program` IPC bridge.
+5. **Phase 5: Hardware Ergonomics, Flash Progress & Desktop Polish** — *Active*
+   * Incremental flash progress (`onProgress`) and inline compiler diagnostics, USB hotplug & silent auto-reconnection, and Tauri system tray, dynamic window title, and NSIS/MSI installer packaging.
 
 ---
 
