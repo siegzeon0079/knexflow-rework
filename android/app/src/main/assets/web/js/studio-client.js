@@ -11,11 +11,12 @@ class KnexStudioClient {
   constructor(baseUrl = '') {
     if (!baseUrl && typeof window !== 'undefined' && window.location) {
       const isStandalone = Boolean(window.__TAURI__) ||
+        Boolean(window.__TAURI_INTERNALS__) ||
         window.location.protocol === 'tauri:' ||
         window.location.hostname === 'tauri.localhost' ||
         window.location.protocol === 'file:';
-      if (isStandalone) {
-        baseUrl = 'http://127.0.0.1:8080';
+      if (!isStandalone) {
+        baseUrl = '';
       }
     }
     this.baseUrl = baseUrl.replace(/\/+$/, '');
@@ -171,12 +172,31 @@ class KnexStudioClient {
   }
 
   /**
-   * Compile workspace or source text using Studio compiler
+   * Compile workspace or source text using Studio compiler (Native Tauri IPC or HTTP fallback)
    */
-  async compile({ workspaceXml, sourceText, programName = 'Studio Program' }) {
+  async compile({ workspaceXml, sourceText, programName = 'Studio Program', imageArea, imageLength }) {
     const payload = { programName };
     if (workspaceXml) payload.workspaceXml = workspaceXml;
     if (sourceText) payload.sourceText = sourceText;
+    if (imageArea) payload.imageArea = imageArea;
+    if (imageLength) payload.imageLength = imageLength;
+
+    const tauriInvoke = (typeof window !== 'undefined')
+      ? (window.__TAURI__?.core?.invoke || window.__TAURI__?.invoke || window.__TAURI_INTERNALS__?.invoke)
+      : null;
+
+    if (typeof tauriInvoke === 'function') {
+      try {
+        return await tauriInvoke('compile_program', { payload });
+      } catch (err) {
+        const message = (err && typeof err === 'object') ? (err.message || JSON.stringify(err)) : String(err);
+        throw new Error(`Compiler error: ${message}`);
+      }
+    }
+
+    if (!this.baseUrl) {
+      throw new Error("Compiler service unreachable: no backend URL configured and native desktop compiler is unavailable.");
+    }
 
     const res = await fetch(`${this.baseUrl}/api/compile`, {
       method: 'POST',
@@ -391,4 +411,3 @@ if (typeof window !== 'undefined') {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = KnexStudioClient;
 }
-

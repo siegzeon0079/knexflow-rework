@@ -9,6 +9,7 @@
     "beforeBuildCommand": "python ../tools/sync_web_assets.py"
   },
   "app": {
+    "withGlobalTauri": true,
     "windows": [
       {
         "title": "K'NEX Flow — Robotics Studio",

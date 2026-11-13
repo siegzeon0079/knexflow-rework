@@ -78,7 +78,7 @@ def _run_with_pooled_transport(action: Any) -> Any:
 
 
 MAX_BODY_BYTES = 10 * 1024 * 1024
-_LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+_LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "tauri.localhost"})
 
 
 def _hostname_of(host_header: str) -> str:
@@ -90,9 +90,16 @@ def _hostname_of(host_header: str) -> str:
 
 
 def _is_local_origin(origin: str) -> bool:
-    """True when an Origin header refers to a loopback web page."""
+    """True when an Origin header refers to a loopback web page or local desktop shell."""
+    if not origin:
+        return False
     parsed = urllib.parse.urlparse(origin)
-    return parsed.scheme in ("http", "https") and (parsed.hostname or "").lower() in _LOOPBACK_HOSTS
+    if parsed.scheme == "tauri":
+        return True
+    if parsed.scheme in ("http", "https"):
+        hostname = (parsed.hostname or "").lower()
+        return hostname in _LOOPBACK_HOSTS or hostname.endswith(".localhost")
+    return False
 
 
 def _allow_remote(handler: Any) -> bool:
@@ -129,6 +136,34 @@ def find_document_root(override_dir: Path | str | None = None) -> Path:
     if pkg_web.exists():
         return pkg_web
     return candidate
+
+
+def compile_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """Compile Blockly XML workspace or KinexBasic text script payload to manifest dict."""
+    workspace_xml = payload.get("workspaceXml")
+    source_text = payload.get("sourceText")
+    program_name = payload.get("programName") or payload.get("name") or "Studio Program"
+
+    if not workspace_xml and not source_text:
+        raise ValueError("Compile request requires 'workspaceXml' or 'sourceText'.")
+
+    if workspace_xml:
+        manifest = compile_workspace(str(workspace_xml), program_name)
+    else:
+        compiled = compile_text(str(source_text), name=program_name)
+        manifest = compiled.to_manifest()
+    image_area = payload.get("imageArea")
+    image_length = payload.get("imageLength")
+    if image_area:
+        manifest["imageArea"] = str(image_area)
+        if image_length is not None:
+            manifest["imageLength"] = int(image_length)
+        else:
+            try:
+                manifest["imageLength"] = len(base64.b64decode(str(image_area)))
+            except Exception:
+                manifest["imageLength"] = 32768
+    return manifest
 
 
 class StudioRequestHandler(SimpleHTTPRequestHandler):
@@ -252,35 +287,11 @@ class StudioRequestHandler(SimpleHTTPRequestHandler):
 
     def _post_compile(self, payload: dict[str, Any]) -> None:
         """POST /api/compile: Compile Blockly XML workspace or text script"""
-        workspace_xml = payload.get("workspaceXml")
-        source_text = payload.get("sourceText")
-        program_name = payload.get("programName") or payload.get("name") or "Studio Program"
-
-        if not workspace_xml and not source_text:
-            self._send_json(
-                HTTPStatus.BAD_REQUEST,
-                {"error": "Compile request requires 'workspaceXml' or 'sourceText'."},
-            )
-            return
-
         try:
-            if workspace_xml:
-                manifest = compile_workspace(workspace_xml, program_name)
-            else:
-                compiled = compile_text(str(source_text), name=program_name)
-                manifest = compiled.to_manifest()
-            image_area = payload.get("imageArea")
-            image_length = payload.get("imageLength")
-            if image_area:
-                manifest["imageArea"] = str(image_area)
-                if image_length is not None:
-                    manifest["imageLength"] = int(image_length)
-                else:
-                    try:
-                        manifest["imageLength"] = len(base64.b64decode(str(image_area)))
-                    except Exception:
-                        manifest["imageLength"] = 32768
+            manifest = compile_payload(payload)
             self._send_json(HTTPStatus.OK, manifest)
+        except ValueError as err:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(err)})
         except Exception as err:
             self._send_json(HTTPStatus.UNPROCESSABLE_ENTITY, {"error": str(err)})
 

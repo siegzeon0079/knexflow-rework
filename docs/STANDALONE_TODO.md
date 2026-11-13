@@ -133,6 +133,12 @@ Any AI model or contributor working on this phase MUST adhere to the following s
     - Stripped release binary: ~13.8 MB (vs. ~30–40 MB for PyInstaller single-file bundle).
     - Native Windows WebView2 embedding with zero external Python/Node runtime needed.
 
+- [x] **4.3 Zero-Port Native Tauri IPC Compiler Bridge (Option A)**
+  - [x] Implement native Tauri command `compile_program` in `src-tauri/src/lib.rs` (`tauri::command`) receiving AST XML/text payload directly from WebView2.
+  - [x] Route compilation via standard I/O pipes (`stdin` / `stdout`) to the Python compiler module, completely bypassing TCP sockets, loopback networking, port 8080 conflicts, and firewall prompts.
+  - [x] Update frontend compilation hooks in `js/firmware-ui.js` and `js/studio-client.js` to detect `window.__TAURI__`, `window.__TAURI__.core.invoke`, and `window.__TAURI_INTERNALS__.invoke` with `"withGlobalTauri": true` enabled in `tauri.conf.json`.
+  - [x] Deprecate long-running background `studio.py` daemon and port 8080 polling in the standalone micro-binary shell, eliminating zombie process risks and localhost dependencies.
+
 ---
 
 ## 📋 Backlog / Deferred Ideas
@@ -140,4 +146,3 @@ Any AI model or contributor working on this phase MUST adhere to the following s
 - [ ] Add native OS system tray icon with quick Start / E-Stop controller actions.
 - [x] Support saving window geometry and split divider positions across desktop app restarts.
 - [x] Offline documentation reader modal/tab for the Reverse Engineering Guide and OS USB Permissions.
-

@@ -227,6 +227,16 @@ class StudioHandlerTests(unittest.TestCase):
         self.assertEqual(headers.get("access-control-allow-origin"), "http://localhost:8080")
         self.assertIn("POST", headers.get("access-control-allow-methods", ""))
 
+    def test_options_cors_preflight_tauri(self) -> None:
+        for origin in ("http://tauri.localhost", "https://tauri.localhost", "tauri://localhost"):
+            handler = DummyHandler(
+                "OPTIONS", "/api/compile", headers={"Origin": origin, "Host": "127.0.0.1:8080"}
+            )
+            status, headers, _ = handler.dispatch()
+            self.assertEqual(status, 204, f"Failed preflight for origin {origin}")
+            self.assertEqual(headers.get("access-control-allow-origin"), origin)
+            self.assertIn("POST", headers.get("access-control-allow-methods", ""))
+
     def test_cross_origin_post_rejected(self) -> None:
         handler = DummyHandler(
             "POST",
@@ -274,6 +284,31 @@ class StudioHandlerTests(unittest.TestCase):
         self.assertTrue((pkg_web / "css" / "custom.css").exists(), "Packaged custom.css missing")
         self.assertTrue((pkg_web / "vendor" / "tailwind.css").exists(), "Packaged tailwind.css missing")
         self.assertTrue((pkg_web / "js" / "app.js").exists(), "Packaged app.js missing")
+
+    def test_compile_payload_and_cli_stdin(self) -> None:
+        from knexflow_library.studio import compile_payload
+        manifest = compile_payload({
+            "sourceText": "motor A forward rotations 1 at 40\nwait 0.5\nstop all\n",
+            "programName": "CliStdinTest",
+        })
+        self.assertEqual(manifest["name"], "CliStdinTest")
+        self.assertIn("controlProgram", manifest)
+
+        # Test CLI invocation with stdin pipe
+        import subprocess, sys
+        proc = subprocess.run(
+            [sys.executable, "-m", "knexflow_library", "compile", "--stdin"],
+            input=json.dumps({
+                "sourceText": "motor A forward rotations 1 at 40\nwait 0.5\nstop all\n",
+                "programName": "CliPipeTest"
+            }),
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(proc.returncode, 0, f"CLI stdin failed: {proc.stderr}")
+        cli_manifest = json.loads(proc.stdout)
+        self.assertEqual(cli_manifest["name"], "CliPipeTest")
+        self.assertIn("controlProgram", cli_manifest)
 
 
 

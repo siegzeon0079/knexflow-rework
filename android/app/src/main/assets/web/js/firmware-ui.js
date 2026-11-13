@@ -275,17 +275,49 @@
         requestPayload.imageArea = imageArea;
         requestPayload.imageLength = imageLength;
       }
+
+      // Check for native Tauri IPC (v1 or v2 withGlobalTauri or internal IPC bridge)
+      const tauriInvoke = (typeof window !== 'undefined')
+        ? (window.__TAURI__?.core?.invoke || window.__TAURI__?.invoke || window.__TAURI_INTERNALS__?.invoke)
+        : null;
+
       const isStandalone = typeof window !== 'undefined' && (
+        Boolean(tauriInvoke) ||
         Boolean(window.__TAURI__) ||
+        Boolean(window.__TAURI_INTERNALS__) ||
         (window.location && (
           window.location.protocol === 'tauri:' ||
           window.location.hostname === 'tauri.localhost' ||
           window.location.protocol === 'file:'
         ))
       );
-      let targetUrl = (this.studio && this.studio.baseUrl)
+
+      // In standalone desktop mode, always use native Tauri IPC
+      if (typeof tauriInvoke === 'function') {
+        try {
+          const result = await tauriInvoke('compile_program', { payload: requestPayload });
+          if (imageArea && (!result.imageArea || result.imageLength === 0)) {
+            result.imageArea = imageArea;
+            result.imageLength = imageLength || 32768;
+          }
+          if (result && result.resourceProfile) {
+            this.renderResourceProfileBar(result.resourceProfile);
+          }
+          return result;
+        } catch (ipcErr) {
+          const message = (ipcErr && typeof ipcErr === 'object') ? (ipcErr.message || JSON.stringify(ipcErr)) : String(ipcErr);
+          throw new Error(`Compiler error: ${message}`);
+        }
+      }
+
+      if (isStandalone) {
+        throw new Error('Native compiler bridge is not initialized in standalone desktop mode.');
+      }
+
+      // Web mode: use configured studio baseUrl or standard API endpoint
+      const targetUrl = (this.studio && this.studio.baseUrl)
         ? `${this.studio.baseUrl}/api/compile`
-        : (isStandalone ? 'http://127.0.0.1:8080/api/compile' : '/api/compile');
+        : '/api/compile';
 
       let response;
       try {
@@ -295,38 +327,12 @@
           body: JSON.stringify(requestPayload)
         });
       } catch (err) {
-        if (targetUrl !== 'http://127.0.0.1:8080/api/compile') {
-          targetUrl = 'http://127.0.0.1:8080/api/compile';
-          try {
-            response = await fetch(targetUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(requestPayload)
-            });
-          } catch (fallbackErr) {
-            throw new Error(`Compiler service unreachable (${err.message}). Ensure K'NEX Studio backend is active on port 8080.`);
-          }
-        } else {
-          throw new Error(`Compiler service unreachable on port 8080 (${err.message}). Ensure K'NEX Studio backend is active.`);
-        }
+        throw new Error(`Compiler service unreachable (${err.message}). Ensure K'NEX Studio backend is active.`);
       }
 
       const contentType = response.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
-        if (targetUrl !== 'http://127.0.0.1:8080/api/compile') {
-          targetUrl = 'http://127.0.0.1:8080/api/compile';
-          try {
-            response = await fetch(targetUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(requestPayload)
-            });
-          } catch (fallbackErr) {
-            throw new Error(`Compiler service returned an invalid response (HTTP ${response.status}). Expected JSON from backend.`);
-          }
-        } else {
-          throw new Error(`Compiler service returned an invalid response (HTTP ${response.status}). Backend on port 8080 did not return JSON.`);
-        }
+        throw new Error(`Compiler service returned an invalid response (HTTP ${response.status}). Expected JSON.`);
       }
 
       let result;
@@ -355,17 +361,27 @@
       const programNameInput = this.elements.programNameInput || getDocElement('programNameInput');
       const { headerFlashBtn, headerFlashBtnText, headerFlashStatus } = this.elements;
       const progName = (programNameInput && programNameInput.value && programNameInput.value.trim()) || 'Studio Program';
+      const targetSlot = Number.isInteger(Number(slot)) ? Number(slot) : 0;
 
-      let sourceText = null;
       let workspaceXml = null;
+      let sourceText = null;
 
-      if (textEditor && textEditor.value && textEditor.value.trim().length > 0) {
-        sourceText = textEditor.value.trim();
-      } else if (typeof window !== 'undefined' && typeof window.getCurrentWorkspaceXml === 'function') {
-        workspaceXml = window.getCurrentWorkspaceXml();
+      if (typeof window !== 'undefined' && typeof window.getCurrentWorkspaceXml === 'function') {
+        try {
+          workspaceXml = window.getCurrentWorkspaceXml();
+        } catch (_) {}
       }
 
-      if (!sourceText && !workspaceXml) {
+      if (!workspaceXml && textEditor && textEditor.value && textEditor.value.trim().length > 0) {
+        sourceText = textEditor.value.trim();
+        if (typeof KnexTextProgramming !== 'undefined' && typeof KnexTextProgramming.toBlocklyXml === 'function' && typeof KnexTextProgramming.parse === 'function') {
+          try {
+            workspaceXml = KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(sourceText));
+          } catch (_) {}
+        }
+      }
+
+      if (!workspaceXml && !sourceText) {
         if (typeof setFlashStatus === 'function') setFlashStatus('NO CODE', 'warning');
         this.callbacks.onLog('warn', 'No program text or Blockly blocks found to compile.');
         return;
@@ -377,21 +393,48 @@
       this.callbacks.onLog('sys', `Compiling "${progName}" via Studio compiler...`);
 
       try {
-        const client = this.studio || (this.studioClientClass ? new this.studioClientClass() : null);
-        if (!client) throw new Error('Studio client unavailable.');
-        const manifest = await client.compile({
-          workspaceXml,
-          sourceText,
-          programName: progName
-        });
-        this.callbacks.onLog('success', `Compilation succeeded (${manifest.controlProgramLength} bytes). Flashing to slot ${slot}...`);
-        if (typeof setFlashStatus === 'function') setFlashStatus(`FLASHING S${slot}...`, 'info');
+        let manifest = null;
+        if (workspaceXml) {
+          const compiler = (typeof window !== 'undefined' && window.knexRobot && typeof window.knexRobot.compileBlocklyWorkspace === 'function')
+            ? window.knexRobot.compileBlocklyWorkspace.bind(window.knexRobot)
+            : this.compileBlocklyWorkspace.bind(this);
+          manifest = await compiler(workspaceXml, progName);
+        } else {
+          const client = this.studio || (this.studioClientClass ? new this.studioClientClass() : null);
+          if (!client) throw new Error('Studio client unavailable for raw text compilation.');
+          manifest = await client.compile({
+            workspaceXml: null,
+            sourceText,
+            programName: progName
+          });
+        }
 
-        const result = await client.upload(slot, manifest);
+        this.callbacks.onLog('success', `Compilation succeeded (${manifest.controlProgramLength} bytes). Flashing to slot ${targetSlot}...`);
+        if (typeof setFlashStatus === 'function') setFlashStatus(`FLASHING S${targetSlot}...`, 'info');
+
+        let result;
+        const hasDirectUploader = typeof window !== 'undefined' && window.knexRobot && typeof window.knexRobot.uploadCompiledProgram === 'function';
+        const isHidActive = (this.hid && this.hid.isConnected) || (typeof window !== 'undefined' && window.knexRobot && typeof window.knexRobot.isPhysicalControllerConnected === 'function' && window.knexRobot.isPhysicalControllerConnected());
+
+        if (hasDirectUploader && isHidActive) {
+          const prepared = (typeof window.knexRobot.prepareCompiledProgramPackage === 'function')
+            ? window.knexRobot.prepareCompiledProgramPackage(manifest, targetSlot)
+            : this.prepareCompiledProgramPackage(manifest, targetSlot);
+          result = await window.knexRobot.uploadCompiledProgram(targetSlot, prepared.compiledProgram);
+        } else if (this.hid && this.hid.isConnected) {
+          const prepared = this.prepareCompiledProgramPackage(manifest, targetSlot);
+          result = await this.hid.uploadCompiledProgram(targetSlot, prepared.compiledProgram);
+        } else {
+          const client = this.studio || (this.studioClientClass ? new this.studioClientClass() : null);
+          if (!client || typeof client.upload !== 'function') {
+            throw new Error('Connect the physical controller before flashing a program.');
+          }
+          result = await client.upload(targetSlot, manifest);
+        }
 
         if (result && result.success !== false) {
-          if (typeof setFlashStatus === 'function') setFlashStatus(`SLOT ${slot} OK`, 'success');
-          this.callbacks.onLog('success', `Flash verified! "${manifest.name || progName}" successfully stored in Slot ${slot}.`);
+          if (typeof setFlashStatus === 'function') setFlashStatus(`SLOT ${targetSlot} OK`, 'success');
+          this.callbacks.onLog('success', `Flash verified! "${manifest.name || progName}" successfully stored in Slot ${targetSlot}.`);
           if (typeof window !== 'undefined' && typeof window.playBrowserTone === 'function') {
             try { window.playBrowserTone(659, 150); } catch (_) {}
           }

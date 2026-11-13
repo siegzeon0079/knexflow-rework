@@ -53,7 +53,26 @@ def _safe_print(*args: Any, file: Any = None, **kwargs: Any) -> None:
 
 
 def _cmd_compile(args: argparse.Namespace) -> int:
-    """Compile a .knex / .txt text script or Blockly XML file to a .knexpackage."""
+    """Compile a .knex / .txt text script or Blockly XML file to a .knexpackage, or process JSON from stdin."""
+    if getattr(args, "stdin", False) or args.source is None:
+        raw_input = sys.stdin.read()
+        if not raw_input.strip():
+            print(json.dumps({"error": "Empty stdin input"}), file=sys.stderr)
+            return 2
+        try:
+            payload = json.loads(raw_input)
+        except Exception as err:
+            print(json.dumps({"error": f"Invalid JSON on stdin: {err}"}), file=sys.stderr)
+            return 2
+        try:
+            from .studio import compile_payload
+            manifest = compile_payload(payload)
+            print(json.dumps(manifest))
+            return 0
+        except Exception as err:
+            print(json.dumps({"error": str(err)}), file=sys.stderr)
+            return 1
+
     source_path = Path(args.source)
     if not source_path.exists():
         print(f"File not found: {source_path}", file=sys.stderr)
@@ -1168,7 +1187,8 @@ def main(argv: list[str] | None = None) -> int:
 
     # compile
     p_compile = subparsers.add_parser("compile", help="Compile a text script or XML workspace to a .knexpackage manifest")
-    p_compile.add_argument("source", type=Path, help="Path to text script (.knex, .txt) or Blockly XML (.xml)")
+    p_compile.add_argument("source", type=Path, nargs="?", default=None, help="Path to text script (.knex, .txt) or Blockly XML (.xml)")
+    p_compile.add_argument("--stdin", action="store_true", help="Read JSON compile request from stdin and output JSON manifest to stdout")
     p_compile.add_argument("-o", "--output", type=Path, help="Output .knexpackage path")
     p_compile.add_argument("-n", "--name", type=str, help="Program name")
     p_compile.add_argument("-d", "--disasm", action="store_true", help="Print disassembly after compiling")
