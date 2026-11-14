@@ -340,7 +340,7 @@ Frontend web assets are now packaged into three locations:
     3. Insert `<script src="js/hid-uploader.js?v=20261113a"></script>` in `index.html` immediately above `js/hid-engine.js`.
   - **Verify:** Run `python tools/sync_web_assets.py` $\rightarrow$ `node --test tests/hid-uploader.test.js tests/hid-engine.test.js` $\rightarrow$ `python tools/test_all.py`.
 
-- [ ] **Step 11.3 — Extract Leaf Hardware Command Parsers from `js/text-programming.js` (`js/text-parser-commands.js`)**
+- [x] **Step 11.3 — Extract Leaf Hardware Command Parsers from `js/text-programming.js` (`js/text-parser-commands.js`)**
   - **Scope:** Extract lines 1038–1350 (~315 lines) of `js/text-programming.js` into `js/text-parser-commands.js` (UMD global `window.KnexTextParserCommands`) and create `tests/text-parser-commands.test.js`.
   - **Actions:**
     1. Extract the non-recursive leaf statement matchers (`motors ... and ...`, `motor ... rotations`, `drivetrain`, `drive`, `turn`, `navigate`, `motor`, `wait for thread`, `wait`, `stop all threads`, `stop thread`, `stop sound`, `play sound/note/synth/tone/melody/cue/say`, `stop motors`, `led/output`, `sensor-led`, `sensor-gain`, `images`, `display clear/image/line`) into `KnexTextParserCommands.tryParseCommand(text, raw, lineNum, helpers)`.

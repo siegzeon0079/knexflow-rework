@@ -375,6 +375,7 @@ function buildAppDomEnvironment(options = {}) {
     'js/text-lexer.js',
     'js/text-xml-compiler.js',
     'js/text-runtime.js',
+    'js/text-parser-commands.js',
     'js/text-programming.js',
     'js/text-editor-helpers.js',
     'js/program-library-backup.js',
