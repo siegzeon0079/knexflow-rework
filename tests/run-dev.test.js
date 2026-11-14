@@ -3,8 +3,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-// Load studio-client and hid-engine
+// Load studio-client, hid-uploader, and hid-engine
 const studioClientSrc = fs.readFileSync(path.join(__dirname, '../js/studio-client.js'), 'utf8');
+const hidUploaderSrc = fs.readFileSync(path.join(__dirname, '../js/hid-uploader.js'), 'utf8');
 const hidEngineSrc = fs.readFileSync(path.join(__dirname, '../js/hid-engine.js'), 'utf8');
 
 // Evaluate in minimal context
@@ -27,6 +28,7 @@ const context = {
 context.window = context;
 vm.createContext(context);
 vm.runInContext(studioClientSrc, context);
+vm.runInContext(hidUploaderSrc, context);
 vm.runInContext(hidEngineSrc, context);
 
 test('KnexStudioClient.runDev posts to /api/run-dev with package payload', async () => {

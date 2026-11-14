@@ -332,7 +332,7 @@ Frontend web assets are now packaged into three locations:
     3. Insert `<script src="js/hid-telemetry-decoder.js?v=20261113a"></script>` in `index.html` immediately above `js/hid-engine.js` (line 2105).
   - **Verify:** Run `python tools/sync_web_assets.py` $\rightarrow$ `node --test tests/hid-telemetry-decoder.test.js tests/hid-engine.test.js` $\rightarrow$ `python tools/test_all.py`.
 
-- [ ] **Step 11.2 — Extract Multi-Phase Flash Uploader & Dev-Slot Stager (`js/hid-uploader.js`)**
+- [x] **Step 11.2 — Extract Multi-Phase Flash Uploader & Dev-Slot Stager (`js/hid-uploader.js`)**
   - **Scope:** Extract lines 979–1401 (~420 lines) of `js/hid-engine.js` into `js/hid-uploader.js` (UMD global `window.KnexHidUploader`) and create `tests/hid-uploader.test.js`.
   - **Actions:**
     1. Move `fixedArea`, `transferProgramArea`, `uploadCompiledProgram`, `stageDevelopmentProgram`, `runDevelopmentProgram`, `startStagedDevelopmentProgramOnce`, and `uploadSoundProgram` into `KnexHidUploader`.

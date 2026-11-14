@@ -220,6 +220,7 @@ test('KnexHidEngine.uploadCompiledProgram emits incremental onProgress callbacks
   const fs = require('node:fs');
   const path = require('node:path');
   const vm = require('node:vm');
+  const hidUploaderSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'hid-uploader.js'), 'utf8');
   const hidSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'hid-engine.js'), 'utf8');
   const hidContext = {
     window: {},
@@ -236,6 +237,7 @@ test('KnexHidEngine.uploadCompiledProgram emits incremental onProgress callbacks
     setTimeout,
     clearTimeout,
   };
+  vm.runInNewContext(hidUploaderSource, hidContext);
   vm.runInNewContext(hidSource, hidContext);
   const KnexHidEngine = hidContext.window.KnexHidEngine;
 
