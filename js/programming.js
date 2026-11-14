@@ -271,160 +271,19 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Code Gutter & Quick Reference Helpers (Studio 2.0)
-  const textCodeGutter = document.getElementById('textCodeGutter');
-  const textCodeHighlight = document.getElementById('textCodeHighlight');
-  const textCodeHighlightInner = document.getElementById('textCodeHighlightInner');
-  let currentGutterDiagnostics = new Map(); // lineNo -> [{ severity, message }]
-  let gutterTooltipEl = null;
-
-  let gutterSyncScheduled = false;
-  function syncEditorScroll() {
-    if (!textEditor) return;
-    const top = textEditor.scrollTop;
-    const left = textEditor.scrollLeft;
-    if (textCodeGutter) {
-      textCodeGutter.scrollTop = top;
-    }
-    if (textCodeHighlight) {
-      textCodeHighlight.scrollTop = top;
-      textCodeHighlight.scrollLeft = left;
-    }
+  const textEditorUi = typeof KnexTextEditorUi !== 'undefined'
+    ? KnexTextEditorUi.create({
+        elements: { textEditor },
+        getEditorMode: () => editorMode,
+        getWorkspace: () => workspace,
+        setProgramStatus: (message, tone) => setProgramStatus(message, tone)
+      })
+    : null;
+  if (textEditorUi) {
+    textEditorUi.bind();
   }
-
-  function scheduleEditorScrollSync() {
-    if (gutterSyncScheduled) return;
-    gutterSyncScheduled = true;
-    const scheduleFn = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (cb) => setTimeout(cb, 16);
-    scheduleFn(() => {
-      gutterSyncScheduled = false;
-      syncEditorScroll();
-    });
-  }
-
-  function updateCodeHighlighting() {
-    if (!textCodeHighlightInner || !textEditor) return;
-    const errorLines = new Set();
-    for (const [lineNo, diags] of currentGutterDiagnostics.entries()) {
-      if (diags.some(d => d.severity === 'error')) {
-        errorLines.add(lineNo);
-      }
-    }
-    if (typeof KnexTextFormatter !== 'undefined' && typeof KnexTextFormatter.highlightKinexBasic === 'function') {
-      textCodeHighlightInner.innerHTML = KnexTextFormatter.highlightKinexBasic(textEditor.value || '', errorLines);
-    } else if (typeof KnexTextProgramming !== 'undefined' && typeof KnexTextProgramming.highlightCode === 'function') {
-      textCodeHighlightInner.innerHTML = KnexTextProgramming.highlightCode(textEditor.value || '', errorLines);
-    } else {
-      textCodeHighlightInner.textContent = textEditor.value || '';
-    }
-    syncEditorScroll();
-  }
-
   function updateCodeGutter() {
-    if (!textCodeGutter || !textEditor) return;
-    const lines = (textEditor.value || '').split('\n');
-    const count = Math.max(1, lines.length);
-
-    // Run semantic linter if available
-    currentGutterDiagnostics.clear();
-    if (typeof KnexTextFormatter !== 'undefined' && typeof KnexTextFormatter.lintKinexBasic === 'function') {
-      const diags = KnexTextFormatter.lintKinexBasic(textEditor.value || '');
-      for (const d of diags) {
-        if (!currentGutterDiagnostics.has(d.line)) {
-          currentGutterDiagnostics.set(d.line, []);
-        }
-        currentGutterDiagnostics.get(d.line).push(d);
-      }
-    }
-
-    let html = '';
-    for (let i = 1; i <= count; i++) {
-      const lineDiags = currentGutterDiagnostics.get(i);
-      let diagClass = '';
-      let diagTitle = '';
-      if (lineDiags && lineDiags.length > 0) {
-        const hasError = lineDiags.some(d => d.severity === 'error');
-        diagClass = hasError ? ' gutter-error' : ' gutter-warning';
-        diagTitle = lineDiags.map(d => `[${d.severity.toUpperCase()}] ${d.message}`).join('\n');
-      }
-      html += `<div class="gutter-line${diagClass}" data-line="${i}" title="${diagTitle ? diagTitle.replace(/"/g, '&quot;') : ''}">${i}</div>`;
-    }
-    textCodeGutter.innerHTML = html;
-    updateCodeHighlighting();
-  }
-
-  // Gutter Tooltip Popover on Hover
-  if (textCodeGutter) {
-    textCodeGutter.addEventListener('mouseover', (e) => {
-      const lineEl = e.target.closest('.gutter-line');
-      if (!lineEl) return;
-      const lineNo = parseInt(lineEl.getAttribute('data-line'), 10);
-      const lineDiags = currentGutterDiagnostics.get(lineNo);
-      if (!lineDiags || lineDiags.length === 0) return;
-
-      if (!gutterTooltipEl) {
-        gutterTooltipEl = document.createElement('div');
-        gutterTooltipEl.className = 'gutter-tooltip';
-        textCodeGutter.parentElement.appendChild(gutterTooltipEl);
-      }
-      const hasError = lineDiags.some(d => d.severity === 'error');
-      gutterTooltipEl.className = `gutter-tooltip ${hasError ? 'gutter-tooltip-error' : 'gutter-tooltip-warning'}`;
-      gutterTooltipEl.innerHTML = lineDiags.map(d => `<div><strong>${d.severity.toUpperCase()}:</strong> ${d.message}</div>`).join('');
-      gutterTooltipEl.style.top = `${lineEl.offsetTop}px`;
-      gutterTooltipEl.style.display = 'block';
-    });
-
-    textCodeGutter.addEventListener('mouseout', (e) => {
-      if (gutterTooltipEl) {
-        gutterTooltipEl.style.display = 'none';
-      }
-    });
-  }
-
-  // Format Code Action & Shortcut (Shift+Alt+F)
-  const formatCodeBtn = document.getElementById('formatCodeBtn');
-  function formatEditorCode() {
-    if (!textEditor) return;
-    const original = textEditor.value;
-    let formatted = original;
-    if (typeof KnexTextFormatter !== 'undefined' && typeof KnexTextFormatter.formatKinexBasic === 'function') {
-      formatted = KnexTextFormatter.formatKinexBasic(original);
-    } else if (typeof KnexTextProgramming !== 'undefined' && typeof KnexTextProgramming.formatCode === 'function') {
-      formatted = KnexTextProgramming.formatCode(original);
-    }
-
-    if (formatted !== original) {
-      const selStart = textEditor.selectionStart;
-      const selEnd = textEditor.selectionEnd;
-      const scrollPos = textEditor.scrollTop;
-
-      textEditor.value = formatted;
-      textEditor.selectionStart = Math.min(selStart, formatted.length);
-      textEditor.selectionEnd = Math.min(selEnd, formatted.length);
-      textEditor.scrollTop = scrollPos;
-
-      textEditor.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-  }
-
-  if (formatCodeBtn) {
-    formatCodeBtn.addEventListener('click', formatEditorCode);
-  }
-
-  // Keyboard shortcut Shift+Alt+F
-  document.addEventListener('keydown', (e) => {
-    if (e.shiftKey && e.altKey && (e.key === 'F' || e.key === 'f')) {
-      if (editorMode === 'text' || (textEditor && document.activeElement === textEditor)) {
-        e.preventDefault();
-        formatEditorCode();
-      }
-    }
-  });
-
-  if (textEditor) {
-    textEditor.addEventListener('scroll', scheduleEditorScrollSync, { passive: true });
-  }
-  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-    window.addEventListener('resize', scheduleEditorScrollSync, { passive: true });
+    if (textEditorUi) textEditorUi.updateCodeGutter();
   }
 
   const toggleSuggestionsBtn = document.getElementById('toggleSuggestionsBtn');
@@ -755,43 +614,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (tone === 'warning') status.classList.add('text-amber-300');
     if (tone === 'success') status.classList.add('text-emerald-300');
   }
-
-  window.addEventListener('knex:compiler-error', (ev) => {
-    const diagnostic = ev ? ev.detail : null;
-    if (!diagnostic) {
-      if (workspace && typeof workspace.highlightBlock === 'function') {
-        try { workspace.highlightBlock(null); } catch (_) {}
-      }
-      return;
-    }
-
-    const prefix = Number.isInteger(diagnostic.line) ? `Line ${diagnostic.line}: ` : '';
-    setProgramStatus(`Compile error — ${prefix}${diagnostic.message}`, 'error');
-
-    if (diagnostic.blockId && workspace && typeof workspace.highlightBlock === 'function') {
-      try {
-        workspace.highlightBlock(diagnostic.blockId);
-        if (typeof workspace.centerOnBlock === 'function') {
-          workspace.centerOnBlock(diagnostic.blockId);
-        }
-      } catch (_) {}
-    }
-
-    if (Number.isInteger(diagnostic.line) && diagnostic.line > 0 && textEditor) {
-      const lines = String(textEditor.value || '').split('\n');
-      if (diagnostic.line <= lines.length) {
-        let start = 0;
-        for (let i = 0; i < diagnostic.line - 1; i += 1) {
-          start += lines[i].length + 1;
-        }
-        const end = start + lines[diagnostic.line - 1].length;
-        try {
-          textEditor.focus();
-          textEditor.setSelectionRange(start, end);
-        } catch (_) {}
-      }
-    }
-  });
 
   function readSavedPrograms() {
     if (typeof KnexProgramRepository !== 'undefined' && KnexProgramRepository.readSavedPrograms) {

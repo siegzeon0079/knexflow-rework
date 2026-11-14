@@ -313,7 +313,7 @@ Frontend web assets are now packaged into three locations:
     3. Insert `<script src="js/program-bundler-ui.js?v=20261113a"></script>` in `index.html` before `js/programming.js`.
   - **Verify:** Run `python tools/sync_web_assets.py` $\rightarrow$ `node --test tests/program-bundler-ui.test.js tests/project-bundler.test.js` $\rightarrow$ `python tools/test_all.py`.
 
-- [ ] **Step 10.4 — Extract Code Gutter, Syntax Highlighting & Compiler Error Diagnostics UI (`js/text-editor-ui.js`)**
+- [x] **Step 10.4 — Extract Code Gutter, Syntax Highlighting & Compiler Error Diagnostics UI (`js/text-editor-ui.js`)**
   - **Scope:** Extract lines 262–460 and 1198–1234 (~240 lines) of `js/programming.js` into `js/text-editor-ui.js` (UMD global `window.KnexTextEditorUi`) and create `tests/text-editor-ui.test.js`.
   - **Actions:**
     1. Move `syncEditorScroll`, `scheduleEditorScrollSync`, `updateCodeHighlighting`, `updateCodeGutter`, gutter tooltip listeners, `formatEditorCode`, and the `knex:compiler-error` diagnostic listener into `KnexTextEditorUi`.
