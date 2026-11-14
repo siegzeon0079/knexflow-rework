@@ -305,7 +305,7 @@ Frontend web assets are now packaged into three locations:
     3. Insert `<script src="js/lcd-studio-ui.js?v=20261113a"></script>` in `index.html` before `js/programming.js`.
   - **Verify:** Run `python tools/sync_web_assets.py` $\rightarrow$ `node --test tests/lcd-studio-ui.test.js tests/image-editor.test.js` $\rightarrow$ `python tools/test_all.py`.
 
-- [ ] **Step 10.3 — Extract Project Bundler & Library Import/Export UI (`js/program-bundler-ui.js`)**
+- [x] **Step 10.3 — Extract Project Bundler & Library Import/Export UI (`js/program-bundler-ui.js`)**
   - **Scope:** Extract lines 1837–2124 (~290 lines) of `js/programming.js` into `js/program-bundler-ui.js` (UMD global `window.KnexProgramBundlerUi`) and create `tests/program-bundler-ui.test.js`.
   - **Actions:**
     1. Move `.knexproj` export/import (`exportProjectButton`, `importProjectButton`, `importProjectFile`), `.xml` program export/import (`exportProgramButton`, `importProgramButton`, `importProgramFile`), and library `.json` backup/restore (`backupProgramLibraryButton`, `restoreProgramLibraryButton`, `restoreProgramLibraryFile`) into `KnexProgramBundlerUi`.

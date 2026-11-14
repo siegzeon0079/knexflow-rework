@@ -1394,296 +1394,84 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  if (exportProjectButton) {
-    exportProjectButton.addEventListener('click', () => {
-      try {
-        if (typeof KnexProjectBundler === 'undefined') {
-          throw new Error('KnexProjectBundler is not loaded.');
-        }
-        const name = (programNameInput.value.trim() || 'knex-project')
-          .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '-');
-
-        let kinexbasic = textEditor ? textEditor.value : '';
+  if (typeof KnexProgramBundlerUi !== 'undefined') {
+    const programBundlerUi = KnexProgramBundlerUi.create({
+      elements: {
+        exportProjectButton,
+        importProjectButton,
+        importProjectFile,
+        exportProgramButton,
+        importProgramButton,
+        importProgramFile,
+        backupProgramLibraryButton,
+        restoreProgramLibraryButton,
+        restoreProgramLibraryFile
+      },
+      getEditorState: () => {
         let blocklyXml = '';
         try {
           blocklyXml = getCurrentWorkspaceXml();
         } catch (_) {}
-
-        if (editorMode === 'blocks' && !kinexbasic.trim() && blocklyXml) {
-          try {
-            const dom = Blockly.utils.xml.textToDom(blocklyXml);
-            kinexbasic = workspaceXmlToText(dom);
-          } catch (_) {}
+        return {
+          name: programNameInput ? programNameInput.value.trim() : '',
+          editorMode,
+          text: textEditor ? textEditor.value : '',
+          blocklyXml,
+          slot: programUploadSlot ? Number(programUploadSlot.value) || 0 : 0
+        };
+      },
+      setEditorState: (next) => {
+        if (next.name !== undefined && programNameInput) {
+          programNameInput.value = next.name;
         }
-
-        const lcdFrames = [];
-        const lcdEditor = lcdStudioUi ? lcdStudioUi.getEditor() : null;
-        if (lcdEditor && Array.isArray(lcdEditor.frames) && typeof KnexImageEditor !== 'undefined') {
-          for (let i = 0; i < lcdEditor.frames.length; i++) {
-            const grid = lcdEditor.frames[i];
-            if (grid && grid.some(p => p !== 0)) {
-              const hex = Array.from(KnexImageEditor.encodeBitmapFrame(grid))
-                .map(b => b.toString(16).padStart(2, '0')).join('');
-              lcdFrames.push({ frame: i, hex });
-            }
-          }
+        if (next.clearText && textEditor) {
+          textEditor.value = '';
         }
-
-        let arena = undefined;
-        if (window.knexVirtualArena) {
-          try {
-            const arenaConfig = typeof window.knexVirtualArena.getConfig === 'function'
-              ? window.knexVirtualArena.getConfig()
-              : {};
-            arena = {
-              preset: arenaConfig.preset || 'slalom',
-              drivetrain: arenaConfig.drivetrain,
-              robotPose: arenaConfig.robotPose,
-              obstacles: arenaConfig.obstacles
-            };
-          } catch (_) {}
+        if (next.text !== undefined && textEditor) {
+          textEditor.value = next.text;
         }
-
-        const slot = programUploadSlot ? Number(programUploadSlot.value) || 0 : 0;
-        const bundle = KnexProjectBundler.createProjectBundle({
-          metadata: {
-            name: programNameInput.value.trim() || 'Untitled Project',
-            targetSlot: slot,
-            targetDevice: 'KNEX-ControlBox-PIC16F1527'
-          },
-          program: {
-            editorMode: editorMode === 'blocks' ? 'blocks' : 'text',
-            kinexbasic: kinexbasic,
-            blocklyXml: blocklyXml
-          },
-          assets: {
-            lcdFrames: lcdFrames,
-            audioTracks: []
-          },
-          arena: arena
-        });
-
-        const json = JSON.stringify(bundle, null, 2);
-        const blob = new Blob([json], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const download = document.createElement('a');
-        download.href = url;
-        download.download = `${name}.knexproj`;
-        download.click();
-        URL.revokeObjectURL(url);
-        setProgramStatus(`Exported project "${name}.knexproj".`, 'success');
-      } catch (error) {
-        setProgramStatus(`Could not export project: ${error.message}`, 'error');
-      }
-    });
-  }
-
-  if (importProjectButton && importProjectFile) {
-    importProjectButton.addEventListener('click', () => importProjectFile.click());
-    importProjectFile.addEventListener('change', async () => {
-      const file = importProjectFile.files[0];
-      importProjectFile.value = '';
-      if (!file) return;
-
-      try {
-        if (typeof KnexProjectBundler === 'undefined') {
-          throw new Error('KnexProjectBundler is not loaded.');
-        }
-        const text = await file.text();
-        const bundle = KnexProjectBundler.parseProjectBundle(text);
-
-        const name = bundle.metadata && bundle.metadata.name
-          ? bundle.metadata.name
-          : file.name.replace(/\.knexproj$/i, '').slice(0, 60);
-
-        const pMode = bundle.program.editorMode || 'text';
-        const kinexbasic = bundle.program.kinexbasic || '';
-        const blocklyXml = bundle.program.blocklyXml || '';
-
-        let xmlToSave = blocklyXml;
-        let textToSave = kinexbasic;
-
-        if (textToSave && !xmlToSave && window.KnexTextProgramming) {
-          try {
-            xmlToSave = hasExecutableCode(textToSave)
-              ? KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(textToSave))
-              : '<xml xmlns="https://developers.google.com/blockly/xml"></xml>';
-          } catch (_) {}
-        } else if (xmlToSave && !textToSave) {
-          try {
-            const dom = Blockly.utils.xml.textToDom(xmlToSave);
-            textToSave = workspaceXmlToText(dom);
-          } catch (_) {}
-        }
-
-        saveProgram(name, xmlToSave || '<xml xmlns="https://developers.google.com/blockly/xml"></xml>', false, textToSave);
-
-        programNameInput.value = name;
-        if (pMode === 'text' && textToSave) {
-          textEditor.value = textToSave;
-          if (xmlToSave) {
-            workspace.clear();
-            try {
-              Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xmlToSave), workspace);
-            } catch (_) {}
-          }
-          setEditorMode('text', false);
-          textEditor.dispatchEvent(new Event('input', { bubbles: true }));
-        } else if (xmlToSave) {
+        if (next.workspaceDom) {
           workspace.clear();
-          Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xmlToSave), workspace);
-          if (textToSave) textEditor.value = textToSave;
-          setEditorMode('blocks', false);
-        }
-
-        if (bundle.assets && Array.isArray(bundle.assets.lcdFrames) && bundle.assets.lcdFrames.length > 0) {
-          if (lcdStudioUi && !lcdStudioUi.getEditor() && typeof KnexImageEditor !== 'undefined') {
-            initLcdStudio();
-          }
-          const lcdEditor = lcdStudioUi ? lcdStudioUi.getEditor() : null;
-          if (lcdEditor && typeof KnexImageEditor !== 'undefined') {
-            for (const item of bundle.assets.lcdFrames) {
-              if (item.hex && Number.isInteger(item.frame) && item.frame >= 0 && item.frame < 32) {
-                const hexMatches = item.hex.match(/.{1,2}/g);
-                if (hexMatches) {
-                  const bytes = new Uint8Array(hexMatches.map(b => parseInt(b, 16)));
-                  lcdEditor.frames[item.frame] = KnexImageEditor.decodeBitmapFrame(bytes);
-                }
-              }
-            }
-            renderLcdCanvas();
-            mirrorToVirtualLcd();
-          }
-        }
-
-        if (bundle.arena && window.knexVirtualArena && typeof window.knexVirtualArena.loadConfig === 'function') {
+          Blockly.Xml.domToWorkspace(next.workspaceDom, workspace);
+        } else if (next.blocklyXml) {
+          workspace.clear();
           try {
-            window.knexVirtualArena.loadConfig(bundle.arena);
-          } catch (_) {}
+            Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(next.blocklyXml), workspace);
+          } catch (err) {
+            if (next.throwOnXmlError) throw err;
+          }
         }
-
-        setProgramStatus(`Opened project "${name}.knexproj" successfully.`, 'success');
-        scheduleWorkspaceResize();
-      } catch (error) {
-        setProgramStatus(`Could not open project: ${error.message}`, 'error');
-      }
+        if (next.editorMode) {
+          setEditorMode(next.editorMode, false);
+        }
+        if (next.dispatchTextInput && textEditor) {
+          textEditor.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        if (next.scheduleResize) {
+          scheduleWorkspaceResize();
+        }
+      },
+      saveProgram,
+      refreshSavedPrograms,
+      setProgramStatus,
+      validateProgramXml,
+      readSavedPrograms,
+      restorePrograms: (backup) => {
+        if (typeof KnexProgramRepository !== 'undefined' && KnexProgramRepository.restorePrograms) {
+          KnexProgramRepository.restorePrograms(backup);
+        } else {
+          window.localStorage.setItem(PROGRAM_STORAGE_KEY, JSON.stringify(backup));
+        }
+      },
+      workspaceXmlToText,
+      hasExecutableCode,
+      getLcdStudioUi: () => lcdStudioUi,
+      initLcdStudio,
+      renderLcdCanvas,
+      mirrorToVirtualLcd
     });
+    programBundlerUi.bind();
   }
-
-  exportProgramButton.addEventListener('click', () => {
-    try {
-      const name = (programNameInput.value.trim() || 'knex-program')
-        .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '-');
-      const blob = new Blob([getCurrentWorkspaceXml()], { type: 'application/xml' });
-      const url = URL.createObjectURL(blob);
-      const download = document.createElement('a');
-      download.href = url;
-      download.download = `${name}.xml`;
-      download.click();
-      URL.revokeObjectURL(url);
-      setProgramStatus(`Exported "${name}.xml".`, 'success');
-    } catch (error) {
-      setProgramStatus(`Could not export program: ${error.message}`, 'error');
-    }
-  });
-
-  importProgramButton.addEventListener('click', () => importProgramFile.click());
-  importProgramFile.addEventListener('change', async () => {
-    const file = importProgramFile.files[0];
-    importProgramFile.value = '';
-    if (!file) return;
-
-    try {
-      const xmlText = await file.text();
-      const xmlDom = validateProgramXml(xmlText);
-      const fallbackName = file.name.replace(/\.xml$/i, '').slice(0, 60);
-      const name = (programNameInput.value.trim() || fallbackName).trim();
-      if (!name) throw new Error('Enter a name for the imported program.');
-      let sourceText = null;
-      let conversionError = null;
-      try {
-        sourceText = workspaceXmlToText(xmlDom);
-      } catch (error) {
-        conversionError = error;
-      }
-      const importedXml = (sourceText === null || !hasExecutableCode(sourceText))
-        ? Blockly.Xml.domToText(xmlDom)
-        : KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(sourceText));
-      if (!saveProgram(name, importedXml, false, sourceText)) return;
-      if (sourceText !== null) {
-        textEditor.value = sourceText;
-        workspace.clear();
-        Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(importedXml), workspace);
-        setEditorMode('text', false);
-        textEditor.dispatchEvent(new Event('input', { bubbles: true }));
-      } else {
-        textEditor.value = '';
-        setEditorMode('blocks', false);
-        workspace.clear();
-        Blockly.Xml.domToWorkspace(xmlDom, workspace);
-      }
-      programNameInput.value = name;
-      setProgramStatus(
-        sourceText !== null
-          ? `Imported "${name}" into Text mode. Its Blocks view is generated from the text source.`
-          : `Imported "${name}" in Blocks mode; text conversion is not yet supported: ${conversionError.message}`,
-        sourceText !== null ? 'success' : 'warning'
-      );
-      scheduleWorkspaceResize();
-    } catch (error) {
-      setProgramStatus(`Could not import program: ${error.message}`, 'error');
-    }
-  });
-
-  backupProgramLibraryButton.addEventListener('click', () => {
-    try {
-      const backup = KnexProgramLibraryBackup.createBackup(readSavedPrograms());
-      const date = new Date().toISOString().slice(0, 10);
-      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const download = document.createElement('a');
-      download.href = url;
-      download.download = `knexflow-library-${date}.json`;
-      download.click();
-      URL.revokeObjectURL(url);
-      setProgramStatus(`Backed up ${backup.programs.length} saved program${backup.programs.length === 1 ? '' : 's'}.`, 'success');
-    } catch (error) {
-      setProgramStatus(`Could not back up program library: ${error.message}`, 'error');
-    }
-  });
-
-  restoreProgramLibraryButton.addEventListener('click', () => restoreProgramLibraryFile.click());
-  restoreProgramLibraryFile.addEventListener('change', async () => {
-    const file = restoreProgramLibraryFile.files[0];
-    restoreProgramLibraryFile.value = '';
-    if (!file) return;
-
-    try {
-      if (file.size > 10 * 1024 * 1024) {
-        throw new Error('Library backup must be smaller than 10 MB.');
-      }
-      const backup = KnexProgramLibraryBackup.parseBackup(JSON.parse(await file.text()));
-      backup.forEach(program => {
-        if (program.xml) validateProgramXml(program.xml);
-      });
-
-      const currentPrograms = readSavedPrograms();
-      if (!window.confirm(
-        `Restore ${backup.length} saved program${backup.length === 1 ? '' : 's'}? ` +
-        `This will replace the current library of ${currentPrograms.length}.`
-      )) return;
-
-      if (typeof KnexProgramRepository !== 'undefined' && KnexProgramRepository.restorePrograms) {
-        KnexProgramRepository.restorePrograms(backup);
-      } else {
-        window.localStorage.setItem(PROGRAM_STORAGE_KEY, JSON.stringify(backup));
-      }
-      refreshSavedPrograms('');
-      setProgramStatus(`Restored ${backup.length} saved program${backup.length === 1 ? '' : 's'} from "${file.name}".`, 'success');
-    } catch (error) {
-      setProgramStatus(`Could not restore program library: ${error.message}`, 'error');
-    }
-  });
 
   function setUploadStatus(message, tone = 'normal') {
     programUploadStatus.textContent = message;
