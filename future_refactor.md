@@ -277,7 +277,7 @@ Frontend web assets are now packaged into three locations:
     2. In `preprocessAudioBlocks(xmlRoot)`, add support for `knex_audio_cue` and `knex_voice_say` blocks by delegating PCM synthesis to `KnexAudioCues` (`js/audio-cues.js`) when available, encoding via `isd2130-encoder.js`, and rewriting to `knex_sound_output` so offline Android builds synthesize telemetry cues and formant voice prompts identically to Python.
   - **Verify:** Run `python tools/sync_web_assets.py` $\rightarrow$ `node --test tests/bytecode-compiler.test.js` $\rightarrow$ `python tools/test_all.py`.
 
-- [ ] **Step 9.4 — Extract Symbolic IR, XML Parser & Expression Compiler (`js/bytecode-ir.js`)**
+- [x] **Step 9.4 — Extract Symbolic IR, XML Parser & Expression Compiler (`js/bytecode-ir.js`)**
   - **Scope:** Extract lines 323–885 (~560 lines) of `js/bytecode-compiler.js` into `js/bytecode-ir.js` (UMD global `window.KnexBytecodeIr`) and create `tests/bytecode-ir.test.js`.
   - **Actions:**
     1. Move XML parser helpers (`decodeXmlEntities`, `parseXmlTree`, `childElements`, `fieldValue`, `firstStatementBlock`, `makeBlockNode`, `iterBlocks`), binary encoders (`float32Be`, `u16Be`, `encodeUtf16Be`, `bytesToBase64`), Symbolic IR classes (`Label`, `Instruction`, `ProgramIR`, `assembleIR`), and RPN expression/condition compilers (`compileExpression`, `compileSimpleNumber`, `parseCondition`, `CMP_MAP`) into `js/bytecode-ir.js`.
