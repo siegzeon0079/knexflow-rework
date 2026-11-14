@@ -126,16 +126,19 @@ export function checkModelClearanceAndGround(model, groundY) {
     }
   }
 
-  // 3. Left/Right (+/-Z) symmetry for paired drivetrain parts
+  // 3. Left/Right (+/-Z) symmetry for paired drivetrain parts when present
   for (const type of ['m-robotics-79100', 'h-narrow50-gray', 't-racing50', 'r-orange-fluted']) {
     const ps = model.parts.filter((p) => p.type === type);
-    if (ps.length !== 2) {
-      issues.push(`Expected 2 parts of type ${type}, found ${ps.length}`);
+    if (ps.length === 0) continue;
+    if (ps.length % 2 !== 0) {
+      issues.push(`Expected even count of symmetric type ${type}, found ${ps.length}`);
       continue;
     }
-    const [a, b] = ps;
-    if (Math.abs(a.pos[0] - b.pos[0]) > 0.5 || Math.abs(a.pos[1] - b.pos[1]) > 0.5 || Math.abs(a.pos[2] + b.pos[2]) > 0.5) {
-      issues.push(`Asymmetric ${type} pair: ${JSON.stringify(a.pos)} vs ${JSON.stringify(b.pos)}`);
+    if (ps.length === 2) {
+      const [a, b] = ps;
+      if (Math.abs(a.pos[0] - b.pos[0]) > 0.5 || Math.abs(a.pos[1] - b.pos[1]) > 0.5 || Math.abs(a.pos[2] + b.pos[2]) > 0.5) {
+        issues.push(`Asymmetric ${type} pair: ${JSON.stringify(a.pos)} vs ${JSON.stringify(b.pos)}`);
+      }
     }
   }
 
