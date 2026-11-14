@@ -683,47 +683,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function updateWorkspaceResourceEstimate() {
     if (!window.knexRobot || typeof window.knexRobot.updateResourceProfile !== 'function') return;
+    if (typeof KnexProgramProfiler === 'undefined') return;
     try {
-      let xmlText = '';
-      if (editorMode === 'text') {
-        const source = textEditor.value;
-        if (!hasExecutableCode(source)) {
-          xmlText = '<xml xmlns="https://developers.google.com/blockly/xml"></xml>';
-        } else {
-          const parsed = KnexTextProgramming.parse(source);
-          xmlText = KnexTextProgramming.toBlocklyXml(parsed);
-        }
-      } else {
-        xmlText = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
-      }
-      const varMatches = xmlText.match(/<block type="knex_variable_set">[\s\S]*?<field name="NAME">([^<]+)<\/field>/g) || [];
-      const varNames = new Set();
-      varMatches.forEach(m => {
-        const nameMatch = m.match(/<field name="NAME">([^<]+)<\/field>/);
-        if (nameMatch) varNames.add(nameMatch[1].trim().toLowerCase());
-      });
-      const threadMatches = xmlText.match(/<block type="knex_thread_def"/g) || [];
-      const blockMatches = xmlText.match(/<block type="/g) || [];
-      const audioMatches = xmlText.match(/<block type="knex_(?:play_note|tone|play_synth|synth_custom|play_melody|play_sound|sound_output)"/g) || [];
-      const registersUsed = Math.min(16, varNames.size);
-      const threadsUsed = Math.min(16, 1 + threadMatches.length);
-      const bytecodeBytes = 136 + blockMatches.length * 10;
-      const soundBytesUsed = audioMatches.length * 2048;
-      const warnings = [];
-      if (registersUsed >= 14) warnings.push(`High register pressure: ${registersUsed}/16 float registers in use.`);
-      if (bytecodeBytes >= Math.floor(16384 * 0.8)) warnings.push(`High Flash bytecode usage: ${bytecodeBytes}/16384 B.`);
-      window.knexRobot.updateResourceProfile({
-        registersUsed,
-        registersMax: 16,
-        threadsUsed,
-        threadsMax: 16,
-        bytecodeBytes,
-        bytecodeMax: 16384,
-        soundClipsUsed: audioMatches.length,
-        soundBytesUsed,
-        soundBytesMax: 131072,
-        warnings
-      });
+      const profile = editorMode === 'text'
+        ? KnexProgramProfiler.estimateFromText(textEditor.value, typeof KnexTextProgramming !== 'undefined' ? KnexTextProgramming : null)
+        : KnexProgramProfiler.estimateFromXml(Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace)));
+      window.knexRobot.updateResourceProfile(profile);
     } catch (_) {
       // Ignore transient syntax errors during typing
     }

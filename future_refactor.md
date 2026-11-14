@@ -289,7 +289,7 @@ Frontend web assets are now packaged into three locations:
 
 ### 🎯 Phase 10: `js/programming.js` (2,509L) Studio 2.0 & Perspectives Decomposition
 
-- [ ] **Step 10.1 — Extract Workspace Resource Profiler (`js/program-profiler.js`)**
+- [x] **Step 10.1 — Extract Workspace Resource Profiler (`js/program-profiler.js`)**
   - **Scope:** Extract `updateWorkspaceResourceEstimate` (lines 684–731 of `js/programming.js`, ~110 lines) into `js/program-profiler.js` (UMD global `window.KnexProgramProfiler`) and create `tests/program-profiler.test.js`.
   - **Actions:**
     1. Create `KnexProgramProfiler.estimateFromText(sourceText, lcdEditor)` returning `{ registersUsed, registersMax, threadsUsed, threadsMax, bytecodeBytes, bytecodeMax, soundBytesUsed, soundBytesMax, warnings }`.
