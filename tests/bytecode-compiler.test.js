@@ -167,3 +167,37 @@ test('compiles knex_play_melody (lion_fanfare) into ISD2130 soundArea and OUTPUT
   const bytecode = raw.subarray(startOffset);
   assert.ok(bytecode.includes(0x0A), 'expected OUTPUT_SOUND (0x0A) opcode in compiled bytecode');
 });
+
+test('compiles knex_audio_cue and knex_voice_say into ISD2130 soundArea via KnexAudioCues', () => {
+  const xml = `
+    <xml xmlns="https://developers.google.com/blockly/xml">
+      <block type="knex_start">
+        <statement name="DO">
+          <block type="knex_audio_cue">
+            <field name="CUE">ready</field>
+            <field name="WAIT">FALSE</field>
+            <field name="VOLUME">80</field>
+            <next>
+              <block type="knex_voice_say">
+                <field name="PROMPT">go</field>
+                <field name="WAIT">TRUE</field>
+                <field name="VOLUME">100</field>
+              </block>
+            </next>
+          </block>
+        </statement>
+      </block>
+    </xml>
+  `;
+
+  const manifest = compiler.compileWorkspace(xml, 'Cue Voice Test');
+  const soundBytes = Buffer.from(manifest.soundArea, 'base64');
+  assert.equal(soundBytes.length, 131072);
+  assert.ok(manifest.soundLength > 0);
+  assert.equal(manifest.sounds.length, 2);
+
+  const raw = Buffer.from(manifest.controlProgram, 'base64');
+  const startOffset = raw.readUInt16BE(0);
+  const bytecode = raw.subarray(startOffset);
+  assert.ok(bytecode.includes(0x0A), 'expected OUTPUT_SOUND (0x0A) opcode in compiled bytecode');
+});

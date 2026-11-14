@@ -80,6 +80,32 @@
     click: { startFreq: 1200, endFreq: 400, duration: 0.06, waveform: 'triangle' },
   });
 
+  function getProtocolEngine() {
+    if (typeof KnexProtocolEngine !== 'undefined' && typeof KnexProtocolEngine.buildSoundArea === 'function') {
+      return KnexProtocolEngine;
+    }
+    if (typeof require === 'function') {
+      try {
+        const mod = require('./protocol-knex.js');
+        if (mod && typeof mod.buildSoundArea === 'function') return mod;
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  function getAudioCues() {
+    if (typeof KnexAudioCues !== 'undefined' && typeof KnexAudioCues.synthesizeCuePcm === 'function') {
+      return KnexAudioCues;
+    }
+    if (typeof require === 'function') {
+      try {
+        const mod = require('./audio-cues.js');
+        if (mod && typeof mod.synthesizeCuePcm === 'function') return mod;
+      } catch (_) {}
+    }
+    return null;
+  }
+
   function getIsd2130Encoder() {
     if (typeof KnexISD2130 !== 'undefined' && typeof KnexISD2130.isd2130Encode === 'function') {
       return KnexISD2130;
@@ -150,57 +176,20 @@
     if (!compressedSounds || compressedSounds.length === 0) {
       return { area: new Uint8Array(SOUND_AREA_CAPACITY), usableLength: 0, checksum: 0 };
     }
-    const payloadStart = 34 + (compressedSounds.length * 6);
-    const payloadLength = compressedSounds.reduce((sum, s) => sum + s.length, 0);
-    const usableLength = payloadStart + payloadLength;
-    if (usableLength > SOUND_AREA_CAPACITY) {
-      throw new Error(`Sound area of ${usableLength} bytes exceeds ${SOUND_AREA_CAPACITY}-byte capacity.`);
+    const protocol = getProtocolEngine();
+    if (protocol) {
+      const { bytes, usableLength, checksum } = protocol.buildSoundArea(compressedSounds);
+      return { area: bytes, usableLength, checksum };
     }
-
-    const area = new Uint8Array(SOUND_AREA_CAPACITY);
-    area.set([0xCF, 0xFF, 0xFF, 0x00, 0x00], 0);
-    area.fill(0xFF, 5, 23);
-
-    let payloadOffset = payloadStart;
-    for (let i = 0; i < compressedSounds.length; i++) {
-      const sound = compressedSounds[i];
-      const entryOffset = 23 + i * 6;
-      const endOffset = payloadOffset + sound.length - 1;
-      area[entryOffset] = payloadOffset & 0xFF;
-      area[entryOffset + 1] = (payloadOffset >> 8) & 0xFF;
-      area[entryOffset + 2] = (payloadOffset >> 16) & 0xFF;
-      area[entryOffset + 3] = endOffset & 0xFF;
-      area[entryOffset + 4] = (endOffset >> 8) & 0xFF;
-      area[entryOffset + 5] = (endOffset >> 16) & 0xFF;
-      area.set(sound, payloadOffset);
-      payloadOffset += sound.length;
-    }
-
-    const trailerOffset = 23 + compressedSounds.length * 6;
-    area.fill(0xFF, trailerOffset, trailerOffset + 6);
-    area[trailerOffset + 6] = (compressedSounds.length >> 8) & 0xFF;
-    area[trailerOffset + 7] = compressedSounds.length & 0xFF;
-
-    const checksumOffset = trailerOffset + 8;
-    let sum = 0;
-    for (let i = 0; i < area.length; i++) {
-      if (i >= checksumOffset && i < checksumOffset + 3) continue;
-      sum += area[i];
-    }
-    const checksum = sum & 0xFFFFFF;
-    area[checksumOffset] = (checksum >> 16) & 0xFF;
-    area[checksumOffset + 1] = (checksum >> 8) & 0xFF;
-    area[checksumOffset + 2] = checksum & 0xFF;
-
-    return { area, usableLength, checksum };
+    throw new Error('KnexProtocolEngine (protocol-knex.js) is required to pack ISD2130 soundArea.');
   }
 
-  function rewriteToSoundOutput(blockNode, soundIndex, volume) {
+  function rewriteToSoundOutput(blockNode, soundIndex, volume, action = 1) {
     blockNode.attrs.type = 'knex_sound_output';
     const nonFields = (blockNode.children || []).filter((c) => c.tag !== 'field');
     blockNode.children = [
       { tag: 'field', attrs: { name: 'SOUND_INDEX' }, children: [], text: String(soundIndex) },
-      { tag: 'field', attrs: { name: 'ACTION' }, children: [], text: '1' },
+      { tag: 'field', attrs: { name: 'ACTION' }, children: [], text: String(action) },
       { tag: 'field', attrs: { name: 'VOLUME' }, children: [], text: String(volume) },
       ...nonFields,
     ];
@@ -208,12 +197,22 @@
 
   function preprocessAudioBlocks(xmlRoot) {
     const encoder = getIsd2130Encoder();
+    const audioCues = getAudioCues();
     const keyToIndex = new Map();
     const payloads = [];
+    const AUDIO_BLOCK_TYPES = [
+      'knex_play_melody',
+      'knex_play_note',
+      'knex_tone',
+      'knex_play_synth',
+      'knex_synth_custom',
+      'knex_audio_cue',
+      'knex_voice_say',
+    ];
 
     for (const block of iterBlocks(xmlRoot)) {
       const btype = block.attrs.type || '';
-      if (!['knex_play_melody', 'knex_play_note', 'knex_tone', 'knex_play_synth', 'knex_synth_custom'].includes(btype)) {
+      if (!AUDIO_BLOCK_TYPES.includes(btype)) {
         continue;
       }
       if (!encoder) {
@@ -221,6 +220,7 @@
       }
 
       const vol = Math.max(0, Math.min(100, parseInt(fieldValue(block, 'VOLUME', '100'), 10) || 100));
+      let action = 1;
       let key;
       let pcm;
 
@@ -253,6 +253,25 @@
           const p = SYNTH_PRESETS[presetName] || SYNTH_PRESETS.beep;
           pcm = synthesizeSegmentPcm(p.startFreq, p.endFreq, p.duration, p.waveform);
         }
+      } else if (btype === 'knex_audio_cue' || btype === 'knex_voice_say') {
+        if (!audioCues) {
+          throw new Error('KnexAudioCues (audio-cues.js) is required to compile cue/say blocks offline.');
+        }
+        const w = fieldValue(block, 'WAIT', 'TRUE').toUpperCase();
+        action = ['FALSE', '0', 'NOWAIT', 'ONCE'].includes(w) ? 0 : 1;
+        if (btype === 'knex_audio_cue') {
+          const cueName = audioCues.canonicalCueName(fieldValue(block, 'CUE', 'ready'));
+          key = `cue:${cueName}`;
+          if (!keyToIndex.has(key)) {
+            pcm = Int16Array.from(audioCues.synthesizeCuePcm(cueName, AUDIO_SAMPLE_RATE));
+          }
+        } else {
+          const prompt = audioCues.canonicalVoicePrompt(fieldValue(block, 'PROMPT', 'ready'));
+          key = `voice:${prompt}`;
+          if (!keyToIndex.has(key)) {
+            pcm = Int16Array.from(audioCues.synthesizeVoicePcm(prompt, AUDIO_SAMPLE_RATE));
+          }
+        }
       } else {
         const wf = fieldValue(block, 'WAVEFORM', 'square').toLowerCase();
         const sf = Math.max(20, Math.min(4000, parseFloat(fieldValue(block, 'START_FREQ', '150')) || 150));
@@ -269,7 +288,7 @@
         const compressed = encoder.isd2130Encode(pcm, AUDIO_SAMPLE_RATE, 'high');
         payloads.push(compressed instanceof Uint8Array ? compressed : new Uint8Array(compressed));
       }
-      rewriteToSoundOutput(block, keyToIndex.get(key), vol);
+      rewriteToSoundOutput(block, keyToIndex.get(key), vol, action);
     }
 
     if (payloads.length === 0) {

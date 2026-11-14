@@ -270,7 +270,7 @@ Frontend web assets are now packaged into three locations:
     3. Insert `<script src="js/platform-bridge.js?v=20261113a"></script>` in `index.html` right before `js/android-bridge.js` (line 2104).
   - **Verify:** Run `python tools/sync_web_assets.py` $\rightarrow$ `node --test tests/platform-bridge.test.js` $\rightarrow$ `python tools/test_all.py`.
 
-- [ ] **Step 9.3 — Deduplicate Audio & Sound Area Packing in `js/bytecode-compiler.js`**
+- [x] **Step 9.3 — Deduplicate Audio & Sound Area Packing in `js/bytecode-compiler.js`**
   - **Scope:** Edit `js/bytecode-compiler.js` (lines 41–286, reducing file by ~150 lines).
   - **Actions:**
     1. Delegate `buildSoundArea(compressedSounds)` to `KnexProtocolEngine.prototype.buildSoundArea` (or shared helper) when `KnexProtocolEngine` is loaded/requireable, keeping a compact fallback.
