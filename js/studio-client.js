@@ -7,14 +7,27 @@
  * iPadOS, Android) or when running in local Python Studio proxy mode.
  */
 
+function getStudioPlatformBridge() {
+  if (typeof KnexPlatformBridge !== 'undefined') return KnexPlatformBridge;
+  if (typeof require === 'function') {
+    try { return require('./platform-bridge.js'); } catch (_) {}
+  }
+  return null;
+}
+
 class KnexStudioClient {
   constructor(baseUrl = '') {
     if (!baseUrl && typeof window !== 'undefined' && window.location) {
-      const isStandalone = Boolean(window.__TAURI__) ||
-        Boolean(window.__TAURI_INTERNALS__) ||
-        window.location.protocol === 'tauri:' ||
-        window.location.hostname === 'tauri.localhost' ||
-        window.location.protocol === 'file:';
+      const bridge = getStudioPlatformBridge();
+      const isStandalone = bridge && typeof bridge.isStandalone === 'function'
+        ? bridge.isStandalone()
+        : (
+          Boolean(window.__TAURI__) ||
+          Boolean(window.__TAURI_INTERNALS__) ||
+          window.location.protocol === 'tauri:' ||
+          window.location.hostname === 'tauri.localhost' ||
+          window.location.protocol === 'file:'
+        );
       if (!isStandalone) {
         baseUrl = '';
       }
@@ -181,9 +194,12 @@ class KnexStudioClient {
     if (imageArea) payload.imageArea = imageArea;
     if (imageLength) payload.imageLength = imageLength;
 
-    const tauriInvoke = (typeof window !== 'undefined')
-      ? (window.__TAURI__?.core?.invoke || window.__TAURI__?.invoke || window.__TAURI_INTERNALS__?.invoke)
-      : null;
+    const bridge = getStudioPlatformBridge();
+    const tauriInvoke = bridge && typeof bridge.getTauriInvoke === 'function'
+      ? bridge.getTauriInvoke()
+      : (typeof window !== 'undefined'
+        ? (window.__TAURI__?.core?.invoke || window.__TAURI__?.invoke || window.__TAURI_INTERNALS__?.invoke)
+        : null);
 
     if (typeof tauriInvoke === 'function') {
       try {
@@ -218,8 +234,10 @@ class KnexStudioClient {
       );
     };
 
-    const isAndroidWebView = (typeof document !== 'undefined')
-      && document.documentElement?.getAttribute('data-env') === 'android-webview';
+    const isAndroidWebView = bridge && typeof bridge.isAndroidWebView === 'function'
+      ? bridge.isAndroidWebView()
+      : ((typeof document !== 'undefined')
+        && document.documentElement?.getAttribute('data-env') === 'android-webview');
 
     if (isAndroidWebView || !this.baseUrl) {
       const offlineResult = compileOffline();

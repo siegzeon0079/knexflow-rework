@@ -259,7 +259,7 @@ Frontend web assets are now packaged into three locations:
     4. Update `tools/sync-web-assets.js` to also copy `favicon.ico` and `docs` (or invoke `sync_web_assets.py`) so `npm` and Python sync scripts never diverge.
   - **Verify:** Run `python tools/sync_web_assets.py --check` and `python tools/test_all.py`.
 
-- [ ] **Step 9.2 — Extract Unified Platform & Compiler Host Bridge (`js/platform-bridge.js`)**
+- [x] **Step 9.2 — Extract Unified Platform & Compiler Host Bridge (`js/platform-bridge.js`)**
   - **Scope:** Create `js/platform-bridge.js` (~160 lines, UMD global `window.KnexPlatformBridge`) and `tests/platform-bridge.test.js`.
   - **Actions:**
     1. Implement `KnexPlatformBridge` with pure environment helpers:
