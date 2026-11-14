@@ -363,6 +363,8 @@ function buildAppDomEnvironment(options = {}) {
 
   const scripts = [
     'js/protocol-knex.js',
+    'js/hid-telemetry-decoder.js',
+    'js/hid-uploader.js',
     'js/hid-engine.js',
     'js/studio-client.js',
     'js/teleop-controller.js',
@@ -373,6 +375,7 @@ function buildAppDomEnvironment(options = {}) {
     'js/text-lexer.js',
     'js/text-xml-compiler.js',
     'js/text-runtime.js',
+    'js/text-parser-commands.js',
     'js/text-programming.js',
     'js/text-editor-helpers.js',
     'js/program-library-backup.js',

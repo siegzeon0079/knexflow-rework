@@ -16,6 +16,14 @@
   }
 })(typeof self !== 'undefined' ? self : this, function () {
 
+  function getPlatformBridge() {
+    if (typeof KnexPlatformBridge !== 'undefined') return KnexPlatformBridge;
+    if (typeof require === 'function') {
+      try { return require('./platform-bridge.js'); } catch (_) {}
+    }
+    return null;
+  }
+
   function getDocElement(id) {
     if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
       return document.getElementById(id);
@@ -282,28 +290,35 @@
       }
 
       // Check for native Tauri IPC (v1 or v2 withGlobalTauri or internal IPC bridge)
-      const tauriInvoke = (typeof window !== 'undefined')
-        ? (window.__TAURI__?.core?.invoke || window.__TAURI__?.invoke || window.__TAURI_INTERNALS__?.invoke)
-        : null;
+      const bridge = getPlatformBridge();
+      const tauriInvoke = bridge && typeof bridge.getTauriInvoke === 'function'
+        ? bridge.getTauriInvoke()
+        : ((typeof window !== 'undefined')
+          ? (window.__TAURI__?.core?.invoke || window.__TAURI__?.invoke || window.__TAURI_INTERNALS__?.invoke)
+          : null);
 
-      const isStandalone = typeof window !== 'undefined' && (
-        Boolean(tauriInvoke) ||
-        Boolean(window.__TAURI__) ||
-        Boolean(window.__TAURI_INTERNALS__) ||
-        (window.location && (
-          window.location.protocol === 'tauri:' ||
-          window.location.hostname === 'tauri.localhost' ||
-          window.location.protocol === 'file:'
-        ))
-      );
+      const isStandalone = bridge && typeof bridge.isStandalone === 'function'
+        ? bridge.isStandalone()
+        : (typeof window !== 'undefined' && (
+          Boolean(tauriInvoke) ||
+          Boolean(window.__TAURI__) ||
+          Boolean(window.__TAURI_INTERNALS__) ||
+          (window.location && (
+            window.location.protocol === 'tauri:' ||
+            window.location.hostname === 'tauri.localhost' ||
+            window.location.protocol === 'file:'
+          ))
+        ));
 
       const jsCompiler = (typeof window !== 'undefined' && window.KnexBytecodeCompiler)
         ? window.KnexBytecodeCompiler
         : null;
-      const isAndroidWebView = typeof document !== 'undefined' && (
-        document.documentElement?.getAttribute('data-env') === 'android-webview' ||
-        (typeof window !== 'undefined' && Boolean(window.KnexAndroidNative))
-      );
+      const isAndroidWebView = bridge && typeof bridge.isAndroidWebView === 'function'
+        ? bridge.isAndroidWebView()
+        : (typeof document !== 'undefined' && (
+          document.documentElement?.getAttribute('data-env') === 'android-webview' ||
+          (typeof window !== 'undefined' && Boolean(window.KnexAndroidNative))
+        ));
 
       // On Android WebView, compile 100% offline on-device via pure-JS bytecode compiler
       if (isAndroidWebView && jsCompiler) {

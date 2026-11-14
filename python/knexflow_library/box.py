@@ -2019,15 +2019,15 @@ class KnexBox:
         force_sound_reload: bool = False,
     ) -> UploadResult:
         """Compile and upload the program to volatile Development Slot 255 for interactive debugging."""
-        if name:
-            self.name = name
-        compiled = self.compile(audio_quality=audio_quality)
-        transport = HidApiTransport.open_first()
-        try:
-            uploader = ProgramUploader(transport)
-            return uploader.upload_dev(compiled, force_sound_reload=force_sound_reload)
-        finally:
-            transport.close()
+        from . import session
+        return session.upload_dev(
+            self,
+            name=name,
+            audio_quality=audio_quality,
+            force_sound_reload=force_sound_reload,
+            transport_cls=HidApiTransport,
+            uploader_cls=ProgramUploader,
+        )
 
     def run(
         self,
@@ -2037,26 +2037,17 @@ class KnexBox:
         audio_quality: str = "fast",
         force_sound_reload: bool = False,
     ) -> UploadResult:
-        """Compile, stage to Development Slot 255, and remotely start execution on the Control Box.
-
-        Enables 1-click remote execution (including onboard ISD2130 audio playback) directly on
-        the physical brick without physical keypad interaction.
-        """
-        if name:
-            self.name = name
-        compiled = self.compile(audio_quality=audio_quality)
-        transport = HidApiTransport.open_first()
-        try:
-            uploader = ProgramUploader(transport)
-            res = uploader.upload_dev(compiled, force_sound_reload=force_sound_reload)
-            if res.success:
-                from .debugger import ControllerDebugger
-
-                debugger = ControllerDebugger(transport)
-                debugger.start(single_step=single_step)
-            return res
-        finally:
-            transport.close()
+        """Compile, stage to Development Slot 255, and remotely start execution on the Control Box."""
+        from . import session
+        return session.run(
+            self,
+            name=name,
+            single_step=single_step,
+            audio_quality=audio_quality,
+            force_sound_reload=force_sound_reload,
+            transport_cls=HidApiTransport,
+            uploader_cls=ProgramUploader,
+        )
 
     def play_on_hardware(self, name: str | None = None) -> UploadResult:
         """Alias for run(): execute program and play audio directly on the Control Box speaker."""
@@ -2069,126 +2060,26 @@ class KnexBox:
         max_duration: float | None = None,
         on_telemetry: Callable[[dict[str, Any]], None] | None = None,
     ) -> KnexBox:
-        """Execute the program in USB HID tethered hardware RPC mode.
-
-        In tethered mode, the host PC runs the Python control logic (enabling arbitrary
-        floating-point math, dynamic data structures, and computer vision integration) while
-        streaming 50 Hz control packets (SetMotorValue, SetOutputValue) directly to the
-        connected K'NEX Control Box over USB HID.
-        """
-        from .drive import make_motor_action_report, make_motor_report, make_triled_report
-        from .transport import HidApiTransport, MockReportTransport, _make_report
-
-        own_transport = False
-        active_transport = transport
-        if active_transport is None:
-            try:
-                active_transport = HidApiTransport.open_first()
-                own_transport = True
-            except Exception:
-                active_transport = MockReportTransport()
-
-        try:
-            # 1. Hardware handshake & enable 50 Hz telemetry stream
-            active_transport.send_report(_make_report(0x49, 0x41))  # 'IA'
-            time.sleep(0.02)
-            active_transport.send_report(_make_report(0x41, 0x41))  # 'AA'
-            time.sleep(0.02)
-            active_transport.send_report(_make_report(0x41, 0x43))  # 'AC'
-            time.sleep(0.02)
-            active_transport.send_report(_make_report(0x49, 0x42, b"\x01"))  # 'IB 1'
-
-            start_time = time.monotonic()
-
-            def check_deadline() -> bool:
-                if max_duration is not None and (time.monotonic() - start_time) >= max_duration:
-                    return False
-                return True
-
-            # 2. Sequential execution of recorded blocks
-            for block in self._blocks:
-                if not check_deadline():
-                    break
-
-                btype = block.block_type
-                if btype == "knex_motor_run":
-                    m_port = block.fields.get("MOTOR", "A").upper()
-                    m_dir = block.fields.get("DIRECTION", "fwd").lower()
-                    spd_val = int(block.fields.get("SPEED", "50"))
-                    signed_spd = spd_val if m_dir == "fwd" else -spd_val
-                    actions = {m_port: (1, 0.0, signed_spd)}
-                    active_transport.send_report(make_motor_action_report(actions))
-
-                elif btype == "knex_motor_rotations":
-                    m_port = block.fields.get("MOTOR", "A").upper()
-                    m_dir = block.fields.get("DIRECTION", "fwd").lower()
-                    spd_val = int(block.fields.get("SPEED", "50"))
-                    signed_spd = spd_val if m_dir == "fwd" else -spd_val
-                    rot_val = float(block.fields.get("ROTATIONS", "1.0"))
-                    actions = {m_port: (3, rot_val, signed_spd)}
-                    active_transport.send_report(make_motor_action_report(actions))
-
-                elif btype == "knex_motor_pair":
-                    m1 = block.fields.get("MOTOR1", "A").upper()
-                    m2 = block.fields.get("MOTOR2", "B").upper()
-                    d1 = block.fields.get("DIRECTION1", "fwd").lower()
-                    d2 = block.fields.get("DIRECTION2", "fwd").lower()
-                    s1 = int(block.fields.get("SPEED1", "50"))
-                    s2 = int(block.fields.get("SPEED2", "50"))
-                    signed_s1 = s1 if d1 == "fwd" else -s1
-                    signed_s2 = s2 if d2 == "fwd" else -s2
-                    act_type = block.fields.get("ACTION", "indefinite")
-                    if act_type == "rotations":
-                        rot_val = float(block.fields.get("ROTATIONS", "1.0"))
-                        actions = {m1: (3, rot_val, signed_s1), m2: (3, rot_val, signed_s2)}
-                    else:
-                        actions = {m1: (1, 0.0, signed_s1), m2: (1, 0.0, signed_s2)}
-                    active_transport.send_report(make_motor_action_report(actions))
-
-                elif btype == "knex_stop_motors":
-                    target = block.fields.get("MOTOR", "all").lower()
-                    if target in ("all", "*"):
-                        active_transport.send_report(make_motor_report(0, 0, 0, 0))
-                    elif target in ("a", "b", "c", "d"):
-                        actions = {target.upper(): (1, 0.0, 0)}
-                        active_transport.send_report(make_motor_action_report(actions))
-
-                elif btype == "knex_output_value":
-                    ch = int(block.fields.get("OUTPUT", block.fields.get("CHANNEL", "0")))
-                    val_str = block.fields.get("VALUE", "0")
-                    col_map = {"0": "off", "1": "green", "2": "red", "4": "yellow", "off": "off", "red": "red", "green": "green", "yellow": "yellow"}
-                    color_name = col_map.get(val_str.lower(), "off")
-                    active_transport.send_report(make_triled_report(ch, color_name))
-
-                elif btype == "knex_wait":
-                    wait_sec = float(block.fields.get("SECONDS", "1"))
-                    end_wait = time.monotonic() + wait_sec
-                    while time.monotonic() < end_wait and check_deadline():
-                        raw_pkt = active_transport.receive_report(int(poll_interval * 1000))
-                        if raw_pkt and on_telemetry:
-                            on_telemetry({"raw": raw_pkt})
-                        time.sleep(poll_interval)
-
-            # 3. Clean shutdown: Stop all motors
-            active_transport.send_report(make_motor_report(0, 0, 0, 0))
-
-        finally:
-            if own_transport and hasattr(active_transport, "close"):
-                active_transport.close()
-
-        return self
+        """Execute the program in USB HID tethered hardware RPC mode."""
+        from . import session
+        return session.run_tethered(
+            self,
+            transport=transport,
+            poll_interval=poll_interval,
+            max_duration=max_duration,
+            on_telemetry=on_telemetry,
+        )
 
     def upload(self, slot: int = 0, name: str | None = None) -> UploadResult:
         """Compile and upload the program to a controller slot (0–9) via USB HID."""
-        if name:
-            self.name = name
-        compiled = self.compile()
-        transport = HidApiTransport.open_first()
-        try:
-            uploader = ProgramUploader(transport)
-            return uploader.upload_to_slot(slot, compiled)
-        finally:
-            transport.close()
+        from . import session
+        return session.upload(
+            self,
+            slot=slot,
+            name=name,
+            transport_cls=HidApiTransport,
+            uploader_cls=ProgramUploader,
+        )
 
     def hardware_state(self) -> Any:
         """Get a HardwareState dataclass representing the current setup."""
@@ -2256,8 +2147,8 @@ class KnexBox:
 
     def status(self, transport: Any = None, timeout_sec: float = 1.5) -> Any:
         """Check status of connected Control Box, battery health, and attached hardware."""
-        from .probe import probe_controller
-        return probe_controller(transport=transport, timeout_sec=timeout_sec)
+        from . import session
+        return session.status(transport=transport, timeout_sec=timeout_sec)
 
     probe = status
 
@@ -2269,8 +2160,8 @@ class KnexBox:
         play_chime: bool = True,
     ) -> Any:
         """Ping the Control Box, flash visual indicators, play audio chime, and verify ready status."""
-        from .probe import ping_controller
-        return ping_controller(
+        from . import session
+        return session.ping(
             transport=transport,
             timeout_sec=timeout_sec,
             flash_led=flash_led,
@@ -2285,17 +2176,12 @@ class KnexBox:
         inter_byte_delay: float = 0.015,
     ) -> Any:
         """Run non-destructive factory production tests and sensor calibration reads."""
-        from .production import ProductionDiagnostics
-        from .transport import HidApiTransport
-
-        t = transport or HidApiTransport.open_first()
-        should_close = transport is None
-        try:
-            diag = ProductionDiagnostics(t)
-            return diag.run_full_diagnostics(active_ports=active_ports, inter_byte_delay=inter_byte_delay)
-        finally:
-            if should_close:
-                t.close()
+        from . import session
+        return session.production_diagnostics(
+            transport=transport,
+            active_ports=active_ports,
+            inter_byte_delay=inter_byte_delay,
+        )
 
     def read_sensor_eeprom(
         self,
@@ -2304,17 +2190,12 @@ class KnexBox:
         transport: Any = None,
     ) -> bytes:
         """Read factory EEPROM bytes from a smart sensor (e.g. ultrasonic on Port 2)."""
-        from .production import ProductionDiagnostics
-        from .transport import HidApiTransport
-
-        t = transport or HidApiTransport.open_first()
-        should_close = transport is None
-        try:
-            diag = ProductionDiagnostics(t)
-            return diag.read_sensor_eeprom(port_or_channel, count=count)
-        finally:
-            if should_close:
-                t.close()
+        from . import session
+        return session.read_sensor_eeprom(
+            port_or_channel=port_or_channel,
+            count=count,
+            transport=transport,
+        )
 
     def monitor_sensors(
         self,
@@ -2326,15 +2207,14 @@ class KnexBox:
         emit_json: bool = False,
     ) -> Any:
         """Monitor real-time sensor telemetry from the connected Control Box."""
-        from .monitor import monitor_sensors
-        return monitor_sensors(
-            transport=transport,
+        from . import session
+        return session.monitor_sensors(
             duration=duration,
+            transport=transport,
             callback=callback,
             show_dashboard=show_dashboard,
             emit_json=emit_json,
         )
-
 
     def drive_interactive(
         self,
@@ -2345,8 +2225,8 @@ class KnexBox:
         autobrake_threshold_cm: float = 15.0,
     ) -> None:
         """Launch interactive keyboard teleoperation session (W/A/S/D/Space) over USB HID."""
-        from .drive import drive_interactive
-        drive_interactive(
+        from . import session
+        session.drive_interactive(
             default_speed=default_speed,
             max_duration_sec=max_duration_sec,
             autobrake=autobrake,

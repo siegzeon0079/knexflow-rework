@@ -5,8 +5,12 @@ const test = require('node:test');
 const vm = require('node:vm');
 const webcrypto = require('node:crypto').webcrypto;
 
+const telemetryDecoderSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'hid-telemetry-decoder.js'), 'utf8');
+const uploaderSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'hid-uploader.js'), 'utf8');
 const hidSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'hid-engine.js'), 'utf8');
 const hidContext = { window: { crypto: webcrypto }, KnexProtocolEngine: class {}, setTimeout, clearTimeout };
+vm.runInNewContext(telemetryDecoderSource, hidContext);
+vm.runInNewContext(uploaderSource, hidContext);
 vm.runInNewContext(hidSource, hidContext);
 const KnexHidEngine = hidContext.window.KnexHidEngine;
 

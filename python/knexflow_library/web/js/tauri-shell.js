@@ -34,7 +34,19 @@
     return `K'NEX Flow — ${project} (${slotLabel}) [${statusLabel}]`;
   }
 
+  function getPlatformBridge() {
+    if (typeof KnexPlatformBridge !== 'undefined') return KnexPlatformBridge;
+    if (typeof require === 'function') {
+      try { return require('./platform-bridge.js'); } catch (_) {}
+    }
+    return null;
+  }
+
   function getTauriInvoke() {
+    const bridge = getPlatformBridge();
+    if (bridge && typeof bridge.getTauriInvoke === 'function') {
+      return bridge.getTauriInvoke();
+    }
     if (typeof window === 'undefined') return null;
     const fn = window.__TAURI__?.core?.invoke
       || window.__TAURI__?.invoke
@@ -43,6 +55,10 @@
   }
 
   function getTauriListen() {
+    const bridge = getPlatformBridge();
+    if (bridge && typeof bridge.getTauriListen === 'function') {
+      return bridge.getTauriListen();
+    }
     if (typeof window === 'undefined') return null;
     const fn = window.__TAURI__?.event?.listen;
     return typeof fn === 'function' ? fn : null;

@@ -63,9 +63,28 @@ document.addEventListener('DOMContentLoaded', () => {
   let completionActive = false;
   let textSourceSnapshot = null;
   let textWorkspaceSnapshot = null;
-  let lcdStudioEditor = null;
-  let lcdStudioTheme = 'green';
-  let lcdStudioInitialized = false;
+  const lcdStudioUi = typeof KnexLcdStudioUi !== 'undefined'
+    ? new KnexLcdStudioUi({
+      callbacks: {
+        getEditorMode: () => editorMode,
+        onInsertCode: (snippet, frameIndex) => {
+          setEditorMode('text');
+          if (textEditor) {
+            const pos = textEditor.selectionStart !== undefined ? textEditor.selectionStart : textEditor.value.length;
+            textEditor.value = textEditor.value.slice(0, pos) + snippet + textEditor.value.slice(pos);
+            textEditor.selectionStart = textEditor.selectionEnd = pos + snippet.length;
+            textEditor.focus();
+            validateTextProgram();
+            updateCodeGutter();
+          }
+          setProgramStatus(`Inserted 'display image ${frameIndex}' into KinexBasic code.`, 'success');
+        }
+      }
+    })
+    : null;
+  function initLcdStudio() { if (lcdStudioUi) lcdStudioUi.init(); }
+  function renderLcdCanvas(grid) { if (lcdStudioUi) lcdStudioUi.renderCanvas(grid); }
+  function mirrorToVirtualLcd(grid) { if (lcdStudioUi) lcdStudioUi.mirrorToVirtualLcd(grid); }
   const SFC_PIN_STORAGE_KEY = 'knexflow.sfcPinned';
   let sfcPinned = false;
   let sfcRefreshTimer = null;
@@ -252,160 +271,19 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Code Gutter & Quick Reference Helpers (Studio 2.0)
-  const textCodeGutter = document.getElementById('textCodeGutter');
-  const textCodeHighlight = document.getElementById('textCodeHighlight');
-  const textCodeHighlightInner = document.getElementById('textCodeHighlightInner');
-  let currentGutterDiagnostics = new Map(); // lineNo -> [{ severity, message }]
-  let gutterTooltipEl = null;
-
-  let gutterSyncScheduled = false;
-  function syncEditorScroll() {
-    if (!textEditor) return;
-    const top = textEditor.scrollTop;
-    const left = textEditor.scrollLeft;
-    if (textCodeGutter) {
-      textCodeGutter.scrollTop = top;
-    }
-    if (textCodeHighlight) {
-      textCodeHighlight.scrollTop = top;
-      textCodeHighlight.scrollLeft = left;
-    }
+  const textEditorUi = typeof KnexTextEditorUi !== 'undefined'
+    ? KnexTextEditorUi.create({
+        elements: { textEditor },
+        getEditorMode: () => editorMode,
+        getWorkspace: () => workspace,
+        setProgramStatus: (message, tone) => setProgramStatus(message, tone)
+      })
+    : null;
+  if (textEditorUi) {
+    textEditorUi.bind();
   }
-
-  function scheduleEditorScrollSync() {
-    if (gutterSyncScheduled) return;
-    gutterSyncScheduled = true;
-    const scheduleFn = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (cb) => setTimeout(cb, 16);
-    scheduleFn(() => {
-      gutterSyncScheduled = false;
-      syncEditorScroll();
-    });
-  }
-
-  function updateCodeHighlighting() {
-    if (!textCodeHighlightInner || !textEditor) return;
-    const errorLines = new Set();
-    for (const [lineNo, diags] of currentGutterDiagnostics.entries()) {
-      if (diags.some(d => d.severity === 'error')) {
-        errorLines.add(lineNo);
-      }
-    }
-    if (typeof KnexTextFormatter !== 'undefined' && typeof KnexTextFormatter.highlightKinexBasic === 'function') {
-      textCodeHighlightInner.innerHTML = KnexTextFormatter.highlightKinexBasic(textEditor.value || '', errorLines);
-    } else if (typeof KnexTextProgramming !== 'undefined' && typeof KnexTextProgramming.highlightCode === 'function') {
-      textCodeHighlightInner.innerHTML = KnexTextProgramming.highlightCode(textEditor.value || '', errorLines);
-    } else {
-      textCodeHighlightInner.textContent = textEditor.value || '';
-    }
-    syncEditorScroll();
-  }
-
   function updateCodeGutter() {
-    if (!textCodeGutter || !textEditor) return;
-    const lines = (textEditor.value || '').split('\n');
-    const count = Math.max(1, lines.length);
-
-    // Run semantic linter if available
-    currentGutterDiagnostics.clear();
-    if (typeof KnexTextFormatter !== 'undefined' && typeof KnexTextFormatter.lintKinexBasic === 'function') {
-      const diags = KnexTextFormatter.lintKinexBasic(textEditor.value || '');
-      for (const d of diags) {
-        if (!currentGutterDiagnostics.has(d.line)) {
-          currentGutterDiagnostics.set(d.line, []);
-        }
-        currentGutterDiagnostics.get(d.line).push(d);
-      }
-    }
-
-    let html = '';
-    for (let i = 1; i <= count; i++) {
-      const lineDiags = currentGutterDiagnostics.get(i);
-      let diagClass = '';
-      let diagTitle = '';
-      if (lineDiags && lineDiags.length > 0) {
-        const hasError = lineDiags.some(d => d.severity === 'error');
-        diagClass = hasError ? ' gutter-error' : ' gutter-warning';
-        diagTitle = lineDiags.map(d => `[${d.severity.toUpperCase()}] ${d.message}`).join('\n');
-      }
-      html += `<div class="gutter-line${diagClass}" data-line="${i}" title="${diagTitle ? diagTitle.replace(/"/g, '&quot;') : ''}">${i}</div>`;
-    }
-    textCodeGutter.innerHTML = html;
-    updateCodeHighlighting();
-  }
-
-  // Gutter Tooltip Popover on Hover
-  if (textCodeGutter) {
-    textCodeGutter.addEventListener('mouseover', (e) => {
-      const lineEl = e.target.closest('.gutter-line');
-      if (!lineEl) return;
-      const lineNo = parseInt(lineEl.getAttribute('data-line'), 10);
-      const lineDiags = currentGutterDiagnostics.get(lineNo);
-      if (!lineDiags || lineDiags.length === 0) return;
-
-      if (!gutterTooltipEl) {
-        gutterTooltipEl = document.createElement('div');
-        gutterTooltipEl.className = 'gutter-tooltip';
-        textCodeGutter.parentElement.appendChild(gutterTooltipEl);
-      }
-      const hasError = lineDiags.some(d => d.severity === 'error');
-      gutterTooltipEl.className = `gutter-tooltip ${hasError ? 'gutter-tooltip-error' : 'gutter-tooltip-warning'}`;
-      gutterTooltipEl.innerHTML = lineDiags.map(d => `<div><strong>${d.severity.toUpperCase()}:</strong> ${d.message}</div>`).join('');
-      gutterTooltipEl.style.top = `${lineEl.offsetTop}px`;
-      gutterTooltipEl.style.display = 'block';
-    });
-
-    textCodeGutter.addEventListener('mouseout', (e) => {
-      if (gutterTooltipEl) {
-        gutterTooltipEl.style.display = 'none';
-      }
-    });
-  }
-
-  // Format Code Action & Shortcut (Shift+Alt+F)
-  const formatCodeBtn = document.getElementById('formatCodeBtn');
-  function formatEditorCode() {
-    if (!textEditor) return;
-    const original = textEditor.value;
-    let formatted = original;
-    if (typeof KnexTextFormatter !== 'undefined' && typeof KnexTextFormatter.formatKinexBasic === 'function') {
-      formatted = KnexTextFormatter.formatKinexBasic(original);
-    } else if (typeof KnexTextProgramming !== 'undefined' && typeof KnexTextProgramming.formatCode === 'function') {
-      formatted = KnexTextProgramming.formatCode(original);
-    }
-
-    if (formatted !== original) {
-      const selStart = textEditor.selectionStart;
-      const selEnd = textEditor.selectionEnd;
-      const scrollPos = textEditor.scrollTop;
-
-      textEditor.value = formatted;
-      textEditor.selectionStart = Math.min(selStart, formatted.length);
-      textEditor.selectionEnd = Math.min(selEnd, formatted.length);
-      textEditor.scrollTop = scrollPos;
-
-      textEditor.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-  }
-
-  if (formatCodeBtn) {
-    formatCodeBtn.addEventListener('click', formatEditorCode);
-  }
-
-  // Keyboard shortcut Shift+Alt+F
-  document.addEventListener('keydown', (e) => {
-    if (e.shiftKey && e.altKey && (e.key === 'F' || e.key === 'f')) {
-      if (editorMode === 'text' || (textEditor && document.activeElement === textEditor)) {
-        e.preventDefault();
-        formatEditorCode();
-      }
-    }
-  });
-
-  if (textEditor) {
-    textEditor.addEventListener('scroll', scheduleEditorScrollSync, { passive: true });
-  }
-  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-    window.addEventListener('resize', scheduleEditorScrollSync, { passive: true });
+    if (textEditorUi) textEditorUi.updateCodeGutter();
   }
 
   const toggleSuggestionsBtn = document.getElementById('toggleSuggestionsBtn');
@@ -683,47 +561,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function updateWorkspaceResourceEstimate() {
     if (!window.knexRobot || typeof window.knexRobot.updateResourceProfile !== 'function') return;
+    if (typeof KnexProgramProfiler === 'undefined') return;
     try {
-      let xmlText = '';
-      if (editorMode === 'text') {
-        const source = textEditor.value;
-        if (!hasExecutableCode(source)) {
-          xmlText = '<xml xmlns="https://developers.google.com/blockly/xml"></xml>';
-        } else {
-          const parsed = KnexTextProgramming.parse(source);
-          xmlText = KnexTextProgramming.toBlocklyXml(parsed);
-        }
-      } else {
-        xmlText = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
-      }
-      const varMatches = xmlText.match(/<block type="knex_variable_set">[\s\S]*?<field name="NAME">([^<]+)<\/field>/g) || [];
-      const varNames = new Set();
-      varMatches.forEach(m => {
-        const nameMatch = m.match(/<field name="NAME">([^<]+)<\/field>/);
-        if (nameMatch) varNames.add(nameMatch[1].trim().toLowerCase());
-      });
-      const threadMatches = xmlText.match(/<block type="knex_thread_def"/g) || [];
-      const blockMatches = xmlText.match(/<block type="/g) || [];
-      const audioMatches = xmlText.match(/<block type="knex_(?:play_note|tone|play_synth|synth_custom|play_melody|play_sound|sound_output)"/g) || [];
-      const registersUsed = Math.min(16, varNames.size);
-      const threadsUsed = Math.min(16, 1 + threadMatches.length);
-      const bytecodeBytes = 136 + blockMatches.length * 10;
-      const soundBytesUsed = audioMatches.length * 2048;
-      const warnings = [];
-      if (registersUsed >= 14) warnings.push(`High register pressure: ${registersUsed}/16 float registers in use.`);
-      if (bytecodeBytes >= Math.floor(16384 * 0.8)) warnings.push(`High Flash bytecode usage: ${bytecodeBytes}/16384 B.`);
-      window.knexRobot.updateResourceProfile({
-        registersUsed,
-        registersMax: 16,
-        threadsUsed,
-        threadsMax: 16,
-        bytecodeBytes,
-        bytecodeMax: 16384,
-        soundClipsUsed: audioMatches.length,
-        soundBytesUsed,
-        soundBytesMax: 131072,
-        warnings
-      });
+      const profile = editorMode === 'text'
+        ? KnexProgramProfiler.estimateFromText(textEditor.value, typeof KnexTextProgramming !== 'undefined' ? KnexTextProgramming : null)
+        : KnexProgramProfiler.estimateFromXml(Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace)));
+      window.knexRobot.updateResourceProfile(profile);
     } catch (_) {
       // Ignore transient syntax errors during typing
     }
@@ -758,429 +601,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // --- Visual 128x64 LCD Pixel Canvas & Sprite Studio Integration ---
-  function initLcdStudio() {
-    if (typeof KnexImageEditor === 'undefined') return;
-    if (!lcdStudioEditor) {
-      lcdStudioEditor = new KnexImageEditor({
-        preset: 'robot_eyes_neutral',
-        onFrameChanged: (frameIdx) => {
-          updateLcdStudioFrameUi(frameIdx);
-          renderLcdCanvas();
-          mirrorToVirtualLcd();
-        },
-        onCanvasUpdated: (grid) => {
-          renderLcdCanvas(grid);
-          mirrorToVirtualLcd(grid);
-        }
-      });
-    }
-    if (!lcdStudioInitialized) {
-      setupLcdStudioUi();
-      lcdStudioInitialized = true;
-    }
-    updateLcdStudioFrameUi(lcdStudioEditor.activeFrameIndex);
-    renderLcdCanvas();
-    mirrorToVirtualLcd();
-  }
-
-  function getLcdThemePalette(theme = lcdStudioTheme) {
-    switch (theme) {
-      case 'amber':
-        return { bg: '#180a01', dotOff: '#2e1403', dotOn: '#f59e0b', bezelBorder: 'border-amber-900/70', bezelBg: 'bg-amber-950/80' };
-      case 'mono':
-        return { bg: '#0b1120', dotOff: '#1e293b', dotOn: '#f8fafc', bezelBorder: 'border-slate-700/70', bezelBg: 'bg-slate-900/80' };
-      case 'green':
-      default:
-        return { bg: '#041007', dotOff: '#0a2211', dotOn: '#22c55e', bezelBorder: 'border-emerald-900/70', bezelBg: 'bg-emerald-950/80' };
-    }
-  }
-
-  function updateLcdStudioFrameUi(frameIdx) {
-    const frameSelect = document.getElementById('lcdFrameSelect');
-    if (frameSelect && frameSelect.value !== String(frameIdx)) {
-      frameSelect.value = String(frameIdx);
-    }
-  }
-
-  function renderLcdCanvas(gridOverride = null) {
-    if (!lcdStudioEditor) return;
-    const canvas = document.getElementById('lcdPixelCanvas');
-    if (!canvas || !canvas.getContext) return;
-    const ctx = canvas.getContext('2d');
-    const grid = gridOverride || lcdStudioEditor.getActiveGrid();
-    if (!grid) return;
-
-    const palette = getLcdThemePalette(lcdStudioTheme);
-    const pixelSize = 4; // 128 * 4 = 512, 64 * 4 = 256
-
-    ctx.fillStyle = palette.bg;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    for (let y = 0; y < 64; y++) {
-      const row = grid[y];
-      for (let x = 0; x < 128; x++) {
-        if (row && row[x]) {
-          ctx.fillStyle = palette.dotOn;
-          ctx.fillRect(x * pixelSize, y * pixelSize, pixelSize, pixelSize);
-        } else {
-          ctx.fillStyle = palette.dotOff;
-          ctx.fillRect(x * pixelSize, y * pixelSize, pixelSize - 1, pixelSize - 1);
-        }
-      }
-    }
-  }
-
-  function mirrorToVirtualLcd(gridOverride = null) {
-    if (!lcdStudioEditor || editorMode !== 'lcd') return;
-    const virtualCanvas = document.getElementById('virtualLcdCanvas');
-    if (!virtualCanvas || !virtualCanvas.getContext) return;
-    const ctx = virtualCanvas.getContext('2d');
-    const grid = gridOverride || lcdStudioEditor.getActiveGrid();
-    if (!grid) return;
-
-    const palette = getLcdThemePalette(lcdStudioTheme);
-    const w = virtualCanvas.width;
-    const h = virtualCanvas.height;
-    const pixelW = w / 128;
-    const pixelH = h / 64;
-
-    ctx.fillStyle = palette.bg;
-    ctx.fillRect(0, 0, w, h);
-
-    for (let y = 0; y < 64; y++) {
-      const row = grid[y];
-      for (let x = 0; x < 128; x++) {
-        if (row && row[x]) {
-          ctx.fillStyle = palette.dotOn;
-          ctx.fillRect(Math.floor(x * pixelW), Math.floor(y * pixelH), Math.ceil(pixelW), Math.ceil(pixelH));
-        }
-      }
-    }
-  }
-
-  function setupLcdStudioUi() {
-    const frameSelect = document.getElementById('lcdFrameSelect');
-    if (frameSelect && frameSelect.options.length === 0) {
-      for (let i = 0; i < 32; i++) {
-        const hex = '0x' + i.toString(16).toUpperCase().padStart(2, '0');
-        const opt = new Option(`Frame ${i} (${hex})`, String(i));
-        frameSelect.appendChild(opt);
-      }
-      frameSelect.addEventListener('change', () => {
-        const idx = parseInt(frameSelect.value, 10);
-        if (!isNaN(idx) && lcdStudioEditor) {
-          lcdStudioEditor.setActiveFrame(idx);
-        }
-      });
-    }
-
-    const prevFrameBtn = document.getElementById('lcdPrevFrameBtn');
-    if (prevFrameBtn) {
-      prevFrameBtn.addEventListener('click', () => {
-        if (!lcdStudioEditor) return;
-        const next = (lcdStudioEditor.activeFrameIndex + 31) % 32;
-        lcdStudioEditor.setActiveFrame(next);
-      });
-    }
-
-    const nextFrameBtn = document.getElementById('lcdNextFrameBtn');
-    if (nextFrameBtn) {
-      nextFrameBtn.addEventListener('click', () => {
-        if (!lcdStudioEditor) return;
-        const next = (lcdStudioEditor.activeFrameIndex + 1) % 32;
-        lcdStudioEditor.setActiveFrame(next);
-      });
-    }
-
-    const copyFrameBtn = document.getElementById('lcdCopyFrameBtn');
-    if (copyFrameBtn) {
-      copyFrameBtn.addEventListener('click', () => {
-        if (!lcdStudioEditor) return;
-        const cur = lcdStudioEditor.activeFrameIndex;
-        const targetStr = window.prompt(`Copy Frame ${cur} to destination frame (0..31):`, String((cur + 1) % 32));
-        if (targetStr === null) return;
-        const target = parseInt(targetStr, 10);
-        if (!isNaN(target) && target >= 0 && target < 32) {
-          lcdStudioEditor.copyFrame(cur, target);
-          setLcdStudioStatus(`Copied Frame ${cur} to Frame ${target}.`);
-        } else {
-          setLcdStudioStatus(`Invalid target frame: must be between 0 and 31.`, 'warning');
-        }
-      });
-    }
-
-    const clearFrameBtn = document.getElementById('lcdClearFrameBtn');
-    if (clearFrameBtn) {
-      clearFrameBtn.addEventListener('click', () => {
-        if (!lcdStudioEditor) return;
-        lcdStudioEditor.clear(0);
-        setLcdStudioStatus(`Frame ${lcdStudioEditor.activeFrameIndex} cleared.`);
-      });
-    }
-
-    const presetSelect = document.getElementById('lcdPresetSelect');
-    if (presetSelect) {
-      presetSelect.addEventListener('change', () => {
-        if (!lcdStudioEditor || !presetSelect.value) return;
-        const presetName = presetSelect.value;
-        const success = lcdStudioEditor.loadPreset(presetName);
-        if (success) {
-          setLcdStudioStatus(`Loaded preset stamp: ${presetName}.`);
-        }
-        presetSelect.value = '';
-      });
-    }
-
-    const themeSelect = document.getElementById('lcdThemeSelect');
-    if (themeSelect) {
-      themeSelect.addEventListener('change', () => {
-        lcdStudioTheme = themeSelect.value || 'green';
-        const bezel = document.getElementById('lcdCanvasBezel');
-        if (bezel) {
-          bezel.classList.remove('theme-green', 'theme-amber', 'theme-mono');
-          bezel.classList.add(`theme-${lcdStudioTheme}`);
-        }
-        renderLcdCanvas();
-        mirrorToVirtualLcd();
-      });
-    }
-
-    // Tools
-    const toolButtons = document.querySelectorAll('.lcd-tool-btn');
-    toolButtons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const tool = btn.dataset.tool;
-        if (!tool || !lcdStudioEditor) return;
-        lcdStudioEditor.currentTool = tool;
-        toolButtons.forEach((b) => b.classList.toggle('active', b === btn));
-        setLcdStudioStatus(`Selected tool: ${tool}.`);
-      });
-    });
-
-    const invertBtn = document.getElementById('lcdInvertBtn');
-    if (invertBtn) {
-      invertBtn.addEventListener('click', () => {
-        if (lcdStudioEditor) {
-          lcdStudioEditor.invert();
-          setLcdStudioStatus('Inverted frame pixels.');
-        }
-      });
-    }
-
-    const bindShift = (btnId, dx, dy, desc) => {
-      const btn = document.getElementById(btnId);
-      if (btn) {
-        btn.addEventListener('click', () => {
-          if (lcdStudioEditor) {
-            lcdStudioEditor.shift(dx, dy, true);
-            setLcdStudioStatus(`Shifted pixels ${desc}.`);
-          }
-        });
-      }
-    };
-    bindShift('lcdShiftUpBtn', 0, -1, 'up');
-    bindShift('lcdShiftDownBtn', 0, 1, 'down');
-    bindShift('lcdShiftLeftBtn', -1, 0, 'left');
-    bindShift('lcdShiftRightBtn', 1, 0, 'right');
-
-    const undoBtn = document.getElementById('lcdUndoBtn');
-    if (undoBtn) {
-      undoBtn.addEventListener('click', () => {
-        if (lcdStudioEditor) {
-          const success = lcdStudioEditor.undo();
-          setLcdStudioStatus(success ? 'Undo successful.' : 'Nothing to undo.');
-        }
-      });
-    }
-
-    const redoBtn = document.getElementById('lcdRedoBtn');
-    if (redoBtn) {
-      redoBtn.addEventListener('click', () => {
-        if (lcdStudioEditor) {
-          const success = lcdStudioEditor.redo();
-          setLcdStudioStatus(success ? 'Redo successful.' : 'Nothing to redo.');
-        }
-      });
-    }
-
-    // Animation Playback
-    const playAnimBtn = document.getElementById('lcdPlayAnimBtn');
-    const fpsInput = document.getElementById('lcdFpsInput');
-    if (playAnimBtn) {
-      playAnimBtn.addEventListener('click', () => {
-        if (!lcdStudioEditor) return;
-        if (lcdStudioEditor.isPlaying) {
-          lcdStudioEditor.stopAnimation();
-          playAnimBtn.classList.remove('bg-amber-800', 'text-amber-100');
-          playAnimBtn.classList.add('bg-emerald-950/70', 'text-emerald-200');
-          playAnimBtn.innerHTML = '<i data-lucide="play" class="w-3.5 h-3.5"></i><span>PLAY ANIMATION</span>';
-          if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
-          setLcdStudioStatus('Animation stopped.');
-        } else {
-          const fps = fpsInput ? Math.max(1, Math.min(15, parseInt(fpsInput.value, 10) || 4)) : 4;
-          lcdStudioEditor.fps = fps;
-          lcdStudioEditor.startAnimation(() => {
-            updateLcdStudioFrameUi(lcdStudioEditor.activeFrameIndex);
-          });
-          playAnimBtn.classList.remove('bg-emerald-950/70', 'text-emerald-200');
-          playAnimBtn.classList.add('bg-amber-800', 'text-amber-100');
-          playAnimBtn.innerHTML = '<i data-lucide="square" class="w-3.5 h-3.5"></i><span>STOP ANIMATION</span>';
-          if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
-          setLcdStudioStatus(`Animation running at ${fps} FPS.`);
-        }
-      });
-    }
-
-    // Interactive Pixel Grid Canvas Pointer Drawing
-    const canvas = document.getElementById('lcdPixelCanvas');
-    const coordsBadge = document.getElementById('lcdCoordinatesBadge');
-    if (canvas) {
-      const getPixelCoords = (e) => {
-        const rect = canvas.getBoundingClientRect();
-        const scaleX = canvas.width / rect.width;
-        const scaleY = canvas.height / rect.height;
-        const clientX = e.clientX !== undefined ? e.clientX : (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
-        const clientY = e.clientY !== undefined ? e.clientY : (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
-        const canvasX = (clientX - rect.left) * scaleX;
-        const canvasY = (clientY - rect.top) * scaleY;
-        const x = Math.max(0, Math.min(127, Math.floor(canvasX / 4)));
-        const y = Math.max(0, Math.min(63, Math.floor(canvasY / 4)));
-        return { x, y };
-      };
-
-      canvas.addEventListener('pointerdown', (e) => {
-        if (!lcdStudioEditor) return;
-        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
-        const { x, y } = getPixelCoords(e);
-        lcdStudioEditor.startPointerDraw(x, y);
-      });
-
-      canvas.addEventListener('pointermove', (e) => {
-        const { x, y } = getPixelCoords(e);
-        if (coordsBadge) {
-          coordsBadge.textContent = `X: ${x}, Y: ${y}`;
-        }
-        if (lcdStudioEditor && lcdStudioEditor.isDrawing) {
-          lcdStudioEditor.movePointerDraw(x, y);
-        }
-      });
-
-      const handlePointerEnd = (e) => {
-        if (lcdStudioEditor && lcdStudioEditor.isDrawing) {
-          const { x, y } = getPixelCoords(e);
-          lcdStudioEditor.endPointerDraw(x, y);
-        }
-        try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
-      };
-      canvas.addEventListener('pointerup', handlePointerEnd);
-      canvas.addEventListener('pointercancel', handlePointerEnd);
-
-      canvas.addEventListener('pointerleave', () => {
-        if (coordsBadge) coordsBadge.textContent = 'X: --, Y: --';
-      });
-    }
-
-    // Code and Bytecode Export Bar
-    const insertCodeBtn = document.getElementById('lcdInsertCodeBtn');
-    if (insertCodeBtn) {
-      insertCodeBtn.addEventListener('click', () => {
-        if (!lcdStudioEditor) return;
-        const frameIndex = lcdStudioEditor.activeFrameIndex;
-        const snippet = `\ndisplay image ${frameIndex}\n`;
-
-        // Switch to KinexBasic text mode first so the workspace synchronizes cleanly
-        setEditorMode('text');
-
-        if (textEditor) {
-          const pos = textEditor.selectionStart !== undefined ? textEditor.selectionStart : textEditor.value.length;
-          textEditor.value = textEditor.value.slice(0, pos) + snippet + textEditor.value.slice(pos);
-          textEditor.selectionStart = textEditor.selectionEnd = pos + snippet.length;
-          textEditor.focus();
-          validateTextProgram();
-          updateCodeGutter();
-        }
-        setProgramStatus(`Inserted 'display image ${frameIndex}' into KinexBasic code.`, 'success');
-        setLcdStudioStatus(`Inserted 'display image ${frameIndex}' into program.`);
-      });
-    }
-
-    const copyHexBtn = document.getElementById('lcdCopyHexBtn');
-    if (copyHexBtn) {
-      copyHexBtn.addEventListener('click', async () => {
-        if (!lcdStudioEditor) return;
-        const hex = lcdStudioEditor.toHex();
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(hex);
-            setLcdStudioStatus(`Copied 1,024-byte hex array for Frame ${lcdStudioEditor.activeFrameIndex} to clipboard.`);
-          } else {
-            setLcdStudioStatus(`Hex: ${hex.slice(0, 32)}... (copy from console)`);
-            console.log(`[KnexFlow LCD Frame ${lcdStudioEditor.activeFrameIndex} Hex]\n${hex}`);
-          }
-        } catch (_) {
-          setLcdStudioStatus('Could not copy to clipboard; check console log.', 'warning');
-          console.log(`[KnexFlow LCD Frame ${lcdStudioEditor.activeFrameIndex} Hex]\n${hex}`);
-        }
-      });
-    }
-
-    const downloadPngBtn = document.getElementById('lcdDownloadPngBtn');
-    if (downloadPngBtn) {
-      downloadPngBtn.addEventListener('click', () => {
-        if (!lcdStudioEditor) return;
-        const canvasEl = document.getElementById('lcdPixelCanvas');
-        if (!canvasEl) return;
-        const dataUrl = canvasEl.toDataURL('image/png');
-        const a = document.createElement('a');
-        a.href = dataUrl;
-        a.download = `knex_lcd_frame_${lcdStudioEditor.activeFrameIndex}.png`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setLcdStudioStatus(`Exported Frame ${lcdStudioEditor.activeFrameIndex} as PNG.`);
-      });
-    }
-
-    const importImageInput = document.getElementById('lcdImportImageInput');
-    if (importImageInput) {
-      importImageInput.addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file || !lcdStudioEditor) return;
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          const img = new Image();
-          img.onload = () => {
-            const tempCanvas = document.createElement('canvas');
-            tempCanvas.width = 128;
-            tempCanvas.height = 64;
-            const tempCtx = tempCanvas.getContext('2d');
-            tempCtx.fillStyle = '#ffffff';
-            tempCtx.fillRect(0, 0, 128, 64);
-            // Draw image scaled to fit 128x64 maintaining aspect ratio or fill
-            tempCtx.drawImage(img, 0, 0, 128, 64);
-            const imageData = tempCtx.getImageData(0, 0, 128, 64);
-            lcdStudioEditor.loadFromImageData(imageData, 128, 'floyd-steinberg');
-            setLcdStudioStatus(`Imported and dithered image into Frame ${lcdStudioEditor.activeFrameIndex}.`);
-          };
-          img.src = event.target.result;
-        };
-        reader.readAsDataURL(file);
-        importImageInput.value = '';
-      });
-    }
-  }
-
-  function setLcdStudioStatus(msg, tone = 'normal') {
-    const el = document.getElementById('lcdStudioStatus');
-    if (!el) return;
-    el.textContent = msg;
-    el.classList.remove('text-rose-400', 'text-amber-300', 'text-emerald-300', 'text-slate-400');
-    if (tone === 'warning') el.classList.add('text-amber-300');
-    else if (tone === 'error') el.classList.add('text-rose-400');
-    else el.classList.add('text-emerald-300');
-  }
-
   workspace.addChangeListener(() => {
     if (editorMode === 'sfc') renderSfcPreview();
     else if (editorMode === 'blocks') scheduleSfcRefresh();
@@ -1194,43 +614,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (tone === 'warning') status.classList.add('text-amber-300');
     if (tone === 'success') status.classList.add('text-emerald-300');
   }
-
-  window.addEventListener('knex:compiler-error', (ev) => {
-    const diagnostic = ev ? ev.detail : null;
-    if (!diagnostic) {
-      if (workspace && typeof workspace.highlightBlock === 'function') {
-        try { workspace.highlightBlock(null); } catch (_) {}
-      }
-      return;
-    }
-
-    const prefix = Number.isInteger(diagnostic.line) ? `Line ${diagnostic.line}: ` : '';
-    setProgramStatus(`Compile error — ${prefix}${diagnostic.message}`, 'error');
-
-    if (diagnostic.blockId && workspace && typeof workspace.highlightBlock === 'function') {
-      try {
-        workspace.highlightBlock(diagnostic.blockId);
-        if (typeof workspace.centerOnBlock === 'function') {
-          workspace.centerOnBlock(diagnostic.blockId);
-        }
-      } catch (_) {}
-    }
-
-    if (Number.isInteger(diagnostic.line) && diagnostic.line > 0 && textEditor) {
-      const lines = String(textEditor.value || '').split('\n');
-      if (diagnostic.line <= lines.length) {
-        let start = 0;
-        for (let i = 0; i < diagnostic.line - 1; i += 1) {
-          start += lines[i].length + 1;
-        }
-        const end = start + lines[diagnostic.line - 1].length;
-        try {
-          textEditor.focus();
-          textEditor.setSelectionRange(start, end);
-        } catch (_) {}
-      }
-    }
-  });
 
   function readSavedPrograms() {
     if (typeof KnexProgramRepository !== 'undefined' && KnexProgramRepository.readSavedPrograms) {
@@ -1833,294 +1216,84 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  if (exportProjectButton) {
-    exportProjectButton.addEventListener('click', () => {
-      try {
-        if (typeof KnexProjectBundler === 'undefined') {
-          throw new Error('KnexProjectBundler is not loaded.');
-        }
-        const name = (programNameInput.value.trim() || 'knex-project')
-          .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '-');
-
-        let kinexbasic = textEditor ? textEditor.value : '';
+  if (typeof KnexProgramBundlerUi !== 'undefined') {
+    const programBundlerUi = KnexProgramBundlerUi.create({
+      elements: {
+        exportProjectButton,
+        importProjectButton,
+        importProjectFile,
+        exportProgramButton,
+        importProgramButton,
+        importProgramFile,
+        backupProgramLibraryButton,
+        restoreProgramLibraryButton,
+        restoreProgramLibraryFile
+      },
+      getEditorState: () => {
         let blocklyXml = '';
         try {
           blocklyXml = getCurrentWorkspaceXml();
         } catch (_) {}
-
-        if (editorMode === 'blocks' && !kinexbasic.trim() && blocklyXml) {
-          try {
-            const dom = Blockly.utils.xml.textToDom(blocklyXml);
-            kinexbasic = workspaceXmlToText(dom);
-          } catch (_) {}
+        return {
+          name: programNameInput ? programNameInput.value.trim() : '',
+          editorMode,
+          text: textEditor ? textEditor.value : '',
+          blocklyXml,
+          slot: programUploadSlot ? Number(programUploadSlot.value) || 0 : 0
+        };
+      },
+      setEditorState: (next) => {
+        if (next.name !== undefined && programNameInput) {
+          programNameInput.value = next.name;
         }
-
-        const lcdFrames = [];
-        if (lcdStudioEditor && Array.isArray(lcdStudioEditor.frames) && typeof KnexImageEditor !== 'undefined') {
-          for (let i = 0; i < lcdStudioEditor.frames.length; i++) {
-            const grid = lcdStudioEditor.frames[i];
-            if (grid && grid.some(p => p !== 0)) {
-              const hex = Array.from(KnexImageEditor.encodeBitmapFrame(grid))
-                .map(b => b.toString(16).padStart(2, '0')).join('');
-              lcdFrames.push({ frame: i, hex });
-            }
-          }
+        if (next.clearText && textEditor) {
+          textEditor.value = '';
         }
-
-        let arena = undefined;
-        if (window.knexVirtualArena) {
-          try {
-            const arenaConfig = typeof window.knexVirtualArena.getConfig === 'function'
-              ? window.knexVirtualArena.getConfig()
-              : {};
-            arena = {
-              preset: arenaConfig.preset || 'slalom',
-              drivetrain: arenaConfig.drivetrain,
-              robotPose: arenaConfig.robotPose,
-              obstacles: arenaConfig.obstacles
-            };
-          } catch (_) {}
+        if (next.text !== undefined && textEditor) {
+          textEditor.value = next.text;
         }
-
-        const slot = programUploadSlot ? Number(programUploadSlot.value) || 0 : 0;
-        const bundle = KnexProjectBundler.createProjectBundle({
-          metadata: {
-            name: programNameInput.value.trim() || 'Untitled Project',
-            targetSlot: slot,
-            targetDevice: 'KNEX-ControlBox-PIC16F1527'
-          },
-          program: {
-            editorMode: editorMode === 'blocks' ? 'blocks' : 'text',
-            kinexbasic: kinexbasic,
-            blocklyXml: blocklyXml
-          },
-          assets: {
-            lcdFrames: lcdFrames,
-            audioTracks: []
-          },
-          arena: arena
-        });
-
-        const json = JSON.stringify(bundle, null, 2);
-        const blob = new Blob([json], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const download = document.createElement('a');
-        download.href = url;
-        download.download = `${name}.knexproj`;
-        download.click();
-        URL.revokeObjectURL(url);
-        setProgramStatus(`Exported project "${name}.knexproj".`, 'success');
-      } catch (error) {
-        setProgramStatus(`Could not export project: ${error.message}`, 'error');
-      }
-    });
-  }
-
-  if (importProjectButton && importProjectFile) {
-    importProjectButton.addEventListener('click', () => importProjectFile.click());
-    importProjectFile.addEventListener('change', async () => {
-      const file = importProjectFile.files[0];
-      importProjectFile.value = '';
-      if (!file) return;
-
-      try {
-        if (typeof KnexProjectBundler === 'undefined') {
-          throw new Error('KnexProjectBundler is not loaded.');
-        }
-        const text = await file.text();
-        const bundle = KnexProjectBundler.parseProjectBundle(text);
-
-        const name = bundle.metadata && bundle.metadata.name
-          ? bundle.metadata.name
-          : file.name.replace(/\.knexproj$/i, '').slice(0, 60);
-
-        const pMode = bundle.program.editorMode || 'text';
-        const kinexbasic = bundle.program.kinexbasic || '';
-        const blocklyXml = bundle.program.blocklyXml || '';
-
-        let xmlToSave = blocklyXml;
-        let textToSave = kinexbasic;
-
-        if (textToSave && !xmlToSave && window.KnexTextProgramming) {
-          try {
-            xmlToSave = hasExecutableCode(textToSave)
-              ? KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(textToSave))
-              : '<xml xmlns="https://developers.google.com/blockly/xml"></xml>';
-          } catch (_) {}
-        } else if (xmlToSave && !textToSave) {
-          try {
-            const dom = Blockly.utils.xml.textToDom(xmlToSave);
-            textToSave = workspaceXmlToText(dom);
-          } catch (_) {}
-        }
-
-        saveProgram(name, xmlToSave || '<xml xmlns="https://developers.google.com/blockly/xml"></xml>', false, textToSave);
-
-        programNameInput.value = name;
-        if (pMode === 'text' && textToSave) {
-          textEditor.value = textToSave;
-          if (xmlToSave) {
-            workspace.clear();
-            try {
-              Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xmlToSave), workspace);
-            } catch (_) {}
-          }
-          setEditorMode('text', false);
-          textEditor.dispatchEvent(new Event('input', { bubbles: true }));
-        } else if (xmlToSave) {
+        if (next.workspaceDom) {
           workspace.clear();
-          Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xmlToSave), workspace);
-          if (textToSave) textEditor.value = textToSave;
-          setEditorMode('blocks', false);
-        }
-
-        if (bundle.assets && Array.isArray(bundle.assets.lcdFrames) && bundle.assets.lcdFrames.length > 0) {
-          if (!lcdStudioEditor && typeof KnexImageEditor !== 'undefined') {
-            initLcdStudio();
-          }
-          if (lcdStudioEditor && typeof KnexImageEditor !== 'undefined') {
-            for (const item of bundle.assets.lcdFrames) {
-              if (item.hex && Number.isInteger(item.frame) && item.frame >= 0 && item.frame < 32) {
-                const hexMatches = item.hex.match(/.{1,2}/g);
-                if (hexMatches) {
-                  const bytes = new Uint8Array(hexMatches.map(b => parseInt(b, 16)));
-                  lcdStudioEditor.frames[item.frame] = KnexImageEditor.decodeBitmapFrame(bytes);
-                }
-              }
-            }
-            renderLcdCanvas();
-            mirrorToVirtualLcd();
-          }
-        }
-
-        if (bundle.arena && window.knexVirtualArena && typeof window.knexVirtualArena.loadConfig === 'function') {
+          Blockly.Xml.domToWorkspace(next.workspaceDom, workspace);
+        } else if (next.blocklyXml) {
+          workspace.clear();
           try {
-            window.knexVirtualArena.loadConfig(bundle.arena);
-          } catch (_) {}
+            Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(next.blocklyXml), workspace);
+          } catch (err) {
+            if (next.throwOnXmlError) throw err;
+          }
         }
-
-        setProgramStatus(`Opened project "${name}.knexproj" successfully.`, 'success');
-        scheduleWorkspaceResize();
-      } catch (error) {
-        setProgramStatus(`Could not open project: ${error.message}`, 'error');
-      }
+        if (next.editorMode) {
+          setEditorMode(next.editorMode, false);
+        }
+        if (next.dispatchTextInput && textEditor) {
+          textEditor.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        if (next.scheduleResize) {
+          scheduleWorkspaceResize();
+        }
+      },
+      saveProgram,
+      refreshSavedPrograms,
+      setProgramStatus,
+      validateProgramXml,
+      readSavedPrograms,
+      restorePrograms: (backup) => {
+        if (typeof KnexProgramRepository !== 'undefined' && KnexProgramRepository.restorePrograms) {
+          KnexProgramRepository.restorePrograms(backup);
+        } else {
+          window.localStorage.setItem(PROGRAM_STORAGE_KEY, JSON.stringify(backup));
+        }
+      },
+      workspaceXmlToText,
+      hasExecutableCode,
+      getLcdStudioUi: () => lcdStudioUi,
+      initLcdStudio,
+      renderLcdCanvas,
+      mirrorToVirtualLcd
     });
+    programBundlerUi.bind();
   }
-
-  exportProgramButton.addEventListener('click', () => {
-    try {
-      const name = (programNameInput.value.trim() || 'knex-program')
-        .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '-');
-      const blob = new Blob([getCurrentWorkspaceXml()], { type: 'application/xml' });
-      const url = URL.createObjectURL(blob);
-      const download = document.createElement('a');
-      download.href = url;
-      download.download = `${name}.xml`;
-      download.click();
-      URL.revokeObjectURL(url);
-      setProgramStatus(`Exported "${name}.xml".`, 'success');
-    } catch (error) {
-      setProgramStatus(`Could not export program: ${error.message}`, 'error');
-    }
-  });
-
-  importProgramButton.addEventListener('click', () => importProgramFile.click());
-  importProgramFile.addEventListener('change', async () => {
-    const file = importProgramFile.files[0];
-    importProgramFile.value = '';
-    if (!file) return;
-
-    try {
-      const xmlText = await file.text();
-      const xmlDom = validateProgramXml(xmlText);
-      const fallbackName = file.name.replace(/\.xml$/i, '').slice(0, 60);
-      const name = (programNameInput.value.trim() || fallbackName).trim();
-      if (!name) throw new Error('Enter a name for the imported program.');
-      let sourceText = null;
-      let conversionError = null;
-      try {
-        sourceText = workspaceXmlToText(xmlDom);
-      } catch (error) {
-        conversionError = error;
-      }
-      const importedXml = (sourceText === null || !hasExecutableCode(sourceText))
-        ? Blockly.Xml.domToText(xmlDom)
-        : KnexTextProgramming.toBlocklyXml(KnexTextProgramming.parse(sourceText));
-      if (!saveProgram(name, importedXml, false, sourceText)) return;
-      if (sourceText !== null) {
-        textEditor.value = sourceText;
-        workspace.clear();
-        Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(importedXml), workspace);
-        setEditorMode('text', false);
-        textEditor.dispatchEvent(new Event('input', { bubbles: true }));
-      } else {
-        textEditor.value = '';
-        setEditorMode('blocks', false);
-        workspace.clear();
-        Blockly.Xml.domToWorkspace(xmlDom, workspace);
-      }
-      programNameInput.value = name;
-      setProgramStatus(
-        sourceText !== null
-          ? `Imported "${name}" into Text mode. Its Blocks view is generated from the text source.`
-          : `Imported "${name}" in Blocks mode; text conversion is not yet supported: ${conversionError.message}`,
-        sourceText !== null ? 'success' : 'warning'
-      );
-      scheduleWorkspaceResize();
-    } catch (error) {
-      setProgramStatus(`Could not import program: ${error.message}`, 'error');
-    }
-  });
-
-  backupProgramLibraryButton.addEventListener('click', () => {
-    try {
-      const backup = KnexProgramLibraryBackup.createBackup(readSavedPrograms());
-      const date = new Date().toISOString().slice(0, 10);
-      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const download = document.createElement('a');
-      download.href = url;
-      download.download = `knexflow-library-${date}.json`;
-      download.click();
-      URL.revokeObjectURL(url);
-      setProgramStatus(`Backed up ${backup.programs.length} saved program${backup.programs.length === 1 ? '' : 's'}.`, 'success');
-    } catch (error) {
-      setProgramStatus(`Could not back up program library: ${error.message}`, 'error');
-    }
-  });
-
-  restoreProgramLibraryButton.addEventListener('click', () => restoreProgramLibraryFile.click());
-  restoreProgramLibraryFile.addEventListener('change', async () => {
-    const file = restoreProgramLibraryFile.files[0];
-    restoreProgramLibraryFile.value = '';
-    if (!file) return;
-
-    try {
-      if (file.size > 10 * 1024 * 1024) {
-        throw new Error('Library backup must be smaller than 10 MB.');
-      }
-      const backup = KnexProgramLibraryBackup.parseBackup(JSON.parse(await file.text()));
-      backup.forEach(program => {
-        if (program.xml) validateProgramXml(program.xml);
-      });
-
-      const currentPrograms = readSavedPrograms();
-      if (!window.confirm(
-        `Restore ${backup.length} saved program${backup.length === 1 ? '' : 's'}? ` +
-        `This will replace the current library of ${currentPrograms.length}.`
-      )) return;
-
-      if (typeof KnexProgramRepository !== 'undefined' && KnexProgramRepository.restorePrograms) {
-        KnexProgramRepository.restorePrograms(backup);
-      } else {
-        window.localStorage.setItem(PROGRAM_STORAGE_KEY, JSON.stringify(backup));
-      }
-      refreshSavedPrograms('');
-      setProgramStatus(`Restored ${backup.length} saved program${backup.length === 1 ? '' : 's'} from "${file.name}".`, 'success');
-    } catch (error) {
-      setProgramStatus(`Could not restore program library: ${error.message}`, 'error');
-    }
-  });
 
   function setUploadStatus(message, tone = 'normal') {
     programUploadStatus.textContent = message;
@@ -2485,23 +1658,13 @@ document.addEventListener('DOMContentLoaded', () => {
   if (typeof window !== 'undefined') {
     window.__knexWorkspace = workspace;
     window.__knexSfcPreview = renderSfcPreview;
-    window.__knexLcdStudio = {
-      getEditor: () => lcdStudioEditor,
-      render: renderLcdCanvas,
-      mirror: mirrorToVirtualLcd,
-      init: initLcdStudio,
-      buildImageArea: () => {
-        if (!lcdStudioEditor || typeof lcdStudioEditor.buildImageArea !== 'function') return null;
-        return lcdStudioEditor.buildImageArea();
-      },
-      getImageAreaBase64: () => {
-        if (!lcdStudioEditor || typeof lcdStudioEditor.buildImageArea !== 'function') return null;
-        const res = lcdStudioEditor.buildImageArea();
-        if (!res || res.usableLength === 0) return null;
-        let binary = '';
-        for (let i = 0; i < res.area.byteLength; i++) binary += String.fromCharCode(res.area[i]);
-        return { imageArea: btoa(binary), imageLength: res.usableLength };
-      }
+    window.__knexLcdStudio = lcdStudioUi ? lcdStudioUi.exportBridge() : {
+      getEditor: () => null,
+      render: () => {},
+      mirror: () => {},
+      init: () => {},
+      buildImageArea: () => null,
+      getImageAreaBase64: () => null,
     };
     window.getCurrentWorkspaceXml = getCurrentWorkspaceXml;
   }
