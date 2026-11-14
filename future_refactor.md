@@ -297,7 +297,7 @@ Frontend web assets are now packaged into three locations:
     3. Insert `<script src="js/program-profiler.js?v=20261113a"></script>` in `index.html` right before `js/programming.js` (line 2147).
   - **Verify:** Run `python tools/sync_web_assets.py` $\rightarrow$ `node --test tests/program-profiler.test.js` $\rightarrow$ `python tools/test_all.py`.
 
-- [ ] **Step 10.2 — Extract LCD 128×64 Pixel & Sprite Studio UI Controller (`js/lcd-studio-ui.js`)**
+- [x] **Step 10.2 — Extract LCD 128×64 Pixel & Sprite Studio UI Controller (`js/lcd-studio-ui.js`)**
   - **Scope:** Extract lines 761–1189 (~430 lines) of `js/programming.js` into `js/lcd-studio-ui.js` (UMD global `window.KnexLcdStudioUi`) and create `tests/lcd-studio-ui.test.js`.
   - **Actions:**
     1. Move `initLcdStudio`, `getLcdThemePalette`, `updateLcdStudioFrameUi`, `renderLcdCanvas`, `mirrorToVirtualLcd`, `setupLcdStudioUi`, and `setLcdStudioStatus` into `class KnexLcdStudioUi` accepting `{ callbacks: { onInsertCode, onResourceChange } }`.
