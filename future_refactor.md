@@ -365,7 +365,7 @@ Frontend web assets are now packaged into three locations:
     1. Re-export `_cmd_*` functions in `__main__.py` so any existing test importing from `knexflow_library.__main__` continues to work.
   - **Verify:** Run `python -m unittest tests/python/test_knexflow_cli.py` $\rightarrow$ `python tools/test_all.py`.
 
-- [ ] **Step 12.3 — Optimize Python CLI & Probe Test Execution Speed**
+- [x] **Step 12.3 — Optimize Python CLI & Probe Test Execution Speed**
   - **Scope:** `tests/python/test_knexflow_cli.py` and `tests/python/test_hardware_probe.py`.
   - **Actions:**
     1. In `tests/python/test_knexflow_cli.py`, replace slow `subprocess.run([sys.executable, "-m", "knexflow_library", ...])` calls with in-process `knexflow_library.__main__.main([...])` + `io.StringIO` stdout/stderr capture (retaining 1 subprocess smoke test).
