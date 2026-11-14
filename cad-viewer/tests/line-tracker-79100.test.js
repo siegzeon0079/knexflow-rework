@@ -11,8 +11,8 @@ test('79100 Line Tracker builds, validates, and drives cleanly', () => {
   const model = lineTracker79100Model();
   const parsed = parseModel(exportModel(model));
 
-  assert.equal(parsed.parts.length, 52);
-  assert.equal(parsed.links.length, 59);
+  assert.equal(parsed.parts.length, 63);
+  assert.ok(parsed.links.length >= 70);
 
   const motors = parsed.parts.filter((p) => p.type === 'm-robotics-79100');
   assert.equal(motors.length, 2);

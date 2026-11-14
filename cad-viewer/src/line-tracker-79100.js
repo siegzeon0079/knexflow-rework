@@ -118,20 +118,35 @@ export function lineTracker79100Model() {
     add(m, solve(m, 't-racing50', targets(m, 't-racing50', 'tire').find((t) => t.partId === hub.id), 'tire'));
   }
 
-  // 4. Front Color/Light Sensor pointing DOWN (Video 4)
+  // 4. Front Color/Light Sensor pointing DOWN with red 3-way V-brackets + dual yellow LED posts (Line Tracker Videos 2, 3, 4)
   const frontBridgeL = add(m, solve(m, 'r-white', slotToward(m, corners.front_L, [1, 0, 0]), 'end'));
-  add(m, solve(m, 'r-white', slotToward(m, corners.front_R, [1, 0, 0]), 'end'));
+  const frontBridgeR = add(m, solve(m, 'r-white', slotToward(m, corners.front_R, [1, 0, 0]), 'end'));
   const frontC_L = add(m, solve(m, 'c-white', targets(m, 'c-white', 'end').find((t) => t.partId === frontBridgeL.id && t.key === 'end1'), 'end', { roll: 90 }));
+  const frontC_R = add(m, solve(m, 'c-white', targets(m, 'c-white', 'end').find((t) => t.partId === frontBridgeR.id && t.key === 'end1'), 'end', { roll: 90 }));
   const frontCross = add(m, solve(m, 'r-yellow', slotToward(m, frontC_L, [0, 0, 1]), 'end'));
   const frontHub = add(m, solve(m, 'c-white', targets(m, 'c-white', 'through').find((t) => t.partId === frontCross.id), 'through', { offset: 0 }));
+  add(m, solve(m, 'c-red', targets(m, 'c-red', 'through').find((t) => t.partId === frontCross.id), 'through', { offset: -18, roll: 0 }));
+  add(m, solve(m, 'c-red', targets(m, 'c-red', 'through').find((t) => t.partId === frontCross.id), 'through', { offset: 18, roll: 0 }));
   const frontPost = add(m, solve(m, 'r-white', slotToward(m, frontHub, [0, -1, 0]), 'end'));
   add(m, solve(m, 's-color-79100', targets(m, 's-color-79100', 'through').find((t) => t.partId === frontPost.id), 'through', { offset: 14 }));
+  void frontC_R;
 
-  // 5. Rear Parabolic Skid Dish pointing DOWN + Push Button Sensor pointing UP (Video 5)
+  // Dual front corner LED posts (Line Tracker Video 2 @ 00:15 & Video 4 @ 00:10)
+  for (const sideName of ['L', 'R']) {
+    const ledPost = add(m, solve(m, 'r-white', slotToward(m, upperCorners[`front_${sideName}`], [1, 0, 0]), 'end'));
+    add(m, solve(m, 's-led-79100', targets(m, 's-led-79100', 'through').find((t) => t.partId === ledPost.id), 'through', { offset: 12 }));
+  }
+
+  // 5. Rear Parabolic Skid Dish pointing DOWN + Rear Vertical V-Shield + Push Button Sensor pointing UP (Line Tracker Video 5)
   const rearCrossbar = m.parts.find((p) => p.type === 'r-red' && Math.abs(p.pos[0] + S_Y / 2) < 1 && Math.abs(p.pos[1] - (Y_BASE + 12)) < 1);
   const skidHub = add(m, solve(m, 'c-white', targets(m, 'c-white', 'through').find((t) => t.partId === rearCrossbar.id), 'through', { offset: 0 }));
   const skidStrut = add(m, solve(m, 'r-blue', slotToward(m, skidHub, [0, -1, 0], 'r-blue'), 'end'));
   add(m, solve(m, 'w-skid-dish', targets(m, 'w-skid-dish', 'end').find((t) => t.partId === skidStrut.id && t.key === 'end1'), 'end'));
+
+  const rearVPost = add(m, solve(m, 'r-blue', slotToward(m, skidHub, [0, 1, 0], 'r-blue'), 'end'));
+  const rearVApex = add(m, solve(m, 'c-white', targets(m, 'c-white', 'end').find((t) => t.partId === rearVPost.id && t.key === 'end1'), 'end', { roll: 0 }));
+  add(m, solve(m, 'r-white', slotToward(m, rearVApex, [-1, 1, 0], 'r-white'), 'end'));
+  add(m, solve(m, 'r-white', slotToward(m, rearVApex, [-1, -1, 0], 'r-white'), 'end'));
 
   add(m, solve(m, 's-button-79100', targets(m, 's-button-79100', 'through').find((t) => t.partId === topRailL.id), 'through', { offset: 36, roll: 180 }));
 

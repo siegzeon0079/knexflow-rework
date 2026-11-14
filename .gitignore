@@ -51,6 +51,7 @@ scratch/chrome_profile/
 # Decompiled vendor binaries and sources
 K'NEX_Control/
 K'NEX_SupportClasses/
+79100/
 
 # Rust / Cargo / Tauri
 src-tauri/target/
