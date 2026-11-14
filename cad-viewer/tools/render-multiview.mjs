@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { lineTracker79100Model } from '../src/line-tracker-79100.js';
+import { stryder6Model } from '../src/stryder-6-79100.js';
+import { biped79100Model } from '../src/biped-79100.js';
 import { parseModel, exportModel, definition, V, Q } from '../vendor/knex-studio/engine.js';
 
 const VIEWS = [
@@ -125,12 +127,28 @@ ${panels.join('\n')}
 }
 
 if (import.meta.url === `file://${process.argv[1]?.replace(/\\/g, '/')}` || process.argv[1]?.endsWith('render-multiview.mjs')) {
-  const inputPath = process.argv[2];
-  const model = inputPath
-    ? parseModel(fs.readFileSync(inputPath, 'utf8'))
-    : parseModel(exportModel(lineTracker79100Model()));
-  const outPath = process.argv[3] || path.resolve('cad-viewer/snapshots/line-tracker-79100-multiview.svg');
-  fs.mkdirSync(path.dirname(outPath), { recursive: true });
-  fs.writeFileSync(outPath, renderMultiviewSvg(model), 'utf8');
-  console.log(`Wrote ${outPath} (${model.parts.length} parts)`);
+  const arg = process.argv[2];
+  if (arg === '--all') {
+    const models = [
+      ['line-tracker-79100-multiview.svg', lineTracker79100Model()],
+      ['stryder-6-79100-multiview.svg', stryder6Model()],
+      ['biped-79100-multiview.svg', biped79100Model()],
+    ];
+    for (const [filename, rawModel] of models) {
+      const parsed = parseModel(exportModel(rawModel));
+      const outPath = path.resolve('cad-viewer/snapshots', filename);
+      fs.mkdirSync(path.dirname(outPath), { recursive: true });
+      fs.writeFileSync(outPath, renderMultiviewSvg(parsed), 'utf8');
+      console.log(`Wrote ${outPath} (${parsed.parts.length} parts)`);
+    }
+  } else {
+    const inputPath = arg;
+    const model = inputPath
+      ? parseModel(fs.readFileSync(inputPath, 'utf8'))
+      : parseModel(exportModel(lineTracker79100Model()));
+    const outPath = process.argv[3] || path.resolve('cad-viewer/snapshots/line-tracker-79100-multiview.svg');
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
+    fs.writeFileSync(outPath, renderMultiviewSvg(model), 'utf8');
+    console.log(`Wrote ${outPath} (${model.parts.length} parts)`);
+  }
 }

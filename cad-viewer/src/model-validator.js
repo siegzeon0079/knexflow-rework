@@ -1,4 +1,4 @@
-import { V, Q, definition, ports, borePorts } from '../vendor/knex-studio/engine.js';
+import { V, Q, definition, ports, borePorts, component } from '../vendor/knex-studio/engine.js';
 
 function pointToSegmentDistance(p, a, b) {
   const ab = b.clone().sub(a);
@@ -80,6 +80,13 @@ export function checkLinkCoincidence(model, toleranceMm = 1.5) {
  */
 export function checkModelClearanceAndGround(model, groundY) {
   const issues = [];
+  if (model.parts.length > 0) {
+    const comp = component(model, model.parts[0].id);
+    if (comp.size !== model.parts.length) {
+      const disconnected = model.parts.filter((p) => !comp.has(p.id)).map((p) => `${p.id}(${p.type})`);
+      issues.push(`Disconnected parts (${disconnected.length}): ${disconnected.slice(0, 6).join(', ')}`);
+    }
+  }
   const rods = model.parts.filter((p) => definition(p).group === 'rods');
   const linkedTo = new Map();
   for (const l of model.links) {
