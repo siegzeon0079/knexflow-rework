@@ -69,11 +69,11 @@ export function lineTracker79100Model() {
     add(m, solve(m, 'r-yellow', slotToward(m, corners[`rear_${sideName}`], [1, 0, 0]), 'end'));
   }
 
-  // Front & Rear lower crossbars (r-yellow along Z)
+  // Front & Rear lower crossbars (r-red along Z so shaft spans both cL/cR holes at Z = ±53.033)
   for (const endName of ['rear', 'front']) {
     const cL = corners[`${endName}_L`];
     const cR = corners[`${endName}_R`];
-    const rod = part('r-yellow', [cL.pos[0], cL.pos[1], 0], Q().setFromAxisAngle(V([0, 1, 0]), Math.PI / 2).toArray());
+    const rod = part('r-red', [cL.pos[0], cL.pos[1], 0], Q().setFromAxisAngle(V([0, 1, 0]), Math.PI / 2).toArray());
     m.parts.push(rod);
     m.links.push({ a: cL.id, ap: 'hole', b: rod.id, bp: 'shaft', mode: 'through', offset: -S_Y / 2 });
     m.links.push({ a: cR.id, ap: 'hole', b: rod.id, bp: 'shaft', mode: 'through', offset: S_Y / 2 });
@@ -97,10 +97,10 @@ export function lineTracker79100Model() {
     m.parts.push(motor);
     motorIds.push(motor.id);
 
-    // Connect motor mount0 to topRail via blue rod
+    // Connect motor mount0 ([-37.5, 79.5, ±78]) to lowerRail (Y=95, Z=±53.033) via blue rod + connector
     const mountTie = add(m, solve(m, 'r-blue', targets(m, 'r-blue', 'through').find((t) => t.partId === motor.id && t.key === 'mount0'), 'through', { offset: signZ * 12 }));
-    const mountHub = add(m, solve(m, 'c-white', targets(m, 'c-white', 'through').find((t) => t.partId === mountTie.id), 'through', { offset: -signZ * 25 }));
-    m.links.push({ a: topRail.id, ap: 'shaft', b: mountHub.id, bp: 'slot2', mode: 'side', offset: -37.5 });
+    const mountHub = add(m, solve(m, 'c-white', targets(m, 'c-white', 'through').find((t) => t.partId === mountTie.id), 'through', { offset: -signZ * 13 }));
+    m.links.push({ a: lowerRail.id, ap: 'shaft', b: mountHub.id, bp: 'slot2', mode: 'side', offset: -37.5 });
 
     // Fluted orange drive axle along Z: wheel (Z = ±32) -> s-silver (±44) -> axleBearing (±53) -> motor.hole (±78)
     const axle = add(m, solve(m, 'r-orange-fluted', targets(m, 'r-orange-fluted', 'through').find((t) => t.partId === motor.id && t.key === 'hole'), 'through', { offset: signZ * 24 }));
@@ -109,8 +109,10 @@ export function lineTracker79100Model() {
     // Silver spacer inside frame between bearing and wheel
     add(m, solve(m, 's-silver', targets(m, 's-silver', 'through').find((t) => t.partId === axle.id), 'through', { offset: -signZ * 10 }));
 
-    // Narrow 50mm wheel hub + tan drive clip + 60mm racing tyre INSIDE frame at Z = ±32 (no clipping!)
-    const hub = add(m, solve(m, 'h-narrow50-gray', targets(m, 'h-narrow50-gray', 'through').find((t) => t.partId === axle.id), 'through', { offset: -signZ * 22 }));
+    // Narrow 50mm wheel hub + tan drive clip + 60mm racing tyre INSIDE frame at Z = ±32 (symmetric ±27 tire center)
+    const hubProp = solve(m, 'h-narrow50-gray', targets(m, 'h-narrow50-gray', 'through').find((t) => t.partId === axle.id), 'through', { offset: -signZ * 22 });
+    if (signZ > 0) hubProp.part.quat = Q(hubProp.part.quat).multiply(Q().setFromAxisAngle(V([0, 1, 0]), Math.PI)).toArray();
+    const hub = add(m, hubProp);
     const clip = add(m, solve(m, 'k-tan', targets(m, 'k-tan', 'through').find((t) => t.partId === axle.id), 'through', { offset: -signZ * 29 }));
     m.links.push({ a: hub.id, ap: 'key', b: clip.id, bp: 'key', mode: 'keyed' });
     add(m, solve(m, 't-racing50', targets(m, 't-racing50', 'tire').find((t) => t.partId === hub.id), 'tire'));
@@ -126,7 +128,7 @@ export function lineTracker79100Model() {
   add(m, solve(m, 's-color-79100', targets(m, 's-color-79100', 'through').find((t) => t.partId === frontPost.id), 'through', { offset: 14 }));
 
   // 5. Rear Parabolic Skid Dish pointing DOWN + Push Button Sensor pointing UP (Video 5)
-  const rearCrossbar = m.parts.find((p) => p.type === 'r-yellow' && Math.abs(p.pos[0] + S_Y / 2) < 1 && Math.abs(p.pos[1] - (Y_BASE + 12)) < 1);
+  const rearCrossbar = m.parts.find((p) => p.type === 'r-red' && Math.abs(p.pos[0] + S_Y / 2) < 1 && Math.abs(p.pos[1] - (Y_BASE + 12)) < 1);
   const skidHub = add(m, solve(m, 'c-white', targets(m, 'c-white', 'through').find((t) => t.partId === rearCrossbar.id), 'through', { offset: 0 }));
   const skidStrut = add(m, solve(m, 'r-blue', slotToward(m, skidHub, [0, -1, 0], 'r-blue'), 'end'));
   add(m, solve(m, 'w-skid-dish', targets(m, 'w-skid-dish', 'end').find((t) => t.partId === skidStrut.id && t.key === 'end1'), 'end'));
