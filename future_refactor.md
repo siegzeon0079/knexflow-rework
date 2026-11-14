@@ -352,7 +352,7 @@ Frontend web assets are now packaged into three locations:
 
 ### 🎯 Phase 12: Python SDK (`box.py`), CLI (`__main__.py`) & Test Speedup
 
-- [ ] **Step 12.1 — Extract Hardware Session & Tethered RPC Service (`python/knexflow_library/session.py`)**
+- [x] **Step 12.1 — Extract Hardware Session & Tethered RPC Service (`python/knexflow_library/session.py`)**
   - **Scope:** Extract lines 2010–2192 and 2257–2354 (~280 lines) of `python/knexflow_library/box.py` into `python/knexflow_library/session.py` and create `tests/python/test_session.py`.
   - **Actions:**
     1. Move `upload_dev`, `run`, `play_on_hardware`, `run_tethered`, `upload`, `status`, `ping`, `production_diagnostics`, `read_sensor_eeprom`, `monitor_sensors`, and `drive_interactive` implementation bodies into `python/knexflow_library/session.py` functions accepting a `KnexBox` instance.
