@@ -250,7 +250,7 @@ Frontend web assets are now packaged into three locations:
 
 ### 🎯 Phase 9: Asset Sync Hardening, Platform Bridge & Offline JS Compiler Split
 
-- [ ] **Step 9.1 — Harden Tri-Target Asset Sync & Stale-File Pruning (`tools/sync_web_assets.py`, `tools/sync-web-assets.js`)**
+- [x] **Step 9.1 — Harden Tri-Target Asset Sync & Stale-File Pruning (`tools/sync_web_assets.py`, `tools/sync-web-assets.js`)**
   - **Scope:** ~60 lines in `tools/sync_web_assets.py` & `tools/sync-web-assets.js`.
   - **Actions:**
     1. In `tools/sync_web_assets.py`, add a `prune_stale_assets(dst_root, dry_run)` helper that removes any file inside managed subdirectories (`css/`, `js/`, `vendor/`, `docs/`) of `dst_root` that no longer exists in `SRC_DIR`.
