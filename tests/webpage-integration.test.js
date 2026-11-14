@@ -363,6 +363,7 @@ function buildAppDomEnvironment(options = {}) {
 
   const scripts = [
     'js/protocol-knex.js',
+    'js/hid-telemetry-decoder.js',
     'js/hid-engine.js',
     'js/studio-client.js',
     'js/teleop-controller.js',

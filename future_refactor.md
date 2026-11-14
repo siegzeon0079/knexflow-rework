@@ -324,7 +324,7 @@ Frontend web assets are now packaged into three locations:
 
 ### 🎯 Phase 11: `js/hid-engine.js` (1,537L) & `js/text-programming.js` (2,104L) Decomposition
 
-- [ ] **Step 11.1 — Extract 50 Hz Telemetry Packet Decoder (`js/hid-telemetry-decoder.js`)**
+- [x] **Step 11.1 — Extract 50 Hz Telemetry Packet Decoder (`js/hid-telemetry-decoder.js`)**
   - **Scope:** Extract lines 452–790 (~340 lines) of `js/hid-engine.js` into `js/hid-telemetry-decoder.js` (UMD global `window.KnexHidTelemetryDecoder`) and create `tests/hid-telemetry-decoder.test.js`.
   - **Actions:**
     1. Move `parsePacket0`, `parsePacket1`, `updateDetectedSensor`, `copyRawSensorValues`, `getKnexColorInfo`, `calibrateSensor`, `parsePacket2`, and `parsePacket3` into `KnexHidTelemetryDecoder` methods operating on the engine state object.

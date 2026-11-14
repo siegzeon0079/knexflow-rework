@@ -450,334 +450,35 @@ class KnexHidEngine {
    * Bytes 9-12: Motor IDs (16=Motor, 0=None)
    */
   parsePacket0(data) {
-    const SENSOR_NAMES = {
-      0: 'No Sensor',
-      1: 'Ultrasonic Distance',
-      2: 'Colour Sensor',
-      3: 'Push Button',
-      4: 'Sound Level',
-      16: 'Motor',
-      32: 'TriLED'
-    };
-
-    // Sensor IDs are reported per port; sensor types are not tied to a specific port.
-    for (let i = 0; i < 7; i++) {
-      const id = data[2 + i];
-      const sensor = this.sensors[i];
-      sensor.reportedId = id;
-      sensor.port = i + 1;
-      this.updateDetectedSensor(i, SENSOR_NAMES);
-    }
-    this.sensorPortsReceivedAt = Date.now();
-
-    // 4 Motor ports
-    for (let i = 0; i < 4; i++) {
-      const id = data[9 + i];
-      this.motors[i].present = id === 16;
-      this.motors[i].id = id;
-    }
-    this.motorPortsReceivedAt = Date.now();
-
-    for (let i = 0; i < 2; i++) {
-      this.outputs[i].present = data[13 + i] === 32;
-    }
-
-    // Copy raw sensor values for Ports 1, 2, 3 (Sensors 0, 1, 2)
-    // Sensor 0 (Port 1): offset 15
-    this.copyRawSensorValues(0, data, 15);
-    // Sensor 1 (Port 2): offset 31
-    this.copyRawSensorValues(1, data, 31);
-    // Sensor 2 (Port 3): offset 47
-    this.copyRawSensorValues(2, data, 47);
-
-    for (let i = 0; i < 3; i++) {
-      this.updateDetectedSensor(i, SENSOR_NAMES);
-      this.calibrateSensor(i);
-    }
+    return KnexHidTelemetryDecoder.parsePacket0(this, data);
   }
 
-  /**
-   * ProcessPacket1:
-   * Bytes 2-17: Port 4 raw ADC values (8 x uint16)
-   * Bytes 18-33: Port 5 raw ADC values (8 x uint16)
-   * Bytes 34-49: Port 6 raw ADC values (8 x uint16)
-   * Bytes 50-51: Port 7 (Onboard Sound Level uint16)
-   */
   parsePacket1(data) {
-    const SENSOR_NAMES = {
-      0: 'No Sensor',
-      1: 'Ultrasonic Distance',
-      2: 'Colour Sensor',
-      3: 'Push Button',
-      4: 'Sound Level',
-      16: 'Motor',
-      32: 'TriLED'
-    };
-
-    // Port 4 (Sensor 3): Offset 2
-    this.copyRawSensorValues(3, data, 2);
-    // Port 5 (Sensor 4): Offset 18
-    this.copyRawSensorValues(4, data, 18);
-    // Port 6 (Sensor 5): Offset 34
-    this.copyRawSensorValues(5, data, 34);
-
-    // Port 7 (Sensor 6 - Onboard Sound Sensor): Offset 50
-    const soundRaw = (data[50] << 8) | data[51];
-    if (!this.sensors[6].raw) this.sensors[6].raw = new Array(8).fill(0);
-    this.sensors[6].raw[0] = soundRaw;
-    this.calibrateSensor(6);
-
-    for (let i = 0; i < 7; i++) {
-      this.updateDetectedSensor(i, SENSOR_NAMES);
-      this.calibrateSensor(i);
-    }
-
-    for (let i = 0; i < 2; i++) {
-      const state = data[52 + i];
-      this.outputs[i].value = state === 1 ? 4 : state === 2 ? 1 : state === 4 ? 5 : 0;
-    }
-    this.keyboardState = (data[54] || 0) ^ 0x0F;
-    this.wifiFitted = (data[55] || 0) > 0;
-    this.sensorReadingsReceivedAt = Date.now();
-
+    return KnexHidTelemetryDecoder.parsePacket1(this, data);
   }
 
   updateDetectedSensor(sensorIndex, sensorNames) {
-    const sensor = this.sensors[sensorIndex];
-    if (!sensor || sensorIndex > 6) return;
-    const hasColorSignals = sensorIndex < 6 && sensor.raw[1] > 100 && sensor.raw[2] > 100 && sensor.raw[3] > 100;
-    const detectedId = sensor.reportedId === 0 && hasColorSignals
-      ? 2
-      : (sensorIndex === 6 && sensor.reportedId === 0 ? 4 : sensor.reportedId);
-    sensor.id = detectedId;
-    sensor.detectedId = detectedId;
-    sensor.name = detectedId === 2 ? 'Colour / Light Sensor' : sensorNames[detectedId] || `Unknown (${detectedId})`;
-    sensor.connected = detectedId !== 0;
+    return KnexHidTelemetryDecoder.updateDetectedSensor(this, sensorIndex, sensorNames);
   }
 
-  /**
-   * Helper to copy 8 16-bit Big-Endian integers into sensor.raw
-   * Matches ConnectionComms::CopyRawSensorValues
-   */
   copyRawSensorValues(sensorIndex, data, offset) {
-    const s = this.sensors[sensorIndex];
-    if (!s.raw) s.raw = new Array(8).fill(0);
-    for (let j = 0; j < 8; j++) {
-      s.raw[j] = (data[offset + j * 2] << 8) | data[offset + j * 2 + 1];
-    }
+    return KnexHidTelemetryDecoder.copyRawSensorValues(this, sensorIndex, data, offset);
   }
 
-  /**
-   * Maps 0-360 degree Hue to K'NEX 6 standard identified colors
-   * Reverse-engineered from ConnectionComms::g_acColourLookup
-   */
   getKnexColorInfo(hue) {
-    // Empirical browser calibration for the validated red, green, blue, and yellow
-    // objects under the tested sensor/illumination setup; see the guide for DLL buckets.
-    const normalizedHue = ((Number(hue) % 360) + 360) % 360;
-
-    if (normalizedHue >= 340 && normalizedHue <= 346) {
-      return { id: 5, name: 'Blue', hex: '#3b82f6', textClass: 'text-blue-400', bgClass: 'bg-blue-500', badgeClass: 'bg-blue-950 text-blue-300 border-blue-700' };
-    } else if (normalizedHue >= 347 && normalizedHue <= 358) {
-      return { id: 1, name: 'Red', hex: '#ef4444', textClass: 'text-red-400', bgClass: 'bg-red-500', badgeClass: 'bg-red-950 text-red-300 border-red-700' };
-    } else if (normalizedHue >= 4 && normalizedHue <= 20) {
-      return { id: 3, name: 'Yellow', hex: '#eab308', textClass: 'text-yellow-400', bgClass: 'bg-yellow-500', badgeClass: 'bg-yellow-950 text-yellow-300 border-yellow-700' };
-    } else if (normalizedHue >= 21 && normalizedHue <= 203) {
-      return { id: 4, name: 'Green', hex: '#22c55e', textClass: 'text-green-400', bgClass: 'bg-green-500', badgeClass: 'bg-green-950 text-green-300 border-green-700' };
-    } else if (normalizedHue >= 204 && normalizedHue <= 339) {
-      return { id: 2, name: 'Orange', hex: '#f97316', textClass: 'text-orange-400', bgClass: 'bg-orange-500', badgeClass: 'bg-orange-950 text-orange-300 border-orange-700' };
-    } else {
-      return { id: 6, name: 'Violet', hex: '#a855f7', textClass: 'text-purple-400', bgClass: 'bg-purple-500', badgeClass: 'bg-purple-950 text-purple-300 border-purple-700' };
-    }
+    return KnexHidTelemetryDecoder.getKnexColorInfo(hue);
   }
 
-  /**
-   * Calibrate raw ADC readings to physical engineering units
-   * Matches ConnectionComms::Calibrate_Standard and related calibration logic
-   */
   calibrateSensor(sensorIndex) {
-    const s = this.sensors[sensorIndex];
-    if (!s || !s.raw) return;
-    const raw0 = s.raw[0];
-
-    switch (s.id) {
-      case 1: { // Ultrasonic Distance
-        // Calibration formula reverse-engineered from K'NEX_Control.dll (Calibrate_Standard):
-        // ADC_Min = 173, ADC_Max = 14251, Dist_Min = 30.0 mm, Dist_Max = 2500.0 mm
-        const clamped = Math.max(173, Math.min(14251, raw0));
-        const mm = ((clamped - 173) * (2500.0 - 30.0)) / (14251 - 173) + 30.0;
-        const cm = mm / 10.0;
-        s.value = Math.round(cm * 10) / 10;
-        s.mm = KnexHidEngine.roundToEven(mm);
-        s.rawBase = raw0;
-        s.displayVal = `${s.value.toFixed(1)} cm (${s.mm} mm)`;
-        s.unit = 'cm';
-        s.pct = Math.min(100, Math.max(0, Math.round((cm / 250) * 100)));
-        s.proximity = cm < 15 ? 'danger' : cm < 30 ? 'warning' : 'safe';
-        break;
-      }
-      case 2: { // Dual-Use Colour / Light Sensor
-        // Chip 1 Light intensity: raw[0] (0 to 19456 = 0% to 100%)
-        const light1 = Math.min(100, Math.max(0, Math.round((raw0 / 19456) * 100)));
-        // Chip 2 Light intensity: raw[4]
-        const raw4 = s.raw[4] || 0;
-        const light2 = Math.min(100, Math.max(0, Math.round((raw4 / 19456) * 100)));
-        // Absolute Light difference between Chip 1 and Chip 2
-        const lightDiff = Math.abs(light1 - light2);
-
-        // Color measurement using Sensor Chip 1 (raw[1]=R, raw[2]=G, raw[3]=B)
-        const r = s.raw[1] || 0;
-        const g = s.raw[2] || 0;
-        const b = s.raw[3] || 0;
-
-        let hue = 0;
-        const max = Math.max(r, g, b);
-        const min = Math.min(r, g, b);
-        const delta = max - min;
-        if (delta > 0) {
-          if (max === r) {
-            hue = 60 * (((g - b) / delta) % 6);
-          } else if (max === g) {
-            hue = 60 * (((b - r) / delta) + 2);
-          } else {
-            hue = 60 * (((r - g) / delta) + 4);
-          }
-          if (hue < 0) hue += 360;
-        }
-        hue = Math.round(hue);
-
-        const colorInfo = this.getKnexColorInfo(hue);
-
-        s.value = light1;
-        s.light1 = light1;
-        s.light2 = light2;
-        s.lightDiff = lightDiff;
-        s.rawBase = raw0;
-        s.rgb = { r, g, b };
-        s.hue = hue;
-        s.color = colorInfo;
-        s.displayVal = `${colorInfo.name.toUpperCase()} (Hue: ${hue}°) | L1: ${light1}% L2: ${light2}%`;
-        s.unit = '%';
-        s.pct = light1;
-        break;
-      }
-      case 3: { // Push Button
-        const pressed = raw0 < 32768;
-        s.value = pressed ? 1 : 0;
-        s.pressed = pressed;
-        s.rawBase = raw0;
-        s.displayVal = pressed ? 'PRESSED (ACTIVE)' : 'RELEASED (OFF)';
-        s.unit = 'bool';
-        s.pct = pressed ? 100 : 0;
-        break;
-      }
-      case 4: { // Sound Level / Onboard Microphone
-        // Physical electret op-amp quiescent DC bias is ~26080 (~1.31V).
-        // Acoustic waves produce AC swings (+/-300 to +/-600 counts).
-        // Dynamic baseline tracking (EWMA alpha=0.02) compensates for thermal/supply drift.
-        if (s.soundBaseline === undefined || s.soundBaseline === null) {
-          s.soundBaseline = raw0;
-          s.soundEnvelope = 0;
-        } else {
-          s.soundBaseline = (0.98 * s.soundBaseline) + (0.02 * raw0);
-        }
-        if (sensorIndex === 6) {
-          this.soundBaseline = s.soundBaseline;
-        }
-
-        const delta = Math.abs(raw0 - s.soundBaseline);
-        const noiseGate = 40; // Ambient electrical/acoustic noise rejection
-        const signal = Math.max(0, delta - noiseGate);
-        const instantPct = Math.min(100, Math.max(0, Math.round((signal / 500) * 100)));
-
-        // Peak hold and smooth envelope decay (~0.88 decay factor per report)
-        s.soundEnvelope = instantPct >= (s.soundEnvelope || 0)
-          ? instantPct
-          : Math.max(0, Math.round((s.soundEnvelope || 0) * 0.88));
-
-        if (sensorIndex === 6) {
-          this.soundEnvelope = s.soundEnvelope;
-        }
-
-        s.value = s.soundEnvelope;
-        s.rawBase = raw0;
-        s.displayVal = `${s.soundEnvelope}% SOUND (ADC: ${raw0})`;
-        s.unit = '%';
-        s.pct = s.soundEnvelope;
-        break;
-      }
-      default: {
-        s.value = 0;
-        s.rawBase = raw0;
-        s.displayVal = s.connected ? `RAW: ${raw0}` : 'NO SENSOR';
-        s.unit = '';
-        s.pct = 0;
-        break;
-      }
-    }
+    return KnexHidTelemetryDecoder.calibrateSensor(this, sensorIndex);
   }
 
-  /**
-   * ProcessPacket2:
-   * Bytes 2-5: Commanded speed (-100 to 100)
-   * Bytes 6-9: Applied power
-   * Bytes 10-13: Error term
-   * Byte 14: Error bitmask
-   * Byte 15: Battery voltage (divide by 16.0)
-   * Byte 16: High power band boolean
-   */
   parsePacket2(data) {
-    for (let i = 0; i < 4; i++) {
-      this.motors[i].speed = (data[2 + i] << 24) >> 24; // signed int8
-      this.motors[i].appliedPower = (data[6 + i] << 24) >> 24;
-      this.motors[i].error = (data[14] & (1 << i)) > 0;
-    }
-
-    // Battery voltage: raw byte / 16.0
-    const rawV = data[15];
-    this.batteryVoltage = Math.round((rawV / 16.0) * 100) / 100;
-    this.isHighPower = data[16] !== 0;
-    this.motorTelemetryReceivedAt = Date.now();
-    this.interpreter.state = data[17];
-    this.interpreter.programNumber = data[18];
-    this.interpreter.errorCode = data[19];
-    this.interpreter.errorParameter = data[20];
-    this.interpreter.errorIndex = (data[21] << 8) | data[22];
-    this.interpreter.stateReceivedAt = Date.now();
+    return KnexHidTelemetryDecoder.parsePacket2(this, data);
   }
 
-  /**
-   * ProcessPacket3 carries 16 thread indices followed by up to five variable updates.
-   * Each update is a byte index and a big-endian IEEE-754 float; index 0xFF is unused.
-   */
   parsePacket3(data) {
-    if (data.length < 59) {
-      throw new RangeError('ProcessPacket3 must contain at least 59 bytes.');
-    }
-
-    for (let i = 0; i < 16; i++) {
-      this.interpreter.threadIndices[i] = (data[2 + i * 2] << 8) | data[3 + i * 2];
-    }
-    this.interpreter.threadIndicesReceivedAt = Date.now();
-
-    const variables = [];
-    for (let i = 0; i < 5; i++) {
-      const offset = 34 + i * 5;
-      const index = data[offset];
-      if (index === 0xFF) continue;
-
-      const bytes = new Uint8Array([
-        data[offset + 4],
-        data[offset + 3],
-        data[offset + 2],
-        data[offset + 1]
-      ]);
-      variables.push({
-        index,
-        value: new DataView(bytes.buffer).getFloat32(0, true)
-      });
-    }
-    this.interpreter.variables = variables;
+    return KnexHidTelemetryDecoder.parsePacket3(this, data);
   }
 
   /**
