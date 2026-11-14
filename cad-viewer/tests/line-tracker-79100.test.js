@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lineTracker79100Model } from '../src/line-tracker-79100.js';
 import { checkLinkCoincidence, checkModelClearanceAndGround } from '../src/model-validator.js';
+import { renderMultiviewSvg } from '../tools/render-multiview.mjs';
 import { parseModel, exportModel } from '../vendor/knex-studio/engine.js';
 import { motorDrive } from '../vendor/knex-studio/motor.js';
 import { createDrive, stepDrive } from '../vendor/knex-studio/playground.js';
@@ -40,4 +41,12 @@ test('79100 Line Tracker passes clearance, grounding, and symmetry checks (Test 
   const drv = createDrive(parsed);
   const issues = checkModelClearanceAndGround(parsed, drv.groundY);
   assert.deepEqual(issues, []);
+});
+
+test('renderMultiviewSvg outputs 4 orthographic/isometric panels', () => {
+  const parsed = parseModel(exportModel(lineTracker79100Model()));
+  const svg = renderMultiviewSvg(parsed);
+  for (const label of ['Top (X→, Z↓)', 'Side (X→, Y↑)', 'Front (Z→, Y↑)', 'Isometric']) {
+    assert.ok(svg.includes(label), `missing ${label} panel`);
+  }
 });
