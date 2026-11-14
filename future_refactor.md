@@ -359,7 +359,7 @@ Frontend web assets are now packaged into three locations:
     2. Keep one-line delegating methods on `KnexBox` in `box.py` so the public Python SDK API is 100% unchanged.
   - **Verify:** Run `python -m unittest tests/python/test_session.py tests/python/test_knex_box.py` $\rightarrow$ `python tools/test_all.py`.
 
-- [ ] **Step 12.2 — Split CLI Subcommand Handlers out of `python/knexflow_library/__main__.py`**
+- [x] **Step 12.2 — Split CLI Subcommand Handlers out of `python/knexflow_library/__main__.py`**
   - **Scope:** Extract `_cmd_*` functions (lines 55–1145 of `python/knexflow_library/__main__.py`) into `python/knexflow_library/cli_commands.py` (~1,050 lines total, or split into `cli_compiler.py` and `cli_hardware.py` in two passes), leaving `__main__.py` (~320 lines) as the `argparse` parser builder and `main(argv)` entrypoint.
   - ** Actions:**
     1. Re-export `_cmd_*` functions in `__main__.py` so any existing test importing from `knexflow_library.__main__` continues to work.
