@@ -571,9 +571,10 @@
         const setTo = (typeof window !== 'undefined' && typeof window.setTimeout === 'function')
           ? window.setTimeout.bind(window)
           : setTimeout;
-        setTo(() => {
+        const hideTimer = setTo(() => {
           if (headerFlashStatus && headerFlashStatus.classList) headerFlashStatus.classList.add('hidden');
         }, 5000);
+        if (hideTimer && typeof hideTimer.unref === 'function') hideTimer.unref();
       }
     }
 

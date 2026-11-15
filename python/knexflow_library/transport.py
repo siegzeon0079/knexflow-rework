@@ -543,7 +543,8 @@ class ProgramUploader:
             if target_slot == DEV_SLOT:
                 return UploadResult(DEV_SLOT, program.name, verified=True, sound_skipped=sound_skipped)
 
-            time.sleep(0.150)
+            if os.environ.get("KNEXFLOW_DISABLE_PHYSICAL_HID") != "1":
+                time.sleep(0.150)
             metadata = self._send_acknowledged(
                 self._packet(0x4D, 0x41, bytes((target_slot,))),
 

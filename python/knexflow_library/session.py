@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -111,12 +112,16 @@ def run_tethered(
             active_transport = MockReportTransport()
 
     try:
+        hs_delay = 0.0 if os.environ.get("KNEXFLOW_DISABLE_PHYSICAL_HID") == "1" else 0.02
         active_transport.send_report(_make_report(0x49, 0x41))  # 'IA'
-        time.sleep(0.02)
+        if hs_delay > 0:
+            time.sleep(hs_delay)
         active_transport.send_report(_make_report(0x41, 0x41))  # 'AA'
-        time.sleep(0.02)
+        if hs_delay > 0:
+            time.sleep(hs_delay)
         active_transport.send_report(_make_report(0x41, 0x43))  # 'AC'
-        time.sleep(0.02)
+        if hs_delay > 0:
+            time.sleep(hs_delay)
         active_transport.send_report(_make_report(0x49, 0x42, b"\x01"))  # 'IB 1'
 
         start_time = time.monotonic()

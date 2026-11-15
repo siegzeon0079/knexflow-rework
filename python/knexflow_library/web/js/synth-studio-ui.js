@@ -238,12 +238,13 @@
         if (this.synth && typeof this.synth.play === 'function') {
           await this.synth.play(this.currentParams);
         }
-        setTimeout(() => {
+        const previewTimer = setTimeout(() => {
           if (synthStatusBadge) {
             synthStatusBadge.textContent = 'READY';
             synthStatusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 font-semibold';
           }
         }, Math.max(300, (this.currentParams.duration || 0.25) * 1000));
+        if (previewTimer && typeof previewTimer.unref === 'function') previewTimer.unref();
       } catch (err) {
         this.callbacks.onLog('warn', `Audio preview notice: ${err.message}`);
       }
@@ -276,10 +277,11 @@
         if (synthStatusBadge) {
           synthStatusBadge.textContent = 'EXPORTED';
           synthStatusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700 font-bold';
-          setTimeout(() => {
+          const exportTimer = setTimeout(() => {
             synthStatusBadge.textContent = 'READY';
             synthStatusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 font-semibold';
           }, 3000);
+          if (exportTimer && typeof exportTimer.unref === 'function') exportTimer.unref();
         }
       } catch (err) {
         this.callbacks.onLog('err', `Sound bank export failed: ${err.message}`);
@@ -307,10 +309,11 @@
         if (synthStatusBadge) {
           synthStatusBadge.textContent = `SLOT ${slot} FLASHED`;
           synthStatusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700 font-bold';
-          setTimeout(() => {
+          const flashTimer = setTimeout(() => {
             synthStatusBadge.textContent = 'READY';
             synthStatusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 font-semibold';
           }, 4000);
+          if (flashTimer && typeof flashTimer.unref === 'function') flashTimer.unref();
         }
       } catch (err) {
         this.callbacks.onLog('err', `Flash sound bank failed: ${err.message}`);

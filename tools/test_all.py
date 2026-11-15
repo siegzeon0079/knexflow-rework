@@ -27,7 +27,7 @@ def run_node_tests() -> tuple[bool, int, int, float, str]:
     if cad_tests.is_dir():
         test_files.extend(sorted(str(p.relative_to(ROOT)) for p in cad_tests.glob("*.test.js")))
     cmd = ["node", "--test", *test_files]
-    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    proc = subprocess.run(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True)
     duration = time.perf_counter() - start
 
     output = proc.stdout + "\n" + proc.stderr
@@ -53,6 +53,7 @@ def run_python_tests() -> tuple[bool, int, int, float, str]:
         cmd,
         cwd=ROOT,
         env=env,
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
         encoding="utf-8",

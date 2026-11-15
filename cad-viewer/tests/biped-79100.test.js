@@ -5,9 +5,11 @@ import { checkLinkCoincidence, checkModelClearanceAndGround, validateSet79100Inv
 import { parseModel, exportModel, component } from '../vendor/knex-studio/engine.js';
 import { motorDrive, stepMotor } from '../vendor/knex-studio/motor.js';
 
+const sharedRawModel = biped79100Model();
+const sharedModel = parseModel(exportModel(sharedRawModel));
+
 test('79100 Bi-Ped Robot builds cleanly with 4 ready motors, geared shoulders, 4 sensors, and valid inventory', () => {
-  const model = biped79100Model();
-  const parsed = parseModel(exportModel(model));
+  const parsed = sharedModel;
 
   assert.equal(parsed.parts.length, 95);
   assert.ok(parsed.links.length >= 102);
@@ -45,7 +47,7 @@ test('79100 Bi-Ped Robot builds cleanly with 4 ready motors, geared shoulders, 4
 });
 
 test('79100 Bi-Ped Robot controller, 8-cable wiring, and 3D cable splines are valid', () => {
-  const model = biped79100Model();
+  const model = sharedRawModel;
   assert.equal(model.controller.length, 4);
   assert.equal(model.controller.find((c) => c.channel === 'leftShoulder')?.port, 'A');
   assert.equal(model.controller.find((c) => c.channel === 'rightShoulder')?.port, 'B');

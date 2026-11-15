@@ -326,7 +326,7 @@
             await this.callbacks.onTimedMotorProbe(0, 2.5, 60);
           }
           this.log('success', 'Motor A forward command accepted by controller!');
-          await new Promise(r => setTimeout(r, 2600));
+          await new Promise(r => { const t = setTimeout(r, 2600); if (t && typeof t.unref === 'function') t.unref(); });
           await this.updateMotor('A', 'stop', 0);
           this.log('sys', 'Motor A completed timed run. Returned to STOP.');
         } catch (err) {
@@ -367,7 +367,7 @@
     }
 
     bindMotionMacros() {
-      const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+      const sleep = (ms) => new Promise(r => { const t = setTimeout(r, ms); if (t && typeof t.unref === 'function') t.unref(); });
       const isConnectedOrSim = () => (
         this.callbacks.isHidConnected() ||
         this.callbacks.isStudioConnected() ||

@@ -157,7 +157,7 @@ class DebuggerTests(unittest.TestCase):
         transport = MockDebugTransport(responses=[])
         dbg = ControllerDebugger(transport)
         with self.assertRaises(DebuggerError):
-            dbg.pause()
+            dbg.pause(timeout_ms=20)
 
     def test_nack_raises_debugger_error(self) -> None:
         transport = MockDebugTransport(responses=[bytes([0xFF, 0x4E, 0x01]) + b"\x00" * 61])

@@ -20,6 +20,7 @@ Native Hardware Layout:
 
 from __future__ import annotations
 
+import functools
 import math
 from pathlib import Path
 from typing import Any, Sequence
@@ -492,6 +493,7 @@ def generate_oiia_spinning_cat_animation(steps: int = 16) -> list[bytes]:
     return frames
 
 
+@functools.lru_cache(maxsize=64)
 def generate_lion_mascot_frame(
     roaring: bool = False,
     step: int = 0,

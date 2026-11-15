@@ -12,9 +12,12 @@ import { parseModel, exportModel } from '../vendor/knex-studio/engine.js';
 import { motorDrive } from '../vendor/knex-studio/motor.js';
 import { createDrive, stepDrive } from '../vendor/knex-studio/playground.js';
 
+const sharedRawModel = lineTracker79100Model();
+const sharedExportedJson = exportModel(sharedRawModel);
+const sharedParsedModel = parseModel(sharedExportedJson);
+
 test('79100 Line Tracker builds, validates, and drives cleanly', () => {
-  const model = lineTracker79100Model();
-  const parsed = parseModel(exportModel(model));
+  const parsed = parseModel(sharedExportedJson);
 
   assert.equal(parsed.parts.length, 63);
   assert.ok(parsed.links.length >= 70);
@@ -36,28 +39,25 @@ test('79100 Line Tracker builds, validates, and drives cleanly', () => {
 });
 
 test('79100 Line Tracker passes world-space link coincidence (Test 1)', () => {
-  const parsed = parseModel(exportModel(lineTracker79100Model()));
-  const issues = checkLinkCoincidence(parsed);
+  const issues = checkLinkCoincidence(sharedParsedModel);
   assert.deepEqual(issues, []);
 });
 
 test('79100 Line Tracker passes clearance, grounding, and symmetry checks (Test 2)', () => {
-  const parsed = parseModel(exportModel(lineTracker79100Model()));
-  const drv = createDrive(parsed);
-  const issues = checkModelClearanceAndGround(parsed, drv.groundY);
+  const drv = createDrive(sharedParsedModel);
+  const issues = checkModelClearanceAndGround(sharedParsedModel, drv.groundY);
   assert.deepEqual(issues, []);
 });
 
 test('renderMultiviewSvg outputs 4 orthographic/isometric panels', () => {
-  const parsed = parseModel(exportModel(lineTracker79100Model()));
-  const svg = renderMultiviewSvg(parsed);
+  const svg = renderMultiviewSvg(sharedParsedModel);
   for (const label of ['Top (X→, Z↓)', 'Side (X→, Y↑)', 'Front (Z→, Y↑)', 'Isometric']) {
     assert.ok(svg.includes(label), `missing ${label} panel`);
   }
 });
 
 test('79100 Line Tracker controller and wiring match verified 32-step ground truth', () => {
-  const model = lineTracker79100Model();
+  const model = sharedRawModel;
 
   // Controller port bindings: Left = Port D, Right = Port A (Steps 29-30)
   assert.ok(Array.isArray(model.controller), 'model.controller must be an array');
@@ -114,7 +114,7 @@ test('79100 Line Tracker 3D cable splines generate valid smooth paths', () => {
 });
 
 test('Set 79100 / 79484 closed-world inventory validator passes Line Tracker and catches budget violations', () => {
-  const model = lineTracker79100Model();
+  const model = sharedRawModel;
   const report = validateSet79100Inventory(model);
   assert.equal(report.valid, true);
   assert.deepEqual(report.issues, []);

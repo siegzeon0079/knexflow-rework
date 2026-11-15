@@ -8,6 +8,7 @@ or motor commands and leaves the controller in a clean, passive state.
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from dataclasses import asdict, dataclass, field
@@ -391,12 +392,16 @@ def ping_controller(
         if flash_led:
             from .drive import make_triled_report
             try:
+                led_delay = 0.0 if os.environ.get("KNEXFLOW_DISABLE_PHYSICAL_HID") == "1" else 0.10
                 transport.send_report(make_triled_report(0, "green"))
-                time.sleep(0.10)
+                if led_delay > 0:
+                    time.sleep(led_delay)
                 transport.send_report(make_triled_report(0, "yellow"))
-                time.sleep(0.10)
+                if led_delay > 0:
+                    time.sleep(led_delay)
                 transport.send_report(make_triled_report(0, "green"))
-                time.sleep(0.10)
+                if led_delay > 0:
+                    time.sleep(led_delay)
                 transport.send_report(make_triled_report(0, "off"))
                 led_flashed = True
             except Exception:

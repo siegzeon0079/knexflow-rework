@@ -192,10 +192,10 @@ class ControllerDebugger:
         report = _make_report(0x43, 0x42)
         self._send_acknowledged(report, "Stop ('CB')")
 
-    def pause(self) -> None:
+    def pause(self, timeout_ms: int = 500) -> None:
         """Pause active interpreter execution on the controller (Opcode 'CD')."""
         report = _make_report(0x43, 0x44)
-        self._send_acknowledged(report, "Pause ('CD')")
+        self._send_acknowledged(report, "Pause ('CD')", timeout_ms=timeout_ms)
 
     def resume(self) -> None:
         """Resume execution of paused interpreter threads (Opcode 'CE')."""

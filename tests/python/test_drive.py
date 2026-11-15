@@ -357,9 +357,9 @@ class DriveTests(unittest.TestCase):
 
         # Simulate actions
         driver.send_motors(40, 40, "FORWARD")
-        time.sleep(0.05)
+        time.sleep(0.03)
         driver.send_motors(-30, 30, "SPIN")
-        time.sleep(0.05)
+        time.sleep(0.03)
         driver.stop_all()
 
         rec = driver.finish_recording()
@@ -370,8 +370,8 @@ class DriveTests(unittest.TestCase):
 
     def test_replay_drive_execution_and_autobrake(self) -> None:
         rec = DriveRecording(name="Test Replay")
-        rec.add_step(0.1, 40, 40, "FORWARD")
-        rec.add_step(0.1, 0, 0, "STOP")
+        rec.add_step(0.02, 40, 40, "FORWARD")
+        rec.add_step(0.02, 0, 0, "STOP")
 
         transport = MockTransport()
         replayed_steps: list[int] = []

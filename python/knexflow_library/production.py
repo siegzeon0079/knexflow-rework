@@ -9,6 +9,7 @@ Implements reverse-engineered production commands from K'NEX_Control.dll:
 
 from __future__ import annotations
 
+import os
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -165,7 +166,8 @@ class ProductionDiagnostics:
         """
         report_trigger = _make_report(0x58, 0x44, bytes([0]))
         self._send_acknowledged(report_trigger, "FlashSelfTest Trigger ('XD 0')", timeout_ms)
-        time.sleep(0.05)
+        if os.environ.get("KNEXFLOW_DISABLE_PHYSICAL_HID") != "1":
+            time.sleep(0.05)
 
         report_poll = _make_report(0x58, 0x45)
         resp = self._send_acknowledged(report_poll, "FlashSelfTest Poll ('XE')", timeout_ms)
@@ -179,7 +181,8 @@ class ProductionDiagnostics:
         """
         report_trigger = _make_report(0x58, 0x44, bytes([1]))
         self._send_acknowledged(report_trigger, "SoundSensorSelfTest Trigger ('XD 1')", timeout_ms)
-        time.sleep(0.05)
+        if os.environ.get("KNEXFLOW_DISABLE_PHYSICAL_HID") != "1":
+            time.sleep(0.05)
 
         report_poll = _make_report(0x58, 0x45)
         resp = self._send_acknowledged(report_poll, "SoundSensorSelfTest Poll ('XE')", timeout_ms)
