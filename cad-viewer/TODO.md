@@ -1,0 +1,87 @@
+# CAD Viewer & 79100 Robotics Digital Twin — Roadmap & Tasks
+
+> **Status:** Active side project in `cad-viewer/`  
+> **Target System:** K'NEX Education Robotics Building System (Set 79484 / 79100)  
+> **Last Updated:** 2026-11-14
+
+---
+
+## 1. Project Overview & Scope
+The CAD Viewer is an independent side project providing an interactive 3D WebGL (Three.js) viewer, kinematics simulator, and Bill of Materials (BOM) engine for K'NEX models. It simulates physical models (such as the 79100 Line Tracker and Ball Factory), validates snapped assembly constraints, renders orthographic multiview SVGs, and interfaces with the K'NEX Flow DSL and hardware control protocol.
+
+---
+
+## 2. Completed Milestones
+
+- [x] **Official K'NEX Parts Catalog Ingestion (`cad-viewer/src/knex-parts-data.json`, `knex-parts-data.js`):**
+  - Extracted 882 non-micro parts (873 unique part numbers) from official scans/PDF (`kpartslist.pdf`).
+  - Categorized into 10 groups: `connectors` (90), `rods` (81), `wheels` (73), `coaster` (46), `motors` (44), `panels` (43), `clips` (38), `computer` (21), `gears` (19), `extras` (427).
+  - Fast query utilities: `getPartByNumber(pn)` and `searchParts(query, group)`.
+- [x] **Interactive Bill of Materials (BOM) & Catalog Explorer (`index.html`, `styles.css`, `viewer.js`):**
+  - **Model BOM Tab:** Live roll-up of part numbers, quantities, unit/subtotal masses, category breakdowns, instant text filter, and one-click CSV export (`knex-model-bom.csv`).
+  - **Parts Catalog Tab:** Interactive search browser with category filter pills and color swatches.
+  - **Raycast 3D Inspection:** Clicking any part in the 3D scene displays its official part number badge, color swatch, name, and gear train reduction ratio.
+- [x] **79100 Line Tracker Snapped Assembly Model (`src/line-tracker-79100.js`):**
+  - Snapped 63-part, 70+ link model compatible with Bench 3D and Drive Mode.
+  - Verified with automated tests: world-space link coincidence, ground clearance ($Y = 12\text{ mm}$), and bilateral symmetry (`tests/line-tracker-79100.test.js`).
+- [x] **Multiview Orthographic & Isometric SVG Renderer (`tools/render-multiview.mjs`):**
+  - Generates 4-panel vector blueprints: Top, Side, Front, and Isometric views.
+- [x] **Automated Test Suite (`cad-viewer/tests/*.test.js`):**
+  - 7/7 unit tests passing via Node.js test runner (`node --test cad-viewer/tests/*.test.js`).
+
+---
+
+## 3. Pending Tasks & Improvements for 79100 Line Tracker
+
+### Priority 1: Assembly Verification & Instruction Alignment
+- [ ] **Verify Step-by-Step Subassembly Offsets (Pages 64–81):**
+  - Cross-reference snapped coordinates against the assembly guide steps:
+    - Downward color sensor bracket: verify exact hole offset on `frontCross` relative to front axle centerline.
+    - Rear skid dish: verify exact clip placement and ground contact angle ($Y = 12\text{ mm}$).
+    - Bumper switch: confirm physical mounting clip location on upper chassis rails.
+- [ ] **Closed-World Inventory Constraints Validator:**
+  - Enforce inventory budgeting for Set 79484 / 79100:
+    - 103 Black 16mm micro-rods (ensuring color solver treats black rods as 16mm when building robotics models).
+    - 33 Dark Gray 86mm rods (yellow-length equivalent).
+    - Exactly 6 Red 82T gears, 2 Blue 14T gears, 4 motors, 1 control box, 1 distance sensor, 1 color sensor, 1 bumper switch.
+
+### Priority 2: Part Number Normalization
+- [ ] **Official 5/6-Digit Part Numbers in `robotics-79100.js`:**
+  - Replace placeholder synthetic IDs:
+    - `79100-CB` $\rightarrow$ Official Control Box part number.
+    - `79100-MTR` $\rightarrow$ Official Robotics 12V/9V Motor part number.
+    - `79100-CLR` $\rightarrow$ Official Color/Light Sensor part number.
+    - `79100-BTN` $\rightarrow$ Official Push Button / Bumper Switch part number.
+    - `79100-DST` $\rightarrow$ Official Distance Sensor part number.
+    - `79100-LED` $\rightarrow$ Official Tri-Color LED module part number.
+  - Ensure the BOM Explorer matches 100% of robotics electronics against `KNEX_PARTS_BY_NUMBER`.
+
+### Priority 3: 3D Cable Harness Simulation
+- [ ] **Spline-Rendered Modular Wire Harnesses:**
+  - Render physical 3D Catmull-Rom / B-spline wire curves connecting ports to components using authentic cable lengths & jacket colors:
+    - Port A $\rightarrow$ Left Drive Motor (Red Cable, ~30 cm)
+    - Port D $\rightarrow$ Right Drive Motor (Red Cable, ~30 cm)
+    - Port 2/3 $\rightarrow$ Downward Color Sensor (Red Cable, ~30 cm)
+    - Port 1 $\rightarrow$ Bumper Push-Button Switch (Black Cable, ~15 cm)
+  - Animate cable endpoints when entering/exiting Drive Mode or repositioning parts.
+
+### Priority 4: Visual Fidelity & Texture Detailing
+- [ ] **Decal / Texture Maps for Electronics:**
+  - High-DPI canvas-baked textures for the Control Box:
+    - 4-line LCD display with active contrast grid.
+    - Red 5-button directional D-pad.
+    - Silk-screened port labels: Motors `A`, `B`, `C`, `D` on top; Sensors `1`..`6` on side.
+  - Motor housing detailing: red keyed axle output hub and mounting clip ribs.
+
+### Priority 5: Calibrated Physics & Mass Distribution
+- [ ] **Realistic Vehicle Dynamics:**
+  - Calculate exact center-of-mass from component masses (~525 g total: Control Box ~260 g with AA batteries, 2× Motors 180 g, chassis rods & connectors ~85 g).
+  - Tune rear skid dish sliding friction coefficient vs. front drive wheel traction in `driveView.step()`.
+  - Validate 80 RPM direct-drive turn rate against physical Line Tracker telemetry.
+
+---
+
+## 4. Alternate Models from Set 79100 / 79484 to Support
+- [ ] **Model 2: Bi-Ped Robot (Lesson 3)** — Walking linkage with dual motor eccentric crank mechanism.
+- [ ] **Model 3: Search & Rescue Robot (Lesson 4)** — Gripper arm / mast mechanism using crown/spur gear reductions.
+- [ ] **Model 4: Ball Factory (Lesson 5 / 46-Page Alt Guide)** — Automated ball elevator, color sorting gate, and return ramp.
