@@ -101,6 +101,6 @@ The CAD Viewer is an independent side project providing an interactive 3D WebGL 
 ---
 
 ## 4. Alternate Models from Set 79100 / 79484 to Support
-- [ ] **Model 2: Bi-Ped Robot (Lesson 3)** — Walking linkage with dual motor eccentric crank mechanism.
+- [x] **Model 2: Bi-Ped Robot (Lesson 3) (`src/biped-79100.js`, `tests/biped-79100.test.js`):** — Walking linkage with dual hip motors (`92845`), 180°-phased eccentric crank + ski-foot assemblies, front Ultrasonic Distance Sensor (`791004`), rear Push Button Sensor (`791003`), 4-cable 3D spline harness, and Set 79100 inventory compliance.
 - [ ] **Model 3: Search & Rescue Robot (Lesson 4)** — Gripper arm / mast mechanism using crown/spur gear reductions.
 - [ ] **Model 4: Ball Factory (Lesson 5 / 46-Page Alt Guide)** — Automated ball elevator, color sorting gate, and return ramp.

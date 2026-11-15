@@ -10,6 +10,7 @@ import { gearTransmission } from '../vendor/knex-studio/gears.js';
 import { partMass } from '../vendor/knex-studio/mass.js';
 import { EXAMPLES as STUDIO_EXAMPLES, createExample as createStudioExample } from '../vendor/knex-studio/examples.js';
 import { lineTracker79100Model, getLineTrackerCables } from './line-tracker-79100.js';
+import { biped79100Model, getBipedCables } from './biped-79100.js';
 import { createControlBoxMesh } from './control-box-mesh.js';
 import { KinexDslRunner } from './dsl-runner.js';
 import { convertFlowCadToKnexStudio } from './flow-cad-adapter.js';
@@ -35,6 +36,7 @@ const FEATURED_EXAMPLE_IDS = [
 
 const EXAMPLES = [
   { id: 'line-tracker-79100', label: '79100 Line Tracker (PDF pp. 64–81)', customBuilder: lineTracker79100Model },
+  { id: 'biped-79100', label: '79100 Bi-Ped Robot (Lesson 3)', customBuilder: biped79100Model },
   ...FEATURED_EXAMPLE_IDS
     .map((id) => STUDIO_EXAMPLES.find((ex) => ex.id === id))
     .filter(Boolean)
@@ -416,7 +418,9 @@ function rebuildCables(mode = currentMode, driveState = null) {
   if (isOnboard) {
     const groundY = mode === 'drive' && driveState ? driveState.groundY : 0;
     const center = mode === 'drive' && driveState ? driveState.center : [0, 0, 0];
-    const cableDefs = getLineTrackerCables(groundY, center);
+    const cableDefs = activeModel.name === '79100 Bi-Ped Robot'
+      ? getBipedCables(groundY, center)
+      : getLineTrackerCables(groundY, center);
 
     cableDefs.forEach((cdef) => {
       const vPoints = cdef.points.map((p) => new THREE.Vector3(...p));
