@@ -173,6 +173,9 @@ $export = @{
         return [entry.payload for entry in entries]
 
 
+_MEM_WAV_CACHE: dict[tuple[str, str], bytes] = {}
+
+
 def compile_wav_payload(
     wav_bytes: bytes,
     use_cache: bool = True,
@@ -189,10 +192,15 @@ def compile_wav_payload(
     """
     cache_dir = get_tone_cache_dir()
     key = _wav_cache_key(wav_bytes)
+    mem_key = (key, quality)
+    if use_cache and mem_key in _MEM_WAV_CACHE:
+        return _MEM_WAV_CACHE[mem_key]
     cached_file = cache_dir / f"wav_{key}.bin"
 
     if use_cache and cached_file.exists():
-        return cached_file.read_bytes()
+        data = cached_file.read_bytes()
+        _MEM_WAV_CACHE[mem_key] = data
+        return data
 
     prefer_vendor = backend == "vendor" or (
         backend == "auto" and os.environ.get("KNEXFLOW_AUDIO_BACKEND") == "vendor"
@@ -214,6 +222,7 @@ def compile_wav_payload(
         payload = encode_wav_to_isd2130(wav_bytes, quality=quality)
 
     if use_cache:
+        _MEM_WAV_CACHE[mem_key] = payload
         try:
             cached_file.write_bytes(payload)
         except OSError:

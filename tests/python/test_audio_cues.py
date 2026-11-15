@@ -65,14 +65,16 @@ class AudioCuesTests(unittest.TestCase):
             self.assertIn(b"WAVE", wav[:12], f"Voice {prompt} invalid WAVE format")
 
     def test_adpcm_compression_size_headroom(self) -> None:
+        from knexflow_library.audio_compiler import compile_wav_payload
+
         for name in ["ready", "obstacle", "error", "success", "scan", "click", "low_battery"]:
             wav = generate_cue_wav(name, sample_rate=8000)
-            adpcm = encode_wav_to_isd2130(wav)
+            adpcm = compile_wav_payload(wav)
             self.assertLess(len(adpcm), 2500, f"Cue {name} ADPCM size {len(adpcm)} exceeds 2.5KB target")
 
         for prompt in ["ready", "go", "obstacle", "warning", "stop", "error", "complete"]:
             wav = generate_voice_wav(prompt, sample_rate=8000)
-            adpcm = encode_wav_to_isd2130(wav)
+            adpcm = compile_wav_payload(wav)
             self.assertLess(len(adpcm), 2500, f"Voice {prompt} ADPCM size {len(adpcm)} exceeds 2.5KB target")
 
     def test_kbas_cue_and_say_parsing(self) -> None:

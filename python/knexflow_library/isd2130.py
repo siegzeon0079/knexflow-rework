@@ -273,13 +273,17 @@ def isd2130_encode(
         best_codes: list[int] = []
         best_y1, best_y2, best_idx = y1, y2, idx
 
-        # Evaluate candidate parameter combinations
+        step_table = STEP_TABLE
+        delta_table = DELTA_TABLE
+        index_tables = INDEX_TABLES
+
+        # Evaluate candidate parameter combinations with branch-and-bound pruning
         for k1 in k1_candidates:
             f1 = _PRED1_FUNCS[k1]
             for k2 in k2_candidates:
                 f2 = _PRED2_FUNCS[k2]
                 for t in table_candidates:
-                    idx_tbl = INDEX_TABLES[t]
+                    idx_tbl = index_tables[t]
                     cy1, cy2 = y1, y2
                     cidx = max(0, min(ub, idx))
                     err = 0
@@ -288,14 +292,29 @@ def isd2130_encode(
                     for s in block:
                         p = f1(cy1) + f2(cy2)
                         diff = s - p
-                        step = STEP_TABLE[cidx]
-                        c = quantize_sample(diff, step)
-                        recon = p + DELTA_TABLE[cidx][c]
+                        step = step_table[cidx]
+                        c = 0
+                        if diff < 0:
+                            c = 8
+                            diff = -diff
+                        if diff >= step:
+                            c |= 4
+                            diff -= step
+                        s2 = step >> 1
+                        if diff >= s2:
+                            c |= 2
+                            diff -= s2
+                        if diff >= (step >> 2):
+                            c |= 1
+                        recon = p + delta_table[cidx][c]
                         if recon > 32767:
                             recon = 32767
                         elif recon < -32768:
                             recon = -32768
-                        err += (s - recon) ** 2
+                        ds = s - recon
+                        err += ds * ds
+                        if err >= best_err:
+                            break
                         cidx += idx_tbl[c & 7]
                         if cidx < 0:
                             cidx = 0
@@ -304,8 +323,7 @@ def isd2130_encode(
                         cy2 = cy1
                         cy1 = recon
                         codes.append(c)
-
-                    if err < best_err:
+                    else:
                         best_err = err
                         best_cfg = (ub, t, k1, k2)
                         best_codes = codes

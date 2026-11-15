@@ -8,6 +8,7 @@ debugger breakpoints, autonomous navigation, studio API) and reports a unified s
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import os
 import re
 import subprocess
@@ -19,9 +20,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def run_node_tests() -> tuple[bool, int, int, float, str]:
-    """Run Node.js tests via `node --test`."""
+    """Run Node.js tests via `node --test` with explicit test paths."""
     start = time.perf_counter()
-    cmd = ["node", "--test"]
+    test_files = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "tests").glob("*.test.js"))
+    cad_tests = ROOT / "cad-viewer" / "tests"
+    if cad_tests.is_dir():
+        test_files.extend(sorted(str(p.relative_to(ROOT)) for p in cad_tests.glob("*.test.js")))
+    cmd = ["node", "--test", *test_files]
     proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     duration = time.perf_counter() - start
 
@@ -101,8 +106,15 @@ def main() -> int:
     else:
         print(f" FAIL ({asset_msg})")
 
+    suite_start = time.perf_counter()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        node_future = pool.submit(run_node_tests)
+        py_future = pool.submit(run_python_tests)
+        node_ok, node_pass, node_fail, node_dur, node_out = node_future.result()
+        py_ok, py_pass, py_fail, py_dur, py_out = py_future.result()
+    wall_time = time.perf_counter() - suite_start
+
     print("[2/3] Running Node.js test suite...", end="", flush=True)
-    node_ok, node_pass, node_fail, node_dur, node_out = run_node_tests()
     if node_ok:
         print(f" PASS ({node_pass} tests in {node_dur:.2f}s)")
     else:
@@ -110,7 +122,6 @@ def main() -> int:
         print(node_out)
 
     print("[3/3] Running Python test suite...", end="", flush=True)
-    py_ok, py_pass, py_fail, py_dur, py_out = run_python_tests()
     if py_ok:
         print(f" PASS ({py_pass} tests in {py_dur:.2f}s)")
     else:
@@ -119,11 +130,10 @@ def main() -> int:
 
     total_pass = node_pass + py_pass
     total_fail = node_fail + py_fail
-    total_time = node_dur + py_dur
 
     print("=" * 68)
     if asset_ok and node_ok and py_ok:
-        print(f"  RESULT: ALL PASS! ({total_pass}/{total_pass} tests passed in {total_time:.2f}s)")
+        print(f"  RESULT: ALL PASS! ({total_pass}/{total_pass} tests passed in {wall_time:.2f}s)")
         print("=" * 68)
         return 0
     else:

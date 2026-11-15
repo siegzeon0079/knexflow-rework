@@ -403,7 +403,9 @@
       throw new Error('No development program was staged successfully during this connection.');
     }
     const stagedProgram = engine.stagedDevelopmentProgram;
-    const preflightDeadline = Date.now() + 1000;
+    const timeoutMs = Number.isFinite(engine.preflightTimeoutMs) ? engine.preflightTimeoutMs : 1000;
+    const pollMs = Number.isFinite(engine.preflightPollMs) ? engine.preflightPollMs : 50;
+    const preflightDeadline = Date.now() + timeoutMs;
     while (true) {
       if (engine.interpreter.state !== 0) {
         const error = new Error('The interpreter is not stopped; no start command was sent.');
@@ -423,7 +425,7 @@
         error.startRequestSent = false;
         throw error;
       }
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise(resolve => setTimeout(resolve, pollMs));
     }
 
     if (stagedProgram.startProfile === 'ab-fixture-diagnostic') {

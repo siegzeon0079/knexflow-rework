@@ -352,6 +352,7 @@
               else if (recon < -32768) recon = -32768;
               const diffRecon = s - recon;
               err += diffRecon * diffRecon;
+              if (err >= bestErr) break;
               cidx += idxTbl[c & 7];
               if (cidx < 0) cidx = 0;
               else if (cidx > ub) cidx = ub;

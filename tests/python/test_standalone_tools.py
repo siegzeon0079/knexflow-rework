@@ -54,15 +54,21 @@ class TestStandalonePackagingTools(unittest.TestCase):
         self.assertIn("knexflow_library.__main__", content)
         self.assertIn("app", content)
 
+    @patch("build_standalone.ensure_web_assets_synced")
     @patch("platform.machine", return_value="AMD64")
     @patch("platform.system", return_value="Windows")
     @patch("subprocess.run")
     def test_build_standalone_invokes_pyinstaller(
-        self, mock_run: MagicMock, _mock_system: MagicMock, _mock_machine: MagicMock
+        self,
+        mock_run: MagicMock,
+        _mock_system: MagicMock,
+        _mock_machine: MagicMock,
+        mock_sync: MagicMock,
     ) -> None:
         mock_run.return_value = MagicMock(returncode=0)
         ret = build_standalone(mode="onefile", clean=True)
         self.assertEqual(ret, 0)
+        mock_sync.assert_called_once()
         mock_run.assert_called_once()
         cmd = mock_run.call_args[0][0]
         self.assertIn("-m", cmd)
