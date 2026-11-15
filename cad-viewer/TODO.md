@@ -34,16 +34,22 @@ The CAD Viewer is an independent side project providing an interactive 3D WebGL 
 ## 3. Pending Tasks & Improvements for 79100 Line Tracker
 
 ### Priority 1: Assembly Verification & Instruction Alignment
-- [x] **Verified Step 1–3: Core Base Frame & Control Box Mount:**
-  - Control Box (`791001`) oriented inverted (battery bay facing up during base assembly).
-  - 4× Dark Gray 86mm rods (`r-909532d`): 2 longitudinal rails through the Control Box side tubes + 2 transverse end crossbars.
-  - 8× 5-way connectors (`c-yellow` mold, molded in light gray in set 79100): 4 base corner joints + 4 vertical riser brackets.
-  - 6× Black 16mm micro-rods (`r-90960`): vertical standoff posts.
-  - 2× Yellow round end caps (`90984Y`): outer axle/rod stops.
-- [ ] **Verify Step 4+ Subassemblies (Awaiting subsequent instruction pages):**
-  - Motor mounting drop brackets & drivetrain linkages.
-  - Front downward color sensor mount & ultrasonic distance sensor bracket.
-  - Rear parabolic skid dish attachment ($Y = 12\text{ mm}$ ground contact).
+- [x] **Complete 32-Step Instruction Verification (Pages 64–81):**
+  - **Steps 1–3 (Base Chassis):** Inverted Control Box (`791001`), 4× 86mm dark gray rods (`r-909532d`), 8× 5-way connectors, 6× 16mm micro-rods (`r-90960`), 2× yellow end caps (`90984Y`).
+  - **Steps 4–5 (Upper Truss Ring & Outriggers):** 10× 32mm white rods, 8× blue 7-way 3D connectors, 3× 5-way connectors.
+  - **Steps 6–7 (Dual-Deck Rear Outriggers):** 4× blue 54mm rods, 2× white 8-way round hubs, 2× 16mm micro-rods, 1× 32mm white rod.
+  - **Steps 8–9 (Front Center Mast & Bumper Wings):** 1× 86mm vertical mast, 5× 32mm white rods, 6× 16mm micro-rods, 3× 5-way connectors, 2× blue 7-way 3D connectors.
+  - **Step 10 (Optical Color Sensor Tower):** 1× Color/Light Sensor (`791002`) on central mast via 2× purple 3D sliders and 1× white 8-way faceplate, capped with 1× gray slider clip (`91441`).
+  - **Steps 11–12 (Front Corner Columns & Cross-Brace):** 2× 86mm columns, 4× spacers (`90990`), 2× purple 3D sliders, 2× 32mm white rods.
+  - **Steps 13–14 (Front Triangular Cowled Bumper Shield):** 4× red 3-way deflector teeth, 1× white 8-way hub, 2× 5-way, 2× 3-way, 3× 32mm white rods, 8× 16mm micro-rods.
+  - **Steps 15–18 (Left Drivetrain & Motor Clamp):** 1× 60mm racing wheel (`91160`), 1× narrow hub (`91254`), 1× 86mm orange fluted axle (`91282D`), 1× tan lock clip (`90900`), suspension drop truss, 1× Robotics Motor (`92845`), 1× yellow axle bushing (`91255`).
+  - **Steps 19–20 (Left Motor Torque Arm & Deck Stiffener):** 2× blue 54mm rods, 2× black Y-clips (`91440B`).
+  - **Steps 21–24 (Right Drivetrain & Motor Clamp):** Symmetric mirror build of right wheel, suspension truss, fluted axle, right Robotics Motor (`92845`), and yellow axle bushing.
+  - **Steps 25–26 (Right Motor Torque Arm & Deck Stiffener):** 2× blue 54mm rods, 2× black Y-clips (`91440B`).
+  - **Steps 27–28 (Rear Gliding Skid Dish & 180° Inversion):** 1× Parabolic Skid Dish (`21841`), rear ladder tower, and flipping the robot right-side up onto its wheels.
+  - **Steps 29–30 (Motor Wiring):** Left Motor $\rightarrow$ Motor Output D, Right Motor $\rightarrow$ Motor Output A (via 2× red modular cables `99882R`).
+  - **Step 31 (Color Sensor Wiring):** Downward Color/Light Sensor $\rightarrow$ Sensor Input 2 (via red modular cable) + rear sensor mount.
+  - **Step 32 (Bumper Sensor Wiring):** Rear Push-Button Bumper Sensor $\rightarrow$ Sensor Input 4 (via red modular cable). Model 100% complete!
 - [ ] **Closed-World Inventory Constraints Validator:**
   - Enforce inventory budgeting for Set 79484 / 79100:
     - 103 Black 16mm micro-rods (ensuring color solver treats black rods as 16mm when building robotics models).
