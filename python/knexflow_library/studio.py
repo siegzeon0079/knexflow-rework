@@ -62,6 +62,14 @@ def close_pooled_transport() -> None:
         _pooled_transport = None
 
 
+def set_pooled_transport(transport: Any) -> Any:
+    """Attach a custom pooled transport (e.g. Esp32SerialTransport or Esp32TcpTransport)."""
+    global _pooled_transport
+    close_pooled_transport()
+    _pooled_transport = transport
+    return _pooled_transport
+
+
 def _run_with_pooled_transport(action: Any) -> Any:
     """Execute a callable with the pooled transport; on OSError/TimeoutError, reconnect once and retry."""
     transport = get_pooled_transport()
@@ -264,6 +272,8 @@ class StudioRequestHandler(SimpleHTTPRequestHandler):
         "/api/synth/generate": "_post_synth_generate",
         "/api/synth/export": "_post_synth_export",
         "/api/synth/flash": "_post_synth_flash",
+        "/api/esp32/connect": "_post_esp32_connect",
+        "/api/esp32/disconnect": "_post_esp32_disconnect",
         "/api/e-stop": "_post_emergency_stop",
         "/api/stop": "_post_emergency_stop",
         "/api/motor": "_post_drive",
@@ -592,6 +602,44 @@ class StudioRequestHandler(SimpleHTTPRequestHandler):
         except Exception as err:
             self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"success": False, "error": str(err)})
 
+    def _post_esp32_connect(self, payload: dict[str, Any]) -> None:
+        """POST /api/esp32/connect: Bind Studio pooled transport to an ESP32-S3 Serial or TCP bridge."""
+        try:
+            from .esp32 import Esp32SerialTransport, Esp32TcpTransport
+
+            host = str(payload.get("host") or "").strip()
+            port = str(payload.get("port") or "").strip()
+            holdoff = float(payload.get("bootHoldoffSec", 2.5))
+            with _controller_lock:
+                if host:
+                    tcp_port = int(payload.get("tcpPort", 3333))
+                    transport = Esp32TcpTransport(host=host, port=tcp_port, boot_holdoff_sec=holdoff)
+                    mode = "tcp"
+                    target = f"{host}:{tcp_port}"
+                elif port:
+                    baudrate = int(payload.get("baudrate", 115200))
+                    transport = Esp32SerialTransport(port=port, baudrate=baudrate, boot_holdoff_sec=holdoff)
+                    mode = "serial"
+                    target = port
+                else:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"success": False, "error": "Specify 'port' or 'host'."})
+                    return
+                set_pooled_transport(transport)
+                status = transport.get_status() if hasattr(transport, "get_status") else {}
+            self._send_json(
+                HTTPStatus.OK,
+                {"success": True, "mode": mode, "target": target, "esp32Status": status},
+            )
+        except Exception as err:
+            self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"success": False, "error": str(err)})
+
+    def _post_esp32_disconnect(self, payload: dict[str, Any]) -> None:
+        """POST /api/esp32/disconnect: Close the active pooled ESP32 bridge transport."""
+        _ = payload
+        with _controller_lock:
+            close_pooled_transport()
+        self._send_json(HTTPStatus.OK, {"success": True})
+
     def do_GET(self) -> None:
         """Handle static files and GET API routes (status, info, live telemetry stream)."""
         if not self._request_allowed():
@@ -629,7 +677,17 @@ class StudioRequestHandler(SimpleHTTPRequestHandler):
             )
             return
 
-        # 2. GET /api/synth/presets: List all procedural retro presets and parameter templates
+        # 2. GET /api/esp32/ports: List candidate ESP32-S3 COM ports
+        if path == "/api/esp32/ports":
+            try:
+                from .esp32 import discover_esp32_ports
+                ports = [p.to_dict() for p in discover_esp32_ports()]
+                self._send_json(HTTPStatus.OK, {"ports": ports})
+            except Exception as err:
+                self._send_json(HTTPStatus.OK, {"ports": [], "error": str(err)})
+            return
+
+        # 2b. GET /api/synth/presets: List all procedural retro presets and parameter templates
         if path == "/api/synth/presets":
             from .synth import RETRO_PRESETS
 

@@ -95,18 +95,6 @@ Status updated: 2026-11-15 09:26
     - Integrate a voice command toggle in the Web Studio Live Dock leveraging the browser's native **Web Speech API** (`webkitSpeechRecognition` / `SpeechRecognition`) or Python SDK keyword listener.
     - Directly maps recognized speech tokens (`"go"`, `"stop"`, `"forward"`, `"reverse"`, `"turn left"`, `"turn right"`, `"speed up"`, `"slow down"`) into sub-10 ms USB HID reports (`'II'` direct motor drive, `'CB'` + zero-speed `'II'` emergency stop). Fully hands-free operation with zero microcontroller overhead.
 
-- **`[FROZEN — Hardware Constraints]` Milestone 49 — ESP32 Wireless / Serial Bridge & Co-Processor Connection (`js/esp32-client.js`, `python/knexflow_library/esp32.py`, `firmware/esp32_knex_bridge/`):**
-  - **Status:** Frozen per user request pending external power hardware & connection delay architecture.
-  - **Hardware Findings & Prerequisites:**
-    - *VBUS Power Constraint:* The K'NEX Control Box is a USB device that expects 5V VBUS and does not back-feed power out of its USB port (even when powered by 9V batteries). Passive OTG adapters cannot power the ESP32. Resuming this feature requires an external 5V power injection scheme (e.g., powered USB OTG Y-cable, dual-port power routing on ESP32-S3, or a 9V-to-5V step-down buck converter).
-    - *Connection Holdoff & Boot Delay:* The ESP32 requires an initial connection holdoff of $\ge 2.5\text{s}$ to allow cold-boot, Wi-Fi initialization, and USB Host enumeration of the K'NEX HID device before handshake/polling attempts.
-    - *Serial Signal Policy:* Serial connections must avoid asserting DTR/RTS simultaneously to prevent triggering ESP32 auto-program transistor reset loops.
-  - **Deferred Subtasks:**
-    - Task 49.1 — Multi-Transport ESP32 Browser Client (`js/esp32-client.js`)
-    - Task 49.2 — Python SDK & Studio ESP32 Bridge (`python/knexflow_library/esp32.py`, `studio.py`)
-    - Task 49.3 — Reference ESP32 Firmware (`firmware/esp32_knex_bridge/`)
-    - Task 49.4 — Automated Verification (`tests/esp32-client.test.js`, `tests/python/test_esp32.py`)
-
 - **`[INVESTIGATION — Mitigated]` Motor A Incident:**
   - Mitigated via mandatory preflight checks and explicit motor safety stops; hardware root cause remains unconfirmed (see Milestone 49 physical validation and operational constraints).
 
@@ -146,9 +134,9 @@ Status updated: 2026-11-15 09:26
 
 ## 5. Validation & Test Health
 
-- **Unified Automated Test Suite (`python tools/test_all.py`):** **914 / 914 tests passing (100% pass rate)**
-  - **Node.js Test Suite (`node --test`):** **435 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, offline JS bytecode compiler & symbolic IR, platform/Android/Tauri bridges, workspace perspectives & split layout, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control UIs, LCD pixel editor & studio UI, project bundler, audio telemetry / formant voice synthesis, GPU 3D compositor lifecycle optimization, webpage integration, High-DPI canvas scaling, and cross-language DSL conformance.
-  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **479 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, procedural audio cues / voice synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, 3D CAD viewer & 79100 robotics models, ROS 2 bridge, LD core/transpiler, standalone desktop & PyInstaller build tooling, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, session service, cross-OS HID transport matrix, formatter/linter CLI, acoustic cadence detection, and math lowering.
+- **Unified Automated Test Suite (`python tools/test_all.py`):** **920 / 920 tests passing (100% pass rate)**
+  - **Node.js Test Suite (`node --test`):** **438 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, offline JS bytecode compiler & symbolic IR, platform/Android/Tauri bridges, ESP32 Web Serial/WebSocket client, workspace perspectives & split layout, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control UIs, LCD pixel editor & studio UI, project bundler, audio telemetry / formant voice synthesis, GPU 3D compositor lifecycle optimization, webpage integration, High-DPI canvas scaling, and cross-language DSL conformance.
+  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **482 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, procedural audio cues / voice synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, 3D CAD viewer & 79100 robotics models, ROS 2 bridge, LD core/transpiler, standalone desktop & PyInstaller build tooling, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, session service, ESP32-S3 Serial/TCP bridge, cross-OS HID transport matrix, formatter/linter CLI, acoustic cadence detection, and math lowering.
 - **Official Vendor Fixture Parity:** **57 / 57 official `.knexpackage` fixtures** matched byte-for-byte (`tests/fixtures/compiler/`).
 - **Physical Hardware Verification Matrix (`VID: 0x2A3A, PID: 0x03E8`):**
   - **Stored Slot 0:** Verified `motor_ab_test`, `closed_loop_button_test`, `obstacle_avoidance_test`, `sound_motion_test`, `sound_obstacle_avoidance`, `lion_mascot`, `WaypointPath`, and `PatrolHoming` (Motor Action 4 origin tare + multi-loop ultrasonic waypoint patrol).
@@ -593,3 +581,11 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
   - **Stage 28.3 — Python Wheel Build & Offline Static Asset Audit:** Verified `python -m build` and clean venv `pip install` bundle 100% of `python/knexflow_library/web/` assets (`vendor/`, `js/`, `css/`, `index.html`) with zero external CDN requests.
   - **Stage 28.4 (Steps 28.4a–28.4c) — Cross-Browser Compatibility Matrix:** Added `detectBrowserCapabilities()` in `js/platform-bridge.js` and `KnexStudioClient.isWebHidSupported(nav)` fallback, verified non-WebHID SSE/REST fallback in `tests/studio-teleop.test.js`, and added WebKit `webkitAudioContext`, `'interrupted'`/`'suspended'` `ensureAudioUnlocked()`, and `bindUserGestureUnlock()` in `js/web-audio-runtime.js`.
   - **Stage 28.5 (Steps 28.5a–28.5b) — Cross-OS Transport Matrix & High-DPI Canvas Scaling:** Added `format_hid_open_error()` and cross-OS HID tests (`tests/python/test_os_transport_matrix.py`), plus `syncCanvasDpi()` (`js/arena-controller.js`) and `syncScopeCanvasDpi()` (`js/telemetry-ui.js`) for Retina/High-DPI displays, achieving **914 / 914 passing tests (435 Node.js + 479 Python)**.
+
+---
+
+- **Milestone 49: ESP32-S3-N16R8 Dual USB-C Wireless / Serial Bridge (`firmware/esp32_knex_bridge/`, `python/knexflow_library/esp32.py`, `studio.py`, `js/esp32-client.js`, `tests/`) [COMPLETED]:**
+  - **Task 49.1 — Multi-Transport ESP32 Browser Client (`js/esp32-client.js`, `index.html`):** Added `KnexEsp32Client` supporting Web Serial API (CH343/Native USB with DTR/RTS disabled) and WebSocket transport with a 2,500 ms boot/USB-Host holdoff and 64-byte `TX`/`RX` hex-line framing.
+  - **Task 49.2 — Python SDK, CLI & Studio ESP32 Bridge (`python/knexflow_library/esp32.py`, `studio.py`, `__main__.py`):** Added `Esp32SerialTransport`, `Esp32TcpTransport`, `discover_esp32_ports()`, Studio `/api/esp32/ports|connect|disconnect` endpoints, and `knexflow esp32` CLI subcommand.
+  - **Task 49.3 — Reference ESP32-S3-N16R8 Firmware (`firmware/esp32_knex_bridge/esp32_knex_bridge.ino`):** Implemented dual USB-C ESP-IDF `usb_host.h` HID bridge (`VID: 0x2A3A, PID: 0x03E8` on Native OTG port, CH343 UART + optional Wi-Fi TCP `:3333`), compiled and flashed to `COM3` (`ESP32-S3-N16R8`, verified live `STATUS` response).
+  - **Task 49.4 — Automated Verification (`tests/esp32-client.test.js`, `tests/python/test_esp32.py`):** Added 6 unit tests covering hex framing, DTR/RTS signal policy, holdoff, Web Serial/WebSocket, and `pyserial` transport, bringing the unified suite to **920 / 920 passing tests (438 Node.js + 482 Python)**.

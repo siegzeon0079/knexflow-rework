@@ -87,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # 2. Legacy positional backup invocation (e.g. `python -m knexflow_library file.json [--verify-only]`)
     subcommands = {
-        "app", "desktop", "setup-linux-permissions", "studio", "server", "web", "compile", "disasm", "profile", "lint", "sounds", "visualize", "diagnostics", "backup", "upload", "probe", "status", "ping", "monitor", "drive", "tui", "dashboard", "anim", "image", "gif", "synth", "sfx", "mascot", "lion", "ros", "cad",
+        "app", "desktop", "setup-linux-permissions", "studio", "server", "web", "compile", "disasm", "profile", "lint", "sounds", "visualize", "diagnostics", "backup", "upload", "probe", "status", "ping", "monitor", "drive", "tui", "dashboard", "anim", "image", "gif", "synth", "sfx", "mascot", "lion", "ros", "cad", "esp32",
     }
     first_arg = raw_argv[0] if raw_argv else None
 
@@ -302,6 +302,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_udev.add_argument("--print", action="store_true", help="Print rules to stdout instead of installing")
 
+    # esp32
+    p_esp32 = subparsers.add_parser(
+        "esp32",
+        help="Discover, inspect, or probe an ESP32-S3 USB-Host bridge",
+    )
+    p_esp32.add_argument("--scan", action="store_true", help="List detected ESP32-S3 COM ports")
+    p_esp32.add_argument("--port", help="Serial COM port (e.g. COM3)")
+    p_esp32.add_argument("--host", help="ESP32 Wi-Fi bridge IP/hostname")
+    p_esp32.add_argument("--tcp-port", type=int, default=3333, help="TCP port (default: 3333)")
+    p_esp32.add_argument("--probe", action="store_true", help="Probe K'NEX Control Box through the ESP32 bridge")
+
     if not raw_argv:
         parser.print_help()
         return 0
@@ -353,6 +364,29 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_ros(args)
     if args.subcommand == "cad":
         return _cmd_cad(args)
+    if args.subcommand == "esp32":
+        from .esp32 import Esp32SerialTransport, Esp32TcpTransport, discover_esp32_ports
+        from .probe import probe_controller
+
+        if args.scan or (not args.port and not args.host):
+            ports = discover_esp32_ports()
+            _safe_print(json.dumps([p.to_dict() for p in ports], indent=2))
+            if not args.port and not args.host:
+                return 0
+        transport = (
+            Esp32TcpTransport(args.host, port=args.tcp_port)
+            if args.host
+            else Esp32SerialTransport(args.port)
+        )
+        try:
+            status = transport.get_status()
+            _safe_print(json.dumps({"bridge": status}, indent=2))
+            if args.probe:
+                res = probe_controller(transport=transport, timeout_sec=1.5)
+                _safe_print(json.dumps({"controller": res.to_dict()}, indent=2))
+            return 0
+        finally:
+            transport.close()
 
 
     parser.print_help()

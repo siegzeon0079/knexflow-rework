@@ -1,0 +1,366 @@
+"""ESP32-S3 Serial & Wi-Fi TCP Bridge Transport for K'NEX Flow (Milestone 49).
+
+Implements the host-side `ReportTransport` protocol over:
+  1. USB-UART Serial (`Esp32SerialTransport`, e.g. COM3 CH343 on ESP32-S3-N16R8)
+  2. Wi-Fi TCP Socket (`Esp32TcpTransport`, port 3333)
+
+Hardware Constraints Enforced:
+  - Serial Signal Policy: DTR and RTS are kept de-asserted (`dtr=False, rts=False`)
+    when opening the serial port to prevent ESP32 auto-program transistor resets.
+  - Connection Holdoff: Waits >= 2.5s (`ESP32_BOOT_HOLDOFF_SEC`) after opening a
+    physical bridge connection before issuing handshake or HID commands.
+"""
+
+from __future__ import annotations
+
+import json
+import queue
+import socket
+import threading
+import time
+from dataclasses import dataclass
+from typing import Any, Callable
+
+from .transport import REPORT_SIZE
+
+ESP32_DEFAULT_BAUD = 115200
+ESP32_DEFAULT_TCP_PORT = 3333
+ESP32_BOOT_HOLDOFF_SEC = 2.5
+
+# Common USB-UART / Native USB VIDs for ESP32-S3 DevKitC-1 boards
+ESP32_KNOWN_VIDS: frozenset[int] = frozenset({
+    0x1A86,  # WCH CH343 / CH340
+    0x303A,  # Espressif Native USB / JTAG
+    0x10C4,  # Silicon Labs CP210x
+    0x0403,  # FTDI
+})
+
+
+@dataclass(frozen=True)
+class Esp32PortInfo:
+    """Metadata for a discovered ESP32-S3 serial bridge port."""
+
+    device: str
+    description: str
+    hwid: str = ""
+    vid: int | None = None
+    pid: int | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "device": self.device,
+            "description": self.description,
+            "hwid": self.hwid,
+            "vid": self.vid,
+            "pid": self.pid,
+        }
+
+
+def discover_esp32_ports(include_all: bool = False) -> list[Esp32PortInfo]:
+    """List serial ports matching known ESP32-S3 USB-UART bridges."""
+    try:
+        import serial.tools.list_ports as list_ports
+    except ImportError as exc:
+        raise RuntimeError(
+            "ESP32 serial discovery requires 'pyserial'. Install with: pip install pyserial"
+        ) from exc
+
+    results: list[Esp32PortInfo] = []
+    for port in list_ports.comports():
+        vid = getattr(port, "vid", None)
+        pid = getattr(port, "pid", None)
+        desc = getattr(port, "description", "") or ""
+        if include_all or (vid in ESP32_KNOWN_VIDS) or ("ESP32" in desc.upper()) or ("CH343" in desc.upper()):
+            results.append(
+                Esp32PortInfo(
+                    device=port.device,
+                    description=desc,
+                    hwid=getattr(port, "hwid", "") or "",
+                    vid=vid,
+                    pid=pid,
+                )
+            )
+    return results
+
+
+def encode_tx_line(report: bytes) -> bytes:
+    """Format a 64-byte HID report as a `TX <hex>\\n` bridge command."""
+    if len(report) != REPORT_SIZE:
+        raise ValueError(f"Expected {REPORT_SIZE}-byte HID report, got {len(report)} bytes.")
+    return f"TX {report.hex()}\n".encode("ascii")
+
+
+def decode_rx_line(line: str) -> bytes | None:
+    """Parse an `RX <128-hex-chars>` line into a 64-byte HID report, or None."""
+    text = line.strip()
+    if not text.upper().startswith("RX "):
+        return None
+    hex_part = text[3:].strip()
+    if len(hex_part) != REPORT_SIZE * 2:
+        return None
+    try:
+        data = bytes.fromhex(hex_part)
+    except ValueError:
+        return None
+    return data if len(data) == REPORT_SIZE else None
+
+
+class _LineBridgeBase:
+    """Shared hex-line protocol implementation for Serial and TCP ESP32 transports."""
+
+    def __init__(self, boot_holdoff_sec: float = ESP32_BOOT_HOLDOFF_SEC) -> None:
+        self._rx_queue: queue.Queue[bytes] = queue.Queue()
+        self._ctrl_queue: queue.Queue[str] = queue.Queue()
+        self._write_lock = threading.Lock()
+        self._closed = False
+        self._stop_event = threading.Event()
+        self._hid_ready = False
+        self._events: list[str] = []
+
+        if boot_holdoff_sec > 0:
+            time.sleep(boot_holdoff_sec)
+
+    def _write_raw(self, payload: bytes) -> None:
+        raise NotImplementedError
+
+    def _read_line_raw(self) -> str | None:
+        raise NotImplementedError
+
+    def _close_raw(self) -> None:
+        raise NotImplementedError
+
+    def _start_reader(self) -> None:
+        self._reader_thread = threading.Thread(
+            target=self._reader_loop,
+            name="knex-esp32-reader",
+            daemon=True,
+        )
+        self._reader_thread.start()
+
+    def _reader_loop(self) -> None:
+        while not self._stop_event.is_set():
+            try:
+                line = self._read_line_raw()
+            except Exception:
+                break
+            if not line:
+                continue
+            self._handle_incoming_line(line)
+
+    def _handle_incoming_line(self, line: str) -> None:
+        stripped = line.strip()
+        if not stripped:
+            return
+        report = decode_rx_line(stripped)
+        if report is not None:
+            self._rx_queue.put(report)
+            return
+        if stripped.startswith("HID READY"):
+            self._hid_ready = True
+            self._events.append(stripped)
+            return
+        if stripped.startswith("HID DISCONNECTED"):
+            self._hid_ready = False
+            self._events.append(stripped)
+            return
+        if stripped == "KNEXFLOW_BRIDGE READY":
+            self._events.append(stripped)
+            return
+        self._ctrl_queue.put(stripped)
+
+    def _send_command(
+        self,
+        cmd: str,
+        timeout_sec: float = 1.5,
+        predicate: Callable[[str], bool] | None = None,
+    ) -> str:
+        if self._closed:
+            raise OSError("ESP32 bridge transport is closed.")
+        # Drain stale control replies
+        while not self._ctrl_queue.empty():
+            try:
+                self._ctrl_queue.get_nowait()
+            except queue.Empty:
+                break
+        with self._write_lock:
+            self._write_raw((cmd.rstrip("\r\n") + "\n").encode("ascii"))
+        deadline = time.monotonic() + timeout_sec
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError(f"ESP32 bridge timed out waiting for reply to '{cmd}'.")
+            try:
+                reply = self._ctrl_queue.get(timeout=remaining)
+            except queue.Empty as exc:
+                raise TimeoutError(f"ESP32 bridge timed out waiting for reply to '{cmd}'.") from exc
+            if predicate is None or predicate(reply):
+                return reply
+
+    def ping(self, timeout_sec: float = 1.5) -> bool:
+        """Verify bridge responsiveness via `PING` -> `PONG`."""
+        reply = self._send_command(
+            "PING",
+            timeout_sec=timeout_sec,
+            predicate=lambda r: r.strip() == "PONG" or r.startswith("ERR "),
+        )
+        return reply.strip() == "PONG"
+
+    def get_status(self, timeout_sec: float = 1.5) -> dict[str, Any]:
+        """Query ESP32-S3 bridge and USB-OTG HID status JSON."""
+        reply = self._send_command(
+            "STATUS",
+            timeout_sec=timeout_sec,
+            predicate=lambda r: r.startswith("STATUS ") or r.startswith("ERR "),
+        )
+        if not reply.startswith("STATUS "):
+            raise OSError(f"Unexpected STATUS reply from ESP32: {reply}")
+        data = json.loads(reply[7:].strip())
+        self._hid_ready = bool(data.get("hid_ready", False))
+        return data
+
+    def configure_wifi(self, ssid: str, password: str, timeout_sec: float = 10.0) -> str:
+        """Connect the ESP32-S3 bridge to Wi-Fi STA and start TCP port 3333."""
+        reply = self._send_command(f"WIFI {ssid} {password}", timeout_sec=timeout_sec)
+        if not reply.startswith("OK"):
+            raise OSError(f"ESP32 Wi-Fi configuration failed: {reply}")
+        return reply[3:].strip()
+
+    def send_report(self, report: bytes) -> None:
+        """Send a 64-byte K'NEX HID OUT report through the ESP32 USB Host bridge."""
+        if self._closed:
+            raise OSError("ESP32 bridge transport is closed.")
+        line = encode_tx_line(report)
+        with self._write_lock:
+            self._write_raw(line)
+        try:
+            reply = self._ctrl_queue.get(timeout=1.5)
+        except queue.Empty as exc:
+            raise TimeoutError("ESP32 bridge timed out waiting for TX acknowledgment.") from exc
+        if reply.startswith("ERR "):
+            raise OSError(f"ESP32 HID transmit error: {reply[4:]}")
+
+    def receive_report(self, timeout_ms: int = 1000) -> bytes | None:
+        """Receive the next 64-byte K'NEX HID IN report from the queue."""
+        try:
+            return self._rx_queue.get(timeout=max(0.001, timeout_ms / 1000.0))
+        except queue.Empty:
+            return None
+
+    def close(self) -> None:
+        """Stop the reader thread and close the underlying connection."""
+        if self._closed:
+            return
+        self._closed = True
+        self._stop_event.set()
+        try:
+            self._close_raw()
+        except Exception:
+            pass
+
+
+class Esp32SerialTransport(_LineBridgeBase):
+    """USB-UART Serial `ReportTransport` to an ESP32-S3-N16R8 bridge."""
+
+    def __init__(
+        self,
+        port: str,
+        baudrate: int = ESP32_DEFAULT_BAUD,
+        *,
+        boot_holdoff_sec: float = ESP32_BOOT_HOLDOFF_SEC,
+        serial_factory: Callable[..., Any] | None = None,
+    ) -> None:
+        if serial_factory is None:
+            try:
+                import serial
+            except ImportError as exc:
+                raise RuntimeError(
+                    "Esp32SerialTransport requires 'pyserial'. Install with: pip install pyserial"
+                ) from exc
+            serial_factory = serial.Serial
+
+        self.port = port
+        self.baudrate = baudrate
+        # Serial Signal Policy: Keep DTR and RTS de-asserted to avoid auto-reset loops
+        self._serial = serial_factory(
+            port=port,
+            baudrate=baudrate,
+            timeout=0.05,
+            dsrdtr=False,
+            rtscts=False,
+        )
+        try:
+            self._serial.dtr = False
+            self._serial.rts = False
+        except Exception:
+            pass
+
+        super().__init__(boot_holdoff_sec=boot_holdoff_sec)
+        if hasattr(self._serial, "reset_input_buffer"):
+            try:
+                self._serial.reset_input_buffer()
+            except Exception:
+                pass
+        self._start_reader()
+
+    def _write_raw(self, payload: bytes) -> None:
+        self._serial.write(payload)
+        if hasattr(self._serial, "flush"):
+            self._serial.flush()
+
+    def _read_line_raw(self) -> str | None:
+        raw = self._serial.readline()
+        if not raw:
+            return None
+        if isinstance(raw, (bytes, bytearray)):
+            return raw.decode("utf-8", errors="replace")
+        return str(raw)
+
+    def _close_raw(self) -> None:
+        self._serial.close()
+
+
+class Esp32TcpTransport(_LineBridgeBase):
+    """Wi-Fi TCP socket `ReportTransport` to an ESP32-S3-N16R8 bridge."""
+
+    def __init__(
+        self,
+        host: str,
+        port: int = ESP32_DEFAULT_TCP_PORT,
+        *,
+        boot_holdoff_sec: float = 0.0,
+        connect_timeout: float = 3.0,
+        socket_factory: Callable[[], socket.socket] | None = None,
+    ) -> None:
+        self.host = host
+        self.port = port
+        sock = socket_factory() if socket_factory is not None else socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(connect_timeout)
+        sock.connect((host, port))
+        sock.settimeout(0.1)
+        self._sock = sock
+        self._file = sock.makefile("r", encoding="utf-8", errors="replace")
+        super().__init__(boot_holdoff_sec=boot_holdoff_sec)
+        if hasattr(self._serial, "reset_input_buffer"):
+            try:
+                self._serial.reset_input_buffer()
+            except Exception:
+                pass
+        self._start_reader()
+
+    def _write_raw(self, payload: bytes) -> None:
+        self._sock.sendall(payload)
+
+    def _read_line_raw(self) -> str | None:
+        try:
+            line = self._file.readline()
+            return line if line else None
+        except TimeoutError:
+            return None
+        except socket.timeout:
+            return None
+
+    def _close_raw(self) -> None:
+        try:
+            self._file.close()
+        finally:
+            self._sock.close()

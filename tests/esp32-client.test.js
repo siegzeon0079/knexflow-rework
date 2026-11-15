@@ -1,0 +1,169 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  KnexEsp32Client,
+  DEFAULT_BOOT_HOLDOFF_MS,
+  bytesToHex,
+  hexToBytes,
+} = require('../js/esp32-client.js');
+
+function createMockSerialPort(replyLines = []) {
+  const signals = [];
+  const writes = [];
+  let closed = false;
+  const queue = replyLines.map((l) => Uint8Array.from(Buffer.from(l + '\n', 'utf8')));
+  let waitResolver = null;
+
+  const port = {
+    async open() {},
+    async setSignals(s) { signals.push(s); },
+    writable: {
+      getWriter() {
+        return {
+          async write(chunk) {
+            const text = Buffer.from(chunk).toString('utf8').trim();
+            writes.push(text);
+            if (text === 'PING') {
+              queue.push(Uint8Array.from(Buffer.from('PONG\n', 'utf8')));
+            } else if (text === 'STATUS') {
+              queue.push(Uint8Array.from(Buffer.from('STATUS {"board":"ESP32-S3-N16R8","hid_ready":true}\n', 'utf8')));
+            } else if (text.startsWith('TX ')) {
+              queue.push(Uint8Array.from(Buffer.from('OK\n', 'utf8')));
+            }
+            if (waitResolver) {
+              const r = waitResolver;
+              waitResolver = null;
+              r();
+            }
+          },
+          releaseLock() {},
+        };
+      },
+    },
+    readable: {
+      getReader() {
+        return {
+          async read() {
+            if (closed) return { value: undefined, done: true };
+            if (queue.length > 0) return { value: queue.shift(), done: false };
+            await new Promise((r) => { waitResolver = r; });
+            if (closed) return { value: undefined, done: true };
+            return { value: queue.shift(), done: false };
+          },
+          async cancel() {
+            closed = true;
+            if (waitResolver) {
+              const r = waitResolver;
+              waitResolver = null;
+              r();
+            }
+          },
+          releaseLock() {},
+        };
+      },
+    },
+    async close() { closed = true; },
+  };
+  return { port, signals, writes };
+}
+
+test('KnexEsp32Client defaults bootHoldoffMs to >= 2500ms and encodes/decodes 64-byte reports', () => {
+  assert.ok(DEFAULT_BOOT_HOLDOFF_MS >= 2500);
+  const client = new KnexEsp32Client();
+  assert.ok(client.bootHoldoffMs >= 2500);
+
+  const report = new Uint8Array(64);
+  report[0] = 0x49;
+  report[1] = 0x41;
+  const hex = bytesToHex(report);
+  assert.equal(hex.length, 128);
+  const decoded = hexToBytes(hex);
+  assert.equal(decoded[0], 0x49);
+  assert.equal(decoded[1], 0x41);
+  assert.equal(hexToBytes('bad'), null);
+});
+
+test('KnexEsp32Client Web Serial connects with DTR/RTS disabled, parses RX reports, and sends TX reports', async () => {
+  const { port, signals, writes } = createMockSerialPort([
+    'KNEXFLOW_BRIDGE READY',
+    'HID READY 2A3A:03E8',
+  ]);
+  const reports = [];
+  const client = new KnexEsp32Client({
+    navigator: { serial: { requestPort: async () => port } },
+    bootHoldoffMs: 0,
+  });
+  client.onReport = (bytes) => reports.push(bytes);
+
+  await client.connectSerial({ baudRate: 115200 });
+  assert.equal(client.isConnected, true);
+  assert.equal(signals.length, 1);
+  assert.deepEqual(signals[0], { dataTerminalReady: false, requestToSend: false });
+
+  assert.equal(await client.ping(), true);
+  const status = await client.getStatus();
+  assert.equal(status.board, 'ESP32-S3-N16R8');
+  assert.equal(status.hid_ready, true);
+
+  const txReport = new Uint8Array(64);
+  txReport[0] = 0x49;
+  txReport[1] = 0x42;
+  txReport[2] = 0x01;
+  assert.equal(await client.sendReport(txReport), true);
+  assert.ok(writes.some((w) => w.startsWith('TX 494201')));
+
+  const rxPayload = new Uint8Array(64);
+  rxPayload[0] = 0xff;
+  rxPayload[1] = 0x02;
+  client._consumeChunk(`RX ${bytesToHex(rxPayload)}\n`);
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0][0], 0xff);
+  assert.equal(reports[0][1], 0x02);
+
+  await client.disconnect();
+  assert.equal(client.isConnected, false);
+});
+
+test('KnexEsp32Client WebSocket transport connects, sends TX, and decodes RX', async () => {
+  const sent = [];
+  let wsInstance = null;
+  class MockWebSocket {
+    constructor(url) {
+      this.url = url;
+      wsInstance = this;
+      setTimeout(() => { if (this.onopen) this.onopen(); }, 0);
+    }
+    send(msg) {
+      sent.push(msg.trim());
+      if (msg.trim() === 'PING') {
+        this.onmessage({ data: 'PONG' });
+      } else if (msg.trim().startsWith('TX ')) {
+        this.onmessage({ data: 'OK' });
+      }
+    }
+    close() {
+      if (this.onclose) this.onclose();
+    }
+  }
+
+  const client = new KnexEsp32Client({ WebSocket: MockWebSocket, bootHoldoffMs: 0 });
+  const received = [];
+  client.onReport = (r) => received.push(r);
+
+  await client.connectWebSocket('ws://192.168.1.50:81');
+  assert.equal(client.isConnected, true);
+  assert.equal(wsInstance.url, 'ws://192.168.1.50:81');
+  assert.equal(await client.ping(), true);
+
+  const pkt = new Uint8Array(64);
+  pkt[0] = 0x43;
+  pkt[1] = 0x41;
+  await client.sendReport(pkt);
+  assert.ok(sent.some((s) => s.startsWith('TX 4341')));
+
+  wsInstance.onmessage({ data: `RX ${bytesToHex(pkt)}` });
+  assert.equal(received.length, 1);
+  assert.equal(received[0][0], 0x43);
+
+  await client.disconnect();
+});
