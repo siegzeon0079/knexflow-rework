@@ -349,3 +349,59 @@ test('KnexArenaController sleeps rAF loop when idle and wakes on motor motion or
     global.document = origDoc;
   }
 });
+
+test('KnexArenaController syncCanvasDpi scales backing store for Retina (dpr=2) and High-DPI (dpr=1.5) and preserves pointer mapping', () => {
+  const virtualArena = buildMockArena();
+  let lastPointer = null;
+  virtualArena.handlePointerDown = (x, y, w, h) => { lastPointer = { x, y, w, h }; };
+  virtualArena.handlePointerMove = (x, y, w, h) => { lastPointer = { x, y, w, h }; };
+
+  const listeners = {};
+  const virtualArenaCanvas = {
+    width: 400,
+    height: 300,
+    getContext: () => ({}),
+    getBoundingClientRect: () => ({ left: 10, top: 20, width: 200, height: 150 }),
+    addEventListener: (ev, fn) => { listeners[ev] = fn; }
+  };
+
+  const arenaSplitPane = createMockElement('aside');
+  const programmingPanel = createMockElement('main');
+
+  const controller = new KnexArenaController({
+    virtualArena,
+    autoStartLoop: false,
+    elements: { arenaSplitPane, programmingPanel, virtualArenaCanvas }
+  });
+
+  // Headless Node environment without explicit DPR leaves dimensions untouched
+  assert.equal(controller.syncCanvasDpi(), false);
+  assert.equal(virtualArenaCanvas.width, 400);
+  assert.equal(virtualArenaCanvas.height, 300);
+
+  // macOS Retina (dpr = 2)
+  assert.equal(controller.syncCanvasDpi(2), true);
+  assert.equal(virtualArenaCanvas.width, 400);
+  assert.equal(virtualArenaCanvas.height, 300);
+
+  // Windows High-DPI (dpr = 1.5)
+  assert.equal(controller.syncCanvasDpi(1.5), true);
+  assert.equal(virtualArenaCanvas.width, 300);
+  assert.equal(virtualArenaCanvas.height, 225);
+
+  // Window devicePixelRatio integration in onArenaResize()
+  const origWindow = global.window;
+  global.window = { devicePixelRatio: 2 };
+  try {
+    controller.onArenaResize();
+    assert.equal(virtualArenaCanvas.width, 400);
+    assert.equal(virtualArenaCanvas.height, 300);
+
+    // Pointer at CSS center (10 + 100, 20 + 75) maps to backing-store center (200, 150)
+    assert.equal(typeof listeners.mousedown, 'function');
+    listeners.mousedown({ clientX: 110, clientY: 95 });
+    assert.deepEqual(lastPointer, { x: 200, y: 150, w: 400, h: 300 });
+  } finally {
+    global.window = origWindow;
+  }
+});

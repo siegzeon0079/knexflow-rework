@@ -135,9 +135,37 @@
       }
     }
 
-    /** Call after the arena pane is resized; the canvas is CSS-scaled so only a repaint is needed. */
+    /**
+     * Aligns virtualArenaCanvas backing store with CSS bounding rect × DPR.
+     * Leaves dimensions untouched when window/DPR is unavailable (e.g. headless Node tests).
+     */
+    syncCanvasDpi(explicitDpr) {
+      const { virtualArenaCanvas } = this.elements;
+      if (!virtualArenaCanvas || typeof virtualArenaCanvas.getBoundingClientRect !== 'function') {
+        return false;
+      }
+      const dpr = explicitDpr !== undefined
+        ? explicitDpr
+        : (typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 0);
+      if (!(dpr > 0)) return false;
+
+      const rect = virtualArenaCanvas.getBoundingClientRect();
+      if (!(rect && rect.width > 0 && rect.height > 0)) return false;
+
+      const clampedDpr = Math.min(3, Math.max(1, dpr));
+      const targetW = Math.round(rect.width * clampedDpr);
+      const targetH = Math.round(rect.height * clampedDpr);
+      if (virtualArenaCanvas.width !== targetW || virtualArenaCanvas.height !== targetH) {
+        virtualArenaCanvas.width = targetW;
+        virtualArenaCanvas.height = targetH;
+      }
+      return true;
+    }
+
+    /** Call after the arena pane is resized; updates HiDPI backing store and repaints. */
     onArenaResize() {
       if (!this._isArenaPaneOpen() || !this.virtualArena) return;
+      this.syncCanvasDpi();
       if (typeof this.virtualArena.requestRender === 'function') {
         this.virtualArena.requestRender();
       }

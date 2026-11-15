@@ -358,6 +358,72 @@ test('KnexTelemetryUi updates essential battery and motor power warning when vol
   }
 });
 
+test('KnexTelemetryUi syncScopeCanvasDpi scales oscilloscope canvases for Retina (dpr=2) and High-DPI (dpr=1.5)', () => {
+  const createCtx = () => ({
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
+    fillRect() {},
+    beginPath() {},
+    closePath() {},
+    moveTo() {},
+    lineTo() {},
+    stroke() {},
+    fill() {},
+    arc() {},
+    createLinearGradient: () => ({ addColorStop() {} })
+  });
+
+  const mainCanvas = {
+    width: 300,
+    height: 120,
+    getContext: () => createCtx(),
+    getBoundingClientRect: () => ({ width: 300, height: 120 })
+  };
+  const dockMiniCanvas = {
+    width: 160,
+    height: 40,
+    getContext: () => createCtx(),
+    getBoundingClientRect: () => ({ width: 160, height: 40 })
+  };
+
+  const origDoc = global.document;
+  const origWindow = global.window;
+  global.document = {
+    getElementById: () => null,
+    querySelector: () => null
+  };
+
+  try {
+    const ui = new KnexTelemetryUi({ canvas: mainCanvas, dockMiniCanvas });
+
+    // macOS Retina (dpr = 2)
+    assert.equal(ui.syncScopeCanvasDpi(mainCanvas, 2), true);
+    assert.equal(mainCanvas.width, 600);
+    assert.equal(mainCanvas.height, 240);
+
+    // Windows High-DPI (dpr = 1.5)
+    assert.equal(ui.syncScopeCanvasDpi(mainCanvas, 1.5), true);
+    assert.equal(mainCanvas.width, 450);
+    assert.equal(mainCanvas.height, 180);
+
+    // Automatic window.devicePixelRatio sync on renderOscilloscope()
+    global.window = { devicePixelRatio: 2 };
+    ui._scopeSizeDirty = true;
+    ui._dockScopeSizeDirty = true;
+    ui.renderOscilloscope(42);
+    assert.equal(mainCanvas.width, 600);
+    assert.equal(mainCanvas.height, 240);
+    assert.equal(dockMiniCanvas.width, 320);
+    assert.equal(dockMiniCanvas.height, 80);
+    assert.equal(ui._scopeSizeDirty, false);
+    assert.equal(ui._dockScopeSizeDirty, false);
+  } finally {
+    global.document = origDoc;
+    global.window = origWindow;
+  }
+});
+
 
 
 

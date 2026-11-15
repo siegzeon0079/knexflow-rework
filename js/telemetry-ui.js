@@ -70,15 +70,21 @@
       this._lcdSizeDirty = true;
       this._hasRenderedScopeOnce = false;
       this._scopeDirty = true;
+      this._scopeSizeDirty = true;
       this._lastFlatScopeVal = null;
       this._hasRenderedDockScopeOnce = false;
       this._dockScopeDirty = true;
+      this._dockScopeSizeDirty = true;
       this._lastFlatDockScopeVal = null;
 
       if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
         window.addEventListener('resize', () => {
           this._lcdSizeDirty = true;
           this._lcdDirty = true;
+          this._scopeSizeDirty = true;
+          this._scopeDirty = true;
+          this._dockScopeSizeDirty = true;
+          this._dockScopeDirty = true;
         }, { passive: true });
       }
 
@@ -89,13 +95,17 @@
       if (this._elemCache) this._elemCache.clear();
       if (this._selectorCache) this._selectorCache.clear();
       this._lcdSizeDirty = true;
+      this._scopeSizeDirty = true;
+      this._dockScopeSizeDirty = true;
     }
 
     invalidateCanvases() {
       this._lcdDirty = true;
       this._lcdSizeDirty = true;
       this._scopeDirty = true;
+      this._scopeSizeDirty = true;
       this._dockScopeDirty = true;
+      this._dockScopeSizeDirty = true;
       if (this.virtualLcdCanvas && this.virtualLcdCtx) {
         this.renderVirtualLcd(this.latestTelemetry);
       }
@@ -262,6 +272,28 @@
       this._lcdDirty = false;
     }
 
+    syncScopeCanvasDpi(canvas, explicitDpr) {
+      if (!canvas || typeof canvas.getBoundingClientRect !== 'function') {
+        return false;
+      }
+      const dpr = explicitDpr !== undefined
+        ? explicitDpr
+        : (typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 0);
+      if (!(dpr > 0)) return false;
+
+      const rect = canvas.getBoundingClientRect();
+      if (!(rect && rect.width > 0 && rect.height > 0)) return false;
+
+      const clampedDpr = Math.min(3, Math.max(1, dpr));
+      const targetW = Math.round(rect.width * clampedDpr);
+      const targetH = Math.round(rect.height * clampedDpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      return true;
+    }
+
     renderDockMiniOscilloscope(val) {
       if (!this.dockMiniCanvas || !this.dockMiniCtx) return;
       if (
@@ -277,6 +309,10 @@
       const isFlat = this._isScopeBufferFlat(val);
       if (this._hasRenderedDockScopeOnce && !this._dockScopeDirty && isFlat && this._lastFlatDockScopeVal === val) {
         return;
+      }
+
+      if (this._dockScopeSizeDirty && this.syncScopeCanvasDpi(this.dockMiniCanvas)) {
+        this._dockScopeSizeDirty = false;
       }
 
       const w = this.dockMiniCanvas.width;
@@ -309,6 +345,9 @@
     }
 
     _drawMainOscilloscope() {
+      if (this._scopeSizeDirty && this.syncScopeCanvasDpi(this.canvas)) {
+        this._scopeSizeDirty = false;
+      }
       const w = this.canvas.width;
       const h = this.canvas.height;
       const ctx = this.ctx;
