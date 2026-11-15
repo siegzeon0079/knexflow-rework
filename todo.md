@@ -116,7 +116,7 @@ Status updated: 2026-11-14 20:40
         4. Add unit tests in `tests/web-audio-runtime.test.js` verifying `webkitAudioContext` fallback instantiation, automatic `resume()` from both `'suspended'` and `'interrupted'` states, and `bindUserGestureUnlock(mockDoc)` one-shot listener registration and cleanup.
       - **Verify:** Run `python tools/sync_web_assets.py` $\rightarrow$ `node --test tests/web-audio-runtime.test.js` $\rightarrow$ `python tools/test_all.py`.
   - **[ ] Stage 28.5 — Cross-OS Hardware Verification Matrix (Broken into Hydrogen Sub-Tasks 28.5a–28.5b):**
-    - [ ] **Step 28.5a — Cross-OS Python HID Transport Matrix & Actionable Permission Diagnostics (`python/knexflow_library/transport.py`, `tests/python/test_os_transport_matrix.py`)**
+    - [x] **Step 28.5a — Cross-OS Python HID Transport Matrix & Actionable Permission Diagnostics (`python/knexflow_library/transport.py`, `tests/python/test_os_transport_matrix.py`)**
       - **Scope:** ~45 lines in `python/knexflow_library/transport.py` and a new test file `tests/python/test_os_transport_matrix.py` (~120 lines).
       - **Actions:**
         1. In `python/knexflow_library/transport.py`, add a helper `format_hid_open_error(platform_name: str | None = None, hid_device_seen: bool = False, detail: str = "") -> str` (defaulting `platform_name` to `sys.platform`):

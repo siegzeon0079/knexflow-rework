@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib
 import os
 import queue
+import sys
 import threading
 import time
 
@@ -163,6 +164,38 @@ class PyWinUsbTransport:
         except Exception:
             pass
 
+def format_hid_open_error(
+    platform_name: str | None = None,
+    hid_device_seen: bool = False,
+    detail: str = "",
+) -> str:
+    """Build an actionable cross-OS HID connection error message."""
+    plat = (sys.platform if platform_name is None else platform_name).lower()
+    base = (
+        "HID communication requires the 'hidapi' or 'pywinusb' package, and a connected Control Box. "
+        "Install with: pip install pywinusb or pip install knexflow-library[hid]"
+    )
+    hints: list[str] = []
+    if plat.startswith("linux") and hid_device_seen:
+        hints.append(
+            "Linux USB HID permission denied: run `knexflow setup-linux-permissions` or install "
+            "`tools/99-knexflow.rules` (see docs/OS_USB_PERMISSIONS.md)."
+        )
+    elif plat == "darwin" and hid_device_seen:
+        hints.append(
+            "macOS USB HID open failed: grant Input Monitoring / USB permissions in System Settings "
+            "(see docs/OS_USB_PERMISSIONS.md)."
+        )
+    elif plat == "win32":
+        hints.append(
+            "Windows uses driverless USB HID via `pywinusb` (no Zadig/WinUSB replacement needed; "
+            "close K'NEX vendor software if it holds the device)."
+        )
+    if detail:
+        hints.append(f"Detail: {detail}")
+    return f"{base} " + " ".join(hints) if hints else base
+
+
 class HidApiTransport:
     """Adapter for the optional cross-platform ``hid`` (hidapi) package with pywinusb fallback."""
 
@@ -174,6 +207,8 @@ class HidApiTransport:
     def open_first(cls) -> Any:
         if os.environ.get("KNEXFLOW_DISABLE_PHYSICAL_HID") == "1":
             raise RuntimeError("Physical HID disabled for offline testing.")
+        hid_device_seen = False
+        last_detail = ""
         try:
             hid = importlib.import_module("hid")
 
@@ -188,6 +223,7 @@ class HidApiTransport:
             ]
 
             if matches:
+                hid_device_seen = True
                 device = hid.device()
 
                 device.open_path(matches[0]["path"])
@@ -204,22 +240,23 @@ class HidApiTransport:
 
                 return transport
 
-        except (ImportError, Exception):
-            pass
+        except (ImportError, Exception) as exc:
+            last_detail = str(exc)
 
         # Fallback to pywinusb on Windows
 
         try:
             return PyWinUsbTransport.open_first()
 
-        except Exception:
-            pass
+        except Exception as exc:
+            if not last_detail:
+                last_detail = str(exc)
 
         raise RuntimeError(
-            "HID communication requires the 'hidapi' or 'pywinusb' package, and a connected Control Box. "
-
-            "Install with: pip install pywinusb or pip install knexflow-library[hid]"
-
+            format_hid_open_error(
+                hid_device_seen=hid_device_seen,
+                detail=last_detail,
+            )
         )
 
     def initialize(self) -> None:
