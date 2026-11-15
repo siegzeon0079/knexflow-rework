@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-11 22:50
+Status updated: 2026-11-14 20:40
 
 ---
 
@@ -74,12 +74,73 @@ Status updated: 2026-11-11 22:50
 ### Phase 28 — Release Preflight, Packaging & Cross-Platform/Browser Verification (Milestone 77) [IN PROGRESS]
 *Comprehensive preflight release hardening, cross-platform USB HID permission provisioning, offline wheel packaging audit, and browser/OS verification matrix.*
 
+#### 🛡️ Mandatory AI Guardrails for Gemini Hydrogen (MUST READ Before Writing Code)
+1. **One Atomic Sub-Step at a Time:** Complete, sync, and test **one** numbered sub-task (`Step 28.4a`, `Step 28.4b`, etc.) before starting the next. Commit each sub-step separately and mark its checkbox (`- [x]`) in `todo.md`.
+2. **Mandatory Web Asset Sync After Any JS Edit:** Immediately after editing any file in `js/`, `css/`, or `index.html`, run `python tools/sync_web_assets.py` so `python/knexflow_library/web/` and `android/app/src/main/assets/web/` stay 100% synchronized.
+3. **Preserve Existing Signatures & Default Behavior:** Do not rename existing classes, methods, or DOM IDs. All new parameters must have safe default values (`win = ...`, `nav = ...`, `dpr = ...`) so all existing 896 unit tests pass without modification.
+4. **No Headless Canvas Dimension Regression:** In `js/arena-controller.js`, never overwrite `virtualArenaCanvas.width` or `virtualArenaCanvas.height` inside `renderArena()` when `window` is undefined, because `tests/arena-controller.test.js` explicitly tests pre-configured `400×300` canvas dimensions against a `200×150` bounding rect. Only resize backing buffers inside an explicit `syncCanvasDpi(dpr)` / `onArenaResize()` call when `dpr` is provided or `window.devicePixelRatio` is active.
+5. **Mandatory Verification Gate:** Every sub-step is complete only when `python tools/test_all.py` reports **100% PASS**.
+
 - **Milestone 77: Release Preflight, Packaging & Cross-Platform/Browser Verification (`package.json`, `python/pyproject.toml`, `python/knexflow_library/__init__.py`, `docs/`, `tools/`) [IN PROGRESS]:**
   - **[x] Stage 28.1 — Version Alignment & Metadata Sync:** Synchronize release version across `package.json`, `python/pyproject.toml`, and `python/knexflow_library/__init__.py` (all aligned to `1.0.0`).
   - **[x] Stage 28.2 — Linux USB HID Permissions (`udev` Rules) & OS Setup Guide:** Author `tools/99-knexflow.rules` (`VID: 0x2A3A`, `PID: 0x03E8`, `MODE="0666"`, `TAG+="uaccess"`), `knexflow setup-linux-permissions` CLI tool, and author comprehensive `docs/OS_USB_PERMISSIONS.md` (Linux udev, macOS Input Monitoring, Windows driverless).
   - **[x] Stage 28.3 — Python Wheel Build & Offline Static Asset Audit:** Verify `python -m build` and clean venv `pip install` bundle 100% of `python/knexflow_library/web/` assets (`vendor/`, `js/`, `css/`, `index.html`) with zero external CDN requests.
-  - **[ ] Stage 28.4 — Cross-Browser Compatibility Matrix Verification:** Test Chromium (Chrome, Edge — native WebHID) and non-WebHID browsers (Firefox, Safari — automatic fallback to `KnexStudioClient` local Python proxy over SSE/HTTP + WebKit `AudioContext` user-gesture resume).
-  - **[ ] Stage 28.5 — Cross-OS Hardware Verification Matrix:** End-to-end validation across Windows 10/11 (`pywinusb`), Linux (`hidapi` + `udev`), and macOS (`hidapi` + Retina DPI canvas scaling).
+  - **[ ] Stage 28.4 — Cross-Browser Compatibility Matrix Verification (Broken into Hydrogen Sub-Tasks 28.4a–28.4c):**
+    - [ ] **Step 28.4a — Browser Capability Matrix & Automatic Proxy Fallback (`js/platform-bridge.js`, `js/studio-client.js`, `tests/platform-bridge.test.js`)**
+      - **Scope:** ~45 lines in `js/platform-bridge.js`, ~10 lines in `js/studio-client.js`, and new tests in `tests/platform-bridge.test.js`.
+      - **Actions:**
+        1. In `js/platform-bridge.js`, add `detectBrowserCapabilities(win, nav)` returning:
+           - `browserFamily`: `'chromium'` (if UA contains `Chrome/` or `Edg/` or `Chromium/`), `'firefox'` (if UA contains `Firefox/`), `'webkit'` (if UA contains `Safari/` and not `Chrome`/`Chromium`/`Edg`), or `'unknown'`.
+           - `hasWebHid`: `Boolean(n && 'hid' in n)`
+           - `hasWebSerial`: `Boolean(n && 'serial' in n)`
+           - `hasAudioContext`: `Boolean(w && (w.AudioContext || w.webkitAudioContext))`
+           - `usesWebkitAudioPrefix`: `Boolean(w && !w.AudioContext && w.webkitAudioContext)`
+           - `recommendedTransport`: `'hid'` when `hasWebHid` is true, otherwise `'studio'`.
+        2. Update `KnexStudioClient.isWebHidSupported(nav)` in `js/studio-client.js` (line 44) to accept an optional `nav` parameter (defaulting to `typeof navigator !== 'undefined' ? navigator : null`) so unit tests can pass mock `navigator` objects directly.
+        3. Add unit tests in `tests/platform-bridge.test.js` covering Chrome/Edge (`hasWebHid: true`, `recommendedTransport: 'hid'`), Firefox (`hasWebHid: false`, `recommendedTransport: 'studio'`), and Safari/WebKit (`hasWebHid: false`, `usesWebkitAudioPrefix: true`, `recommendedTransport: 'studio'`).
+      - **Verify:** Run `python tools/sync_web_assets.py` $\rightarrow$ `node --test tests/platform-bridge.test.js` $\rightarrow$ `python tools/test_all.py`.
+    - [ ] **Step 28.4b — Non-WebHID SSE Telemetry & REST Fallback Verification (`js/studio-client.js`, `tests/studio-teleop.test.js`)**
+      - **Scope:** ~60 lines in `tests/studio-teleop.test.js` (and minor hardening in `js/studio-client.js` if needed).
+      - **Actions:**
+        1. In `tests/studio-teleop.test.js`, add a cross-browser fallback test suite verifying `KnexStudioClient` under simulated Firefox and Safari environments (`isWebHidSupported(mockNav) === false`):
+           - Verify `connect()` checks `/api/status?timeout=0.3`, opens `EventSource('/api/telemetry')`, fires `onStateChange({ connected: true, mode: 'studio' })` on `onopen`, and normalizes incoming SSE JSON frames via `onmessage`.
+           - Verify `disconnect()` closes the `EventSource` and fires `onStateChange({ connected: false, mode: 'studio' })`.
+           - Verify `upload(slot, sourceText)` and `runDev({ workspaceXml, sourceText, programName })` post to `/api/upload` and `/api/run-dev` for non-WebHID browsers.
+      - **Verify:** Run `python tools/sync_web_assets.py` $\rightarrow$ `node --test tests/studio-teleop.test.js` $\rightarrow$ `python tools/test_all.py`.
+    - [ ] **Step 28.4c — WebKit / Safari `AudioContext` User-Gesture Unlock & Interrupted Recovery (`js/web-audio-runtime.js`, `tests/web-audio-runtime.test.js`)**
+      - **Scope:** ~45 lines in `js/web-audio-runtime.js` and ~55 lines in `tests/web-audio-runtime.test.js`.
+      - **Actions:**
+        1. In `js/web-audio-runtime.js`, allow `new KnexWebAudioRuntime(options)` to accept `options.window` (defaulting to `typeof window !== 'undefined' ? window : null`) in `getAudioContext()` so `window.AudioContext` and WebKit's `window.webkitAudioContext` can be tested deterministically in Node.js.
+        2. Add `async ensureAudioUnlocked()` on `KnexWebAudioRuntime` that retrieves `this.getAudioContext()` and calls `await ctx.resume()` whenever `ctx.state === 'suspended' || ctx.state === 'interrupted'` (Safari/iPadOS WebKit uses `'interrupted'` as well as `'suspended'`). Use this check in `playTone()` and `_playRawPcm()`.
+        3. Add `bindUserGestureUnlock(doc)` on `KnexWebAudioRuntime` that attaches one-shot listeners for `['pointerdown', 'keydown', 'touchstart']` on `doc`, calling `this.ensureAudioUnlocked()` and removing the listeners on the first user gesture.
+        4. Add unit tests in `tests/web-audio-runtime.test.js` verifying `webkitAudioContext` fallback instantiation, automatic `resume()` from both `'suspended'` and `'interrupted'` states, and `bindUserGestureUnlock(mockDoc)` one-shot listener registration and cleanup.
+      - **Verify:** Run `python tools/sync_web_assets.py` $\rightarrow$ `node --test tests/web-audio-runtime.test.js` $\rightarrow$ `python tools/test_all.py`.
+  - **[ ] Stage 28.5 — Cross-OS Hardware Verification Matrix (Broken into Hydrogen Sub-Tasks 28.5a–28.5b):**
+    - [ ] **Step 28.5a — Cross-OS Python HID Transport Matrix & Actionable Permission Diagnostics (`python/knexflow_library/transport.py`, `tests/python/test_os_transport_matrix.py`)**
+      - **Scope:** ~45 lines in `python/knexflow_library/transport.py` and a new test file `tests/python/test_os_transport_matrix.py` (~120 lines).
+      - **Actions:**
+        1. In `python/knexflow_library/transport.py`, add a helper `format_hid_open_error(platform_name: str | None = None, hid_device_seen: bool = False, detail: str = "") -> str` (defaulting `platform_name` to `sys.platform`):
+           - Always preserves the substring `"HID communication requires the 'hidapi' or 'pywinusb' package"` for backward compatibility with existing tests.
+           - When `platform_name.startswith("linux")` and `hid_device_seen` is `True`: appends a Linux `udev` hint referencing `knexflow setup-linux-permissions` and `tools/99-knexflow.rules` (`docs/OS_USB_PERMISSIONS.md`).
+           - When `platform_name == "darwin"` and `hid_device_seen` is `True`: appends a macOS Input Monitoring / USB permission hint referencing `docs/OS_USB_PERMISSIONS.md`.
+           - When `platform_name == "win32"`: appends a Windows `pywinusb` / driverless HID hint.
+        2. Update `HidApiTransport.open_first()` in `python/knexflow_library/transport.py` to track whether `matches` found a connected K'NEX Control Box (`VID: 0x2A3A, PID: 0x03E8`) before `open_path` failed, and raise `RuntimeError(format_hid_open_error(hid_device_seen=..., detail=...))` if both `hidapi` and `PyWinUsbTransport` fail.
+        3. Create `tests/python/test_os_transport_matrix.py` testing:
+           - **Windows (`win32`):** `PyWinUsbTransport` open, 4-packet acquisition handshake (`0x49 0x41`, `0x41 0x41`, `0x41 0x43`, `0x49 0x42 0x01`), 65-byte report-ID `0x00` prefix on `send_report`, and 65-byte-to-64-byte stripping on `receive_report`.
+           - **Linux (`linux`):** `HidApiTransport` enumeration/open with 65-byte `b"\x00" + report` write, plus `OSError("open failed")` permission failure producing the `knexflow setup-linux-permissions` diagnostic hint.
+           - **macOS (`darwin`):** `HidApiTransport` enumeration/open and macOS permission diagnostic hint on `open_path` failure.
+      - **Verify:** Run `python -m unittest tests/python/test_os_transport_matrix.py` $\rightarrow$ `python tools/test_all.py`.
+    - [ ] **Step 28.5b — High-DPI / Retina Canvas Scaling Across 2D Arena & Telemetry Scope (`js/arena-controller.js`, `js/telemetry-ui.js`, `tests/arena-controller.test.js`, `tests/telemetry-ui.test.js`)**
+      - **Scope:** ~30 lines in `js/arena-controller.js`, ~25 lines in `js/telemetry-ui.js`, and new tests in `tests/arena-controller.test.js` & `tests/telemetry-ui.test.js`.
+      - **Actions:**
+        1. In `js/arena-controller.js`, add `syncCanvasDpi(explicitDpr)`:
+           - Resolves `dpr = explicitDpr !== undefined ? explicitDpr : (typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 0)`.
+           - If `dpr > 0` and `virtualArenaCanvas` has `typeof virtualArenaCanvas.getBoundingClientRect === 'function'`, reads `rect = virtualArenaCanvas.getBoundingClientRect()`.
+           - Only when `rect.width > 0 && rect.height > 0`, computes `clampedDpr = Math.min(3, Math.max(1, dpr))`, `targetW = Math.round(rect.width * clampedDpr)`, `targetH = Math.round(rect.height * clampedDpr)`, and updates `virtualArenaCanvas.width` / `virtualArenaCanvas.height` if changed. (Note: when `window` is undefined in Node.js tests and `explicitDpr` is omitted, `dpr` is `0`, so existing mock canvas dimensions in `tests/arena-controller.test.js` are never overwritten.)
+           - Call `this.syncCanvasDpi()` inside `onArenaResize()` before `this.renderArena()`.
+        2. In `js/telemetry-ui.js`, add `syncScopeCanvasDpi(canvas, explicitDpr)` (or apply the same `window.devicePixelRatio || 1` backing-store check used in `renderVirtualLcd` lines 201–213 to `#telemetryCanvas` / `#dockMiniScopeCanvas` when `this._scopeSizeDirty` is true and `rect.width > 0 && rect.height > 0`).
+        3. Add unit tests in `tests/arena-controller.test.js` and `tests/telemetry-ui.test.js` verifying `dpr = 2` (macOS Retina) and `dpr = 1.5` (Windows High-DPI) canvas backing-store scaling and accurate pointer coordinate mapping.
+      - **Verify:** Run `python tools/sync_web_assets.py` $\rightarrow$ `node --test tests/arena-controller.test.js tests/telemetry-ui.test.js` $\rightarrow$ `python tools/test_all.py`.
 
 ---
 
@@ -156,9 +217,9 @@ Status updated: 2026-11-11 22:50
 
 ## 5. Validation & Test Health
 
-- **Unified Automated Test Suite (`python tools/test_all.py`):** **792 / 792 tests passing (100% pass rate)**
-  - **Node.js Test Suite (`node --test`):** **341 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control UIs, LCD pixel editor, project bundler, audio telemetry / formant voice synthesis, GPU 3D compositor lifecycle optimization, webpage integration, and cross-language DSL conformance.
-  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **451 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, procedural audio cues / voice synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, CAD, ROS 2 bridge, LD core/transpiler, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, formatter/linter CLI, acoustic cadence detection, and math lowering.
+- **Unified Automated Test Suite (`python tools/test_all.py`):** **896 / 896 tests passing (100% pass rate)**
+  - **Node.js Test Suite (`node --test`):** **421 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, offline JS bytecode compiler & symbolic IR, platform/Android/Tauri bridges, workspace perspectives & split layout, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control UIs, LCD pixel editor & studio UI, project bundler, audio telemetry / formant voice synthesis, GPU 3D compositor lifecycle optimization, webpage integration, and cross-language DSL conformance.
+  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **475 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, procedural audio cues / voice synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, 3D CAD viewer & 79100 robotics models, ROS 2 bridge, LD core/transpiler, standalone desktop & PyInstaller build tooling, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, session service, formatter/linter CLI, acoustic cadence detection, and math lowering.
 - **Official Vendor Fixture Parity:** **57 / 57 official `.knexpackage` fixtures** matched byte-for-byte (`tests/fixtures/compiler/`).
 - **Physical Hardware Verification Matrix (`VID: 0x2A3A, PID: 0x03E8`):**
   - **Stored Slot 0:** Verified `motor_ab_test`, `closed_loop_button_test`, `obstacle_avoidance_test`, `sound_motion_test`, `sound_obstacle_avoidance`, `lion_mascot`, `WaypointPath`, and `PatrolHoming` (Motor Action 4 origin tare + multi-loop ultrasonic waypoint patrol).
