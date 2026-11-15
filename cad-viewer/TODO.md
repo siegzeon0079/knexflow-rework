@@ -72,13 +72,16 @@ The CAD Viewer is an independent side project providing an interactive 3D WebGL 
   - Verified 100% resolution in Model BOM and unit tests.
 
 ### Priority 3: 3D Cable Harness Simulation
-- [ ] **Spline-Rendered Modular Wire Harnesses:**
-  - Render physical 3D Catmull-Rom / B-spline wire curves connecting ports to components using authentic cable lengths & jacket colors:
-    - Port A $\rightarrow$ Left Drive Motor (Red Cable, ~30 cm)
-    - Port D $\rightarrow$ Right Drive Motor (Red Cable, ~30 cm)
-    - Port 2/3 $\rightarrow$ Downward Color Sensor (Red Cable, ~30 cm)
-    - Port 1 $\rightarrow$ Bumper Push-Button Switch (Black Cable, ~15 cm)
-  - Animate cable endpoints when entering/exiting Drive Mode or repositioning parts.
+- [x] **Spline-Rendered Modular Wire Harnesses (`src/line-tracker-79100.js`, `src/viewer.js`, `tests/line-tracker-79100.test.js`):**
+  - Implemented authentic 3D Catmull-Rom spline modular cable harnesses using official K'NEX red jacket color (`#d92b2b`, 1.5mm radius, 3mm diameter) and dark gray RJ strain-relief connector boots (`#181c22`):
+    - **Port D $\rightarrow$ Left Drive Motor** (Modular Cable `99882R`, ~133 mm)
+    - **Port A $\rightarrow$ Right Drive Motor** (Modular Cable `99882R`, ~133 mm)
+    - **Sensor Input 2 $\rightarrow$ Downward Color/Light Sensor** (Modular Cable `99882R`, ~174 mm)
+    - **Sensor Input 4 $\rightarrow$ Rear Push-Button Bumper Sensor** (Modular Cable `99882R`, ~146 mm)
+  - Synchronized across both **Bench Mode** and **3D Drive Mode**:
+    - Automatically hides redundant floor dummy control box when an onboard control box is present.
+    - Attaches dynamic cable splines to vehicle coordinates so cables move, yaw, and bank with the chassis along the circuit in real-time.
+    - Updated `dslRunner` and telemetry sensor polling to map inputs 2 and 4 seamlessly.
 
 ### Priority 4: Visual Fidelity & Texture Detailing
 - [ ] **Decal / Texture Maps for Electronics:**

@@ -9,7 +9,7 @@ import { COURSES } from '../vendor/knex-studio/playground.js';
 import { gearTransmission } from '../vendor/knex-studio/gears.js';
 import { partMass } from '../vendor/knex-studio/mass.js';
 import { EXAMPLES as STUDIO_EXAMPLES, createExample as createStudioExample } from '../vendor/knex-studio/examples.js';
-import { lineTracker79100Model } from './line-tracker-79100.js';
+import { lineTracker79100Model, getLineTrackerCables } from './line-tracker-79100.js';
 import { createControlBoxMesh } from './control-box-mesh.js';
 import { KinexDslRunner } from './dsl-runner.js';
 import { convertFlowCadToKnexStudio } from './flow-cad-adapter.js';
@@ -269,6 +269,7 @@ let needsRender = true;
 let lastTime = performance.now();
 let lastDistMm = -1;
 const _followTarget = new THREE.Vector3();
+const _yAxis = new THREE.Vector3(0, 1, 0);
 let dynamicParts = [];
 const partMeshMap = new Map();
 
@@ -344,10 +345,10 @@ const dslRunner = new KinexDslRunner({
   getSensor(port, kind) {
     const p = Number(port) || 1;
     const k = String(kind || '').toLowerCase();
-    if (k === 'button' || p === 1) return sensors.button1;
-    if (k === 'distance' || p === 2) return sensors.distance2;
-    if (k === 'color') return sensors.color3;
-    if (k.startsWith('light')) return sensors.light3;
+    if (k === 'button' || p === 4 || p === 1) return sensors.button1;
+    if (k === 'distance' || (p === 2 && k === 'distance')) return sensors.distance2;
+    if (k === 'color' || p === 2 || p === 3) return sensors.color3;
+    if (k.startsWith('light') || p === 2 || p === 3) return sensors.light3;
     return 0;
   },
   getPose() {
@@ -375,14 +376,70 @@ function resizeRenderer() {
 window.addEventListener('resize', resizeRenderer);
 resizeRenderer();
 
-function rebuildCables() {
+function hasOnboardControlBox(model) {
+  return Boolean(model?.parts?.some((p) => p.type === 'p-control-box-79100'));
+}
+
+function createConnectorBoot(pos, dir) {
+  const bootGeo = new THREE.BoxGeometry(4.2, 4.2, 7.5);
+  const bootMat = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.5 });
+  const mesh = new THREE.Mesh(bootGeo, bootMat);
+  mesh.position.copy(pos);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir.clone().normalize());
+  return mesh;
+}
+
+function rebuildCables(mode = currentMode, driveState = null) {
   while (cableGroup.children.length > 0) {
     const c = cableGroup.children[0];
     c.geometry?.dispose();
     c.material?.dispose();
     cableGroup.remove(c);
   }
-  if (currentMode !== 'bench' || !activeModel) return;
+  if (!activeModel) return;
+
+  const isOnboard = hasOnboardControlBox(activeModel);
+
+  // If the model has an onboard control box, hide the floor bench box
+  controlBox.mesh.visible = !isOnboard && mode === 'bench';
+
+  if (isOnboard) {
+    const groundY = mode === 'drive' && driveState ? driveState.groundY : 0;
+    const center = mode === 'drive' && driveState ? driveState.center : [0, 0, 0];
+    const cableDefs = getLineTrackerCables(groundY, center);
+
+    cableDefs.forEach((cdef) => {
+      const vPoints = cdef.points.map((p) => new THREE.Vector3(...p));
+      const curve = new THREE.CatmullRomCurve3(vPoints);
+      const geo = new THREE.TubeGeometry(curve, 32, cdef.radius || 1.5, 8, false);
+      const mat = new THREE.MeshStandardMaterial({
+        color: cdef.color || 0xd92b2b,
+        roughness: 0.45,
+        metalness: 0.05
+      });
+      const tube = new THREE.Mesh(geo, mat);
+      cableGroup.add(tube);
+
+      // Add strain-relief connector boots at both ends
+      const dirStart = vPoints[1].clone().sub(vPoints[0]);
+      const dirEnd = vPoints[vPoints.length - 1].clone().sub(vPoints[vPoints.length - 2]);
+      cableGroup.add(createConnectorBoot(vPoints[0], dirStart));
+      cableGroup.add(createConnectorBoot(vPoints[vPoints.length - 1], dirEnd));
+    });
+
+    cableGroup.visible = true;
+    if (mode === 'bench') {
+      cableGroup.position.set(0, 0, 0);
+      cableGroup.quaternion.identity();
+    }
+    return;
+  }
+
+  // Generic bench model without onboard control box (connect to floor controlBox.mesh)
+  if (mode !== 'bench') {
+    cableGroup.visible = false;
+    return;
+  }
 
   PORT_NAMES.forEach((port, idx) => {
     const b = portBindings.get(port);
@@ -405,6 +462,7 @@ function rebuildCables() {
     const tube = new THREE.Mesh(geo, mat);
     cableGroup.add(tube);
   });
+  cableGroup.visible = true;
 }
 
 function syncMeshesFromModel() {
@@ -445,7 +503,7 @@ function buildPortBindings(model) {
   for (const ctrl of controllers) {
     const m = motors.find((p) => p.id === ctrl.motorId && !assignedIds.has(p.id));
     if (!m) continue;
-    const preferred = ctrl.channel === 'left' ? 'A' : ctrl.channel === 'right' ? 'B' : null;
+    const preferred = ctrl.port || (ctrl.channel === 'left' ? 'D' : ctrl.channel === 'right' ? 'A' : null);
     const freePort = preferred && !portBindings.has(preferred)
       ? preferred
       : PORT_NAMES.find((pn) => !portBindings.has(pn));
@@ -599,9 +657,10 @@ function exitDriveMode() {
   sonarBeam.visible = false;
   el.followBtn.hidden = true;
   modelGroup.visible = true;
-  cableGroup.visible = true;
-  controlBox.mesh.visible = true;
   grid.visible = true;
+  cableGroup.position.set(0, 0, 0);
+  cableGroup.quaternion.identity();
+  rebuildCables('bench');
 }
 
 function raycastCourseDistance(state, courseName, maxMm = 1500) {
@@ -656,9 +715,18 @@ function enterDriveMode(course) {
     driveView = playgroundView(scene, activeModel, course);
     el.followBtn.hidden = false;
     modelGroup.visible = false;
-    cableGroup.visible = false;
-    controlBox.mesh.visible = false;
     grid.visible = false;
+    controlBox.mesh.visible = false;
+
+    rebuildCables('drive', driveView.state);
+    if (hasOnboardControlBox(activeModel)) {
+      cableGroup.position.set(driveView.state.x, 0, driveView.state.z);
+      cableGroup.quaternion.setFromAxisAngle(_yAxis, driveView.state.yaw);
+      cableGroup.visible = true;
+    } else {
+      cableGroup.visible = false;
+    }
+
     controls.target.set(driveView.state.x, 20, driveView.state.z);
     camera.position.set(driveView.state.x - 240, 180, driveView.state.z + 240);
     controls.update();
@@ -1061,6 +1129,10 @@ function animate(now) {
     if (driveFollow) {
       _followTarget.set(driveView.state.x, 20, driveView.state.z);
       controls.target.lerp(_followTarget, 0.12);
+    }
+    if (cableGroup.visible && hasOnboardControlBox(activeModel)) {
+      cableGroup.position.set(driveView.state.x, 0, driveView.state.z);
+      cableGroup.quaternion.setFromAxisAngle(_yAxis, driveView.state.yaw);
     }
 
     const distMm = raycastCourseDistance(driveView.state, driveView.state.course, 1500);

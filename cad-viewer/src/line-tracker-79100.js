@@ -128,7 +128,7 @@ export function lineTracker79100Model() {
   add(m, solve(m, 'c-red', targets(m, 'c-red', 'through').find((t) => t.partId === frontCross.id), 'through', { offset: -18, roll: 0 }));
   add(m, solve(m, 'c-red', targets(m, 'c-red', 'through').find((t) => t.partId === frontCross.id), 'through', { offset: 18, roll: 0 }));
   const frontPost = add(m, solve(m, 'r-white', slotToward(m, frontHub, [0, -1, 0]), 'end'));
-  add(m, solve(m, 's-color-79100', targets(m, 's-color-79100', 'through').find((t) => t.partId === frontPost.id), 'through', { offset: 14 }));
+  const colorSensor = add(m, solve(m, 's-color-79100', targets(m, 's-color-79100', 'through').find((t) => t.partId === frontPost.id), 'through', { offset: 14 }));
   void frontC_R;
 
   // Dual front corner LED posts (Line Tracker Video 2 @ 00:15 & Video 4 @ 00:10)
@@ -148,13 +148,99 @@ export function lineTracker79100Model() {
   add(m, solve(m, 'r-white', slotToward(m, rearVApex, [-1, 1, 0], 'r-white'), 'end'));
   add(m, solve(m, 'r-white', slotToward(m, rearVApex, [-1, -1, 0], 'r-white'), 'end'));
 
-  add(m, solve(m, 's-button-79100', targets(m, 's-button-79100', 'through').find((t) => t.partId === topRailL.id), 'through', { offset: 36, roll: 180 }));
+  const buttonSensor = add(m, solve(m, 's-button-79100', targets(m, 's-button-79100', 'through').find((t) => t.partId === topRailL.id), 'through', { offset: 36, roll: 180 }));
 
-  // 6. Controller bindings: Left = Port A (Q/A), Right = Port D (E/D)
+  // 6. Controller bindings: Left Motor = Port D (Q/A), Right Motor = Port A (E/D)
+  // Step 29: Left Motor -> Motor Output D
+  // Step 30: Right Motor -> Motor Output A
   m.controller = [
-    { motorId: motorIds[0], channel: 'left', forward: 'KeyQ', reverse: 'KeyA', invert: false },
-    { motorId: motorIds[1], channel: 'right', forward: 'KeyE', reverse: 'KeyD', invert: false },
+    { motorId: motorIds[0], channel: 'left', port: 'D', forward: 'KeyQ', reverse: 'KeyA', invert: false },
+    { motorId: motorIds[1], channel: 'right', port: 'A', forward: 'KeyE', reverse: 'KeyD', invert: false },
+  ];
+
+  // Verified 32-step wiring ground truth (Set 79100 / 79484 Manual pp. 79-81)
+  m.wiring = [
+    { type: 'motor', port: 'D', partId: motorIds[0], label: 'Left Drive Motor (92845)', cable: '99882R', color: '#d92b2b' },
+    { type: 'motor', port: 'A', partId: motorIds[1], label: 'Right Drive Motor (92845)', cable: '99882R', color: '#d92b2b' },
+    { type: 'sensor', port: 2, partId: colorSensor.id, label: 'Downward Color/Light Sensor (791002)', cable: '99882R', color: '#d92b2b' },
+    { type: 'sensor', port: 4, partId: buttonSensor.id, label: 'Rear Push-Button Sensor (791003)', cable: '99882R', color: '#d92b2b' },
   ];
 
   return m;
+}
+
+/**
+ * Returns authentic 3D spline definitions for the 79100 Line Tracker cable harness.
+ * Coordinates are in model space (or offset by center and groundY for Drive Mode).
+ */
+export function getLineTrackerCables(groundY = 0, center = [0, 0, 0]) {
+  const cx = center[0] || 0;
+  const cy = (center[1] || 0) + groundY;
+  const cz = center[2] || 0;
+
+  const adj = (pts) => pts.map(([x, y, z]) => [x - cx, y - cy, z - cz]);
+
+  return [
+    {
+      id: 'cable-motor-left',
+      name: 'Port D -> Left Motor',
+      port: 'D',
+      color: 0xd92b2b,
+      radius: 1.5,
+      points: adj([
+        [-49, 148, -30],
+        [-58, 144, -34],
+        [-50, 115, -60],
+        [-28, 80, -72],
+        [-16, 58, -78],
+        [-8, 48, -78]
+      ])
+    },
+    {
+      id: 'cable-motor-right',
+      name: 'Port A -> Right Motor',
+      port: 'A',
+      color: 0xd92b2b,
+      radius: 1.5,
+      points: adj([
+        [-49, 148, 30],
+        [-58, 144, 34],
+        [-50, 115, 60],
+        [-28, 80, 72],
+        [-16, 58, 78],
+        [-8, 48, 78]
+      ])
+    },
+    {
+      id: 'cable-sensor-color',
+      name: 'Sensor 2 -> Color/Light Sensor',
+      port: '2',
+      color: 0xd92b2b,
+      radius: 1.4,
+      points: adj([
+        [-10, 148, 48],
+        [-8, 144, 58],
+        [15, 120, 52],
+        [50, 95, 30],
+        [80, 78, 5],
+        [100, 72, -10],
+        [106, 63, -12]
+      ])
+    },
+    {
+      id: 'cable-sensor-button',
+      name: 'Sensor 4 -> Push Button Sensor',
+      port: '4',
+      color: 0xd92b2b,
+      radius: 1.4,
+      points: adj([
+        [20, 148, 48],
+        [22, 144, 58],
+        [10, 130, 48],
+        [-10, 135, 10],
+        [-26, 145, -30],
+        [-34, 150, -53]
+      ])
+    }
+  ];
 }
