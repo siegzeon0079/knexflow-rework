@@ -13,6 +13,7 @@ import { lineTracker79100Model } from './line-tracker-79100.js';
 import { createControlBoxMesh } from './control-box-mesh.js';
 import { KinexDslRunner } from './dsl-runner.js';
 import { convertFlowCadToKnexStudio } from './flow-cad-adapter.js';
+import { KNEX_PARTS_CATALOG, getPartByNumber, searchParts } from './knex-parts-data.js';
 
 const PORT_NAMES = ['A', 'B', 'C', 'D'];
 const PORT_CABLE_COLORS = { A: 0x22c55e, B: 0x3b82f6, C: 0xf59e0b, D: 0xec4899 };
@@ -155,7 +156,22 @@ const el = {
   lintStatus: document.getElementById('lintStatus'),
   runBtn: document.getElementById('runBtn'),
   stopBtn: document.getElementById('stopBtn'),
-  consoleLog: document.getElementById('consoleLog')
+  consoleLog: document.getElementById('consoleLog'),
+  partsCatalogBtn: document.getElementById('partsCatalogBtn'),
+  partsModal: document.getElementById('partsModal'),
+  closePartsModal: document.getElementById('closePartsModal'),
+  tabModelBom: document.getElementById('tabModelBom'),
+  tabFullCatalog: document.getElementById('tabFullCatalog'),
+  modelBomView: document.getElementById('modelBomView'),
+  fullCatalogView: document.getElementById('fullCatalogView'),
+  bomSummaryBar: document.getElementById('bomSummaryBar'),
+  bomSearchInput: document.getElementById('bomSearchInput'),
+  exportBomCsvBtn: document.getElementById('exportBomCsvBtn'),
+  bomTableBody: document.getElementById('bomTableBody'),
+  catalogSearchInput: document.getElementById('catalogSearchInput'),
+  catalogGroupFilters: document.getElementById('catalogGroupFilters'),
+  catalogTableBody: document.getElementById('catalogTableBody'),
+  catalogCountBadge: document.getElementById('catalogCountBadge')
 };
 
 // Populate dropdowns
@@ -832,9 +848,30 @@ el.canvas.addEventListener('pointerup', (e) => {
   const isMotor = Boolean(definition(partObj)?.motor);
   const gearInfo = describeGearRatio(activeModel, partObj);
   el.selectedPartBar.innerHTML = '';
+  const def = definition(partObj);
+  const catPart = getPartByNumber(def?.partNumber) || getPartByNumber(partObj.type);
+  const swatchColor = catPart?.hexColor || def?.color || '#64748b';
+  const displayName = catPart?.name || def?.name || partObj.type;
+  const pnText = catPart?.partNumber || def?.partNumber || '';
+
+  const pillContent = document.createElement('div');
+  pillContent.style.display = 'flex';
+  pillContent.style.alignItems = 'center';
+  pillContent.style.gap = '6px';
+  pillContent.style.overflow = 'hidden';
+
+  const dot = document.createElement('span');
+  dot.className = 'swatch-dot';
+  dot.style.background = swatchColor;
+  pillContent.appendChild(dot);
+
   const label = document.createElement('span');
-  label.textContent = `${partObj.type} (${partObj.id})${gearInfo}`;
-  el.selectedPartBar.appendChild(label);
+  label.style.textOverflow = 'ellipsis';
+  label.style.overflow = 'hidden';
+  label.style.whiteSpace = 'nowrap';
+  label.textContent = pnText ? `#${pnText} ${displayName}${gearInfo}` : `${displayName}${gearInfo}`;
+  pillContent.appendChild(label);
+  el.selectedPartBar.appendChild(pillContent);
 
   if (isMotor) {
     const sel = document.createElement('select');
@@ -1085,6 +1122,218 @@ function animate(now) {
     renderer.render(scene, camera);
     needsRender = false;
   }
+}
+
+// Parts Catalog & Bill of Materials (BOM) Explorer
+let activeCatalogGroup = '';
+
+function openPartsModal(initialTab = 'bom') {
+  if (!el.partsModal) return;
+  el.partsModal.hidden = false;
+  if (initialTab === 'bom') {
+    switchPartsTab('bom');
+    renderModelBom(el.bomSearchInput?.value || '');
+  } else {
+    switchPartsTab('catalog');
+    renderCatalogBrowser(el.catalogSearchInput?.value || '', activeCatalogGroup);
+  }
+}
+
+function closePartsModal() {
+  if (el.partsModal) el.partsModal.hidden = true;
+}
+
+function switchPartsTab(tab) {
+  if (!el.tabModelBom) return;
+  if (tab === 'bom') {
+    el.tabModelBom.classList.add('active');
+    el.tabFullCatalog.classList.remove('active');
+    el.modelBomView.classList.add('active');
+    el.fullCatalogView.classList.remove('active');
+  } else {
+    el.tabModelBom.classList.remove('active');
+    el.tabFullCatalog.classList.add('active');
+    el.modelBomView.classList.remove('active');
+    el.fullCatalogView.classList.add('active');
+  }
+}
+
+function renderModelBom(filterText = '') {
+  if (!el.bomTableBody || !activeModel || !activeModel.parts) return;
+  const q = filterText.trim().toLowerCase();
+
+  const countsByType = new Map();
+  for (const p of activeModel.parts) {
+    countsByType.set(p.type, (countsByType.get(p.type) || 0) + 1);
+  }
+
+  const bomRows = [];
+  let totalParts = 0;
+  let totalMass = 0;
+  const groupCounts = {};
+
+  for (const [type, count] of countsByType.entries()) {
+    const samplePart = activeModel.parts.find((p) => p.type === type);
+    const def = definition(samplePart);
+    const catPart = getPartByNumber(def?.partNumber) || getPartByNumber(type);
+    const pn = catPart?.partNumber || def?.partNumber || type;
+    const name = catPart?.name || def?.name || type;
+    const color = catPart?.hexColor || def?.color || '#64748b';
+    const category = catPart?.category || def?.group || 'extras';
+    const group = catPart?.group || def?.group || 'extras';
+    const unitMass = partMass(samplePart) || def?.massG || 0;
+    const subtotalMass = unitMass * count;
+
+    totalParts += count;
+    totalMass += subtotalMass;
+    groupCounts[group] = (groupCounts[group] || 0) + count;
+
+    if (q) {
+      const match = pn.toLowerCase().includes(q) || name.toLowerCase().includes(q) || category.toLowerCase().includes(q);
+      if (!match) continue;
+    }
+
+    bomRows.push({ type, pn, name, color, category, group, count, unitMass, subtotalMass });
+  }
+
+  bomRows.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+  if (el.bomSummaryBar) {
+    el.bomSummaryBar.innerHTML = `
+      <span class="bom-stat-pill">Total Parts: <strong>${totalParts}</strong></span>
+      <span class="bom-stat-pill">Unique Parts: <strong>${countsByType.size}</strong></span>
+      <span class="bom-stat-pill">Total Mass: <strong>${totalMass.toFixed(1)} g</strong></span>
+      ${Object.entries(groupCounts)
+        .map(([grp, cnt]) => `<span class="bom-stat-pill">${grp}: <strong>${cnt}</strong></span>`)
+        .join('')}
+    `;
+  }
+
+  el.bomTableBody.innerHTML = '';
+  if (bomRows.length === 0) {
+    el.bomTableBody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:16px; color:var(--muted);">No matching parts found in this model.</td></tr>`;
+    return;
+  }
+
+  for (const r of bomRows) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><span class="swatch-dot" style="background:${r.color};"></span></td>
+      <td><span class="part-pn-badge">${r.pn}</span></td>
+      <td>${r.name}</td>
+      <td style="color:var(--muted);">${r.category}</td>
+      <td style="text-align:right; font-weight:700;">${r.count}</td>
+      <td style="text-align:right; color:var(--muted);">${r.unitMass > 0 ? r.unitMass.toFixed(1) + ' g' : '—'}</td>
+      <td style="text-align:right; font-weight:600;">${r.subtotalMass > 0 ? r.subtotalMass.toFixed(1) + ' g' : '—'}</td>
+    `;
+    el.bomTableBody.appendChild(tr);
+  }
+}
+
+function renderCatalogBrowser(query = '', group = activeCatalogGroup) {
+  if (!el.catalogTableBody) return;
+  const results = searchParts(query, group || null);
+
+  el.catalogTableBody.innerHTML = '';
+  const displayLimit = 150;
+  const slice = results.slice(0, displayLimit);
+
+  if (slice.length === 0) {
+    el.catalogTableBody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:16px; color:var(--muted);">No parts matched your query.</td></tr>`;
+    return;
+  }
+
+  for (const p of slice) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><span class="swatch-dot" style="background:${p.hexColor};"></span></td>
+      <td><span class="part-pn-badge">${p.partNumber || '—'}</span></td>
+      <td>${p.colorName}</td>
+      <td style="font-weight:600;">${p.name}</td>
+      <td style="color:var(--muted);">${p.category}</td>
+      <td style="color:var(--muted); font-family:var(--mono);">${p.baseMold || '—'}</td>
+    `;
+    el.catalogTableBody.appendChild(tr);
+  }
+
+  if (results.length > displayLimit) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td colspan="6" style="text-align:center; padding:10px; color:var(--muted); font-style:italic;">Showing first ${displayLimit} of ${results.length} parts. Refine search query or select a category above.</td>`;
+    el.catalogTableBody.appendChild(tr);
+  }
+}
+
+function exportBomCsv() {
+  if (!activeModel || !activeModel.parts) return;
+  const countsByType = new Map();
+  for (const p of activeModel.parts) {
+    countsByType.set(p.type, (countsByType.get(p.type) || 0) + 1);
+  }
+  const lines = ['Part Number,Name,Category,Group,Quantity,Unit Mass (g),Subtotal Mass (g)'];
+  for (const [type, count] of countsByType.entries()) {
+    const samplePart = activeModel.parts.find((p) => p.type === type);
+    const def = definition(samplePart);
+    const catPart = getPartByNumber(def?.partNumber) || getPartByNumber(type);
+    const pn = catPart?.partNumber || def?.partNumber || type;
+    const name = (catPart?.name || def?.name || type).replace(/"/g, '""');
+    const category = catPart?.category || def?.group || 'extras';
+    const group = catPart?.group || def?.group || 'extras';
+    const unitMass = partMass(samplePart) || def?.massG || 0;
+    const subtotalMass = unitMass * count;
+    lines.push(`"${pn}","${name}","${category}","${group}",${count},${unitMass.toFixed(2)},${subtotalMass.toFixed(2)}`);
+  }
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${(activeModel.name || 'knex-model').toLowerCase().replace(/\s+/g, '-')}-bom.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+if (el.partsCatalogBtn) {
+  el.partsCatalogBtn.addEventListener('click', () => openPartsModal('bom'));
+}
+if (el.closePartsModal) {
+  el.closePartsModal.addEventListener('click', closePartsModal);
+}
+if (el.partsModal) {
+  el.partsModal.addEventListener('click', (e) => {
+    if (e.target === el.partsModal) closePartsModal();
+  });
+}
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && el.partsModal && !el.partsModal.hidden) {
+    closePartsModal();
+  }
+});
+
+if (el.tabModelBom) el.tabModelBom.addEventListener('click', () => switchPartsTab('bom'));
+if (el.tabFullCatalog) {
+  el.tabFullCatalog.addEventListener('click', () => {
+    switchPartsTab('catalog');
+    renderCatalogBrowser(el.catalogSearchInput?.value || '', activeCatalogGroup);
+  });
+}
+
+if (el.bomSearchInput) {
+  el.bomSearchInput.addEventListener('input', (e) => renderModelBom(e.target.value));
+}
+if (el.exportBomCsvBtn) {
+  el.exportBomCsvBtn.addEventListener('click', exportBomCsv);
+}
+if (el.catalogSearchInput) {
+  el.catalogSearchInput.addEventListener('input', (e) => renderCatalogBrowser(e.target.value, activeCatalogGroup));
+}
+if (el.catalogGroupFilters) {
+  el.catalogGroupFilters.addEventListener('click', (e) => {
+    const pill = e.target.closest('.filter-pill');
+    if (!pill) return;
+    el.catalogGroupFilters.querySelectorAll('.filter-pill').forEach((p) => p.classList.remove('active'));
+    pill.classList.add('active');
+    activeCatalogGroup = pill.dataset.group || '';
+    renderCatalogBrowser(el.catalogSearchInput?.value || '', activeCatalogGroup);
+  });
 }
 
 requestAnimationFrame(animate);

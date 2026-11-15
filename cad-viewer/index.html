@@ -28,6 +28,7 @@
           <option value="slalom">Mode: Drive (Slalom)</option>
         </select>
         <button id="followBtn" class="btn" hidden title="Toggle camera follow in Drive Mode">Follow: ON</button>
+        <button id="partsCatalogBtn" class="btn" title="Open K'NEX Parts Catalog & Bill of Materials">📦 Parts & BOM</button>
         <label class="btn" title="Open a .knex.json or K'NEX Flow .json file">
           Open JSON
           <input id="fileInput" type="file" accept=".json,.knex.json" hidden />
@@ -115,6 +116,84 @@
         <div id="consoleLog" class="console-log"></div>
       </section>
     </aside>
+  </div>
+
+  <!-- K'NEX Parts Catalog & Bill of Materials (BOM) Explorer Modal -->
+  <div id="partsModal" class="modal-backdrop" hidden>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title">
+          <span>📦 K'NEX Parts Catalog & Bill of Materials</span>
+          <span class="badge" id="catalogCountBadge">882 Official Parts</span>
+        </div>
+        <button id="closePartsModal" class="btn-close" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-tabs">
+        <button id="tabModelBom" class="modal-tab active">Model BOM</button>
+        <button id="tabFullCatalog" class="modal-tab">Official Parts Catalog (880+)</button>
+      </div>
+      <div class="modal-body">
+        <!-- Model BOM View -->
+        <div id="modelBomView" class="tab-pane active">
+          <div class="bom-summary-bar" id="bomSummaryBar"></div>
+          <div class="table-actions">
+            <input id="bomSearchInput" type="search" placeholder="Filter parts in active model..." class="search-input" />
+            <button id="exportBomCsvBtn" class="btn btn-sm">Export CSV</button>
+          </div>
+          <div class="table-wrap">
+            <table class="parts-table" id="bomTable">
+              <thead>
+                <tr>
+                  <th style="width:32px;"></th>
+                  <th>Part #</th>
+                  <th>Name</th>
+                  <th>Category</th>
+                  <th style="text-align:right;">Qty</th>
+                  <th style="text-align:right;">Unit Mass</th>
+                  <th style="text-align:right;">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody id="bomTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Full Catalog View -->
+        <div id="fullCatalogView" class="tab-pane">
+          <div class="catalog-filters">
+            <input id="catalogSearchInput" type="search" placeholder="Search by part #, name, or color (e.g. 91440, blue, 8-way, spur)..." class="search-input" />
+            <div class="catalog-groups" id="catalogGroupFilters">
+              <button class="filter-pill active" data-group="">All</button>
+              <button class="filter-pill" data-group="connectors">Connectors</button>
+              <button class="filter-pill" data-group="rods">Rods</button>
+              <button class="filter-pill" data-group="clips">Clips</button>
+              <button class="filter-pill" data-group="gears">Gears</button>
+              <button class="filter-pill" data-group="wheels">Wheels</button>
+              <button class="filter-pill" data-group="motors">Motors</button>
+              <button class="filter-pill" data-group="panels">Panels</button>
+              <button class="filter-pill" data-group="coaster">Coaster</button>
+              <button class="filter-pill" data-group="computer">Computer</button>
+              <button class="filter-pill" data-group="extras">Extras</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="parts-table" id="catalogTable">
+              <thead>
+                <tr>
+                  <th style="width:32px;"></th>
+                  <th>Part #</th>
+                  <th>Color</th>
+                  <th>Official Name</th>
+                  <th>Category</th>
+                  <th>Base Mold</th>
+                </tr>
+              </thead>
+              <tbody id="catalogTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Read-only K'NEX Flow DSL scripts (no existing files modified) -->
