@@ -21,7 +21,7 @@
 
 #include <Arduino.h>
 #include <WiFi.h>
-#include "usb/usb_host.h"
+#include <EspUsbHost.h>
 
 static constexpr uint16_t KNEX_VID = 0x2A3A;
 static constexpr uint16_t KNEX_PID = 0x03E8;
@@ -29,21 +29,17 @@ static constexpr size_t KNEX_REPORT_SIZE = 64;
 static constexpr uint32_t SERIAL_BAUD = 115200;
 static constexpr uint16_t TCP_BRIDGE_PORT = 3333;
 
-// USB Host state
-static usb_host_client_handle_t g_client_hdl = nullptr;
-static usb_device_handle_t g_dev_hdl = nullptr;
-static uint8_t g_iface_num = 0;
-static uint8_t g_ep_in = 0;
-static uint8_t g_ep_out = 0;
-static uint16_t g_ep_in_mps = KNEX_REPORT_SIZE;
-static uint16_t g_ep_out_mps = KNEX_REPORT_SIZE;
+// USB Host state (via EspUsbHost)
+static EspUsbHost g_usb;
 static volatile bool g_hid_ready = false;
+static volatile bool g_host_ok = false;
+static volatile bool g_client_ok = false;
+static volatile uint8_t g_knex_addr = 0;
+static volatile uint32_t g_usb_new_dev_count = 0;
+static volatile uint16_t g_last_vid = 0;
+static volatile uint16_t g_last_pid = 0;
 
-static usb_transfer_t *g_in_xfer = nullptr;
-static usb_transfer_t *g_out_xfer = nullptr;
-static SemaphoreHandle_t g_out_done_sem = nullptr;
 static SemaphoreHandle_t g_io_mutex = nullptr;
-static volatile esp_err_t g_out_status = ESP_OK;
 
 // Optional Wi-Fi TCP bridge
 static WiFiServer g_tcp_server(TCP_BRIDGE_PORT);
@@ -85,218 +81,53 @@ static bool hex_to_bytes(const char *hex, uint8_t *out_buf, size_t expected_byte
   return true;
 }
 
-static void in_transfer_cb(usb_transfer_t *transfer) {
-  if (!g_hid_ready || g_dev_hdl == nullptr) return;
-
-  if (transfer->status == USB_TRANSFER_STATUS_COMPLETED && transfer->actual_num_bytes > 0) {
-    uint8_t report[KNEX_REPORT_SIZE];
-    memset(report, 0, KNEX_REPORT_SIZE);
-
-    const uint8_t *src = transfer->data_buffer;
-    size_t copy_len = transfer->actual_num_bytes;
-    // Some HID stacks prepend 0x00 report ID (65 bytes)
-    if (copy_len == KNEX_REPORT_SIZE + 1 && src[0] == 0x00) {
-      src += 1;
-      copy_len = KNEX_REPORT_SIZE;
-    } else if (copy_len > KNEX_REPORT_SIZE) {
-      copy_len = KNEX_REPORT_SIZE;
-    }
-    memcpy(report, src, copy_len);
-
-    char line[4 + KNEX_REPORT_SIZE * 2 + 2];
-    memcpy(line, "RX ", 3);
-    bytes_to_hex(report, KNEX_REPORT_SIZE, line + 3);
-    emit_line(line);
-  }
-
-  if (g_hid_ready && g_dev_hdl != nullptr && transfer->status != USB_TRANSFER_STATUS_NO_DEVICE) {
-    usb_host_transfer_submit(transfer);
+static void on_usb_device_connected(const EspUsbHostDeviceInfo &info) {
+  g_usb_new_dev_count++;
+  g_last_vid = info.vid;
+  g_last_pid = info.pid;
+  if (info.vid == KNEX_VID && info.pid == KNEX_PID) {
+    g_knex_addr = info.address;
+    g_hid_ready = true;
+    emit_line("HID READY 2A3A:03E8");
   }
 }
 
-static void out_transfer_cb(usb_transfer_t *transfer) {
-  g_out_status = (transfer->status == USB_TRANSFER_STATUS_COMPLETED) ? ESP_OK : ESP_FAIL;
-  if (g_out_done_sem) {
-    xSemaphoreGive(g_out_done_sem);
-  }
-}
-
-static void close_knex_device() {
-  if (g_hid_ready) {
+static void on_usb_device_disconnected(const EspUsbHostDeviceInfo &info) {
+  if (g_hid_ready && info.address == g_knex_addr) {
     g_hid_ready = false;
+    g_knex_addr = 0;
     emit_line("HID DISCONNECTED");
   }
-  if (g_in_xfer) {
-    usb_host_transfer_free(g_in_xfer);
-    g_in_xfer = nullptr;
-  }
-  if (g_out_xfer) {
-    usb_host_transfer_free(g_out_xfer);
-    g_out_xfer = nullptr;
-  }
-  if (g_dev_hdl) {
-    usb_host_interface_release(g_client_hdl, g_dev_hdl, g_iface_num);
-    usb_host_device_close(g_client_hdl, g_dev_hdl);
-    g_dev_hdl = nullptr;
-  }
-  g_ep_in = 0;
-  g_ep_out = 0;
 }
 
-static bool configure_knex_device(uint8_t dev_addr) {
-  usb_device_handle_t dev_hdl = nullptr;
-  if (usb_host_device_open(g_client_hdl, dev_addr, &dev_hdl) != ESP_OK) {
-    return false;
+static void on_hid_input(const EspUsbHostHIDInput &input) {
+  if (input.vid != KNEX_VID || input.pid != KNEX_PID) return;
+  if (input.data == nullptr || input.length == 0) return;
+
+  uint8_t report[KNEX_REPORT_SIZE];
+  memset(report, 0, KNEX_REPORT_SIZE);
+
+  const uint8_t *src = input.data;
+  size_t copy_len = input.length;
+  if (copy_len == KNEX_REPORT_SIZE + 1 && src[0] == 0x00) {
+    src += 1;
+    copy_len = KNEX_REPORT_SIZE;
+  } else if (copy_len > KNEX_REPORT_SIZE) {
+    copy_len = KNEX_REPORT_SIZE;
   }
+  memcpy(report, src, copy_len);
 
-  const usb_device_desc_t *dev_desc = nullptr;
-  if (usb_host_get_device_descriptor(dev_hdl, &dev_desc) != ESP_OK || dev_desc == nullptr) {
-    usb_host_device_close(g_client_hdl, dev_hdl);
-    return false;
-  }
-
-  if (dev_desc->idVendor != KNEX_VID || dev_desc->idProduct != KNEX_PID) {
-    usb_host_device_close(g_client_hdl, dev_hdl);
-    return false;
-  }
-
-  const usb_config_desc_t *cfg_desc = nullptr;
-  if (usb_host_get_active_config_descriptor(dev_hdl, &cfg_desc) != ESP_OK || cfg_desc == nullptr) {
-    usb_host_device_close(g_client_hdl, dev_hdl);
-    return false;
-  }
-
-  int offset = 0;
-  uint8_t iface_num = 0;
-  uint8_t ep_in = 0;
-  uint8_t ep_out = 0;
-  uint16_t ep_in_mps = KNEX_REPORT_SIZE;
-  uint16_t ep_out_mps = KNEX_REPORT_SIZE;
-
-  const uint8_t *p = reinterpret_cast<const uint8_t *>(cfg_desc);
-  while (offset < cfg_desc->wTotalLength) {
-    const usb_standard_desc_t *desc = reinterpret_cast<const usb_standard_desc_t *>(p + offset);
-    if (desc->bLength == 0) break;
-    if (desc->bDescriptorType == USB_B_DESCRIPTOR_TYPE_INTERFACE) {
-      const usb_intf_desc_t *intf = reinterpret_cast<const usb_intf_desc_t *>(desc);
-      iface_num = intf->bInterfaceNumber;
-    } else if (desc->bDescriptorType == USB_B_DESCRIPTOR_TYPE_ENDPOINT) {
-      const usb_ep_desc_t *ep = reinterpret_cast<const usb_ep_desc_t *>(desc);
-      if ((ep->bmAttributes & USB_BM_ATTRIBUTES_XFERTYPE_MASK) == USB_BM_ATTRIBUTES_XFER_INT) {
-        if (ep->bEndpointAddress & USB_B_ENDPOINT_ADDRESS_EP_DIR_MASK) {
-          if (ep_in == 0) {
-            ep_in = ep->bEndpointAddress;
-            ep_in_mps = ep->wMaxPacketSize;
-          }
-        } else {
-          if (ep_out == 0) {
-            ep_out = ep->bEndpointAddress;
-            ep_out_mps = ep->wMaxPacketSize;
-          }
-        }
-      }
-    }
-    offset += desc->bLength;
-  }
-
-  if (ep_in == 0 || ep_out == 0) {
-    usb_host_device_close(g_client_hdl, dev_hdl);
-    return false;
-  }
-
-  if (usb_host_interface_claim(g_client_hdl, dev_hdl, iface_num, 0) != ESP_OK) {
-    usb_host_device_close(g_client_hdl, dev_hdl);
-    return false;
-  }
-
-  g_dev_hdl = dev_hdl;
-  g_iface_num = iface_num;
-  g_ep_in = ep_in;
-  g_ep_out = ep_out;
-  g_ep_in_mps = ep_in_mps > 0 ? ep_in_mps : KNEX_REPORT_SIZE;
-  g_ep_out_mps = ep_out_mps > 0 ? ep_out_mps : KNEX_REPORT_SIZE;
-
-  if (usb_host_transfer_alloc(g_ep_in_mps, 0, &g_in_xfer) != ESP_OK ||
-      usb_host_transfer_alloc(g_ep_out_mps, 0, &g_out_xfer) != ESP_OK) {
-    close_knex_device();
-    return false;
-  }
-
-  g_in_xfer->device_handle = g_dev_hdl;
-  g_in_xfer->bEndpointAddress = g_ep_in;
-  g_in_xfer->callback = in_transfer_cb;
-  g_in_xfer->context = nullptr;
-  g_in_xfer->num_bytes = g_ep_in_mps;
-
-  g_out_xfer->device_handle = g_dev_hdl;
-  g_out_xfer->bEndpointAddress = g_ep_out;
-  g_out_xfer->callback = out_transfer_cb;
-  g_out_xfer->context = nullptr;
-
-  g_hid_ready = true;
-  emit_line("HID READY 2A3A:03E8");
-  usb_host_transfer_submit(g_in_xfer);
-  return true;
-}
-
-static void client_event_cb(const usb_host_client_event_msg_t *event_msg, void *arg) {
-  (void)arg;
-  if (event_msg->event == USB_HOST_CLIENT_EVENT_NEW_DEV) {
-    if (!g_hid_ready) {
-      configure_knex_device(event_msg->new_dev.address);
-    }
-  } else if (event_msg->event == USB_HOST_CLIENT_EVENT_DEV_GONE) {
-    if (event_msg->dev_gone.dev_hdl == g_dev_hdl) {
-      close_knex_device();
-    }
-  }
-}
-
-static void usb_host_lib_task(void *arg) {
-  (void)arg;
-  while (true) {
-    uint32_t event_flags = 0;
-    usb_host_lib_handle_events(portMAX_DELAY, &event_flags);
-  }
-}
-
-static void usb_client_task(void *arg) {
-  (void)arg;
-  usb_host_client_config_t client_config = {
-    .is_synchronous = false,
-    .max_num_event_msg = 5,
-    .async = {
-      .client_event_callback = client_event_cb,
-      .callback_arg = nullptr,
-    },
-  };
-  if (usb_host_client_register(&client_config, &g_client_hdl) != ESP_OK) {
-    emit_line("ERR usb_host_client_register failed");
-    vTaskDelete(nullptr);
-    return;
-  }
-  while (true) {
-    usb_host_client_handle_events(g_client_hdl, portMAX_DELAY);
-  }
+  char line[4 + KNEX_REPORT_SIZE * 2 + 2];
+  memcpy(line, "RX ", 3);
+  bytes_to_hex(report, KNEX_REPORT_SIZE, line + 3);
+  emit_line(line);
 }
 
 static bool send_hid_out_report(const uint8_t *report64) {
-  if (!g_hid_ready || g_dev_hdl == nullptr || g_out_xfer == nullptr) {
+  if (!g_hid_ready || g_knex_addr == 0) {
     return false;
   }
-  size_t send_len = g_ep_out_mps < KNEX_REPORT_SIZE ? g_ep_out_mps : KNEX_REPORT_SIZE;
-  memset(g_out_xfer->data_buffer, 0, g_ep_out_mps);
-  memcpy(g_out_xfer->data_buffer, report64, send_len);
-  g_out_xfer->num_bytes = send_len;
-
-  xSemaphoreTake(g_out_done_sem, 0);
-  if (usb_host_transfer_submit(g_out_xfer) != ESP_OK) {
-    return false;
-  }
-  if (xSemaphoreTake(g_out_done_sem, pdMS_TO_TICKS(500)) != pdTRUE) {
-    return false;
-  }
-  return g_out_status == ESP_OK;
+  return g_usb.sendHIDVendorOutput(report64, KNEX_REPORT_SIZE, g_knex_addr);
 }
 
 static void handle_command_line(String line) {
@@ -310,14 +141,19 @@ static void handle_command_line(String line) {
 
   if (line.equalsIgnoreCase("STATUS")) {
     String ip = WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : "";
-    char buf[224];
+    char buf[288];
     snprintf(
       buf,
       sizeof(buf),
-      "STATUS {\"board\":\"ESP32-S3-N16R8\",\"hid_ready\":%s,\"vid\":%u,\"pid\":%u,\"uptime_ms\":%lu,\"ip\":\"%s\"}",
+      "STATUS {\"board\":\"ESP32-S3-N16R8\",\"hid_ready\":%s,\"host_ok\":%s,\"client_ok\":%s,\"vid\":%u,\"pid\":%u,\"usb_devs\":%lu,\"last_vid\":%u,\"last_pid\":%u,\"uptime_ms\":%lu,\"ip\":\"%s\"}",
       g_hid_ready ? "true" : "false",
+      g_host_ok ? "true" : "false",
+      g_client_ok ? "true" : "false",
       static_cast<unsigned>(KNEX_VID),
       static_cast<unsigned>(KNEX_PID),
+      static_cast<unsigned long>(g_usb_new_dev_count),
+      static_cast<unsigned>(g_last_vid),
+      static_cast<unsigned>(g_last_pid),
       static_cast<unsigned long>(millis()),
       ip.c_str()
     );
@@ -384,17 +220,16 @@ static void handle_command_line(String line) {
 void setup() {
   Serial.begin(SERIAL_BAUD);
   g_io_mutex = xSemaphoreCreateMutex();
-  g_out_done_sem = xSemaphoreCreateBinary();
 
-  const usb_host_config_t host_config = {
-    .skip_phy_setup = false,
-    .intr_flags = ESP_INTR_FLAG_LEVEL1,
-  };
-  if (usb_host_install(&host_config) == ESP_OK) {
-    xTaskCreatePinnedToCore(usb_host_lib_task, "usb_host_lib", 4096, nullptr, 5, nullptr, 0);
-    xTaskCreatePinnedToCore(usb_client_task, "usb_client", 4096, nullptr, 5, nullptr, 0);
+  g_usb.onDeviceConnected(on_usb_device_connected);
+  g_usb.onDeviceDisconnected(on_usb_device_disconnected);
+  g_usb.onHIDInput(on_hid_input);
+
+  if (g_usb.begin()) {
+    g_host_ok = true;
+    g_client_ok = true;
   } else {
-    emit_line("ERR usb_host_install failed");
+    emit_line("ERR esp_usb_host_begin_failed");
   }
 
   emit_line("KNEXFLOW_BRIDGE READY");
