@@ -56,22 +56,55 @@
 
   class KnexWebAudioRuntime {
     constructor(options = {}) {
+      this._window = options.window !== undefined ? options.window : (typeof window !== 'undefined' ? window : null);
       this._audioCtx = options.audioContext || null;
       this._synth = options.synthInstance || null;
       this._onHardwareSound = typeof options.onHardwareSound === 'function' ? options.onHardwareSound : null;
     }
 
     getAudioContext() {
-      if (!this._audioCtx && typeof window !== 'undefined') {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const win = this._window;
+      if (!this._audioCtx && win) {
+        const AudioCtx = win.AudioContext || win.webkitAudioContext;
         if (AudioCtx) {
-          if (!window._knexAudioCtx) {
-            window._knexAudioCtx = new AudioCtx();
+          if (!win._knexAudioCtx) {
+            win._knexAudioCtx = new AudioCtx();
           }
-          this._audioCtx = window._knexAudioCtx;
+          this._audioCtx = win._knexAudioCtx;
         }
       }
       return this._audioCtx;
+    }
+
+    async ensureAudioUnlocked() {
+      const ctx = this.getAudioContext();
+      if (!ctx) return null;
+      if ((ctx.state === 'suspended' || ctx.state === 'interrupted') && typeof ctx.resume === 'function') {
+        await ctx.resume();
+      }
+      return ctx;
+    }
+
+    bindUserGestureUnlock(doc = (typeof document !== 'undefined' ? document : null)) {
+      if (!doc || typeof doc.addEventListener !== 'function') {
+        return () => {};
+      }
+      const events = ['pointerdown', 'keydown', 'touchstart'];
+      const cleanup = () => {
+        if (typeof doc.removeEventListener === 'function') {
+          for (const evt of events) {
+            doc.removeEventListener(evt, onGesture);
+          }
+        }
+      };
+      const onGesture = () => {
+        cleanup();
+        Promise.resolve(this.ensureAudioUnlocked()).catch(() => {});
+      };
+      for (const evt of events) {
+        doc.addEventListener(evt, onGesture, { once: true, passive: true });
+      }
+      return cleanup;
     }
 
     getSynth() {
@@ -134,9 +167,7 @@
       const ctx = this.getAudioContext();
       if (ctx) {
         try {
-          if (ctx.state === 'suspended') {
-            await ctx.resume();
-          }
+          await this.ensureAudioUnlocked();
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           const peakGain = Math.max(0.0001, 0.25 * volScale);
@@ -363,9 +394,7 @@
       if (signal && signal.aborted) throw new Error('Program stopped.');
       const ctx = this.getAudioContext();
       if (!ctx || !samples || samples.length === 0) return true;
-      if (ctx.state === 'suspended') {
-        try { await ctx.resume(); } catch (_) {}
-      }
+      try { await this.ensureAudioUnlocked(); } catch (_) {}
 
       const numFrames = samples.length;
       const buffer = ctx.createBuffer(1, numFrames, sampleRate);

@@ -91,3 +91,56 @@ test('KnexWebAudioRuntime playAudioCue and sayVoicePrompt execution and cancella
   );
 });
 
+test('KnexWebAudioRuntime supports webkitAudioContext, suspended/interrupted resume, and user-gesture unlock', async () => {
+  let resumeCalls = 0;
+  class MockWebkitAudioContext {
+    constructor() {
+      this.state = 'suspended';
+    }
+    async resume() {
+      resumeCalls++;
+      this.state = 'running';
+    }
+  }
+
+  const mockWin = { webkitAudioContext: MockWebkitAudioContext };
+  const runtime = new KnexWebAudioRuntime({ window: mockWin });
+
+  const ctx = runtime.getAudioContext();
+  assert.ok(ctx instanceof MockWebkitAudioContext);
+  assert.equal(mockWin._knexAudioCtx, ctx);
+
+  // Resume from 'suspended'
+  await runtime.ensureAudioUnlocked();
+  assert.equal(resumeCalls, 1);
+  assert.equal(ctx.state, 'running');
+
+  // Resume from Safari/iPadOS 'interrupted' state
+  ctx.state = 'interrupted';
+  await runtime.ensureAudioUnlocked();
+  assert.equal(resumeCalls, 2);
+  assert.equal(ctx.state, 'running');
+
+  // bindUserGestureUnlock attaches one-shot listeners and cleans up on first gesture
+  ctx.state = 'suspended';
+  const listeners = new Map();
+  const mockDoc = {
+    addEventListener(type, fn) {
+      listeners.set(type, fn);
+    },
+    removeEventListener(type, fn) {
+      if (listeners.get(type) === fn) listeners.delete(type);
+    }
+  };
+
+  runtime.bindUserGestureUnlock(mockDoc);
+  assert.deepEqual([...listeners.keys()].sort(), ['keydown', 'pointerdown', 'touchstart']);
+
+  // Trigger first gesture
+  listeners.get('touchstart')();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(listeners.size, 0);
+  assert.equal(resumeCalls, 3);
+  assert.equal(ctx.state, 'running');
+});
+

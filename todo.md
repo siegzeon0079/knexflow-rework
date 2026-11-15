@@ -85,7 +85,7 @@ Status updated: 2026-11-14 20:40
   - **[x] Stage 28.1 — Version Alignment & Metadata Sync:** Synchronize release version across `package.json`, `python/pyproject.toml`, and `python/knexflow_library/__init__.py` (all aligned to `1.0.0`).
   - **[x] Stage 28.2 — Linux USB HID Permissions (`udev` Rules) & OS Setup Guide:** Author `tools/99-knexflow.rules` (`VID: 0x2A3A`, `PID: 0x03E8`, `MODE="0666"`, `TAG+="uaccess"`), `knexflow setup-linux-permissions` CLI tool, and author comprehensive `docs/OS_USB_PERMISSIONS.md` (Linux udev, macOS Input Monitoring, Windows driverless).
   - **[x] Stage 28.3 — Python Wheel Build & Offline Static Asset Audit:** Verify `python -m build` and clean venv `pip install` bundle 100% of `python/knexflow_library/web/` assets (`vendor/`, `js/`, `css/`, `index.html`) with zero external CDN requests.
-  - **[ ] Stage 28.4 — Cross-Browser Compatibility Matrix Verification (Broken into Hydrogen Sub-Tasks 28.4a–28.4c):**
+  - **[x] Stage 28.4 — Cross-Browser Compatibility Matrix Verification (Broken into Hydrogen Sub-Tasks 28.4a–28.4c):**
     - [x] **Step 28.4a — Browser Capability Matrix & Automatic Proxy Fallback (`js/platform-bridge.js`, `js/studio-client.js`, `tests/platform-bridge.test.js`)**
       - **Scope:** ~45 lines in `js/platform-bridge.js`, ~10 lines in `js/studio-client.js`, and new tests in `tests/platform-bridge.test.js`.
       - **Actions:**
@@ -107,7 +107,7 @@ Status updated: 2026-11-14 20:40
            - Verify `disconnect()` closes the `EventSource` and fires `onStateChange({ connected: false, mode: 'studio' })`.
            - Verify `upload(slot, sourceText)` and `runDev({ workspaceXml, sourceText, programName })` post to `/api/upload` and `/api/run-dev` for non-WebHID browsers.
       - **Verify:** Run `python tools/sync_web_assets.py` $\rightarrow$ `node --test tests/studio-teleop.test.js` $\rightarrow$ `python tools/test_all.py`.
-    - [ ] **Step 28.4c — WebKit / Safari `AudioContext` User-Gesture Unlock & Interrupted Recovery (`js/web-audio-runtime.js`, `tests/web-audio-runtime.test.js`)**
+    - [x] **Step 28.4c — WebKit / Safari `AudioContext` User-Gesture Unlock & Interrupted Recovery (`js/web-audio-runtime.js`, `tests/web-audio-runtime.test.js`)**
       - **Scope:** ~45 lines in `js/web-audio-runtime.js` and ~55 lines in `tests/web-audio-runtime.test.js`.
       - **Actions:**
         1. In `js/web-audio-runtime.js`, allow `new KnexWebAudioRuntime(options)` to accept `options.window` (defaulting to `typeof window !== 'undefined' ? window : null`) in `getAudioContext()` so `window.AudioContext` and WebKit's `window.webkitAudioContext` can be tested deterministically in Node.js.
