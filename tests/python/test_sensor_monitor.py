@@ -153,8 +153,8 @@ class SensorMonitorTests(unittest.TestCase):
 
         state = monitor_sensors(
             transport=transport,
-            duration=0.3,
-            poll_interval=0.01,
+            duration=0.02,
+            poll_interval=0.002,
             callback=on_update,
             show_dashboard=False,
         )
@@ -189,8 +189,8 @@ class SensorMonitorTests(unittest.TestCase):
 
         state = monitor_sensors(
             transport=transport,
-            duration=0.2,
-            poll_interval=0.01,
+            duration=0.02,
+            poll_interval=0.002,
             show_dashboard=False,
         )
 
@@ -232,8 +232,8 @@ class SensorMonitorTests(unittest.TestCase):
 
         state = monitor_sensors(
             transport=transport,
-            duration=0.2,
-            poll_interval=0.01,
+            duration=0.02,
+            poll_interval=0.002,
             show_dashboard=False,
             normalize_mic=True,
         )

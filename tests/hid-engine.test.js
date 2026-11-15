@@ -307,6 +307,8 @@ test('A/B fixture start requires fresh matching motor presence and zero speed te
   const calls = [];
   const engine = Object.create(KnexHidEngine.prototype);
   engine.isConnected = true;
+  engine.preflightTimeoutMs = 20;
+  engine.preflightPollMs = 5;
   engine.device = { sendReport: async (_id, report) => calls.push(['send', Array.from(report)]) };
   engine.interpreter = { state: 0, stateReceivedAt: Date.now() };
   engine.motorPortsReceivedAt = Date.now();
@@ -363,6 +365,8 @@ test('one-time staged start does not send if status is stale or interpreter is r
   const calls = [];
   const engine = Object.create(KnexHidEngine.prototype);
   engine.isConnected = true;
+  engine.preflightTimeoutMs = 20;
+  engine.preflightPollMs = 5;
   engine.device = { sendReport: async (_id, report) => calls.push(report) };
   engine.stagedDevelopmentProgram = { name: 'Safe development test', stagedAt: Date.now() };
   engine.protocol = {

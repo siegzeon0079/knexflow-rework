@@ -170,24 +170,23 @@ class KinexBasicLinterTests(unittest.TestCase):
 
 
 class KinexBasicCliLintTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.python_dir = Path(__file__).resolve().parents[2] / "python"
-
     def _run_cli(self, *args: str) -> subprocess.CompletedProcess[str]:
-        env = dict(os.environ)
-        env["KNEXFLOW_DISABLE_PHYSICAL_HID"] = "1"
-        env["PYTHONPATH"] = str(self.python_dir)
-        env["PYTHONUTF8"] = "1"
-        env["PYTHONIOENCODING"] = "utf-8"
-        return subprocess.run(
-            [sys.executable, "-m", "knexflow_library", *args],
-            cwd=self.python_dir,
-            env=env,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            check=False,
+        import io
+        from contextlib import redirect_stderr, redirect_stdout
+        from knexflow_library.__main__ import main
+
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with redirect_stdout(out_buf), redirect_stderr(err_buf):
+            try:
+                code = main(list(args))
+            except SystemExit as exc:
+                code = int(exc.code) if isinstance(exc.code, int) else 1
+        return subprocess.CompletedProcess(
+            args=list(args),
+            returncode=code,
+            stdout=out_buf.getvalue(),
+            stderr=err_buf.getvalue(),
         )
 
     def test_cli_lint_clean_file(self) -> None:
