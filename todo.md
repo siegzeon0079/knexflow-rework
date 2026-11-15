@@ -71,7 +71,17 @@ Status updated: 2026-11-15 09:26
 
 ## 2. Active Roadmap
 
-*All planned phases through **Phase 28 (Milestone 77)** are complete and archived in Section 7. See Section 3 for open enhancements and hardware-gated items.*
+### Phase 29: Wireless ESP32-S3 Studio, WebSocket & BLE Bridge
+- [ ] **Milestone 78 — Wi-Fi TCP (`:3333`) & WebSocket Bridge (`firmware/esp32_knex_bridge/`, `js/esp32-client.js`, `python/knexflow_library/esp32.py`):**
+  - [ ] Verify `WIFI <ssid> <pass>` STA mode and `Esp32TcpTransport` (`:3333`) end-to-end with a live Control Box.
+  - [ ] Add a WebSocket server endpoint (`:81` or `/ws`) to `esp32_knex_bridge.ino` so `KnexEsp32Client` connects wirelessly from any browser (including iPad Safari) with zero serial cable.
+- [ ] **Milestone 79 — Standalone On-Chip Web Studio (`SoftAP` + `LittleFS`):**
+  - [ ] Package gzipped Web Studio frontend assets (`index.html`, `js/`, `vendor/`) into a `16M` `LittleFS` / `FATFS` partition on the ESP32-S3-N16R8.
+  - [ ] Serve the full Web Studio over HTTP + WebSocket with a Wi-Fi `SoftAP` mode (e.g. `http://192.168.4.1/`) so iPads, Chromebooks, and phones require zero PC, Python, or native app.
+- [ ] **Milestone 80 — BLE GATT Bridge (`Web Bluetooth` & `bleak` Classroom Mode):**
+  - [ ] Expose a 64-byte `TX`/`RX` BLE GATT service (MTU $\ge 67$) on the ESP32-S3-N16R8 for low-setup classroom pairing via Web Bluetooth (Chromebooks/Android/Chrome) and Python `bleak`.
+
+*All earlier phases through **Phase 28 (Milestone 77)** are complete and archived in Section 7.*
 
 ---
 
@@ -94,6 +104,14 @@ Status updated: 2026-11-15 09:26
   - **Proposed Architecture:**
     - Integrate a voice command toggle in the Web Studio Live Dock leveraging the browser's native **Web Speech API** (`webkitSpeechRecognition` / `SpeechRecognition`) or Python SDK keyword listener.
     - Directly maps recognized speech tokens (`"go"`, `"stop"`, `"forward"`, `"reverse"`, `"turn left"`, `"turn right"`, `"speed up"`, `"slow down"`) into sub-10 ms USB HID reports (`'II'` direct motor drive, `'CB'` + zero-speed `'II'` emergency stop). Fully hands-free operation with zero microcontroller overhead.
+
+- **`[INVESTIGATION — ESP32-S3 Edge Hardware]` On-Board ESP-SR Offline Voice Command Recognition (`WakeNet` + `MultiNet` + I2S Mic):**
+  - **Context:** While the K'NEX Port 7 microphone streams at 50 Hz (sufficient for volume/clap/cadence triggers, too slow for speech), the ESP32-S3-N16R8 has SIMD/PIE instructions, 8 MB Octal PSRAM, and 16 MB Flash capable of running Espressif **ESP-SR** offline command recognition directly on-chip.
+  - **Proposed Architecture:** Pair an external I2S MEMS microphone (e.g., `INMP441`, 16 kHz PCM) with ESP-SR `WakeNet`/`MultiNet` to map spoken commands (`"go"`, `"stop"`, `"turn left"`, `"turn right"`) directly into local USB-Host `'II'`/`'CB'` HID reports with zero PC or internet connection.
+
+- **`[INVESTIGATION — ESP32-S3 Edge Hardware]` DVP Camera MJPEG Streaming & Edge Vision (ESP32-S3-N16R8 CAM):**
+  - **Context:** ESP32-S3-N16R8 boards equipped with a DVP camera connector and 8 MB Octal PSRAM can capture and buffer camera frames alongside `EspUsbHost`.
+  - **Proposed Architecture:** Stream live MJPEG video over Wi-Fi into the Web Studio Dock for FPV teleoperation, or run lightweight on-board color-blob / line-centroid / AprilTag detection feeding `'II'` motor control reports.
 
 - **`[INVESTIGATION — Mitigated]` Motor A Incident:**
   - Mitigated via mandatory preflight checks and explicit motor safety stops; hardware root cause remains unconfirmed (see Milestone 49 physical validation and operational constraints).
