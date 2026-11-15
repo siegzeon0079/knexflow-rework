@@ -84,12 +84,13 @@ The CAD Viewer is an independent side project providing an interactive 3D WebGL 
     - Updated `dslRunner` and telemetry sensor polling to map inputs 2 and 4 seamlessly.
 
 ### Priority 4: Visual Fidelity & Texture Detailing
-- [ ] **Decal / Texture Maps for Electronics:**
-  - High-DPI canvas-baked textures for the Control Box:
-    - 4-line LCD display with active contrast grid.
-    - Red 5-button directional D-pad.
-    - Silk-screened port labels: Motors `A`, `B`, `C`, `D` on top; Sensors `1`..`6` on side.
-  - Motor housing detailing: red keyed axle output hub and mounting clip ribs.
+- [x] **Decal / Texture Maps for Electronics (`vendor/knex-studio/robotics-79100.js`, `src/viewer.js`):**
+  - High-DPI canvas-baked textures for the Control Box (`512×512` top & `512×256` LCD):
+    - Live 4-line transflective LCD display with active pixel-matrix contrast grid (`renderLcd` synced in Bench & 3D Drive Modes).
+    - Red 5-button directional D-pad and recessed RJ-11/6P6C socket cutouts with gold contact pins.
+    - Silk-screened port labels: Motor Outputs `D`, `C`, `B`, `A` on front/top; Sensor Inputs `1`..`6` on right side.
+  - Motor housing detailing (`m-robotics-79100`): red keyed `+` cross-flute axle output hubs on both faces, side structural ribs, top cooling fins, and molded RJ cable socket boss.
+  - Sensor housing detailing: optical emitter/lens ring (`791002`), stepped plunger collar (`791003`), and ultrasonic transducer grilles (`791004`).
 
 ### Priority 5: Calibrated Physics & Mass Distribution
 - [ ] **Realistic Vehicle Dynamics:**

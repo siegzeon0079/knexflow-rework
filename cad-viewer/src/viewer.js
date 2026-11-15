@@ -294,6 +294,15 @@ function log(msg, level = 'info') {
 function updateLcdUI(status = dslRunner.running ? 'RUN' : 'READY') {
   el.lcdScreen.textContent = `${lcdLines[0] || ''}\n${lcdLines[1] || ''}`;
   controlBox.renderLcd(lcdLines, status);
+  for (const obj of partMeshMap.values()) {
+    obj.userData?.renderLcd?.(lcdLines, status);
+  }
+  const driveVehicle = driveView?.root?.children?.[1];
+  if (driveVehicle) {
+    for (const child of driveVehicle.children) {
+      child.userData?.renderLcd?.(lcdLines, status);
+    }
+  }
   requestRender();
 }
 
