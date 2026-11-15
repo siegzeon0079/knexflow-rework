@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>K'NEX Studio 3D Viewer · Programmable Control Box (Side Project)</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/knex-studio/vendor/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span>K'NEX 3D CAD Viewer</span>
+        <span class="badge">Side Project · Programmable Box</span>
+      </div>
+      <div class="toolbar">
+        <select id="exampleSelect" title="Built-in K'NEX Studio examples"></select>
+        <select id="modeSelect" title="Bench inspection or 3D Rover Driving Arena">
+          <option value="bench">Mode: Bench 3D</option>
+          <option value="circuit">Mode: Drive (Circuit)</option>
+          <option value="slalom">Mode: Drive (Slalom)</option>
+        </select>
+        <button id="followBtn" class="btn" hidden title="Toggle camera follow in Drive Mode">Follow: ON</button>
+        <label class="btn" title="Open a .knex.json or K'NEX Flow .json file">
+          Open JSON
+          <input id="fileInput" type="file" accept=".json,.knex.json" hidden />
+        </label>
+        <button id="resetBtn" class="btn">Reset Model</button>
+      </div>
+    </header>
+
+    <main class="viewport-wrap">
+      <canvas id="viewport"></canvas>
+      <div id="hud" class="viewport-hud">Loading 3D scene…</div>
+      <div id="dropOverlay" class="drop-overlay">Drop .knex.json file to load</div>
+    </main>
+
+    <aside class="sidebar">
+      <section class="card">
+        <div class="card-header">
+          <span>Control Box Display</span>
+          <div class="led-row">
+            <span class="led-pill"><span id="led1" class="led-dot"></span>Out 1</span>
+            <span class="led-pill"><span id="led2" class="led-dot"></span>Out 2</span>
+          </div>
+        </div>
+        <div id="lcdScreen" class="lcd-screen">Ready</div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <span>Motor Ports (A–D)</span>
+        </div>
+        <div id="selectedPartBar" class="selected-part-pill"></div>
+        <div id="portList" class="port-list"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <span>Virtual Sensors</span>
+        </div>
+        <div class="sensor-grid">
+          <div class="sensor-row">
+            <span>Button (1)</span>
+            <button id="sensorBtn1" class="btn btn-sm">Released (0)</button>
+            <span id="sensorBtn1Val" class="sensor-val">0</span>
+          </div>
+          <div class="sensor-row">
+            <span>Distance (2)</span>
+            <input id="sensorDist2" type="range" min="10" max="1500" value="350" />
+            <span id="sensorDist2Val" class="sensor-val">350</span>
+          </div>
+          <div class="sensor-row">
+            <span>Color (3)</span>
+            <select id="sensorColor3">
+              <option value="red">red</option>
+              <option value="orange">orange</option>
+              <option value="yellow">yellow</option>
+              <option value="green" selected>green</option>
+              <option value="blue">blue</option>
+              <option value="violet">violet</option>
+            </select>
+            <span id="sensorLight3Val" class="sensor-val">65%</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <span>KinexBasic DSL Program</span>
+          <select id="presetSelect" class="btn-sm" title="Load a sample KinexBasic program"></select>
+        </div>
+        <textarea id="dslEditor" class="dsl-editor" spellcheck="false"></textarea>
+        <div id="lintStatus" class="lint-status">Syntax: OK</div>
+        <div class="dsl-actions">
+          <div style="display:flex; gap:6px;">
+            <button id="runBtn" class="btn btn-primary">▶ Run DSL</button>
+            <button id="stopBtn" class="btn btn-danger">■ Stop</button>
+          </div>
+          <span style="font-size:11px; color:var(--muted);">Uses K'NEX Flow DSL</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <span>Console</span>
+        </div>
+        <div id="consoleLog" class="console-log"></div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- Read-only K'NEX Flow DSL scripts (no existing files modified) -->
+  <script src="../js/text-lexer.js"></script>
+  <script src="../js/text-formatter.js"></script>
+  <script src="../js/text-parser-commands.js"></script>
+  <script src="../js/text-runtime.js"></script>
+  <script src="../js/text-programming.js"></script>
+
+  <!-- Standalone 3D Viewer & Programmable Box -->
+  <script type="module" src="./src/viewer.js"></script>
+</body>
+</html>
