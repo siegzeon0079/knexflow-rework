@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lineTracker79100Model, getLineTrackerCables } from '../src/line-tracker-79100.js';
-import { checkLinkCoincidence, checkModelClearanceAndGround } from '../src/model-validator.js';
+import {
+  checkLinkCoincidence,
+  checkModelClearanceAndGround,
+  validateSet79100Inventory,
+  resolveRoboticsRodSpec,
+} from '../src/model-validator.js';
 import { renderMultiviewSvg } from '../tools/render-multiview.mjs';
 import { parseModel, exportModel } from '../vendor/knex-studio/engine.js';
 import { motorDrive } from '../vendor/knex-studio/motor.js';
@@ -106,4 +111,41 @@ test('79100 Line Tracker 3D cable splines generate valid smooth paths', () => {
   assert.equal(driveCables[0].points[0][0], benchCables[0].points[0][0] - 10);
   assert.equal(driveCables[0].points[0][1], benchCables[0].points[0][1] - 12);
   assert.equal(driveCables[0].points[0][2], benchCables[0].points[0][2] - 5);
+});
+
+test('Set 79100 / 79484 closed-world inventory validator passes Line Tracker and catches budget violations', () => {
+  const model = lineTracker79100Model();
+  const report = validateSet79100Inventory(model);
+  assert.equal(report.valid, true);
+  assert.deepEqual(report.issues, []);
+
+  const byKey = new Map(report.summary.map((s) => [s.key, s]));
+  assert.equal(byKey.get('control-box').used, 1);
+  assert.equal(byKey.get('motors').used, 2);
+  assert.equal(byKey.get('color-sensor').used, 1);
+  assert.equal(byKey.get('button-sensor').used, 1);
+  assert.equal(byKey.get('led-module').used, 2);
+  assert.equal(byKey.get('rod-86-dgray').used, 5);
+  assert.equal(byKey.get('axle-86-orange').used, 2);
+
+  // Rod spec color-solver rule: black rods are 16mm micro-rods, dark gray rods are 86mm
+  assert.equal(resolveRoboticsRodSpec('r-90960').lengthMm, 16);
+  assert.equal(resolveRoboticsRodSpec('r-rigid-black').lengthMm, 16);
+  assert.equal(resolveRoboticsRodSpec('r-909532d').lengthMm, 86);
+
+  // Over-budget test (104 micro-rods, 34 dark-gray rods, 7 82T gears, 3 blue 14T gears, 2 distance sensors, 1 legacy motor)
+  const overBudget = {
+    parts: [
+      ...Array.from({ length: 104 }, (_, i) => ({ id: `mr-${i}`, type: 'r-90960' })),
+      ...Array.from({ length: 34 }, (_, i) => ({ id: `dg-${i}`, type: 'r-909532d' })),
+      ...Array.from({ length: 7 }, (_, i) => ({ id: `g82-${i}`, type: 'g-red82' })),
+      ...Array.from({ length: 3 }, (_, i) => ({ id: `g14-${i}`, type: 'g-blue14' })),
+      { id: 'd1', type: 's-distance-79100' },
+      { id: 'd2', type: 's-distance-79100' },
+      { id: 'legacy-m', type: 'm-12v' },
+    ],
+  };
+  const badReport = validateSet79100Inventory(overBudget);
+  assert.equal(badReport.valid, false);
+  assert.equal(badReport.issues.length, 6);
 });

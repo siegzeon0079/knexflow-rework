@@ -14,6 +14,7 @@ import { createControlBoxMesh } from './control-box-mesh.js';
 import { KinexDslRunner } from './dsl-runner.js';
 import { convertFlowCadToKnexStudio } from './flow-cad-adapter.js';
 import { KNEX_PARTS_CATALOG, getPartByNumber, searchParts } from './knex-parts-data.js';
+import { validateSet79100Inventory } from './model-validator.js';
 
 const PORT_NAMES = ['A', 'B', 'C', 'D'];
 const PORT_CABLE_COLORS = { A: 0x22c55e, B: 0x3b82f6, C: 0xf59e0b, D: 0xec4899 };
@@ -835,6 +836,17 @@ function loadModelData(rawJson) {
   renderer.shadowMap.needsUpdate = true;
   requestRender();
   log(`Loaded "${activeModel.name || 'Untitled'}" (${builtCount} parts).`, 'ok');
+
+  if (hasOnboardControlBox(activeModel)) {
+    const inv = validateSet79100Inventory(activeModel);
+    if (inv.valid) {
+      log(`Set 79100 / 79484 Inventory Check: PASS (${inv.totalParts} parts within budget).`, 'ok');
+    } else {
+      for (const issue of inv.issues) {
+        log(`Inventory Warning: ${issue}`, 'err');
+      }
+    }
+  }
 }
 
 function loadExample(indexOrPath) {

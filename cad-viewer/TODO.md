@@ -50,11 +50,11 @@ The CAD Viewer is an independent side project providing an interactive 3D WebGL 
   - **Steps 29–30 (Motor Wiring):** Left Motor $\rightarrow$ Motor Output D, Right Motor $\rightarrow$ Motor Output A (via 2× red modular cables `99882R`).
   - **Step 31 (Color Sensor Wiring):** Downward Color/Light Sensor $\rightarrow$ Sensor Input 2 (via red modular cable) + rear sensor mount.
   - **Step 32 (Bumper Sensor Wiring):** Rear Push-Button Bumper Sensor $\rightarrow$ Sensor Input 4 (via red modular cable). Model 100% complete!
-- [ ] **Closed-World Inventory Constraints Validator:**
-  - Enforce inventory budgeting for Set 79484 / 79100:
-    - 103 Black 16mm micro-rods (ensuring color solver treats black rods as 16mm when building robotics models).
-    - 33 Dark Gray 86mm rods (yellow-length equivalent).
-    - Exactly 6 Red 82T gears, 2 Blue 14T gears, 4 motors, 1 control box, 1 distance sensor, 1 color sensor, 1 bumper switch.
+- [x] **Closed-World Inventory Constraints Validator (`src/model-validator.js`, `src/viewer.js`, `tests/line-tracker-79100.test.js`):**
+  - Enforced closed-world inventory budgeting (`validateSet79100Inventory`, `SET_79100_INVENTORY_BUDGET`) for Set 79484 / 79100:
+    - 103 Black 16mm micro-rods (`resolveRoboticsRodSpec` treats `r-90960` / `r-rigid-black` as 16mm when building robotics models).
+    - 33 Dark Gray 86mm rods (`r-909532d`, yellow-length equivalent).
+    - 6 Red/Large 82T gears, 2 Blue 14T gears, 4 motors (`92845`), 1 control box (`791001`), 1 distance sensor (`791004`), 1 color sensor (`791002`), 1 bumper switch (`791003`), 2 LEDs (`791005`), and flags non-79100 legacy motors.
 
 ### Priority 2: Part Number Normalization
 - [x] **Official 5/6-Digit Part Numbers in `robotics-79100.js` & Catalog:**
