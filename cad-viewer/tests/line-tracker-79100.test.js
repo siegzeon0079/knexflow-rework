@@ -133,11 +133,11 @@ test('Set 79100 / 79484 closed-world inventory validator passes Line Tracker and
   assert.equal(resolveRoboticsRodSpec('r-rigid-black').lengthMm, 16);
   assert.equal(resolveRoboticsRodSpec('r-909532d').lengthMm, 86);
 
-  // Over-budget test (104 micro-rods, 34 dark-gray rods, 7 82T gears, 3 blue 14T gears, 2 distance sensors, 1 legacy motor)
+  // Over-budget test (129 micro-rods, 36 dark-gray rods, 7 82T gears, 3 blue 14T gears, 2 distance sensors, 1 legacy motor)
   const overBudget = {
     parts: [
-      ...Array.from({ length: 104 }, (_, i) => ({ id: `mr-${i}`, type: 'r-90960' })),
-      ...Array.from({ length: 34 }, (_, i) => ({ id: `dg-${i}`, type: 'r-909532d' })),
+      ...Array.from({ length: 129 }, (_, i) => ({ id: `mr-${i}`, type: 'r-90960' })),
+      ...Array.from({ length: 36 }, (_, i) => ({ id: `dg-${i}`, type: 'r-909532d' })),
       ...Array.from({ length: 7 }, (_, i) => ({ id: `g82-${i}`, type: 'g-red82' })),
       ...Array.from({ length: 3 }, (_, i) => ({ id: `g14-${i}`, type: 'g-blue14' })),
       { id: 'd1', type: 's-distance-79100' },

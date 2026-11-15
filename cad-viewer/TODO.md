@@ -101,6 +101,6 @@ The CAD Viewer is an independent side project providing an interactive 3D WebGL 
 ---
 
 ## 4. Alternate Models from Set 79100 / 79484 to Support
-- [x] **Model 2: Bi-Ped Robot (Lesson 3) (`src/biped-79100.js`, `tests/biped-79100.test.js`):** — Walking linkage with dual hip motors (`92845`), 180°-phased eccentric crank + ski-foot assemblies, front Ultrasonic Distance Sensor (`791004`), rear Push Button Sensor (`791003`), 4-cable 3D spline harness, and Set 79100 inventory compliance.
+- [x] **Model 2: Bi-Ped Robot (Lesson 3, Manual pp. 27–63, Steps 1–75) (`src/biped-79100.js`, `tests/biped-79100.test.js`):** — Authentic 93-part build with vertical Control Box (`791001`), 4× Control Motors (`92845`: 2 leg walking motors on Outputs `C`/`D` + 2 shoulder drive motors on Outputs `A`/`B`), `5×` 82T gears + `2×` 14T blue gears driving articulated 3-finger arms, `190mm` vertical spine rod (`90955`), all 4 sensors (Color/Light `791002` $\rightarrow$ Input `1`, Distance `791004` $\rightarrow$ Input `3`, Push Button `791003` $\rightarrow$ Input `4`, Tri-Color LED `791005` $\rightarrow$ LED `1`), 8-cable 3D spline harness (`2` black, `4` red, `1` blue, `1` yellow), and Set 79100/79484 inventory compliance.
 - [ ] **Model 3: Search & Rescue Robot (Lesson 4)** — Gripper arm / mast mechanism using crown/spur gear reductions.
 - [ ] **Model 4: Ball Factory (Lesson 5 / 46-Page Alt Guide)** — Automated ball elevator, color sorting gate, and return ramp.

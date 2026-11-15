@@ -1,7 +1,8 @@
 import { V, Q, DEG, part, targets, solve, add, emptyModel } from '../vendor/knex-studio/engine.js';
 
 const S_W = 37.5 * Math.SQRT2;       // 53.033 mm (white rod center-to-center)
-const S_Y = 37.5 * Math.SQRT2 ** 3;  // 106.066 mm (yellow/dark-gray rod center-to-center)
+const S_B = 37.5 * 2;                // 75.000 mm (blue rod center-to-center)
+const S_Y = 37.5 * Math.SQRT2 ** 3;  // 106.066 mm (dark-gray / yellow rod center-to-center)
 
 function slotToward(m, node, targetDir, rodType = 'r-white') {
   const dir = V(targetDir).normalize();
@@ -19,211 +20,445 @@ function slotToward(m, node, targetDir, rodType = 'r-white') {
 }
 
 /**
- * Builds the K'NEX Education Robotics 79100 Bi-Ped Robot (Lesson 3)
- * as a snapped knex-studio v1 model with dual hip motors, 180°-phased
- * eccentric walking cranks + ski-feet, front Ultrasonic Distance Sensor,
- * and rear Push Button Sensor.
+ * Builds the authentic K'NEX Education Robotics 79100 Bi-Ped Robot
+ * (Manual pp. 27-63, Steps 1-75) as a snapped knex-studio v1 model.
  *
- * Orientation: +X = forward, +Y = up, Z = lateral (left = -Z, right = +Z).
+ * Orientation: +X = forward, +Y = up, Z = lateral (viewer's left = +Z, viewer's right = -Z).
  */
 export function biped79100Model() {
   const m = emptyModel('79100 Bi-Ped Robot');
 
-  const Y_AXLE = 120;
-  const Y_BASE = Y_AXLE + S_W;       // 173.033 mm (lower hip chassis rails)
-  const Y_TOP = Y_BASE + S_W;        // 226.066 mm (upper rails + Control Box)
+  // Vertical layout constants (mm)
+  const Y_FOOT = 14;                 // Foot base frame (4 traction pins/feet at ground)
+  const Y_ANKLE = Y_FOOT + S_W;      // 67.033 mm (ankle axle height)
+  const Y_HIP = Y_ANKLE + S_W;       // 120.066 mm (hip crossbar height)
+  const Y_CB = Y_HIP + S_W + 10;     // 183.099 mm (vertical Control Box center)
+  const Y_SHOULDER = Y_CB + S_W;     // 236.132 mm (shoulder crossbar height)
+  const Y_GEAR_DECK = Y_SHOULDER + 28;
 
-  // Rotate -90 deg around Y so Control Box railLeft is -Z and railRight is +Z
-  const qRotY90Neg = Q().setFromAxisAngle(V([0, 1, 0]), -Math.PI / 2).toArray();
+  const qRotY90 = Q().setFromAxisAngle(V([0, 1, 0]), Math.PI / 2).toArray();
+  const qRotX90 = Q().setFromAxisAngle(V([1, 0, 0]), Math.PI / 2).toArray();
+  const qRotZ90 = Q().setFromAxisAngle(V([0, 0, 1]), Math.PI / 2).toArray();
+  const qRotZ90Neg = Q().setFromAxisAngle(V([0, 0, 1]), -Math.PI / 2).toArray();
 
-  // 1. Control Box on TOP torso
-  const cb = part('p-control-box-79100', [0, Y_TOP, 0], qRotY90Neg);
+  // Vertical Control Box: LCD facing +X (forward), Motor Outputs A-D at +Y (top),
+  // railLeft at +Z (Sensor Inputs 1-6), railRight at -Z (LED Outputs 1-2)
+  const qCB = Q()
+    .setFromAxisAngle(V([0, 1, 0]), Math.PI / 2)
+    .multiply(Q().setFromAxisAngle(V([1, 0, 0]), Math.PI / 2))
+    .toArray();
+
+  const cb = part('p-control-box-79100', [0, Y_CB, 0], qCB);
   m.parts.push(cb);
 
-  // Upper dark-gray (86mm) side rails through Control Box railLeft (-Z) / railRight (+Z)
-  const topRailA = add(m, solve(m, 'r-909532d', targets(m, 'r-909532d', 'through').find((t) => t.partId === cb.id && t.key === 'railLeft'), 'through'));
-  const topRailB = add(m, solve(m, 'r-909532d', targets(m, 'r-909532d', 'through').find((t) => t.partId === cb.id && t.key === 'railRight'), 'through'));
-  const topRailL = topRailA.pos[2] < 0 ? topRailA : topRailB;
-  const topRailR = topRailA.pos[2] < 0 ? topRailB : topRailA;
+  // Vertical 86mm dark-gray torso rails through Control Box railLeft (+Z) & railRight (-Z)
+  const torsoRailA = add(
+    m,
+    solve(m, 'r-909532d', targets(m, 'r-909532d', 'through').find((t) => t.partId === cb.id && t.key === 'railLeft'), 'through')
+  );
+  const torsoRailB = add(
+    m,
+    solve(m, 'r-909532d', targets(m, 'r-909532d', 'through').find((t) => t.partId === cb.id && t.key === 'railRight'), 'through')
+  );
+  const torsoRailPosZ = torsoRailA.pos[2] > 0 ? torsoRailA : torsoRailB; // +Z (viewer's left)
+  const torsoRailNegZ = torsoRailA.pos[2] > 0 ? torsoRailB : torsoRailA; // -Z (viewer's right)
 
-  // 4 upper corner 8-way connectors
-  const upperCorners = {};
-  for (const [sideName, rail] of [['L', topRailL], ['R', topRailR]]) {
-    for (const [endName, endKey] of [['front', 'end0'], ['rear', 'end1']]) {
-      const target = targets(m, 'c-white', 'end').find((t) => t.partId === rail.id && t.key === endKey);
-      upperCorners[`${endName}_${sideName}`] = add(m, solve(m, 'c-white', target, 'end', { roll: 0 }));
-    }
+  // Hip & Shoulder 8-way hubs on top and bottom of the vertical torso rails
+  // Use roll: 90 so their 8 slots lie in the YZ plane (±Y, ±Z) and hole is along X
+  const hipHubs = {};
+  const shoulderHubs = {};
+  for (const [sideName, rail] of [['L', torsoRailPosZ], ['R', torsoRailNegZ]]) {
+    const tLow = targets(m, 'c-white', 'end').filter((t) => t.partId === rail.id);
+    tLow.sort((a, b) => a.pos[1] - b.pos[1]);
+    hipHubs[sideName] = add(m, solve(m, 'c-white', tLow[0], 'end', { roll: 90 }));
+    shoulderHubs[sideName] = add(m, solve(m, 'c-white', tLow[1], 'end', { roll: 90 }));
   }
 
-  // 2. Vertical white posts down to lower hip rails
-  const corners = {};
-  for (const sideName of ['L', 'R']) {
-    for (const endName of ['rear', 'front']) {
-      const topC = upperCorners[`${endName}_${sideName}`];
-      const post = add(m, solve(m, 'r-white', slotToward(m, topC, [0, -1, 0]), 'end'));
-      const baseC = add(m, solve(m, 'c-white', targets(m, 'c-white', 'end').find((t) => t.partId === post.id && t.key === 'end1'), 'end', { roll: 0 }));
-      corners[`${endName}_${sideName}`] = baseC;
-    }
+  // Lateral 86mm dark-gray hip crossbar joining hipHubs.L (+Z) and hipHubs.R (-Z) via their ±Z slots (auto-links end1)
+  const hipRod = add(m, solve(m, 'r-909532d', slotToward(m, hipHubs.L, [0, 0, -1], 'r-909532d'), 'end'));
+
+  // Lateral 86mm dark-gray shoulder crossbar joining shoulderHubs.L (+Z) and shoulderHubs.R (-Z) via their ±Z slots
+  const shoulderBar = add(m, solve(m, 'r-909532d', slotToward(m, shoulderHubs.L, [0, 0, -1], 'r-909532d'), 'end'));
+  const shEndR = targets(m, 'c-white', 'end').find((t) => t.partId === shoulderBar.id && t.key === 'end1');
+  if (shEndR) {
+    // Link shoulderBar end1 to shoulderHubs.R inward slot
+    const rSlot = slotToward(m, shoulderHubs.R, [0, 0, 1], 'r-909532d');
+    if (rSlot) m.links.push({ a: shoulderBar.id, ap: 'end1', b: shoulderHubs.R.id, bp: rSlot.key, mode: 'end' });
   }
 
-  // Lower side dark-gray (86mm) rails along X
-  for (const sideName of ['L', 'R']) {
-    add(m, solve(m, 'r-909532d', slotToward(m, corners[`rear_${sideName}`], [1, 0, 0], 'r-909532d'), 'end'));
-  }
+  // -------------------------------------------------------------------------
+  // 1. TWO ARTICULATED WALKING LEGS (Steps 1-37) + LEG MOTORS #1 (-Z, D) & #2 (+Z, C)
+  // -------------------------------------------------------------------------
+  const legMotorIds = {};
+  for (const [sideName, signZ, portName] of [
+    ['L', 1, 'C'],  // +Z (viewer's left): Motor #2 -> Output C (Step 74)
+    ['R', -1, 'D'], // -Z (viewer's right): Motor #1 -> Output D (Step 75)
+  ]) {
+    const hipHub = hipHubs[sideName];
+    const zCenter = signZ * S_W;
 
-  // Front & Rear lower crossbars (r-red along Z spanning both left & right corners)
-  for (const endName of ['rear', 'front']) {
-    const cL = corners[`${endName}_L`];
-    const cR = corners[`${endName}_R`];
-    const rod = part('r-red', [cL.pos[0], cL.pos[1], 0], Q().setFromAxisAngle(V([0, 1, 0]), Math.PI / 2).toArray());
-    m.parts.push(rod);
-    m.links.push({ a: cL.id, ap: 'hole', b: rod.id, bp: 'shaft', mode: 'through', offset: -S_Y / 2 });
-    m.links.push({ a: cR.id, ap: 'hole', b: rod.id, bp: 'shaft', mode: 'through', offset: S_Y / 2 });
-  }
-
-  // 3. Dual Hip Motors (outside frame at Z = ±78) + 180°-Phased Eccentric Walking Cranks & Ski-Feet
-  const motorIds = [];
-  for (const [sideName, signZ] of [['L', -1], ['R', 1]]) {
-    const lowerRail = m.parts.find(
-      (p) => p.type === 'r-909532d' && Math.abs(p.pos[1] - Y_BASE) < 1 && Math.sign(p.pos[2]) === signZ
+    // Ankle hub directly below hip hub
+    const hipDrop = add(m, solve(m, 'r-white', slotToward(m, hipHub, [0, -1, 0]), 'end'));
+    const ankleHub = add(
+      m,
+      solve(m, 'c-white', targets(m, 'c-white', 'end').find((t) => t.partId === hipDrop.id && t.key === 'end1'), 'end', { roll: 0 })
     );
 
-    // Hip bearing hub on lower side rail at X = 0, Z = signZ * S_W
-    const railHub = add(m, solve(m, 'c-white', targets(m, 'c-white', 'through').find((t) => t.partId === lowerRail.id), 'through', { offset: 0, roll: 90 }));
-    const dropStrut = add(m, solve(m, 'r-white', slotToward(m, railHub, [0, -1, 0]), 'end'));
-    const axleBearing = add(m, solve(m, 'c-white', targets(m, 'c-white', 'end').find((t) => t.partId === dropStrut.id && t.key === 'end1'), 'end', { roll: 0 }));
+    // Foot center hub directly below ankle hub at Y_FOOT
+    const ankleDrop = add(m, solve(m, 'r-white', slotToward(m, ankleHub, [0, -1, 0]), 'end'));
+    const footHub = add(
+      m,
+      solve(m, 'c-white', targets(m, 'c-white', 'end').find((t) => t.partId === ankleDrop.id && t.key === 'end1'), 'end', { roll: 0 })
+    );
 
-    // 79100 Robotics Motor OUTSIDE the hip frame at Z = signZ * 78, tilted -45 deg
-    const zMotor = signZ * 78;
-    const qMotor = Q().setFromAxisAngle(V([0, 0, 1]), -45 * DEG).toArray();
-    const motor = part('m-robotics-79100', [0, axleBearing.pos[1], zMotor], qMotor);
-    m.parts.push(motor);
-    motorIds.push(motor.id);
+    // Wide Foot Base Frame (Steps 14-16): 86mm dark-gray longitudinal foot rail + front/rear 54mm blue crossbars
+    const footRail = part('r-909532d', [0, footHub.pos[1], zCenter], [0, 0, 0, 1]);
+    m.parts.push(footRail);
+    m.links.push({ a: footHub.id, ap: 'hole', b: footRail.id, bp: 'shaft', mode: 'through', offset: 0 });
 
-    // Motor torque tie-rod to lower rail
-    const mountTie = add(m, solve(m, 'r-blue', targets(m, 'r-blue', 'through').find((t) => t.partId === motor.id && t.key === 'mount0'), 'through', { offset: signZ * 12 }));
-    const mountHub = add(m, solve(m, 'c-white', targets(m, 'c-white', 'through').find((t) => t.partId === mountTie.id), 'through', { offset: -signZ * 13 }));
-    m.links.push({ a: lowerRail.id, ap: 'shaft', b: mountHub.id, bp: 'slot2', mode: 'side', offset: -37.5 });
+    for (const [endKey, signX] of [
+      ['end0', -1],
+      ['end1', 1],
+    ]) {
+      const endTarget = targets(m, 'c-white', 'end').find((t) => t.partId === footRail.id && t.key === endKey);
+      const endConn = add(m, solve(m, 'c-white', endTarget, 'end', { roll: 0 }));
 
-    // Fluted orange hip axle along Z: crank (-32/+32) -> s-silver (±44) -> axleBearing (±53) -> motor.hole (±78)
-    const axle = add(m, solve(m, 'r-orange-fluted', targets(m, 'r-orange-fluted', 'through').find((t) => t.partId === motor.id && t.key === 'hole'), 'through', { offset: signZ * 24 }));
-    m.links.push({ a: axle.id, ap: 'shaft', b: axleBearing.id, bp: 'hole', mode: 'through', offset: -signZ * 1 });
+      // Front/rear 32mm white foot toes extending laterally
+      const toeBar = part('r-white', [endConn.pos[0], endConn.pos[1], zCenter], qRotY90);
+      m.parts.push(toeBar);
+      m.links.push({ a: endConn.id, ap: 'hole', b: toeBar.id, bp: 'shaft', mode: 'through', offset: 0 });
 
-    // Silver spacer between hip bearing and crank hub
-    add(m, solve(m, 's-silver', targets(m, 's-silver', 'through').find((t) => t.partId === axle.id), 'through', { offset: -signZ * 10 }));
+      // Diagonal V-brace up to ankleHub (Steps 17-18; r-blue auto-links to ankleHub)
+      add(m, solve(m, 'r-blue', slotToward(m, endConn, [-signX, 1, 0], 'r-blue'), 'end'));
+    }
 
-    // Tan drive clip + 8-way eccentric crank hub (180° phase offset between Left and Right)
-    const phaseRoll = sideName === 'L' ? 0 : 180;
-    const clip = add(m, solve(m, 'k-tan', targets(m, 'k-tan', 'through').find((t) => t.partId === axle.id), 'through', { offset: -signZ * 24, roll: phaseRoll }));
-    const crankHub = add(m, solve(m, 'c-white', targets(m, 'c-white', 'through').find((t) => t.partId === axle.id), 'through', { offset: -signZ * 24, roll: phaseRoll }));
-    m.links.push({ a: crankHub.id, ap: 'key', b: clip.id, bp: 'key', mode: 'keyed' });
+    // 86mm orange fluted axle through ankleHub along Z + Leg Motor mounted cleanly on legAxle
+    const legAxle = add(
+      m,
+      solve(m, 'r-orange-fluted', targets(m, 'r-orange-fluted', 'through').find((t) => t.partId === ankleHub.id), 'through', { offset: 0 })
+    );
+    const legMotor = add(
+      m,
+      solve(m, 'm-robotics-79100', targets(m, 'm-robotics-79100', 'through').find((t) => t.partId === legAxle.id), 'through', {
+        offset: signZ * 26,
+        roll: 0,
+      })
+    );
+    legMotorIds[portName] = legMotor.id;
 
-    // Leg strut (blue 54mm rod) extending radially from crank hub downward/outward
-    const legDir = sideName === 'L' ? [0, -1, 0] : [0, -1, 0];
-    const legRod = add(m, solve(m, 'r-blue', slotToward(m, crankHub, legDir, 'r-blue'), 'end'));
-    const ankleHub = add(m, solve(m, 'c-white', targets(m, 'c-white', 'end').find((t) => t.partId === legRod.id && t.key === 'end1'), 'end', { roll: 0 }));
+    // Rotating walking crank on legAxle (end-snapped so motorDrive stays single-axle)
+    const crankHub = add(
+      m,
+      solve(m, 'c-red', targets(m, 'c-red', 'through').find((t) => t.partId === legAxle.id), 'through', {
+        offset: -signZ * 16,
+        roll: sideName === 'L' ? 0 : 180,
+      })
+    );
+    const crankPin = add(m, solve(m, 'r-90960', slotToward(m, crankHub, [sideName === 'L' ? 1 : -1, -1, 0], 'r-90960'), 'end'));
+    add(m, solve(m, 'c-lgray', targets(m, 'c-lgray', 'end').find((t) => t.partId === crankPin.id && t.key === 'end1'), 'end', { roll: 0 }));
 
-    // Ski-foot runner (front toe + rear heel white rods snapped to ankle hub)
-    add(m, solve(m, 'r-white', slotToward(m, ankleHub, [1, 0, 0], 'r-white'), 'end'));
-    add(m, solve(m, 'r-white', slotToward(m, ankleHub, [-1, 0, 0], 'r-white'), 'end'));
+    // Silver spacer & tan lock clip on the orange fluted axle
+    add(
+      m,
+      solve(m, 's-silver', targets(m, 's-silver', 'through').find((t) => t.partId === legAxle.id), 'through', {
+        offset: signZ * 8,
+        roll: 0,
+      })
+    );
+    add(
+      m,
+      solve(m, 'k-tan', targets(m, 'k-tan', 'through').find((t) => t.partId === legAxle.id), 'through', {
+        offset: -signZ * 32,
+        roll: 0,
+      })
+    );
   }
 
-  // 4. Front "Head" Tower + Ultrasonic Distance Sensor (791004)
-  const frontCrossbar = m.parts.find(
-    (p) => p.type === 'r-red' && Math.abs(p.pos[0] - S_Y / 2) < 1 && Math.abs(p.pos[1] - Y_BASE) < 1
+  // -------------------------------------------------------------------------
+  // 2. SHOULDERS, 4-MOTOR GEAR TRAIN (5x 82T + 2x 14T) & ARMS (Steps 39-63)
+  // -------------------------------------------------------------------------
+  const shoulderMotorIds = {};
+  const shoulderOutZ = S_W + S_W; // 106.066 mm (outer arm-drive gear center)
+
+  // Center 190mm vertical spine rod rising from hip crossbar through shoulder & neck up to head
+  const spineCenterHub = part('c-white', [0, hipHubs.L.pos[1], 0], [0, 0, 0, 1]);
+  m.parts.push(spineCenterHub);
+  m.links.push({ a: spineCenterHub.id, ap: 'hole', b: hipRod.id, bp: 'shaft', mode: 'through', offset: 0 });
+
+  const spineRod = add(m, solve(m, 'r-gray', slotToward(m, spineCenterHub, [0, 1, 0], 'r-gray'), 'end'));
+
+  // Central 82T neck gear (#1 of 5) on spineRod at Y_GEAR_DECK
+  add(
+    m,
+    solve(m, 'g-black82', targets(m, 'g-black82', 'through').find((t) => t.partId === spineRod.id), 'through', {
+      offset: Y_GEAR_DECK - spineRod.pos[1],
+      roll: 0,
+    })
   );
-  const headHub = add(m, solve(m, 'c-white', targets(m, 'c-white', 'through').find((t) => t.partId === frontCrossbar.id), 'through', { offset: 0 }));
-  const headNeck = add(m, solve(m, 'r-white', slotToward(m, headHub, [1, 0, 0]), 'end'));
-  const headMount = add(m, solve(m, 'c-white', targets(m, 'c-white', 'end').find((t) => t.partId === headNeck.id && t.key === 'end1'), 'end', { roll: 0 }));
-  const headPost = add(m, solve(m, 'r-white', slotToward(m, headMount, [0, 1, 0]), 'end'));
-  const distanceSensor = add(m, solve(m, 's-distance-79100', targets(m, 's-distance-79100', 'through').find((t) => t.partId === headPost.id), 'through', { offset: 14, roll: 90 }));
 
-  // 5. Rear Push Button Sensor (791003) on upper left rail
-  const buttonSensor = add(m, solve(m, 's-button-79100', targets(m, 's-button-79100', 'through').find((t) => t.partId === topRailL.id), 'through', { offset: 36, roll: 180 }));
+  for (const [sideName, signZ, portName] of [
+    ['L', 1, 'A'],  // +Z (viewer's left): Motor #3 -> Output A (Step 72)
+    ['R', -1, 'B'], // -Z (viewer's right): Motor #4 -> Output B (Step 73)
+  ]) {
+    const shHub = shoulderHubs[sideName];
 
-  // 6. Controller bindings: Left Hip Motor = Port D (Q/A), Right Hip Motor = Port A (E/D)
+    // Inner vertical white shaft rising from shoulderHub to hold inner 82T idler gear (#2, #3)
+    const innerPost = add(m, solve(m, 'r-white', slotToward(m, shHub, [0, 1, 0]), 'end'));
+    add(
+      m,
+      solve(m, 'g-black82', targets(m, 'g-black82', 'through').find((t) => t.partId === innerPost.id), 'through', {
+        offset: Y_GEAR_DECK - innerPost.pos[1],
+        roll: 0,
+      })
+    );
+    add(
+      m,
+      solve(m, 'c-lgray', targets(m, 'c-lgray', 'end').find((t) => t.partId === innerPost.id && t.key === 'end1'), 'end', { roll: 0 })
+    );
+
+    // Shoulder outrigger extending from shoulderHub laterally to outer arm shaft (Z = signZ * 106.066)
+    const outBar = add(m, solve(m, 'r-white', slotToward(m, shHub, [0, 0, signZ]), 'end'));
+    const outHub = add(
+      m,
+      solve(m, 'c-white', targets(m, 'c-white', 'end').find((t) => t.partId === outBar.id && t.key === 'end1'), 'end', { roll: 90 })
+    );
+
+    // Outer 86mm dark-gray vertical arm shaft through outHub + outer 82T gear (#4, #5)
+    const armShaft = add(
+      m,
+      solve(m, 'r-909532d', targets(m, 'r-909532d', 'through').find((t) => t.partId === outHub.id), 'through', { offset: -12 })
+    );
+    add(
+      m,
+      solve(m, 'g-black82', targets(m, 'g-black82', 'through').find((t) => t.partId === armShaft.id), 'through', {
+        offset: Y_GEAR_DECK - armShaft.pos[1],
+        roll: 0,
+      })
+    );
+
+    // Articulated 3-finger Arm/Claw at bottom of armShaft (Steps 56-59)
+    const tArmLow = targets(m, 'c-white', 'end').filter((t) => t.partId === armShaft.id);
+    tArmLow.sort((a, b) => a.pos[1] - b.pos[1]);
+    const wristHub = add(m, solve(m, 'c-white', tArmLow[0], 'end', { roll: 0 }));
+    for (const fDir of [
+      [1, -0.3, 0],
+      [0.8, -1, 0],
+      [-0.6, -1, 0],
+    ]) {
+      const finger = add(m, solve(m, 'r-90960', slotToward(m, wristHub, fDir, 'r-90960'), 'end'));
+      add(m, solve(m, 'c-red', targets(m, 'c-red', 'end').find((t) => t.partId === finger.id && t.key === 'end1'), 'end', { roll: 0 }));
+    }
+
+    // Shoulder Motor (m-robotics-79100) clamped onto outBar via mount0,
+    // driving a vertical 86mm orange fluted shaft with a keyed Blue 14T gear
+    const shMotor = part('m-robotics-79100', [outBar.pos[0], outBar.pos[1] - 53, outBar.pos[2]], qRotZ90Neg);
+    m.parts.push(shMotor);
+    shoulderMotorIds[portName] = shMotor.id;
+    m.links.push({ a: shMotor.id, ap: 'mount0', b: outBar.id, bp: 'shaft', mode: 'through', offset: 0 });
+
+    const shAxle = add(
+      m,
+      solve(m, 'r-orange-fluted', targets(m, 'r-orange-fluted', 'through').find((t) => t.partId === shMotor.id && t.key === 'hole'), 'through', {
+        offset: 0,
+      })
+    );
+
+    const blueGear = add(
+      m,
+      solve(m, 'g-blue14', targets(m, 'g-blue14', 'through').find((t) => t.partId === shAxle.id), 'through', {
+        offset: 18,
+        roll: 0,
+      })
+    );
+    const shClip = add(
+      m,
+      solve(m, 'k-tan', targets(m, 'k-tan', 'through').find((t) => t.partId === shAxle.id), 'through', {
+        offset: 28,
+        roll: 0,
+      })
+    );
+    m.links.push({ a: blueGear.id, ap: 'key', b: shClip.id, bp: 'key', mode: 'keyed' });
+  }
+
+  // -------------------------------------------------------------------------
+  // 3. SHOULDER SENSORS: COLOR/LIGHT (+Z, Input 1) & PUSH BUTTON (-Z, Input 4)
+  // -------------------------------------------------------------------------
+  const colorStrut = add(
+    m,
+    solve(m, 'r-white', targets(m, 'r-white', 'through').find((t) => t.partId === shoulderHubs.L.id), 'through', { offset: 14 })
+  );
+  const colorSensor = add(
+    m,
+    solve(m, 's-color-79100', targets(m, 's-color-79100', 'through').find((t) => t.partId === colorStrut.id), 'through', { offset: 12, roll: 0 })
+  );
+
+  const btnStrut = add(
+    m,
+    solve(m, 'r-white', targets(m, 'r-white', 'through').find((t) => t.partId === shoulderHubs.R.id), 'through', { offset: 14 })
+  );
+  const buttonSensor = add(
+    m,
+    solve(m, 's-button-79100', targets(m, 's-button-79100', 'through').find((t) => t.partId === btnStrut.id), 'through', { offset: 12, roll: 0 })
+  );
+
+  // -------------------------------------------------------------------------
+  // 4. HEAD: TRI-COLOR LED (LED 1) + ULTRASONIC DISTANCE SENSOR (Input 3) + ANTENNAE
+  // -------------------------------------------------------------------------
+  const tSpineTop = targets(m, 'c-white', 'end').filter((t) => t.partId === spineRod.id);
+  tSpineTop.sort((a, b) => b.pos[1] - a.pos[1]);
+  const headHub = add(m, solve(m, 'c-white', tSpineTop[0], 'end', { roll: 0 }));
+
+  // Twin antenna rods on headHub (Steps 66-67)
+  add(m, solve(m, 'r-blue', slotToward(m, headHub, [0, 1, 0.4], 'r-blue'), 'end'));
+  add(m, solve(m, 'r-blue', slotToward(m, headHub, [0, 1, -0.4], 'r-blue'), 'end'));
+
+  // Ultrasonic Distance Sensor (791004) facing forward (+X) at head level
+  const distSensor = add(
+    m,
+    solve(m, 's-distance-79100', targets(m, 's-distance-79100', 'through').find((t) => t.partId === spineRod.id), 'through', {
+      offset: 72,
+      roll: 0,
+    })
+  );
+
+  // Tri-Color LED Module (791005) facing forward (+X) below Distance Sensor
+  const ledSensor = add(
+    m,
+    solve(m, 's-led-79100', targets(m, 's-led-79100', 'through').find((t) => t.partId === spineRod.id), 'through', {
+      offset: 42,
+      roll: 0,
+    })
+  );
+
+  // -------------------------------------------------------------------------
+  // 5. CONTROLLER & 8-CABLE WIRING METADATA (Steps 68-75)
+  // -------------------------------------------------------------------------
   m.controller = [
-    { motorId: motorIds[0], channel: 'left', port: 'D', forward: 'KeyQ', reverse: 'KeyA', invert: false },
-    { motorId: motorIds[1], channel: 'right', port: 'A', forward: 'KeyE', reverse: 'KeyD', invert: false },
+    { motorId: shoulderMotorIds.A, port: 'A', channel: 'leftShoulder', defaultRpm: 60 },
+    { motorId: shoulderMotorIds.B, port: 'B', channel: 'rightShoulder', defaultRpm: 60 },
+    { motorId: legMotorIds.C, port: 'C', channel: 'rightLeg', defaultRpm: 60 },
+    { motorId: legMotorIds.D, port: 'D', channel: 'leftLeg', defaultRpm: 60 },
   ];
 
   m.wiring = [
-    { type: 'motor', port: 'D', partId: motorIds[0], label: 'Left Hip Motor (92845)', cable: '99882R', color: '#d92b2b' },
-    { type: 'motor', port: 'A', partId: motorIds[1], label: 'Right Hip Motor (92845)', cable: '99882R', color: '#d92b2b' },
-    { type: 'sensor', port: 2, partId: distanceSensor.id, label: 'Ultrasonic Distance Sensor (791004)', cable: '99882R', color: '#d92b2b' },
-    { type: 'sensor', port: 4, partId: buttonSensor.id, label: 'Push Button Sensor (791003)', cable: '99882R', color: '#d92b2b' },
+    { port: 'A', type: 'motor', partId: shoulderMotorIds.A, label: 'Left Shoulder Motor (Black)', cableColor: 'black' },
+    { port: 'B', type: 'motor', partId: shoulderMotorIds.B, label: 'Right Shoulder Motor (Black)', cableColor: 'black' },
+    { port: 'C', type: 'motor', partId: legMotorIds.C, label: 'Left Leg Motor (Red)', cableColor: 'red' },
+    { port: 'D', type: 'motor', partId: legMotorIds.D, label: 'Right Leg Motor (Red)', cableColor: 'red' },
+    { port: 1, type: 'sensor', partId: colorSensor.id, label: 'Color/Light Sensor (Red)', cableColor: 'red' },
+    { port: 3, type: 'sensor', partId: distSensor.id, label: 'Distance Sensor (Blue)', cableColor: 'blue' },
+    { port: 4, type: 'sensor', partId: buttonSensor.id, label: 'Push Button Sensor (Yellow)', cableColor: 'yellow' },
+    { port: 'LED1', type: 'led', partId: ledSensor.id, label: 'Tri-Color LED (Red)', cableColor: 'red' },
   ];
 
   return m;
 }
 
 /**
- * Returns 3D Catmull-Rom spline cable definitions for the 79100 Bi-Ped Robot.
+ * Returns all 8 flexible 3D cable splines for the Bi-Ped Robot (Steps 68-75):
+ *  - Step 68: Push Button -> Sensor Input 4 (Yellow)
+ *  - Step 69: Distance Sensor -> Sensor Input 3 (Blue)
+ *  - Step 70: Color/Light Sensor -> Sensor Input 1 (Red)
+ *  - Step 71: Tri-Color LED -> LED Output 1 (Red)
+ *  - Step 72: Left Shoulder Motor -> Motor Output A (Black)
+ *  - Step 73: Right Shoulder Motor -> Motor Output B (Black)
+ *  - Step 74: Left Leg Motor -> Motor Output C (Red)
+ *  - Step 75: Right Leg Motor -> Motor Output D (Red)
  */
-export function getBipedCables(groundY = 0, center = [0, 0, 0]) {
-  const cx = center[0] || 0;
-  const cy = (center[1] || 0) + groundY;
-  const cz = center[2] || 0;
-
-  const adj = (pts) => pts.map(([x, y, z]) => [x - cx, y - cy, z - cz]);
+export function getBipedCables() {
+  const BLACK = 0x22262c;
+  const RED = 0xd92b2b;
+  const BLUE = 0x2574c7;
+  const YELLOW = 0xe8b923;
 
   return [
+    // Step 72: Motor Output A -> Left Shoulder Motor (+Z)
     {
-      id: 'biped-cable-motor-left',
-      name: 'Port D -> Left Hip Motor',
-      port: 'D',
-      color: 0xd92b2b,
-      radius: 1.5,
-      points: adj([
-        [-49, 226, -30],
-        [-58, 220, -36],
-        [-48, 185, -64],
-        [-24, 150, -76],
-        [-10, 128, -78]
-      ])
+      color: BLACK,
+      points: [
+        [-6, 224, 30],
+        [-14, 240, 48],
+        [-22, 232, 68],
+        [-20, 220, 80],
+        [-16, 218, 80],
+      ],
     },
+    // Step 73: Motor Output B -> Right Shoulder Motor (-Z)
     {
-      id: 'biped-cable-motor-right',
-      name: 'Port A -> Right Hip Motor',
-      port: 'A',
-      color: 0xd92b2b,
-      radius: 1.5,
-      points: adj([
-        [-49, 226, 30],
-        [-58, 220, 36],
-        [-48, 185, 64],
-        [-24, 150, 76],
-        [-10, 128, 78]
-      ])
+      color: BLACK,
+      points: [
+        [-6, 224, 10],
+        [-16, 242, -16],
+        [-24, 234, -52],
+        [-20, 220, -78],
+        [-16, 218, -80],
+      ],
     },
+    // Step 74: Motor Output C -> Leg Motor #2 (+Z)
     {
-      id: 'biped-cable-sensor-distance',
-      name: 'Sensor 2 -> Ultrasonic Distance Sensor',
-      port: '2',
-      color: 0xd92b2b,
-      radius: 1.4,
-      points: adj([
-        [-10, 226, 48],
-        [-8, 220, 58],
-        [24, 206, 48],
-        [68, 200, 22],
-        [98, 204, 0]
-      ])
+      color: RED,
+      points: [
+        [-6, 224, -10],
+        [-18, 228, 18],
+        [-22, 175, 65],
+        [-14, 125, 84],
+        [0, 89, 79],
+      ],
     },
+    // Step 75: Motor Output D -> Leg Motor #1 (-Z)
     {
-      id: 'biped-cable-sensor-button',
-      name: 'Sensor 4 -> Push Button Sensor',
-      port: '4',
-      color: 0xd92b2b,
-      radius: 1.4,
-      points: adj([
-        [20, 226, 48],
-        [22, 220, 58],
-        [8, 212, 46],
-        [-12, 216, 8],
-        [-28, 224, -30],
-        [-34, 228, -53]
-      ])
-    }
+      color: RED,
+      points: [
+        [-6, 224, -30],
+        [-18, 226, -42],
+        [-24, 170, -68],
+        [-14, 120, -84],
+        [0, 89, -79],
+      ],
+    },
+    // Step 70: Color/Light Sensor (+Z shoulder) -> Sensor Input 1
+    {
+      color: RED,
+      points: [
+        [24, 224, 53],
+        [34, 214, 62],
+        [20, 198, 60],
+        [6, 194, 48],
+        [0, 194, 44],
+      ],
+    },
+    // Step 69: Distance Sensor (Head) -> Sensor Input 3
+    {
+      color: BLUE,
+      points: [
+        [18, 303, 0],
+        [-8, 306, 24],
+        [-18, 260, 56],
+        [-10, 200, 62],
+        [0, 184, 44],
+      ],
+    },
+    // Step 68: Push Button Sensor (-Z shoulder) -> Sensor Input 4
+    {
+      color: YELLOW,
+      points: [
+        [24, 224, -53],
+        [34, 206, -64],
+        [16, 162, -52],
+        [-6, 152, 18],
+        [0, 174, 44],
+      ],
+    },
+    // Step 71: Tri-Color LED (Head lower) -> LED Output 1
+    {
+      color: RED,
+      points: [
+        [18, 273, 0],
+        [-8, 276, -24],
+        [-16, 232, -52],
+        [-6, 194, -52],
+        [0, 190, -44],
+      ],
+    },
   ];
 }
