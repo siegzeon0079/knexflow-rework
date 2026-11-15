@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-14 20:40
+Status updated: 2026-11-15 09:26
 
 ---
 
@@ -71,7 +71,7 @@ Status updated: 2026-11-14 20:40
 
 ## 2. Active Roadmap
 
-### Phase 28 — Release Preflight, Packaging & Cross-Platform/Browser Verification (Milestone 77) [IN PROGRESS]
+### Phase 28 — Release Preflight, Packaging & Cross-Platform/Browser Verification (Milestone 77) [COMPLETE]
 *Comprehensive preflight release hardening, cross-platform USB HID permission provisioning, offline wheel packaging audit, and browser/OS verification matrix.*
 
 #### 🛡️ Mandatory AI Guardrails for Gemini Hydrogen (MUST READ Before Writing Code)
@@ -81,7 +81,7 @@ Status updated: 2026-11-14 20:40
 4. **No Headless Canvas Dimension Regression:** In `js/arena-controller.js`, never overwrite `virtualArenaCanvas.width` or `virtualArenaCanvas.height` inside `renderArena()` when `window` is undefined, because `tests/arena-controller.test.js` explicitly tests pre-configured `400×300` canvas dimensions against a `200×150` bounding rect. Only resize backing buffers inside an explicit `syncCanvasDpi(dpr)` / `onArenaResize()` call when `dpr` is provided or `window.devicePixelRatio` is active.
 5. **Mandatory Verification Gate:** Every sub-step is complete only when `python tools/test_all.py` reports **100% PASS**.
 
-- **Milestone 77: Release Preflight, Packaging & Cross-Platform/Browser Verification (`package.json`, `python/pyproject.toml`, `python/knexflow_library/__init__.py`, `docs/`, `tools/`) [IN PROGRESS]:**
+- **Milestone 77: Release Preflight, Packaging & Cross-Platform/Browser Verification (`package.json`, `python/pyproject.toml`, `python/knexflow_library/__init__.py`, `docs/`, `tools/`) [COMPLETE]:**
   - **[x] Stage 28.1 — Version Alignment & Metadata Sync:** Synchronize release version across `package.json`, `python/pyproject.toml`, and `python/knexflow_library/__init__.py` (all aligned to `1.0.0`).
   - **[x] Stage 28.2 — Linux USB HID Permissions (`udev` Rules) & OS Setup Guide:** Author `tools/99-knexflow.rules` (`VID: 0x2A3A`, `PID: 0x03E8`, `MODE="0666"`, `TAG+="uaccess"`), `knexflow setup-linux-permissions` CLI tool, and author comprehensive `docs/OS_USB_PERMISSIONS.md` (Linux udev, macOS Input Monitoring, Windows driverless).
   - **[x] Stage 28.3 — Python Wheel Build & Offline Static Asset Audit:** Verify `python -m build` and clean venv `pip install` bundle 100% of `python/knexflow_library/web/` assets (`vendor/`, `js/`, `css/`, `index.html`) with zero external CDN requests.
@@ -115,7 +115,7 @@ Status updated: 2026-11-14 20:40
         3. Add `bindUserGestureUnlock(doc)` on `KnexWebAudioRuntime` that attaches one-shot listeners for `['pointerdown', 'keydown', 'touchstart']` on `doc`, calling `this.ensureAudioUnlocked()` and removing the listeners on the first user gesture.
         4. Add unit tests in `tests/web-audio-runtime.test.js` verifying `webkitAudioContext` fallback instantiation, automatic `resume()` from both `'suspended'` and `'interrupted'` states, and `bindUserGestureUnlock(mockDoc)` one-shot listener registration and cleanup.
       - **Verify:** Run `python tools/sync_web_assets.py` $\rightarrow$ `node --test tests/web-audio-runtime.test.js` $\rightarrow$ `python tools/test_all.py`.
-  - **[ ] Stage 28.5 — Cross-OS Hardware Verification Matrix (Broken into Hydrogen Sub-Tasks 28.5a–28.5b):**
+  - **[x] Stage 28.5 — Cross-OS Hardware Verification Matrix (Broken into Hydrogen Sub-Tasks 28.5a–28.5b):**
     - [x] **Step 28.5a — Cross-OS Python HID Transport Matrix & Actionable Permission Diagnostics (`python/knexflow_library/transport.py`, `tests/python/test_os_transport_matrix.py`)**
       - **Scope:** ~45 lines in `python/knexflow_library/transport.py` and a new test file `tests/python/test_os_transport_matrix.py` (~120 lines).
       - **Actions:**
@@ -130,7 +130,7 @@ Status updated: 2026-11-14 20:40
            - **Linux (`linux`):** `HidApiTransport` enumeration/open with 65-byte `b"\x00" + report` write, plus `OSError("open failed")` permission failure producing the `knexflow setup-linux-permissions` diagnostic hint.
            - **macOS (`darwin`):** `HidApiTransport` enumeration/open and macOS permission diagnostic hint on `open_path` failure.
       - **Verify:** Run `python -m unittest tests/python/test_os_transport_matrix.py` $\rightarrow$ `python tools/test_all.py`.
-    - [ ] **Step 28.5b — High-DPI / Retina Canvas Scaling Across 2D Arena & Telemetry Scope (`js/arena-controller.js`, `js/telemetry-ui.js`, `tests/arena-controller.test.js`, `tests/telemetry-ui.test.js`)**
+    - [x] **Step 28.5b — High-DPI / Retina Canvas Scaling Across 2D Arena & Telemetry Scope (`js/arena-controller.js`, `js/telemetry-ui.js`, `tests/arena-controller.test.js`, `tests/telemetry-ui.test.js`)**
       - **Scope:** ~30 lines in `js/arena-controller.js`, ~25 lines in `js/telemetry-ui.js`, and new tests in `tests/arena-controller.test.js` & `tests/telemetry-ui.test.js`.
       - **Actions:**
         1. In `js/arena-controller.js`, add `syncCanvasDpi(explicitDpr)`:
@@ -217,9 +217,9 @@ Status updated: 2026-11-14 20:40
 
 ## 5. Validation & Test Health
 
-- **Unified Automated Test Suite (`python tools/test_all.py`):** **896 / 896 tests passing (100% pass rate)**
-  - **Node.js Test Suite (`node --test`):** **421 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, offline JS bytecode compiler & symbolic IR, platform/Android/Tauri bridges, workspace perspectives & split layout, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control UIs, LCD pixel editor & studio UI, project bundler, audio telemetry / formant voice synthesis, GPU 3D compositor lifecycle optimization, webpage integration, and cross-language DSL conformance.
-  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **475 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, procedural audio cues / voice synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, 3D CAD viewer & 79100 robotics models, ROS 2 bridge, LD core/transpiler, standalone desktop & PyInstaller build tooling, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, session service, formatter/linter CLI, acoustic cadence detection, and math lowering.
+- **Unified Automated Test Suite (`python tools/test_all.py`):** **914 / 914 tests passing (100% pass rate)**
+  - **Node.js Test Suite (`node --test`):** **435 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, offline JS bytecode compiler & symbolic IR, platform/Android/Tauri bridges, workspace perspectives & split layout, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control UIs, LCD pixel editor & studio UI, project bundler, audio telemetry / formant voice synthesis, GPU 3D compositor lifecycle optimization, webpage integration, High-DPI canvas scaling, and cross-language DSL conformance.
+  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **479 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, procedural audio cues / voice synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, 3D CAD viewer & 79100 robotics models, ROS 2 bridge, LD core/transpiler, standalone desktop & PyInstaller build tooling, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, session service, cross-OS HID transport matrix, formatter/linter CLI, acoustic cadence detection, and math lowering.
 - **Official Vendor Fixture Parity:** **57 / 57 official `.knexpackage` fixtures** matched byte-for-byte (`tests/fixtures/compiler/`).
 - **Physical Hardware Verification Matrix (`VID: 0x2A3A, PID: 0x03E8`):**
   - **Stored Slot 0:** Verified `motor_ab_test`, `closed_loop_button_test`, `obstacle_avoidance_test`, `sound_motion_test`, `sound_obstacle_avoidance`, `lion_mascot`, `WaypointPath`, and `PatrolHoming` (Motor Action 4 origin tare + multi-loop ultrasonic waypoint patrol).
