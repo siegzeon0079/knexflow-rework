@@ -109,6 +109,7 @@ export const PART_SPECS={
 "g-dark-blue14":{"partNumber": "91317D", "massG": 3.03, "source": "https://shop.knexusergroup.org.uk/products/91317d", "quality": "Supplier approximate", "checked": "2026-10-12"},
 "g-gray34":{"partNumber": "91993", "massG": 11.16, "source": "https://shop.knexusergroup.org.uk/products/91993", "quality": "Supplier approximate", "checked": "2026-10-12"},
 "g-black82":{"partNumber": "90997", "massG": 24, "source": "https://shop.knexusergroup.org.uk/products/90997", "quality": "Supplier approximate", "checked": "2026-10-12"},
+"g-red82":{"partNumber": "90985", "massG": 24, "source": "https://shop.knexusergroup.org.uk/products/90985", "quality": "Supplier approximate", "checked": "2026-10-12"},
 "panel-91090":{"partNumber": "91090", "massG": 29.0, "source": "https://shop.knexusergroup.org.uk/products/91090", "quality": "Supplier approximate", "checked": "2026-10-12"},
 "panel-91091":{"partNumber": "91091", "massG": 29.0, "source": "https://shop.knexusergroup.org.uk/products/91091", "quality": "Supplier approximate", "checked": "2026-10-12"},
 "panel-91093":{"partNumber": "91093", "massG": 29.0, "source": "https://shop.knexusergroup.org.uk/products/91093", "quality": "Supplier approximate", "checked": "2026-10-12"},

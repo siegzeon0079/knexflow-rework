@@ -9,8 +9,8 @@ test('79100 Bi-Ped Robot builds cleanly with 4 ready motors, geared shoulders, 4
   const model = biped79100Model();
   const parsed = parseModel(exportModel(model));
 
-  assert.equal(parsed.parts.length, 93);
-  assert.ok(parsed.links.length >= 100);
+  assert.equal(parsed.parts.length, 95);
+  assert.ok(parsed.links.length >= 102);
 
   // Single connected component
   const comp = component(parsed, parsed.parts[0].id);
@@ -31,7 +31,7 @@ test('79100 Bi-Ped Robot builds cleanly with 4 ready motors, geared shoulders, 4
   }
 
   // Authentic gear train & 4-sensor electronics
-  assert.equal(parsed.parts.filter((p) => p.type === 'g-black82').length, 5);
+  assert.equal(parsed.parts.filter((p) => p.type === 'g-red82').length, 5);
   assert.equal(parsed.parts.filter((p) => p.type === 'g-blue14').length, 2);
   assert.equal(parsed.parts.filter((p) => p.type === 's-color-79100').length, 1);
   assert.equal(parsed.parts.filter((p) => p.type === 's-button-79100').length, 1);

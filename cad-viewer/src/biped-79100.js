@@ -187,10 +187,10 @@ export function biped79100Model() {
 
   const spineRod = add(m, solve(m, 'r-gray', slotToward(m, spineCenterHub, [0, 1, 0], 'r-gray'), 'end'));
 
-  // Central 82T neck gear (#1 of 5) on spineRod at Y_GEAR_DECK
+  // Central Red 82T neck gear (#1 of 5) on spineRod at Y_GEAR_DECK (staggered vertically from inner/outer gears)
   add(
     m,
-    solve(m, 'g-black82', targets(m, 'g-black82', 'through').find((t) => t.partId === spineRod.id), 'through', {
+    solve(m, 'g-red82', targets(m, 'g-red82', 'through').find((t) => t.partId === spineRod.id), 'through', {
       offset: Y_GEAR_DECK - spineRod.pos[1],
       roll: 0,
     })
@@ -202,12 +202,12 @@ export function biped79100Model() {
   ]) {
     const shHub = shoulderHubs[sideName];
 
-    // Inner vertical white shaft rising from shoulderHub to hold inner 82T idler gear (#2, #3)
+    // Inner vertical white shaft rising from shoulderHub to hold inner Red 82T idler gear (#2, #3) at Y_GEAR_DECK + 11
     const innerPost = add(m, solve(m, 'r-white', slotToward(m, shHub, [0, 1, 0]), 'end'));
     add(
       m,
-      solve(m, 'g-black82', targets(m, 'g-black82', 'through').find((t) => t.partId === innerPost.id), 'through', {
-        offset: Y_GEAR_DECK - innerPost.pos[1],
+      solve(m, 'g-red82', targets(m, 'g-red82', 'through').find((t) => t.partId === innerPost.id), 'through', {
+        offset: Y_GEAR_DECK + 11 - innerPost.pos[1],
         roll: 0,
       })
     );
@@ -223,15 +223,15 @@ export function biped79100Model() {
       solve(m, 'c-white', targets(m, 'c-white', 'end').find((t) => t.partId === outBar.id && t.key === 'end1'), 'end', { roll: 90 })
     );
 
-    // Outer 86mm dark-gray vertical arm shaft through outHub + outer 82T gear (#4, #5)
+    // Outer 86mm dark-gray vertical arm shaft through outHub + outer Red 82T gear (#4, #5) at Y_GEAR_DECK - 11
     const armShaft = add(
       m,
       solve(m, 'r-909532d', targets(m, 'r-909532d', 'through').find((t) => t.partId === outHub.id), 'through', { offset: -12 })
     );
     add(
       m,
-      solve(m, 'g-black82', targets(m, 'g-black82', 'through').find((t) => t.partId === armShaft.id), 'through', {
-        offset: Y_GEAR_DECK - armShaft.pos[1],
+      solve(m, 'g-red82', targets(m, 'g-red82', 'through').find((t) => t.partId === armShaft.id), 'through', {
+        offset: Y_GEAR_DECK - 11 - armShaft.pos[1],
         roll: 0,
       })
     );
@@ -249,31 +249,45 @@ export function biped79100Model() {
       add(m, solve(m, 'c-red', targets(m, 'c-red', 'end').find((t) => t.partId === finger.id && t.key === 'end1'), 'end', { roll: 0 }));
     }
 
-    // Shoulder Motor (m-robotics-79100) clamped onto outBar via mount0,
-    // driving a vertical 86mm orange fluted shaft with a keyed Blue 14T gear
-    const shMotor = part('m-robotics-79100', [outBar.pos[0], outBar.pos[1] - 53, outBar.pos[2]], qRotZ90Neg);
-    m.parts.push(shMotor);
-    shoulderMotorIds[portName] = shMotor.id;
-    m.links.push({ a: shMotor.id, ap: 'mount0', b: outBar.id, bp: 'shaft', mode: 'through', offset: 0 });
-
+    // Longitudinal 86mm dark-gray shoulder rail through shHub along X:
+    //  - rear end (X = -53): holds Shoulder Motor vertically with orange fluted shaft & Blue 14T gear
+    //  - front end (X = +36): holds Color/Light Sensor (+Z) or Push Button Sensor (-Z) cleanly in front
+    const shRail = add(
+      m,
+      solve(m, 'r-909532d', targets(m, 'r-909532d', 'through').find((t) => t.partId === shHub.id), 'through', { offset: 0 })
+    );
+    const shRearHub = add(
+      m,
+      solve(m, 'c-white', targets(m, 'c-white', 'end').filter((t) => t.partId === shRail.id).sort((a, b) => a.pos[0] - b.pos[0])[0], 'end', {
+        roll: 90,
+      })
+    );
     const shAxle = add(
       m,
-      solve(m, 'r-orange-fluted', targets(m, 'r-orange-fluted', 'through').find((t) => t.partId === shMotor.id && t.key === 'hole'), 'through', {
+      solve(m, 'r-orange-fluted', targets(m, 'r-orange-fluted', 'through').find((t) => t.partId === shRearHub.id), 'through', {
         offset: 0,
       })
     );
+    const shMotor = add(
+      m,
+      solve(m, 'm-robotics-79100', targets(m, 'm-robotics-79100', 'through').find((t) => t.partId === shAxle.id), 'through', {
+        offset: -26,
+        roll: 0,
+      })
+    );
+    shoulderMotorIds[portName] = shMotor.id;
 
     const blueGear = add(
       m,
       solve(m, 'g-blue14', targets(m, 'g-blue14', 'through').find((t) => t.partId === shAxle.id), 'through', {
-        offset: 18,
+        offset: Y_GEAR_DECK - 11 - shAxle.pos[1],
         roll: 0,
       })
     );
     const shClip = add(
       m,
       solve(m, 'k-tan', targets(m, 'k-tan', 'through').find((t) => t.partId === shAxle.id), 'through', {
-        offset: 28,
+        offset: Y_GEAR_DECK - 11 - shAxle.pos[1] + 8,
         roll: 0,
       })
     );
@@ -283,22 +297,25 @@ export function biped79100Model() {
   // -------------------------------------------------------------------------
   // 3. SHOULDER SENSORS: COLOR/LIGHT (+Z, Input 1) & PUSH BUTTON (-Z, Input 4)
   // -------------------------------------------------------------------------
-  const colorStrut = add(
-    m,
-    solve(m, 'r-white', targets(m, 'r-white', 'through').find((t) => t.partId === shoulderHubs.L.id), 'through', { offset: 14 })
-  );
+  const shRails = m.parts.filter((p) => p.type === 'r-909532d' && Math.abs(p.pos[1] - shoulderHubs.L.pos[1]) < 1 && Math.abs(p.pos[2]) > 40);
+  const shRailL = shRails.find((p) => p.pos[2] > 0);
+  const shRailR = shRails.find((p) => p.pos[2] < 0);
+  const fwdOffsetL = targets(m, 's-color-79100', 'through').find((t) => t.partId === shRailL.id).dir[0] > 0 ? 34 : -34;
+  const fwdOffsetR = targets(m, 's-button-79100', 'through').find((t) => t.partId === shRailR.id).dir[0] > 0 ? 34 : -34;
+
   const colorSensor = add(
     m,
-    solve(m, 's-color-79100', targets(m, 's-color-79100', 'through').find((t) => t.partId === colorStrut.id), 'through', { offset: 12, roll: 0 })
-  );
-
-  const btnStrut = add(
-    m,
-    solve(m, 'r-white', targets(m, 'r-white', 'through').find((t) => t.partId === shoulderHubs.R.id), 'through', { offset: 14 })
+    solve(m, 's-color-79100', targets(m, 's-color-79100', 'through').find((t) => t.partId === shRailL.id), 'through', {
+      offset: fwdOffsetL,
+      roll: 0,
+    })
   );
   const buttonSensor = add(
     m,
-    solve(m, 's-button-79100', targets(m, 's-button-79100', 'through').find((t) => t.partId === btnStrut.id), 'through', { offset: 12, roll: 0 })
+    solve(m, 's-button-79100', targets(m, 's-button-79100', 'through').find((t) => t.partId === shRailR.id), 'through', {
+      offset: fwdOffsetR,
+      roll: 0,
+    })
   );
 
   // -------------------------------------------------------------------------
@@ -306,18 +323,18 @@ export function biped79100Model() {
   // -------------------------------------------------------------------------
   const tSpineTop = targets(m, 'c-white', 'end').filter((t) => t.partId === spineRod.id);
   tSpineTop.sort((a, b) => b.pos[1] - a.pos[1]);
-  const headHub = add(m, solve(m, 'c-white', tSpineTop[0], 'end', { roll: 0 }));
+  const headHub = add(m, solve(m, 'c-white', tSpineTop[0], 'end', { roll: 90 }));
 
-  // Twin antenna rods on headHub (Steps 66-67)
-  add(m, solve(m, 'r-blue', slotToward(m, headHub, [0, 1, 0.4], 'r-blue'), 'end'));
-  add(m, solve(m, 'r-blue', slotToward(m, headHub, [0, 1, -0.4], 'r-blue'), 'end'));
+  // Twin antenna rods on headHub splayed symmetrically left/right in YZ plane (Steps 66-67)
+  add(m, solve(m, 'r-blue', slotToward(m, headHub, [0, 1, 1], 'r-blue'), 'end'));
+  add(m, solve(m, 'r-blue', slotToward(m, headHub, [0, 1, -1], 'r-blue'), 'end'));
 
   // Ultrasonic Distance Sensor (791004) facing forward (+X) at head level
   const distSensor = add(
     m,
     solve(m, 's-distance-79100', targets(m, 's-distance-79100', 'through').find((t) => t.partId === spineRod.id), 'through', {
-      offset: 72,
-      roll: 0,
+      offset: 78,
+      roll: 90,
     })
   );
 
@@ -325,8 +342,8 @@ export function biped79100Model() {
   const ledSensor = add(
     m,
     solve(m, 's-led-79100', targets(m, 's-led-79100', 'through').find((t) => t.partId === spineRod.id), 'through', {
-      offset: 42,
-      roll: 0,
+      offset: 50,
+      roll: 90,
     })
   );
 
