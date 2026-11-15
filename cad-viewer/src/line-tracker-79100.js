@@ -38,9 +38,9 @@ export function lineTracker79100Model() {
   const cb = part('p-control-box-79100', [0, Y_TOP + 12, 0], qRotY90Neg);
   m.parts.push(cb);
 
-  // Upper yellow side rails along X passing through Control Box railLeft (-Z) / railRight (+Z)
-  const topRailA = add(m, solve(m, 'r-yellow', targets(m, 'r-yellow', 'through').find((t) => t.partId === cb.id && t.key === 'railLeft'), 'through'));
-  const topRailB = add(m, solve(m, 'r-yellow', targets(m, 'r-yellow', 'through').find((t) => t.partId === cb.id && t.key === 'railRight'), 'through'));
+  // Upper dark-gray (yellow-length 86mm) side rails along X passing through Control Box railLeft (-Z) / railRight (+Z)
+  const topRailA = add(m, solve(m, 'r-909532d', targets(m, 'r-909532d', 'through').find((t) => t.partId === cb.id && t.key === 'railLeft'), 'through'));
+  const topRailB = add(m, solve(m, 'r-909532d', targets(m, 'r-909532d', 'through').find((t) => t.partId === cb.id && t.key === 'railRight'), 'through'));
   const topRailL = topRailA.pos[2] < 0 ? topRailA : topRailB;
   const topRailR = topRailA.pos[2] < 0 ? topRailB : topRailA;
 
@@ -64,9 +64,9 @@ export function lineTracker79100Model() {
     }
   }
 
-  // Lower side yellow rails along X (autoLinks connects far end)
+  // Lower side dark-gray (yellow-length) rails along X (autoLinks connects far end)
   for (const sideName of ['L', 'R']) {
-    add(m, solve(m, 'r-yellow', slotToward(m, corners[`rear_${sideName}`], [1, 0, 0]), 'end'));
+    add(m, solve(m, 'r-909532d', slotToward(m, corners[`rear_${sideName}`], [1, 0, 0], 'r-909532d'), 'end'));
   }
 
   // Front & Rear lower crossbars (r-red along Z so shaft spans both cL/cR holes at Z = ±53.033)
@@ -83,7 +83,7 @@ export function lineTracker79100Model() {
   const motorIds = [];
   for (const [sideName, signZ] of [['L', -1], ['R', 1]]) {
     const topRail = sideName === 'L' ? topRailL : topRailR;
-    const lowerRail = m.parts.find((p) => p.type === 'r-yellow' && Math.abs(p.pos[1] - (Y_BASE + 12)) < 1 && Math.sign(p.pos[2]) === signZ);
+    const lowerRail = m.parts.find((p) => p.type === 'r-909532d' && Math.abs(p.pos[1] - (Y_BASE + 12)) < 1 && Math.sign(p.pos[2]) === signZ);
 
     // Bearing hub on lower side rail at X = 0, Z = signZ * S_W
     const railHub = add(m, solve(m, 'c-white', targets(m, 'c-white', 'through').find((t) => t.partId === lowerRail.id), 'through', { offset: 0, roll: 90 }));
@@ -123,7 +123,7 @@ export function lineTracker79100Model() {
   const frontBridgeR = add(m, solve(m, 'r-white', slotToward(m, corners.front_R, [1, 0, 0]), 'end'));
   const frontC_L = add(m, solve(m, 'c-white', targets(m, 'c-white', 'end').find((t) => t.partId === frontBridgeL.id && t.key === 'end1'), 'end', { roll: 90 }));
   const frontC_R = add(m, solve(m, 'c-white', targets(m, 'c-white', 'end').find((t) => t.partId === frontBridgeR.id && t.key === 'end1'), 'end', { roll: 90 }));
-  const frontCross = add(m, solve(m, 'r-yellow', slotToward(m, frontC_L, [0, 0, 1]), 'end'));
+  const frontCross = add(m, solve(m, 'r-909532d', slotToward(m, frontC_L, [0, 0, 1], 'r-909532d'), 'end'));
   const frontHub = add(m, solve(m, 'c-white', targets(m, 'c-white', 'through').find((t) => t.partId === frontCross.id), 'through', { offset: 0 }));
   add(m, solve(m, 'c-red', targets(m, 'c-red', 'through').find((t) => t.partId === frontCross.id), 'through', { offset: -18, roll: 0 }));
   add(m, solve(m, 'c-red', targets(m, 'c-red', 'through').find((t) => t.partId === frontCross.id), 'through', { offset: 18, roll: 0 }));

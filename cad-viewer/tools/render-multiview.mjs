@@ -1,8 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { lineTracker79100Model } from '../src/line-tracker-79100.js';
-import { stryder6Model } from '../src/stryder-6-79100.js';
-import { biped79100Model } from '../src/biped-79100.js';
 import { parseModel, exportModel, definition, V, Q } from '../vendor/knex-studio/engine.js';
 
 const VIEWS = [
@@ -131,8 +129,6 @@ if (import.meta.url === `file://${process.argv[1]?.replace(/\\/g, '/')}` || proc
   if (arg === '--all') {
     const models = [
       ['line-tracker-79100-multiview.svg', lineTracker79100Model()],
-      ['stryder-6-79100-multiview.svg', stryder6Model()],
-      ['biped-79100-multiview.svg', biped79100Model()],
     ];
     for (const [filename, rawModel] of models) {
       const parsed = parseModel(exportModel(rawModel));
