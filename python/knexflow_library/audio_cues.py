@@ -9,6 +9,7 @@ areas and playback via Opcode 0x0A (OUTPUT_SOUND).
 
 from __future__ import annotations
 
+import functools
 import io
 import math
 import random
@@ -139,6 +140,12 @@ def get_voice_prompts() -> list[str]:
 def synthesize_cue_pcm(name: str, sample_rate: int = 8000) -> list[int]:
     """Synthesize 16-bit linear PCM samples for an acoustic telemetry cue."""
     cue = canonical_cue_name(name)
+    return list(_synthesize_cue_pcm_cached(cue, sample_rate))
+
+
+@functools.lru_cache(maxsize=64)
+def _synthesize_cue_pcm_cached(cue: str, sample_rate: int = 8000) -> tuple[int, ...]:
+    """Cached inner generator for canonical acoustic telemetry cue PCM samples."""
     samples: list[float] = []
 
     if cue == "ready":
@@ -242,7 +249,7 @@ def synthesize_cue_pcm(name: str, sample_rate: int = 8000) -> list[int]:
     # Normalize to 16-bit range
     max_amp = max((abs(s) for s in samples), default=1.0)
     scale = 28000.0 / max(max_amp, 1e-6)
-    return [int(max(-32768, min(32767, s * scale))) for s in samples]
+    return tuple(int(max(-32768, min(32767, s * scale))) for s in samples)
 
 
 def synthesize_voice_pcm(
@@ -252,6 +259,16 @@ def synthesize_voice_pcm(
 ) -> list[int]:
     """Synthesize 16-bit linear PCM robotic formant speech for a vocabulary word."""
     word = canonical_voice_prompt(prompt)
+    return list(_synthesize_voice_pcm_cached(word, sample_rate, pitch))
+
+
+@functools.lru_cache(maxsize=64)
+def _synthesize_voice_pcm_cached(
+    word: str,
+    sample_rate: int = 8000,
+    pitch: float = 130.0,
+) -> tuple[int, ...]:
+    """Cached inner generator for canonical robotic formant speech PCM samples."""
     phonemes = VOICE_PHONEMES.get(word, VOICE_PHONEMES["ready"])
 
     samples: list[float] = []
@@ -322,10 +339,10 @@ def synthesize_voice_pcm(
     # Normalize to 16-bit range
     max_amp = max((abs(s) for s in samples), default=1.0)
     scale = 28000.0 / max(max_amp, 1e-6)
-    return [int(max(-32768, min(32767, s * scale))) for s in samples]
+    return tuple(int(max(-32768, min(32767, s * scale))) for s in samples)
 
 
-def pcm_to_wav(pcm_samples: list[int], sample_rate: int = 8000) -> bytes:
+def pcm_to_wav(pcm_samples: list[int] | tuple[int, ...], sample_rate: int = 8000) -> bytes:
     """Encode 16-bit signed integer PCM samples into standard RIFF WAV format."""
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wf:
@@ -337,10 +354,22 @@ def pcm_to_wav(pcm_samples: list[int], sample_rate: int = 8000) -> bytes:
     return buf.getvalue()
 
 
+@functools.lru_cache(maxsize=64)
+def _synthesize_cue_wav_cached(cue: str, sample_rate: int = 8000) -> bytes:
+    return pcm_to_wav(_synthesize_cue_pcm_cached(cue, sample_rate=sample_rate), sample_rate=sample_rate)
+
+
 def synthesize_cue_wav(name: str, sample_rate: int = 8000) -> bytes:
     """Synthesize standard RIFF WAV audio bytes for an acoustic telemetry cue."""
-    pcm = synthesize_cue_pcm(name, sample_rate=sample_rate)
-    return pcm_to_wav(pcm, sample_rate=sample_rate)
+    return _synthesize_cue_wav_cached(canonical_cue_name(name), sample_rate=sample_rate)
+
+
+@functools.lru_cache(maxsize=64)
+def _synthesize_voice_wav_cached(word: str, sample_rate: int = 8000, pitch: float = 130.0) -> bytes:
+    return pcm_to_wav(
+        _synthesize_voice_pcm_cached(word, sample_rate=sample_rate, pitch=pitch),
+        sample_rate=sample_rate,
+    )
 
 
 def synthesize_voice_wav(
@@ -349,8 +378,11 @@ def synthesize_voice_wav(
     pitch: float = 130.0,
 ) -> bytes:
     """Synthesize standard RIFF WAV audio bytes for a robotic formant voice prompt."""
-    pcm = synthesize_voice_pcm(prompt, sample_rate=sample_rate, pitch=pitch)
-    return pcm_to_wav(pcm, sample_rate=sample_rate)
+    return _synthesize_voice_wav_cached(
+        canonical_voice_prompt(prompt),
+        sample_rate=sample_rate,
+        pitch=pitch,
+    )
 
 
 def render_ascii_waveform(pcm_samples: list[int], width: int = 60, height: int = 9) -> str:
