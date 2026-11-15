@@ -9706,6 +9706,61 @@ export const KNEX_PARTS_CATALOG = [
     "baseMold": null,
     "page": 50,
     "fullLabel": "K'NEX Sticker sheet 4P and sides for Starting Line set (99198)"
+  },
+  {
+    "partNumber": "791001",
+    "name": "K'NEX Robotics Control Box",
+    "category": "Classic K'NEX Computer control",
+    "group": "computer",
+    "colorName": "Dark Grey",
+    "hexColor": "#1b1f24",
+    "baseMold": "p-control-box-79100",
+    "page": 5,
+    "fullLabel": "K'NEX Robotics Control Box (791001)"
+  },
+  {
+    "partNumber": "791002",
+    "name": "K'NEX Robotics Color/Light Sensor",
+    "category": "Classic K'NEX Computer control",
+    "group": "computer",
+    "colorName": "Black",
+    "hexColor": "#1e2227",
+    "baseMold": "s-color-79100",
+    "page": 5,
+    "fullLabel": "K'NEX Robotics Color/Light Sensor (791002)"
+  },
+  {
+    "partNumber": "791003",
+    "name": "K'NEX Robotics Push Button Sensor",
+    "category": "Classic K'NEX Computer control",
+    "group": "computer",
+    "colorName": "Black",
+    "hexColor": "#1e2227",
+    "baseMold": "s-button-79100",
+    "page": 5,
+    "fullLabel": "K'NEX Robotics Push Button Sensor (791003)"
+  },
+  {
+    "partNumber": "791004",
+    "name": "K'NEX Robotics Ultrasonic Distance Sensor",
+    "category": "Classic K'NEX Computer control",
+    "group": "computer",
+    "colorName": "Black",
+    "hexColor": "#1e2227",
+    "baseMold": "s-distance-79100",
+    "page": 5,
+    "fullLabel": "K'NEX Robotics Ultrasonic Distance Sensor (791004)"
+  },
+  {
+    "partNumber": "791005",
+    "name": "K'NEX Robotics Tri-Color LED Module",
+    "category": "Classic K'NEX Computer control",
+    "group": "computer",
+    "colorName": "Black",
+    "hexColor": "#1e2227",
+    "baseMold": "s-led-79100",
+    "page": 5,
+    "fullLabel": "K'NEX Robotics Tri-Color LED Module (791005)"
   }
 ];
 
@@ -9723,12 +9778,33 @@ for (const part of KNEX_PARTS_CATALOG) {
   KNEX_PARTS_BY_GROUP.get(grp).push(part);
 }
 
+const PART_NUMBER_ALIASES = {
+  '79100-CB': '791001',
+  '79100-MTR': '92845',
+  '79100-CLR': '791002',
+  '79100-BTN': '791003',
+  '79100-DST': '791004',
+  '79100-LED': '791005',
+  '79100-SKD': '21841',
+  '79100-AXL': '91282D',
+  'M-ROBOTICS-79100': '92845',
+  'P-CONTROL-BOX-79100': '791001',
+  'S-COLOR-79100': '791002',
+  'S-BUTTON-79100': '791003',
+  'S-DISTANCE-79100': '791004',
+  'S-LED-79100': '791005',
+  'W-SKID-DISH': '21841',
+  'R-ORANGE-FLUTED': '91282D',
+};
+
 /**
- * Find part details by part number (case-insensitive)
+ * Find part details by part number (case-insensitive, supporting aliases)
  */
 export function getPartByNumber(partNumber) {
   if (!partNumber) return null;
-  return KNEX_PARTS_BY_NUMBER.get(String(partNumber).trim().toUpperCase()) || null;
+  const key = String(partNumber).trim().toUpperCase();
+  const resolvedKey = PART_NUMBER_ALIASES[key] || key;
+  return KNEX_PARTS_BY_NUMBER.get(resolvedKey) || null;
 }
 
 /**

@@ -47,3 +47,29 @@ test('searchParts filters by text query and group', () => {
     assert.equal(c.group, 'connectors');
   }
 });
+
+test('official robotics 79100 part numbers and aliases resolve cleanly', () => {
+  const cb = getPartByNumber('791001');
+  assert.ok(cb, 'Expected Control Box 791001 to resolve');
+  assert.equal(cb.group, 'computer');
+  assert.match(cb.name, /Control Box/i);
+
+  const mtr = getPartByNumber('92845');
+  assert.ok(mtr, 'Expected Control Motor 92845 to resolve');
+  assert.equal(mtr.group, 'motors');
+
+  const skd = getPartByNumber('21841');
+  assert.ok(skd, 'Expected Skid plate 21841 to resolve');
+
+  // Test aliases
+  assert.equal(getPartByNumber('79100-CB')?.partNumber, '791001');
+  assert.equal(getPartByNumber('79100-MTR')?.partNumber, '92845');
+  assert.equal(getPartByNumber('79100-CLR')?.partNumber, '791002');
+  assert.equal(getPartByNumber('79100-BTN')?.partNumber, '791003');
+  assert.equal(getPartByNumber('79100-DST')?.partNumber, '791004');
+  assert.equal(getPartByNumber('79100-LED')?.partNumber, '791005');
+  assert.equal(getPartByNumber('79100-SKD')?.partNumber, '21841');
+  assert.equal(getPartByNumber('79100-AXL')?.partNumber, '91282D');
+  assert.equal(getPartByNumber('m-robotics-79100')?.partNumber, '92845');
+  assert.equal(getPartByNumber('p-control-box-79100')?.partNumber, '791001');
+});

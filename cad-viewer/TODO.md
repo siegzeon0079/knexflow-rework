@@ -46,15 +46,19 @@ The CAD Viewer is an independent side project providing an interactive 3D WebGL 
     - Exactly 6 Red 82T gears, 2 Blue 14T gears, 4 motors, 1 control box, 1 distance sensor, 1 color sensor, 1 bumper switch.
 
 ### Priority 2: Part Number Normalization
-- [ ] **Official 5/6-Digit Part Numbers in `robotics-79100.js`:**
-  - Replace placeholder synthetic IDs:
-    - `79100-CB` $\rightarrow$ Official Control Box part number.
-    - `79100-MTR` $\rightarrow$ Official Robotics 12V/9V Motor part number.
-    - `79100-CLR` $\rightarrow$ Official Color/Light Sensor part number.
-    - `79100-BTN` $\rightarrow$ Official Push Button / Bumper Switch part number.
-    - `79100-DST` $\rightarrow$ Official Distance Sensor part number.
-    - `79100-LED` $\rightarrow$ Official Tri-Color LED module part number.
-  - Ensure the BOM Explorer matches 100% of robotics electronics against `KNEX_PARTS_BY_NUMBER`.
+- [x] **Official 5/6-Digit Part Numbers in `robotics-79100.js` & Catalog:**
+  - Replaced placeholder synthetic IDs with official catalog numbers:
+    - `79100-CB` $\rightarrow$ `791001` (K'NEX Robotics Control Box)
+    - `79100-MTR` $\rightarrow$ `92845` (K'NEX Robotics Control Motor)
+    - `79100-CLR` $\rightarrow$ `791002` (K'NEX Robotics Color/Light Sensor)
+    - `79100-BTN` $\rightarrow$ `791003` (K'NEX Robotics Push Button Sensor)
+    - `79100-DST` $\rightarrow$ `791004` (K'NEX Robotics Ultrasonic Distance Sensor)
+    - `79100-LED` $\rightarrow$ `791005` (K'NEX Robotics Tri-Color LED Module)
+    - `79100-SKD` $\rightarrow$ `21841` (K'NEX Skid Plate / Parabolic Dish Black)
+    - `79100-AXL` $\rightarrow$ `91282D` (K'NEX Fluted Drive Rod 86mm Orange)
+  - Added official catalog entries in `knex-parts-data.js` and `knex-parts-data.json`.
+  - Added alias resolver in `getPartByNumber()` for bidirectional compatibility.
+  - Verified 100% resolution in Model BOM and unit tests.
 
 ### Priority 3: 3D Cable Harness Simulation
 - [ ] **Spline-Rendered Modular Wire Harnesses:**

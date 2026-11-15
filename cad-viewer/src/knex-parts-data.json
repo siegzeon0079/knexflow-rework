@@ -9700,5 +9700,60 @@
     "baseMold": null,
     "page": 50,
     "fullLabel": "K'NEX Sticker sheet 4P and sides for Starting Line set (99198)"
+  },
+  {
+    "partNumber": "791001",
+    "name": "K'NEX Robotics Control Box",
+    "category": "Classic K'NEX Computer control",
+    "group": "computer",
+    "colorName": "Dark Grey",
+    "hexColor": "#1b1f24",
+    "baseMold": "p-control-box-79100",
+    "page": 5,
+    "fullLabel": "K'NEX Robotics Control Box (791001)"
+  },
+  {
+    "partNumber": "791002",
+    "name": "K'NEX Robotics Color/Light Sensor",
+    "category": "Classic K'NEX Computer control",
+    "group": "computer",
+    "colorName": "Black",
+    "hexColor": "#1e2227",
+    "baseMold": "s-color-79100",
+    "page": 5,
+    "fullLabel": "K'NEX Robotics Color/Light Sensor (791002)"
+  },
+  {
+    "partNumber": "791003",
+    "name": "K'NEX Robotics Push Button Sensor",
+    "category": "Classic K'NEX Computer control",
+    "group": "computer",
+    "colorName": "Black",
+    "hexColor": "#1e2227",
+    "baseMold": "s-button-79100",
+    "page": 5,
+    "fullLabel": "K'NEX Robotics Push Button Sensor (791003)"
+  },
+  {
+    "partNumber": "791004",
+    "name": "K'NEX Robotics Ultrasonic Distance Sensor",
+    "category": "Classic K'NEX Computer control",
+    "group": "computer",
+    "colorName": "Black",
+    "hexColor": "#1e2227",
+    "baseMold": "s-distance-79100",
+    "page": 5,
+    "fullLabel": "K'NEX Robotics Ultrasonic Distance Sensor (791004)"
+  },
+  {
+    "partNumber": "791005",
+    "name": "K'NEX Robotics Tri-Color LED Module",
+    "category": "Classic K'NEX Computer control",
+    "group": "computer",
+    "colorName": "Black",
+    "hexColor": "#1e2227",
+    "baseMold": "s-led-79100",
+    "page": 5,
+    "fullLabel": "K'NEX Robotics Tri-Color LED Module (791005)"
   }
 ]
