@@ -34,11 +34,16 @@ The CAD Viewer is an independent side project providing an interactive 3D WebGL 
 ## 3. Pending Tasks & Improvements for 79100 Line Tracker
 
 ### Priority 1: Assembly Verification & Instruction Alignment
-- [ ] **Verify Step-by-Step Subassembly Offsets (Pages 64–81):**
-  - Cross-reference snapped coordinates against the assembly guide steps:
-    - Downward color sensor bracket: verify exact hole offset on `frontCross` relative to front axle centerline.
-    - Rear skid dish: verify exact clip placement and ground contact angle ($Y = 12\text{ mm}$).
-    - Bumper switch: confirm physical mounting clip location on upper chassis rails.
+- [x] **Verified Step 1–3: Core Base Frame & Control Box Mount:**
+  - Control Box (`791001`) oriented inverted (battery bay facing up during base assembly).
+  - 4× Dark Gray 86mm rods (`r-909532d`): 2 longitudinal rails through the Control Box side tubes + 2 transverse end crossbars.
+  - 8× 5-way connectors (`c-yellow` mold, molded in light gray in set 79100): 4 base corner joints + 4 vertical riser brackets.
+  - 6× Black 16mm micro-rods (`r-90960`): vertical standoff posts.
+  - 2× Yellow round end caps (`90984Y`): outer axle/rod stops.
+- [ ] **Verify Step 4+ Subassemblies (Awaiting subsequent instruction pages):**
+  - Motor mounting drop brackets & drivetrain linkages.
+  - Front downward color sensor mount & ultrasonic distance sensor bracket.
+  - Rear parabolic skid dish attachment ($Y = 12\text{ mm}$ ground contact).
 - [ ] **Closed-World Inventory Constraints Validator:**
   - Enforce inventory budgeting for Set 79484 / 79100:
     - 103 Black 16mm micro-rods (ensuring color solver treats black rods as 16mm when building robotics models).
