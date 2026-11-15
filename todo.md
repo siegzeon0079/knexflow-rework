@@ -99,7 +99,7 @@ Status updated: 2026-11-14 20:40
         2. Update `KnexStudioClient.isWebHidSupported(nav)` in `js/studio-client.js` (line 44) to accept an optional `nav` parameter (defaulting to `typeof navigator !== 'undefined' ? navigator : null`) so unit tests can pass mock `navigator` objects directly.
         3. Add unit tests in `tests/platform-bridge.test.js` covering Chrome/Edge (`hasWebHid: true`, `recommendedTransport: 'hid'`), Firefox (`hasWebHid: false`, `recommendedTransport: 'studio'`), and Safari/WebKit (`hasWebHid: false`, `usesWebkitAudioPrefix: true`, `recommendedTransport: 'studio'`).
       - **Verify:** Run `python tools/sync_web_assets.py` $\rightarrow$ `node --test tests/platform-bridge.test.js` $\rightarrow$ `python tools/test_all.py`.
-    - [ ] **Step 28.4b — Non-WebHID SSE Telemetry & REST Fallback Verification (`js/studio-client.js`, `tests/studio-teleop.test.js`)**
+    - [x] **Step 28.4b — Non-WebHID SSE Telemetry & REST Fallback Verification (`js/studio-client.js`, `tests/studio-teleop.test.js`)**
       - **Scope:** ~60 lines in `tests/studio-teleop.test.js` (and minor hardening in `js/studio-client.js` if needed).
       - **Actions:**
         1. In `tests/studio-teleop.test.js`, add a cross-browser fallback test suite verifying `KnexStudioClient` under simulated Firefox and Safari environments (`isWebHidSupported(mockNav) === false`):

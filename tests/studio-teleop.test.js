@@ -193,3 +193,81 @@ test('KnexTeleopController speed clamping and differential drive calculations', 
   teleop.emergencyHalt();
   assert.deepEqual(sent[sent.length - 1], { a: 0, b: 0 });
 });
+
+test('KnexStudioClient non-WebHID browser fallback (Firefox & Safari) handles SSE telemetry, disconnect, upload, and runDev', async () => {
+  const firefoxNav = { userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0' };
+  const safariNav = { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15' };
+  assert.equal(KnexStudioClient.isWebHidSupported(firefoxNav), false);
+  assert.equal(KnexStudioClient.isWebHidSupported(safariNav), false);
+
+  const requests = [];
+  const createdEventSources = [];
+  class MockEventSource {
+    constructor(url) {
+      this.url = url;
+      this.closed = false;
+      createdEventSources.push(this);
+      queueMicrotask(() => {
+        if (typeof this.onopen === 'function') this.onopen();
+      });
+    }
+    close() {
+      this.closed = true;
+    }
+  }
+
+  studioContext.EventSource = MockEventSource;
+  studioContext.fetch = async (url, options = {}) => {
+    requests.push({ url, options });
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, connected: true, url })
+    };
+  };
+
+  const client = new KnexStudioClient('http://127.0.0.1:8080');
+  const states = [];
+  const frames = [];
+  client.onStateChange = (s) => states.push(s);
+  client.onTelemetry = (t) => frames.push(t);
+
+  const ok = await client.connect();
+  assert.equal(ok, true);
+  assert.equal(requests[0].url, 'http://127.0.0.1:8080/api/status?timeout=0.3');
+  assert.equal(createdEventSources[0].url, 'http://127.0.0.1:8080/api/telemetry');
+  assert.equal(states[0].connected, true);
+  assert.equal(states[0].mode, 'studio');
+
+  // Simulate SSE telemetry frame
+  createdEventSources[0].onmessage({
+    data: JSON.stringify({
+      type: 'telemetry',
+      connected: true,
+      battery: 8.6,
+      isHighPower: true,
+      state: 'Stopped',
+      motorsDetail: { A: { present: true, speed: 50 }, B: { present: false, speed: 0 }, C: { present: false, speed: 0 }, D: { present: false, speed: 0 } },
+      sensors: {}
+    })
+  });
+  assert.equal(frames.length, 1);
+  assert.equal(frames[0].batteryVoltage, 8.6);
+  assert.equal(frames[0].motors[0].speed, 50);
+
+  // Verify upload and runDev REST fallback calls
+  await client.upload(2, { name: 'FallbackProg', controlProgram: 'AA==' });
+  assert.equal(requests[requests.length - 1].url, 'http://127.0.0.1:8080/api/upload');
+  assert.equal(JSON.parse(requests[requests.length - 1].options.body).slot, 2);
+
+  await client.runDev({ workspaceXml: '<xml/>', sourceText: 'wait 1', programName: 'DevRun' });
+  assert.equal(requests[requests.length - 1].url, 'http://127.0.0.1:8080/api/run-dev');
+  assert.equal(JSON.parse(requests[requests.length - 1].options.body).programName, 'DevRun');
+
+  // Verify disconnect closes EventSource and updates state
+  client.disconnect();
+  assert.equal(createdEventSources[0].closed, true);
+  assert.equal(client.isConnected, false);
+  assert.equal(states[states.length - 1].connected, false);
+  assert.equal(states[states.length - 1].mode, 'studio');
+});

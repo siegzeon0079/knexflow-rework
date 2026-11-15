@@ -97,7 +97,17 @@ class KnexStudioClient {
         return reject(new Error(`EventSource failed to initialize for ${sseUrl}: ${err.message}`));
       }
 
+      // Guard timeout for initial connection
+      const connectGuardTimer = setTimeout(() => {
+        if (!resolved) {
+          resolved = true;
+          this.isConnected = true; // EventSource might still connect asynchronously
+          resolve(true);
+        }
+      }, 2000);
+
       this.eventSource.onopen = () => {
+        clearTimeout(connectGuardTimer);
         this.isConnected = true;
         this.log("Local Studio SSE telemetry stream connected.", "info");
         if (this.onStateChange) this.onStateChange({ connected: true, mode: 'studio' });
@@ -119,6 +129,7 @@ class KnexStudioClient {
       };
 
       this.eventSource.onerror = (err) => {
+        clearTimeout(connectGuardTimer);
         if (!resolved) {
           resolved = true;
           this.disconnect();
@@ -127,15 +138,6 @@ class KnexStudioClient {
           this.log("Studio telemetry stream interrupted. Reconnecting...", "warning");
         }
       };
-
-      // Guard timeout for initial connection
-      setTimeout(() => {
-        if (!resolved) {
-          resolved = true;
-          this.isConnected = true; // EventSource might still connect asynchronously
-          resolve(true);
-        }
-      }, 2000);
     });
   }
 
