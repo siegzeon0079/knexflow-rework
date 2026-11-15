@@ -41,8 +41,8 @@ class KnexStudioClient {
     this.onLog = null;
   }
 
-  static isWebHidSupported() {
-    return typeof navigator !== 'undefined' && 'hid' in navigator;
+  static isWebHidSupported(nav = (typeof navigator !== 'undefined' ? navigator : null)) {
+    return Boolean(nav && 'hid' in nav);
   }
 
   log(msg, type = 'info') {

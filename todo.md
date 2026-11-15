@@ -86,7 +86,7 @@ Status updated: 2026-11-14 20:40
   - **[x] Stage 28.2 — Linux USB HID Permissions (`udev` Rules) & OS Setup Guide:** Author `tools/99-knexflow.rules` (`VID: 0x2A3A`, `PID: 0x03E8`, `MODE="0666"`, `TAG+="uaccess"`), `knexflow setup-linux-permissions` CLI tool, and author comprehensive `docs/OS_USB_PERMISSIONS.md` (Linux udev, macOS Input Monitoring, Windows driverless).
   - **[x] Stage 28.3 — Python Wheel Build & Offline Static Asset Audit:** Verify `python -m build` and clean venv `pip install` bundle 100% of `python/knexflow_library/web/` assets (`vendor/`, `js/`, `css/`, `index.html`) with zero external CDN requests.
   - **[ ] Stage 28.4 — Cross-Browser Compatibility Matrix Verification (Broken into Hydrogen Sub-Tasks 28.4a–28.4c):**
-    - [ ] **Step 28.4a — Browser Capability Matrix & Automatic Proxy Fallback (`js/platform-bridge.js`, `js/studio-client.js`, `tests/platform-bridge.test.js`)**
+    - [x] **Step 28.4a — Browser Capability Matrix & Automatic Proxy Fallback (`js/platform-bridge.js`, `js/studio-client.js`, `tests/platform-bridge.test.js`)**
       - **Scope:** ~45 lines in `js/platform-bridge.js`, ~10 lines in `js/studio-client.js`, and new tests in `tests/platform-bridge.test.js`.
       - **Actions:**
         1. In `js/platform-bridge.js`, add `detectBrowserCapabilities(win, nav)` returning:

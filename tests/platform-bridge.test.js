@@ -90,3 +90,52 @@ test('KnexPlatformBridge.saveExportFile uses browser Blob download fallback', ()
   assert.equal(createdLinks[0].download, 'prog.xml');
   assert.equal(revoked, 'blob:mock-123');
 });
+
+test('KnexPlatformBridge.detectBrowserCapabilities classifies Chrome, Edge, Firefox, and Safari/WebKit', () => {
+  const chromeCaps = KnexPlatformBridge.detectBrowserCapabilities(
+    { AudioContext: function () {} },
+    { userAgent: 'Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36', hid: {}, serial: {} }
+  );
+  assert.deepEqual(chromeCaps, {
+    browserFamily: 'chromium',
+    hasWebHid: true,
+    hasWebSerial: true,
+    hasAudioContext: true,
+    usesWebkitAudioPrefix: false,
+    recommendedTransport: 'hid',
+  });
+
+  const edgeCaps = KnexPlatformBridge.detectBrowserCapabilities(
+    { AudioContext: function () {} },
+    { userAgent: 'Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0', hid: {} }
+  );
+  assert.equal(edgeCaps.browserFamily, 'chromium');
+  assert.equal(edgeCaps.hasWebHid, true);
+  assert.equal(edgeCaps.recommendedTransport, 'hid');
+
+  const firefoxCaps = KnexPlatformBridge.detectBrowserCapabilities(
+    { AudioContext: function () {} },
+    { userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0' }
+  );
+  assert.deepEqual(firefoxCaps, {
+    browserFamily: 'firefox',
+    hasWebHid: false,
+    hasWebSerial: false,
+    hasAudioContext: true,
+    usesWebkitAudioPrefix: false,
+    recommendedTransport: 'studio',
+  });
+
+  const safariCaps = KnexPlatformBridge.detectBrowserCapabilities(
+    { webkitAudioContext: function () {} },
+    { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15' }
+  );
+  assert.deepEqual(safariCaps, {
+    browserFamily: 'webkit',
+    hasWebHid: false,
+    hasWebSerial: false,
+    hasAudioContext: true,
+    usesWebkitAudioPrefix: true,
+    recommendedTransport: 'studio',
+  });
+});

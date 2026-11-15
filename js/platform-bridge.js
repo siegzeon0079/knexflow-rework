@@ -69,6 +69,42 @@
     return Boolean(w && w.location && w.location.protocol === 'file:');
   }
 
+  function defaultNav(nav, win) {
+    if (nav !== undefined) return nav;
+    if (win && win.navigator) return win.navigator;
+    return typeof navigator !== 'undefined' ? navigator : null;
+  }
+
+  function detectBrowserCapabilities(win, nav) {
+    const w = defaultWin(win);
+    const n = defaultNav(nav, w);
+    const ua = String((n && n.userAgent) || '');
+
+    let browserFamily = 'unknown';
+    if (/Firefox\//i.test(ua)) {
+      browserFamily = 'firefox';
+    } else if (/(?:Chrome|Edg|Chromium)\//i.test(ua)) {
+      browserFamily = 'chromium';
+    } else if (/Safari\//i.test(ua)) {
+      browserFamily = 'webkit';
+    }
+
+    const hasWebHid = Boolean(n && 'hid' in n);
+    const hasWebSerial = Boolean(n && 'serial' in n);
+    const hasAudioContext = Boolean(w && (w.AudioContext || w.webkitAudioContext));
+    const usesWebkitAudioPrefix = Boolean(w && !w.AudioContext && w.webkitAudioContext);
+    const recommendedTransport = hasWebHid ? 'hid' : 'studio';
+
+    return {
+      browserFamily,
+      hasWebHid,
+      hasWebSerial,
+      hasAudioContext,
+      usesWebkitAudioPrefix,
+      recommendedTransport,
+    };
+  }
+
   function encodeBase64Bytes(bytes) {
     if (typeof btoa === 'function') {
       let binary = '';
@@ -140,6 +176,7 @@
     isTauri,
     isAndroidWebView,
     isStandalone,
+    detectBrowserCapabilities,
     saveExportFile,
   };
 }));
