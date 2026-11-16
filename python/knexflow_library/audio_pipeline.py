@@ -81,12 +81,23 @@ def preprocess_audio_synth_blocks(root: ET.Element, *, quality: str = "high") ->
     descriptors: list[dict[str, Any]] = []
     key_to_index: dict[str, int] = {}
 
+    existing_indices = [
+        int(_field(el, "SOUND_INDEX", "-1"))
+        for el in root.iter()
+        if _local_name(el.tag) in ("block", "shadow")
+        and (el.get("type") or "").strip() == "knex_sound_output"
+        and _field(el, "SOUND_INDEX", "").isdigit()
+    ]
+    base_index = (max(existing_indices) + 1) if existing_indices else 0
+
     def _set_block_fields(el: ET.Element, new_type: str, fields: list[tuple[str, str]]) -> None:
         el.set("type", new_type)
         old_fields = [c for c in list(el) if _local_name(c.tag) == "field"]
         for c in old_fields:
             el.remove(c)
         for idx, (k, v) in enumerate(fields):
+            if new_type == "knex_sound_output" and k == "SOUND_INDEX":
+                v = str(int(v) + base_index)
             f_el = ET.Element("field", {"name": k})
             f_el.text = v
             el.insert(idx, f_el)

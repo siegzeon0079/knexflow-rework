@@ -238,7 +238,19 @@ def resolve_tone_hardware_map(
                     tone_to_id[key] = len(unique_tones)
                     unique_tones.append((freq, dur))
 
-            _, _, _, auto_sounds = compile_tones_to_sound_area(unique_tones, quality=audio_quality)
+            _, _, _, raw_sounds = compile_tones_to_sound_area(unique_tones, quality=audio_quality)
+            from .audio_pipeline import _AutoSoundBundle
+
+            tone_descriptors = [
+                {
+                    "type": "tone",
+                    "freq": round(freq, 2),
+                    "durationMs": max(1, round(dur * 1000)),
+                    "offloadable": True,
+                }
+                for freq, dur in unique_tones
+            ]
+            auto_sounds = _AutoSoundBundle(raw_sounds, tone_descriptors, sample_rate=5333)
             sound_map = {}
             for t in tone_nodes:
                 freq = float(t.fields.get("FREQ", "440.0"))

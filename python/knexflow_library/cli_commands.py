@@ -580,6 +580,24 @@ def _cmd_backup(args: argparse.Namespace) -> int:
     return 0
 
 
+def _open_cli_transport(args: argparse.Namespace) -> Any:
+    """Open direct USB HID or ESP32 Serial/TCP/BLE transport from CLI args."""
+    port = getattr(args, "port", None)
+    host = getattr(args, "host", None)
+    ble = getattr(args, "ble", None)
+    tcp_port = int(getattr(args, "tcp_port", 3333) or 3333)
+    if port:
+        from .esp32 import Esp32SerialTransport
+        return Esp32SerialTransport(port)
+    if host:
+        from .esp32 import Esp32TcpTransport
+        return Esp32TcpTransport(host, port=tcp_port)
+    if ble:
+        from .esp32 import Esp32BleTransport
+        return Esp32BleTransport(ble)
+    return HidApiTransport.open_first()
+
+
 def _cmd_upload(args: argparse.Namespace) -> int:
     """Upload a compiled package to a stored controller slot."""
     if args.slot is None or not 0 <= args.slot <= 9:
@@ -597,9 +615,15 @@ def _cmd_upload(args: argparse.Namespace) -> int:
             if answer.strip().lower() not in ("y", "yes"):
                 print("Upload cancelled; controller slot was not changed.")
                 return 1
-        transport = HidApiTransport.open_first()
+        transport = _open_cli_transport(args)
+        audio_offload = not bool(getattr(args, "no_audio_offload", False))
         try:
-            result = ProgramUploader(transport).upload_to_slot(args.slot, program)
+            try:
+                result = ProgramUploader(transport).upload_to_slot(
+                    args.slot, program, audio_offload=audio_offload
+                )
+            except TypeError:
+                result = ProgramUploader(transport).upload_to_slot(args.slot, program)
         finally:
             transport.close()
     except (
@@ -638,10 +662,14 @@ def _cmd_run(args: argparse.Namespace) -> int:
             program = compile_text(content, name=name)
 
         print(f"Staging '{program.name}' into volatile Development Slot 255 (audio: {program.sound_length} bytes)...")
-        transport = HidApiTransport.open_first()
+        transport = _open_cli_transport(args)
+        audio_offload = not bool(getattr(args, "no_audio_offload", False))
         try:
             uploader = ProgramUploader(transport)
-            result = uploader.upload_dev(program)
+            try:
+                result = uploader.upload_dev(program, audio_offload=audio_offload)
+            except TypeError:
+                result = uploader.upload_dev(program)
             if not result.success:
                 print(f"Upload failed: {result.message}", file=sys.stderr)
                 return 2

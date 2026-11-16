@@ -381,10 +381,29 @@ class CompiledProgram:
         return parse_sound_area(self.sound_area, self.sound_length, self.sound_checksum)
 
     def with_sounds(
-        self, compressed_sounds: list[bytes | bytearray] | tuple[bytes | bytearray, ...]
+        self,
+        compressed_sounds: list[bytes | bytearray] | tuple[bytes | bytearray, ...],
+        *,
+        sound_descriptors: tuple[dict[str, Any], ...] | list[dict[str, Any]] | None = None,
+        sound_sample_rate: int | None = None,
     ) -> CompiledProgram:
         """Return a copy of this program package with new compressed sound assets attached."""
         sound_area, sound_length, sound_checksum = build_sound_area(compressed_sounds)
+        raw_desc = (
+            sound_descriptors
+            if sound_descriptors is not None
+            else getattr(compressed_sounds, "descriptors", None)
+        )
+        resolved_desc: tuple[dict[str, Any], ...] = (
+            tuple(dict(d) for d in raw_desc if isinstance(d, dict))
+            if isinstance(raw_desc, (list, tuple))
+            else ()
+        )
+        resolved_rate = (
+            int(sound_sample_rate)
+            if sound_sample_rate is not None
+            else int(getattr(compressed_sounds, "sample_rate", self.sound_sample_rate))
+        )
         return CompiledProgram(
             name=self.name,
             control_program=self.control_program,
@@ -396,6 +415,8 @@ class CompiledProgram:
             sound_checksum=sound_checksum,
             compiler=self.compiler,
             metadata=dict(self.metadata),
+            sound_descriptors=resolved_desc,
+            sound_sample_rate=resolved_rate,
         )
 
     def with_images(

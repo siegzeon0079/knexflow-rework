@@ -706,6 +706,20 @@ class Esp32BridgeTests(unittest.TestCase):
         exit_code = esp32_wireless_bridge.main(["--dry-run"])
         self.assertEqual(exit_code, 0)
 
+        # Verify combined RTTTL + synth descriptors and box.run(transport=...) / box.upload(0, transport=...)
+        rover_box = esp32_wireless_bridge.build_wireless_rover_program()
+        rover_compiled = rover_box.compile()
+        self.assertGreater(len(rover_compiled.sound_descriptors), 1)
+        self.assertTrue(can_offload_audio_descriptors(rover_compiled.sound_descriptors))
+
+        dry_t = esp32_wireless_bridge.DryRunEsp32BridgeTransport()
+        clear_dev_sound_cache(dry_t)
+        run_res = rover_box.run(transport=dry_t)
+        self.assertTrue(run_res.verified)
+        self.assertEqual(len(dry_t.staged_audio), 1)
+        self.assertEqual(dry_t.staged_audio[0]["slot"], 255)
+        self.assertFalse(dry_t.closed)
+
 
 if __name__ == "__main__":
     unittest.main()

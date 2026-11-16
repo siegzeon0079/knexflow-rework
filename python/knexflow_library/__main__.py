@@ -197,12 +197,22 @@ def main(argv: list[str] | None = None) -> int:
     p_upload.add_argument("package", type=Path, help="Path to compiled package JSON")
     p_upload.add_argument("--slot", type=int, required=True, help="Controller slot (0-9)")
     p_upload.add_argument("-y", "--yes", action="store_true", help="Skip confirmation prompt")
+    p_upload.add_argument("--port", type=str, default=None, help="ESP32-S3 Serial port (e.g. COM3)")
+    p_upload.add_argument("--host", type=str, default=None, help="ESP32-S3 Wi-Fi TCP host (e.g. 192.168.4.1)")
+    p_upload.add_argument("--tcp-port", type=int, default=3333, help="ESP32-S3 Wi-Fi TCP port (default: 3333)")
+    p_upload.add_argument("--ble", type=str, default=None, help="ESP32-S3 BLE GATT device name or address")
+    p_upload.add_argument("--no-audio-offload", action="store_true", help="Disable ESP32 AUDIO_STAGE offload")
 
     # run / play
     p_run = subparsers.add_parser("run", aliases=["play"], help="Compile and remotely execute a script on the Control Box via Development Slot 255 (with audio)")
     p_run.add_argument("source", type=Path, help="Path to .knex / .knexbasic text script or Blockly .xml file")
     p_run.add_argument("-n", "--name", type=str, default=None, help="Optional program name")
     p_run.add_argument("-s", "--single-step", action="store_true", help="Start execution in paused single-step mode")
+    p_run.add_argument("--port", type=str, default=None, help="ESP32-S3 Serial port (e.g. COM3)")
+    p_run.add_argument("--host", type=str, default=None, help="ESP32-S3 Wi-Fi TCP host (e.g. 192.168.4.1)")
+    p_run.add_argument("--tcp-port", type=int, default=3333, help="ESP32-S3 Wi-Fi TCP port (default: 3333)")
+    p_run.add_argument("--ble", type=str, default=None, help="ESP32-S3 BLE GATT device name or address")
+    p_run.add_argument("--no-audio-offload", action="store_true", help="Disable ESP32 AUDIO_STAGE offload")
 
     
     # drive

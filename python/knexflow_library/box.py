@@ -2000,9 +2000,21 @@ class KnexBox:
         )
         program = CompiledProgram.from_manifest(manifest)
 
-        sounds_to_attach = self._sounds or auto_sounds
-        if sounds_to_attach:
-            program = program.with_sounds(sounds_to_attach)
+        if self._sounds:
+            program = program.with_sounds(self._sounds)
+        elif auto_sounds:
+            if program.sound_length > 0:
+                combined_sounds = list(auto_sounds) + program.extract_sounds()
+                combined_desc = list(getattr(auto_sounds, "descriptors", ())) + list(
+                    program.sound_descriptors
+                )
+                program = program.with_sounds(
+                    combined_sounds,
+                    sound_descriptors=combined_desc,
+                    sound_sample_rate=getattr(auto_sounds, "sample_rate", program.sound_sample_rate),
+                )
+            else:
+                program = program.with_sounds(auto_sounds)
         if self._images:
             program = program.with_images(self._images)
         return program
@@ -2017,6 +2029,8 @@ class KnexBox:
         *,
         audio_quality: str = "fast",
         force_sound_reload: bool = False,
+        transport: Any | None = None,
+        audio_offload: bool = True,
     ) -> UploadResult:
         """Compile and upload the program to volatile Development Slot 255 for interactive debugging."""
         from . import session
@@ -2025,6 +2039,8 @@ class KnexBox:
             name=name,
             audio_quality=audio_quality,
             force_sound_reload=force_sound_reload,
+            transport=transport,
+            audio_offload=audio_offload,
             transport_cls=HidApiTransport,
             uploader_cls=ProgramUploader,
         )
@@ -2036,6 +2052,8 @@ class KnexBox:
         single_step: bool = False,
         audio_quality: str = "fast",
         force_sound_reload: bool = False,
+        transport: Any | None = None,
+        audio_offload: bool = True,
     ) -> UploadResult:
         """Compile, stage to Development Slot 255, and remotely start execution on the Control Box."""
         from . import session
@@ -2045,13 +2063,15 @@ class KnexBox:
             single_step=single_step,
             audio_quality=audio_quality,
             force_sound_reload=force_sound_reload,
+            transport=transport,
+            audio_offload=audio_offload,
             transport_cls=HidApiTransport,
             uploader_cls=ProgramUploader,
         )
 
-    def play_on_hardware(self, name: str | None = None) -> UploadResult:
+    def play_on_hardware(self, name: str | None = None, *, transport: Any | None = None) -> UploadResult:
         """Alias for run(): execute program and play audio directly on the Control Box speaker."""
-        return self.run(name=name)
+        return self.run(name=name, transport=transport)
 
     def run_tethered(
         self,
@@ -2070,13 +2090,22 @@ class KnexBox:
             on_telemetry=on_telemetry,
         )
 
-    def upload(self, slot: int = 0, name: str | None = None) -> UploadResult:
-        """Compile and upload the program to a controller slot (0–9) via USB HID."""
+    def upload(
+        self,
+        slot: int = 0,
+        name: str | None = None,
+        *,
+        transport: Any | None = None,
+        audio_offload: bool = True,
+    ) -> UploadResult:
+        """Compile and upload the program to a controller slot (0–9) via USB HID or ESP32 bridge."""
         from . import session
         return session.upload(
             self,
             slot=slot,
             name=name,
+            transport=transport,
+            audio_offload=audio_offload,
             transport_cls=HidApiTransport,
             uploader_cls=ProgramUploader,
         )

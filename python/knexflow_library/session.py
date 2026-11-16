@@ -17,6 +17,8 @@ def upload_dev(
     *,
     audio_quality: str = "fast",
     force_sound_reload: bool = False,
+    transport: Any | None = None,
+    audio_offload: bool = True,
     transport_cls: Any = None,
     uploader_cls: Any = None,
 ) -> UploadResult:
@@ -28,12 +30,21 @@ def upload_dev(
     compiled = box.compile(audio_quality=audio_quality)
     t_cls = transport_cls or HidApiTransport
     u_cls = uploader_cls or ProgramUploader
-    transport = t_cls.open_first()
+    own_transport = transport is None
+    active_transport = t_cls.open_first() if own_transport else transport
     try:
-        uploader = u_cls(transport)
-        return uploader.upload_dev(compiled, force_sound_reload=force_sound_reload)
+        uploader = u_cls(active_transport)
+        try:
+            return uploader.upload_dev(
+                compiled,
+                force_sound_reload=force_sound_reload,
+                audio_offload=audio_offload,
+            )
+        except TypeError:
+            return uploader.upload_dev(compiled, force_sound_reload=force_sound_reload)
     finally:
-        transport.close()
+        if own_transport:
+            active_transport.close()
 
 
 def run(
@@ -43,6 +54,8 @@ def run(
     single_step: bool = False,
     audio_quality: str = "fast",
     force_sound_reload: bool = False,
+    transport: Any | None = None,
+    audio_offload: bool = True,
     transport_cls: Any = None,
     uploader_cls: Any = None,
 ) -> UploadResult:
@@ -55,16 +68,25 @@ def run(
     compiled = box.compile(audio_quality=audio_quality)
     t_cls = transport_cls or HidApiTransport
     u_cls = uploader_cls or ProgramUploader
-    transport = t_cls.open_first()
+    own_transport = transport is None
+    active_transport = t_cls.open_first() if own_transport else transport
     try:
-        uploader = u_cls(transport)
-        res = uploader.upload_dev(compiled, force_sound_reload=force_sound_reload)
+        uploader = u_cls(active_transport)
+        try:
+            res = uploader.upload_dev(
+                compiled,
+                force_sound_reload=force_sound_reload,
+                audio_offload=audio_offload,
+            )
+        except TypeError:
+            res = uploader.upload_dev(compiled, force_sound_reload=force_sound_reload)
         if res.success:
-            debugger = ControllerDebugger(transport)
+            debugger = ControllerDebugger(active_transport)
             debugger.start(single_step=single_step)
         return res
     finally:
-        transport.close()
+        if own_transport:
+            active_transport.close()
 
 
 def upload(
@@ -72,10 +94,12 @@ def upload(
     slot: int = 0,
     name: str | None = None,
     *,
+    transport: Any | None = None,
+    audio_offload: bool = True,
     transport_cls: Any = None,
     uploader_cls: Any = None,
 ) -> UploadResult:
-    """Compile and upload the program to a controller slot (0-9) via USB HID."""
+    """Compile and upload the program to a controller slot (0-9) via USB HID or ESP32 bridge."""
     from .transport import HidApiTransport, ProgramUploader
 
     if name:
@@ -83,12 +107,17 @@ def upload(
     compiled = box.compile()
     t_cls = transport_cls or HidApiTransport
     u_cls = uploader_cls or ProgramUploader
-    transport = t_cls.open_first()
+    own_transport = transport is None
+    active_transport = t_cls.open_first() if own_transport else transport
     try:
-        uploader = u_cls(transport)
-        return uploader.upload_to_slot(slot, compiled)
+        uploader = u_cls(active_transport)
+        try:
+            return uploader.upload_to_slot(slot, compiled, audio_offload=audio_offload)
+        except TypeError:
+            return uploader.upload_to_slot(slot, compiled)
     finally:
-        transport.close()
+        if own_transport:
+            active_transport.close()
 
 
 def run_tethered(

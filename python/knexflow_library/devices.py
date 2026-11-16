@@ -640,6 +640,37 @@ class TouchLED:
         return self.set_color(Color.OFF)
 
 
+class OpticalSensor:
+    """Optical light & color sensor on K'NEX sensor ports 1-6."""
+
+    def __init__(self, port: int = Ports.PORT_1, brain: Optional[Brain] = None):
+        if isinstance(port, Brain):
+            # Support both OpticalSensor(port, brain) and OpticalSensor(brain, port)
+            self._brain = port
+            self.port = int(brain) if brain is not None else Ports.PORT_1
+        else:
+            self.port = int(port)
+            self._brain = brain
+
+    @property
+    def box(self) -> KnexBox:
+        return (self._brain or get_active_brain()).box
+
+    def brightness(self) -> str:
+        """Return light intensity expression string for this sensor port."""
+        return self.box.light_sensor(port=self.port)
+
+    def set_led(self, enabled: bool = True) -> OpticalSensor:
+        """Enable or disable the sensor's illumination LED."""
+        self.box.sensor_led(port=self.port, enabled=enabled)
+        return self
+
+    def set_gain(self, gain: int = 1) -> OpticalSensor:
+        """Configure optical sensor gain."""
+        self.box.sensor_gain(port=self.port, gain=gain)
+        return self
+
+
 # ==============================================================================
 # Global Event Decorators & Convenience Functions
 # ==============================================================================
