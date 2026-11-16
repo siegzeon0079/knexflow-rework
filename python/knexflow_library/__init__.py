@@ -14,7 +14,15 @@ from typing import Any
 from .packages import (CompiledProgram, SoundDirectoryEntry, build_sound_area, parse_sound_area, export_sound_bundle, import_sound_bundle)
 from .project import KnexProject, ProjectMetadata, ProjectProgram, ProjectAssets, ProjectArena
 from .transport import DemuxedTransport, HidApiTransport, ProgramUploader, UploadResult
-from .esp32 import Esp32PortInfo, Esp32SerialTransport, Esp32TcpTransport, discover_esp32_ports
+from .esp32 import (
+    Esp32BleDeviceInfo,
+    Esp32BleTransport,
+    Esp32PortInfo,
+    Esp32SerialTransport,
+    Esp32TcpTransport,
+    discover_esp32_ble_devices,
+    discover_esp32_ports,
+)
 from .debugger import ControllerDebugger, DebuggerError
 from .compiler import compile_wait_workspace, compile_workspace, profile_program_resources
 from .ir import Opcode, Instruction, Label, ProgramIR
@@ -563,9 +571,12 @@ __all__ = [
     "build_retro_sound_bank",
     "FORMAT",
     "HidApiTransport",
+    "Esp32BleDeviceInfo",
+    "Esp32BleTransport",
     "Esp32PortInfo",
     "Esp32SerialTransport",
     "Esp32TcpTransport",
+    "discover_esp32_ble_devices",
     "discover_esp32_ports",
     "MAX_PROGRAM_NAME_LENGTH",
     "ProgramUploader",
