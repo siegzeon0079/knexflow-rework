@@ -1,7 +1,7 @@
 {
   "file_count": 76,
-  "total_raw_bytes": 3266968,
-  "total_gz_bytes": 853675,
+  "total_raw_bytes": 3276394,
+  "total_gz_bytes": 855421,
   "routes": [
     {
       "url_path": "/css/custom.css",
@@ -34,10 +34,10 @@
       "url_path": "/index.html",
       "fs_path": "/w/003.gz",
       "mime_type": "text/html; charset=utf-8",
-      "raw_size": 159832,
-      "gz_size": 28448,
-      "raw_sha256": "05ece6b42db179cc0f22994feee642292c85f795c62c0cb9dc597ece29c1c25e",
-      "gz_sha256": "9f8fb589c77d9ec6b8321777542db5392855193213c82759fa0b9cd63abc3164"
+      "raw_size": 161264,
+      "gz_size": 28791,
+      "raw_sha256": "10cc47d5356c3be0764c7e5bc8719fa34f2e8fc010a9644f4a3c2f7d58c39177",
+      "gz_sha256": "b080087c3288ca601e4f4e5c43cb4e686bac1b9c106f70a419d2a16cbef41fd0"
     },
     {
       "url_path": "/js/android-bridge.js",
@@ -52,10 +52,10 @@
       "url_path": "/js/app.js",
       "fs_path": "/w/005.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 81407,
-      "gz_size": 16136,
-      "raw_sha256": "bddae5c085ea5cbc7ec25b026fb4cad20c262f2113f9852c78ffa9d42e560e78",
-      "gz_sha256": "c1a1cfb60c8afcb995801f60844f4633c200bf877dfc8e2c6ecb8a96f39ec7dd"
+      "raw_size": 82307,
+      "gz_size": 16289,
+      "raw_sha256": "a7efbcf322c78182f98e004824fa0786a300d75b8c09c94433be003c0691dc33",
+      "gz_sha256": "d91acb877cc0575906ab8383dafcef0b5c2ef16675ca65f9a2aef640da5eea45"
     },
     {
       "url_path": "/js/arena-controller.js",
@@ -142,10 +142,10 @@
       "url_path": "/js/direct-control-ui.js",
       "fs_path": "/w/015.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 18395,
-      "gz_size": 4096,
-      "raw_sha256": "bc276ff69d6846b45e8963612f8575846e1342277a575ee133f975248da91adf",
-      "gz_sha256": "54469c6b3ce7fbc587eb2f1ba8a8adf95ca1e38ec01be1a22fed4ba569a3ee0c"
+      "raw_size": 18460,
+      "gz_size": 4192,
+      "raw_sha256": "0e0eedf465e6e24126210566f88f649b8658949a087e2db7a606aa60b878047b",
+      "gz_sha256": "813c7e6fb8da8045234998d0a82332992a45fa21073c36cff4fe51a741bba252"
     },
     {
       "url_path": "/js/doc-reader.js",
@@ -169,10 +169,10 @@
       "url_path": "/js/firmware-ui.js",
       "fs_path": "/w/018.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 33401,
-      "gz_size": 7154,
-      "raw_sha256": "03bd57eafb8a6c40c36156f9b2328adf6c6421bc65f01f8bbcc9aafada31f12e",
-      "gz_sha256": "43f8b9191368b23321af1d0e75035975f8dad2c55af33fc5939850f5bdbeb2aa"
+      "raw_size": 33921,
+      "gz_size": 7230,
+      "raw_sha256": "7a1e255d0a83c20efc927b9f6503c50748db395df985af7c60104f99cf0806d9",
+      "gz_sha256": "52c1a005d54c7579edc2be2f53d63de107cd0741305b2fe72e5d149a7561828b"
     },
     {
       "url_path": "/js/generators.js",
@@ -205,10 +205,10 @@
       "url_path": "/js/hid-uploader.js",
       "fs_path": "/w/022.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 20324,
-      "gz_size": 4252,
-      "raw_sha256": "f5c151974035406db441e4dd05296c36dd52cb37630ac623beddd8a1a3f663da",
-      "gz_sha256": "d369fe9a4e6c429c9ffbc751677382f008321b6f70fcd4a4351c01875e6decd6"
+      "raw_size": 21710,
+      "gz_size": 4422,
+      "raw_sha256": "74a8fabd8c4842c076261b49b2d03d46657199dbe28f26af2b74b1efdafd7a76",
+      "gz_sha256": "4921c6384fc092809d1d37db39c156a52880351088bb4286931b0ab5375c5061"
     },
     {
       "url_path": "/js/image-editor.js",
@@ -331,10 +331,10 @@
       "url_path": "/js/programming.js",
       "fs_path": "/w/036.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 73437,
-      "gz_size": 14526,
-      "raw_sha256": "8a311aacfcfcf74c8b92d2608686e11a48b92c2a055674c3ec6949994a6f1b45",
-      "gz_sha256": "49fa05cbd3b2d09bfc44eb2e549d42d73dffd405c496710ed5bc653e92ec4d90"
+      "raw_size": 78560,
+      "gz_size": 15434,
+      "raw_sha256": "8ea33d0fbd80fd96d368a13a2c1e5fac7c478a6a6337d0230d4fbe667c7df131",
+      "gz_sha256": "1a9c89a9af25f7043cbe1c0307417d70b7058423377ae8d718fbd0ad1698f422"
     },
     {
       "url_path": "/js/project-bundler.js",

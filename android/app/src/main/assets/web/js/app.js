@@ -1405,11 +1405,16 @@ document.addEventListener('DOMContentLoaded', () => {
       if (signal && signal.aborted) throw new Error('Program stopped.');
       return upload;
     },
-    stageDevelopmentProgram: async (compiledProgram) => {
+    stageDevelopmentProgram: async (compiledProgram, onProgress = null) => {
       if (!hid.isConnected) {
         throw new Error('Connect the physical controller before staging a development program.');
       }
-      return hid.stageDevelopmentProgram(compiledProgram);
+      const progressCallback = typeof onProgress === 'function'
+        ? onProgress
+        : (compiledProgram && typeof compiledProgram.onProgress === 'function' ? compiledProgram.onProgress : null);
+      return hid.stageDevelopmentProgram(
+        progressCallback ? { ...compiledProgram, onProgress: progressCallback } : compiledProgram
+      );
     },
     startStagedDevelopmentProgramOnce: async () => {
       if (!hid.isConnected) {
@@ -1417,14 +1422,25 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       return hid.startStagedDevelopmentProgramOnce();
     },
-    runDevelopmentProgram: async (compiledProgram, options = {}) => {
+    runDevelopmentProgram: async (compiledProgram, options = {}, onProgress = null) => {
       if (!hid.isConnected && (!studio || !studio.isConnected)) {
         throw new Error('Connect the physical controller before running on hardware.');
       }
+      const progressCallback = typeof onProgress === 'function'
+        ? onProgress
+        : (options && typeof options.onProgress === 'function'
+          ? options.onProgress
+          : (compiledProgram && typeof compiledProgram.onProgress === 'function' ? compiledProgram.onProgress : null));
       if (hid.isConnected) {
-        return hid.runDevelopmentProgram(compiledProgram, options);
+        return hid.runDevelopmentProgram(
+          compiledProgram,
+          progressCallback ? { ...options, onProgress: progressCallback } : options
+        );
       } else {
-        return studio.runDev(compiledProgram, options);
+        if (progressCallback) progressCallback(15, 'program');
+        const res = await studio.runDev(compiledProgram, options);
+        if (progressCallback) progressCallback(100, 'complete');
+        return res;
       }
     },
     stopSound: async (signal) => {

@@ -87,7 +87,7 @@
       <input id="soundPackageInput" type="file" accept=".json,application/json" class="hidden">
 
       <!-- 1-Click Flash via Studio Action -->
-      <div class="flex items-center gap-1.5 bg-slate-950/80 border border-violet-700/60 rounded-lg p-1 shadow-inner">
+      <div class="relative flex items-center gap-1.5 bg-slate-950/80 border border-violet-700/60 rounded-lg p-1 shadow-inner">
         <label for="headerFlashSlotSelect" class="text-[10px] font-mono text-violet-300 font-bold px-1 hidden sm:inline-block">SLOT:</label>
         <select id="headerFlashSlotSelect" class="bg-slate-900 border border-violet-600/50 rounded px-1.5 py-1 text-xs font-mono text-violet-200 font-bold focus:outline-none focus:border-violet-400">
           <option value="0">Slot 0</option>
@@ -101,11 +101,12 @@
           <option value="8">Slot 8</option>
           <option value="9">Slot 9</option>
         </select>
-        <button id="headerFlashBtn" class="px-2.5 py-1.5 rounded-md bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white text-xs font-mono font-bold uppercase tracking-wide transition flex items-center gap-1 shadow-sm active:scale-95" title="Compile current program and flash directly to selected controller slot via Studio uploader">
-          <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-300"></i>
-          <span id="headerFlashBtnText">FLASH</span>
+        <button id="headerFlashBtn" class="relative overflow-hidden w-[5.5rem] px-2 py-1.5 rounded-md bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white text-xs font-mono font-bold uppercase tracking-wide transition flex items-center justify-center gap-1 shadow-sm active:scale-95 shrink-0 tabular-nums" title="Compile current program and flash directly to selected controller slot via Studio uploader">
+          <span id="headerFlashProgressFill" class="pointer-events-none absolute inset-y-0 left-0 bg-emerald-400/35 transition-[width] duration-150" style="width: 0%"></span>
+          <i data-lucide="zap" class="relative z-10 w-3.5 h-3.5 text-amber-300 shrink-0"></i>
+          <span id="headerFlashBtnText" class="relative z-10 tabular-nums">FLASH</span>
         </button>
-        <span id="headerFlashStatus" class="hidden text-[10px] font-mono px-2 py-0.5 rounded bg-violet-950/80 text-violet-300 border border-violet-800">READY</span>
+        <span id="headerFlashStatus" class="hidden absolute top-full right-0 mt-1 z-50 whitespace-nowrap pointer-events-none shadow-lg tabular-nums text-[10px] font-mono px-2 py-0.5 rounded bg-violet-950/95 text-violet-300 border border-violet-800">READY</span>
       </div>
 
       <!-- Teleop / Remote Drive Toggle -->
@@ -1067,15 +1068,15 @@
                   <option value="8">Slot 8</option>
                   <option value="9">Slot 9</option>
                 </select>
-                <button id="compileUploadProgramBtn" type="button" class="flex-1 py-1.5 px-3 rounded bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-1 shadow-sm active:scale-95 transition disabled:opacity-50">
-                  <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-300"></i>
-                  <span>COMPILE &amp; FLASH</span>
+                <button id="compileUploadProgramBtn" type="button" class="flex-1 py-1.5 px-3 rounded bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-1 shadow-sm active:scale-95 transition disabled:opacity-50 tabular-nums">
+                  <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-300 shrink-0"></i>
+                  <span id="compileUploadProgramBtnText" class="tabular-nums">COMPILE &amp; FLASH</span>
                 </button>
               </div>
 
-              <button id="runDevelopmentProgramBtn" type="button" class="w-full py-2 px-3 rounded-lg bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/40 active:scale-95 transition disabled:opacity-50" title="Compile, upload to Development Slot 255, and remotely trigger execution &amp; ISD2130 audio playback on the Control Box without keypad intervention.">
-                <i data-lucide="volume-2" class="w-4 h-4 text-emerald-200"></i>
-                <span>RUN ON BRICK (WITH AUDIO)</span>
+              <button id="runDevelopmentProgramBtn" type="button" class="w-full py-2 px-3 rounded-lg bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/40 active:scale-95 transition disabled:opacity-50 tabular-nums" title="Compile, upload to Development Slot 255, and remotely trigger execution &amp; ISD2130 audio playback on the Control Box without keypad intervention.">
+                <i data-lucide="volume-2" class="w-4 h-4 text-emerald-200 shrink-0"></i>
+                <span id="runDevelopmentProgramBtnText" class="tabular-nums">RUN ON BRICK (WITH AUDIO)</span>
               </button>
 
               <div class="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
@@ -1094,6 +1095,16 @@
                 <p id="packageInspectionStatus" class="mt-1 text-[11px] text-slate-300" role="status" aria-live="polite"></p>
                 <pre id="packageInspectionDetails" class="mt-1 overflow-x-auto whitespace-pre-wrap break-words text-[10px] font-mono text-slate-300"></pre>
               </section>
+
+              <div id="programUploadProgressContainer" class="hidden space-y-1 rounded-lg border border-violet-800/70 bg-slate-950/90 p-2" role="region" aria-label="Upload progress">
+                <div class="flex items-center justify-between text-[10px] font-mono font-bold">
+                  <span id="programUploadProgressPhase" class="text-violet-300 uppercase tracking-wider truncate">UPLOADING...</span>
+                  <span id="programUploadProgressPct" class="text-cyan-300 tabular-nums shrink-0">0%</span>
+                </div>
+                <div class="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div id="programUploadProgressBar" class="h-full bg-gradient-to-r from-violet-500 via-cyan-400 to-emerald-400 transition-[width] duration-150" style="width: 0%"></div>
+                </div>
+              </div>
 
               <details class="program-upload-details text-[10px] text-slate-400">
                 <summary class="cursor-pointer text-violet-300 hover:text-white">Safety &amp; slot upload constraints</summary>

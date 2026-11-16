@@ -349,14 +349,15 @@
           if (!statusEl) return;
           statusEl.classList.remove('hidden');
           statusEl.textContent = text;
+          const baseClasses = 'absolute top-full right-0 mt-1 z-50 whitespace-nowrap pointer-events-none shadow-lg tabular-nums text-[10px] font-mono px-2 py-0.5 rounded';
           if (statusType === 'success') {
-            statusEl.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-700 font-bold';
+            statusEl.className = `${baseClasses} bg-emerald-950/95 text-emerald-300 border border-emerald-700 font-bold`;
           } else if (statusType === 'error') {
-            statusEl.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-rose-950/80 text-rose-300 border border-rose-700 font-bold';
+            statusEl.className = `${baseClasses} bg-rose-950/95 text-rose-300 border border-rose-700 font-bold`;
           } else if (statusType === 'warning') {
-            statusEl.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-700 font-bold';
+            statusEl.className = `${baseClasses} bg-amber-950/95 text-amber-300 border border-amber-700 font-bold`;
           } else {
-            statusEl.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-violet-950/80 text-violet-300 border border-violet-800 animate-pulse';
+            statusEl.className = `${baseClasses} bg-violet-950/95 text-violet-300 border border-violet-800 animate-pulse`;
           }
         };
 

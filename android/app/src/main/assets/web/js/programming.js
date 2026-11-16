@@ -1295,6 +1295,60 @@ document.addEventListener('DOMContentLoaded', () => {
     programBundlerUi.bind();
   }
 
+  const programUploadProgressContainer = document.getElementById('programUploadProgressContainer');
+  const programUploadProgressPhase = document.getElementById('programUploadProgressPhase');
+  const programUploadProgressPct = document.getElementById('programUploadProgressPct');
+  const programUploadProgressBar = document.getElementById('programUploadProgressBar');
+  const compileUploadProgramBtnText = document.getElementById('compileUploadProgramBtnText');
+  const runDevelopmentProgramBtnText = document.getElementById('runDevelopmentProgramBtnText');
+  const headerFlashProgressFill = document.getElementById('headerFlashProgressFill');
+  const headerFlashBtnText = document.getElementById('headerFlashBtnText');
+
+  function formatUploadPhaseLabel(phase, slotLabel = 'SLOT') {
+    if (phase === 'compiling') return `${slotLabel}: COMPILING...`;
+    if (phase === 'preflight') return `${slotLabel}: PREPARING...`;
+    if (phase === 'program') return `${slotLabel}: CODE TRANSFER`;
+    if (phase === 'image') return `${slotLabel}: LCD GRAPHICS`;
+    if (phase === 'sound') return `${slotLabel}: ISD2130 AUDIO`;
+    if (phase === 'finalize') return `${slotLabel}: VERIFYING...`;
+    if (phase === 'complete') return `${slotLabel}: COMPLETE`;
+    return `${slotLabel}: UPLOADING...`;
+  }
+
+  function setUploadProgress(percent, phase = 'program', slotLabel = 'SLOT', visible = true) {
+    const pct = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+    if (programUploadProgressContainer) {
+      programUploadProgressContainer.classList.toggle('hidden', !visible);
+    }
+    if (visible) {
+      if (programUploadProgressPhase) {
+        programUploadProgressPhase.textContent = formatUploadPhaseLabel(phase, slotLabel);
+      }
+      if (programUploadProgressPct) {
+        programUploadProgressPct.textContent = `${pct}%`;
+      }
+      if (programUploadProgressBar && programUploadProgressBar.style) {
+        programUploadProgressBar.style.width = `${pct}%`;
+      }
+      if (headerFlashProgressFill && headerFlashProgressFill.style) {
+        headerFlashProgressFill.style.width = `${pct}%`;
+      }
+      if (headerFlashBtnText && phase !== 'complete') {
+        headerFlashBtnText.textContent = `${pct}%`;
+      }
+    } else {
+      if (programUploadProgressBar && programUploadProgressBar.style) {
+        programUploadProgressBar.style.width = '0%';
+      }
+      if (headerFlashProgressFill && headerFlashProgressFill.style) {
+        headerFlashProgressFill.style.width = '0%';
+      }
+      if (headerFlashBtnText) {
+        headerFlashBtnText.textContent = 'FLASH';
+      }
+    }
+  }
+
   function setUploadStatus(message, tone = 'normal') {
     programUploadStatus.textContent = message;
     programUploadStatus.classList.remove('text-rose-400', 'text-amber-300', 'text-emerald-300', 'text-slate-400');
@@ -1349,14 +1403,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
     compileUploadProgramButton.disabled = true;
     uploadProgramButton.disabled = true;
+    const slotLabel = `SLOT ${slot}`;
+    setUploadProgress(0, 'compiling', slotLabel, true);
+    if (compileUploadProgramBtnText) compileUploadProgramBtnText.textContent = 'COMPILING...';
     setUploadStatus(`Compiling supported ${editorMode === 'text' ? 'text commands' : 'Blockly blocks'} with the local official compiler...`);
     try {
       const manifest = await window.knexRobot.compileBlocklyWorkspace(getCurrentWorkspaceXml(), name);
       const prepared = window.knexRobot.prepareCompiledProgramPackage(manifest, slot);
       setUploadStatus(`Compiler succeeded. Uploading "${prepared.name}" to slot ${prepared.slot}...`);
+      const onProgress = (percent, phase) => {
+        const pct = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+        setUploadProgress(pct, phase, `SLOT ${prepared.slot}`, true);
+        if (compileUploadProgramBtnText) {
+          compileUploadProgramBtnText.textContent = phase === 'complete' ? 'COMPILE & FLASH' : `FLASHING ${pct}%`;
+        }
+      };
       const result = await window.knexRobot.storeCompiledProgram(
         prepared.slot,
-        prepared.compiledProgram
+        { ...prepared.compiledProgram, onProgress },
+        null,
+        onProgress
       );
       const soundNote = prepared.soundCount > 0 ? ` (${prepared.soundCount} ISD2130 sound asset(s))` : '';
       setUploadStatus(
@@ -1368,6 +1434,8 @@ document.addEventListener('DOMContentLoaded', () => {
     } finally {
       compileUploadProgramButton.disabled = false;
       uploadProgramButton.disabled = false;
+      if (compileUploadProgramBtnText) compileUploadProgramBtnText.textContent = 'COMPILE & FLASH';
+      setUploadProgress(0, 'complete', slotLabel, false);
     }
   });
 
@@ -1380,15 +1448,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const name = (programNameInput.value.trim() || 'Blockly Program').slice(0, 25);
       runDevelopmentProgramButton.disabled = true;
+      const slotLabel = 'SLOT 255';
+      setUploadProgress(0, 'compiling', slotLabel, true);
+      if (runDevelopmentProgramBtnText) runDevelopmentProgramBtnText.textContent = 'COMPILING...';
       setUploadStatus(`Compiling "${name}" with ISD2130 audio for direct hardware execution...`);
       try {
         const manifest = await window.knexRobot.compileBlocklyWorkspace(getCurrentWorkspaceXml(), name);
         const prepared = window.knexRobot.prepareCompiledProgramPackage(manifest, -1);
         setUploadStatus(`Uploading to Development Slot 255 (${prepared.soundCount} sound asset(s))...`);
-        const result = await window.knexRobot.runDevelopmentProgram(prepared.compiledProgram);
+        const onProgress = (percent, phase) => {
+          const pct = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+          setUploadProgress(pct, phase, slotLabel, true);
+          if (runDevelopmentProgramBtnText) {
+            runDevelopmentProgramBtnText.textContent = phase === 'complete'
+              ? 'RUN ON BRICK (WITH AUDIO)'
+              : `UPLOADING (${pct}%)`;
+          }
+        };
+        const result = await window.knexRobot.runDevelopmentProgram(
+          { ...prepared.compiledProgram, onProgress },
+          { onProgress },
+          onProgress
+        );
         const soundMsg = prepared.soundCount > 0 ? ` with ${prepared.soundCount} sound asset(s)` : '';
+        const cacheMsg = result && result.soundSkipped ? ' (cached audio reused)' : '';
         setUploadStatus(
-          `Executing "${prepared.name}" on Control Box (Slot 255)${soundMsg}! Audio playing on onboard speaker.`,
+          `Executing "${prepared.name}" on Control Box (Slot 255)${soundMsg}${cacheMsg}! Audio playing on onboard speaker.`,
           'success'
         );
         if (packageDropdownMenu) closeDropdown(packageDropdownMenu);
@@ -1396,6 +1481,8 @@ document.addEventListener('DOMContentLoaded', () => {
         setUploadStatus(`Hardware execution failed: ${getUploadFailureMessage(error)}`, 'error');
       } finally {
         runDevelopmentProgramButton.disabled = false;
+        if (runDevelopmentProgramBtnText) runDevelopmentProgramBtnText.textContent = 'RUN ON BRICK (WITH AUDIO)';
+        setUploadProgress(0, 'complete', slotLabel, false);
       }
     });
   }
@@ -1419,10 +1506,17 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
+      const slotLabel = `SLOT ${prepared.slot}`;
+      setUploadProgress(0, 'preflight', slotLabel, true);
       setUploadStatus(`Uploading "${prepared.name}" to slot ${prepared.slot}...`);
+      const onProgress = (percent, phase) => {
+        setUploadProgress(percent, phase, slotLabel, true);
+      };
       const result = await window.knexRobot.storeCompiledProgram(
         prepared.slot,
-        prepared.compiledProgram
+        { ...prepared.compiledProgram, onProgress },
+        null,
+        onProgress
       );
       setUploadStatus(
         `Uploaded and verified "${prepared.name}" in slot ${result.slot} (${prepared.soundCount} sound asset(s))${result.nameVerified ? '' : ' (controller confirmed slot presence; name metadata was incomplete)'}. It is stored, not started.`,
@@ -1432,6 +1526,7 @@ document.addEventListener('DOMContentLoaded', () => {
       setUploadStatus(`Upload failed: ${getUploadFailureMessage(error)}`, 'error');
     } finally {
       uploadProgramButton.disabled = false;
+      setUploadProgress(0, 'complete', 'SLOT', false);
     }
   });
 
@@ -1452,8 +1547,16 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
+      const slotLabel = 'SLOT 255';
+      setUploadProgress(0, 'preflight', slotLabel, true);
       setUploadStatus(`Staging "${prepared.name}" in the development-program area. This does not start it...`);
-      const result = await window.knexRobot.stageDevelopmentProgram(prepared.compiledProgram);
+      const onProgress = (percent, phase) => {
+        setUploadProgress(percent, phase, slotLabel, true);
+      };
+      const result = await window.knexRobot.stageDevelopmentProgram(
+        { ...prepared.compiledProgram, onProgress },
+        onProgress
+      );
       stagedDevelopmentStartProfile = result.startProfile;
       setUploadStatus(
         `Staged "${prepared.name}" in the development-program area (${result.soundLength} sound bytes). The controller did not provide readback verification, and the program was not started.`,
@@ -1464,6 +1567,7 @@ document.addEventListener('DOMContentLoaded', () => {
       setUploadStatus(`Development-program staging failed: ${getUploadFailureMessage(error)}`, 'error');
     } finally {
       stageDevelopmentProgramButton.disabled = false;
+      setUploadProgress(0, 'complete', 'SLOT 255', false);
     }
   });
 

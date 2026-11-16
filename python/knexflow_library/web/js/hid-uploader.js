@@ -243,7 +243,8 @@
     soundLength,
     soundChecksum,
     programName,
-    forceSoundReload = false
+    forceSoundReload = false,
+    onProgress = null
   }) {
     if (!engine.isConnected || !engine.device) {
       throw new Error('Controller is not connected.');
@@ -277,26 +278,49 @@
       soundLength: sound.usableLength
     });
 
+    const canSkipSound = sound.usableLength > 0
+      && !forceSoundReload
+      && engine.stagedSoundChecksum === checksums.sound
+      && engine.stagedSoundLength === sound.usableLength;
+    const paddedSoundBytes = (sound.usableLength > 0 && !canSkipSound)
+      ? Math.ceil(sound.usableLength / 256) * 256
+      : 0;
+    const totalTransferBytes = Math.max(
+      1,
+      cp.usableLength + image.usableLength + paddedSoundBytes
+    );
+    let transferredBytes = 0;
+    const emitProgress = (percent, phase) => {
+      if (typeof onProgress === 'function') {
+        try {
+          onProgress(Math.max(0, Math.min(100, Math.round(percent))), phase);
+        } catch (_) {}
+      }
+    };
+
     engine.unverifiedProgramSlots.add(developmentSlot);
     engine.stagedDevelopmentProgram = null;
     let soundSkipped = false;
     let result;
     try {
+      emitProgress(2, 'preflight');
       await engine.device.sendReport(0x00, engine.protocol.buildTelemetryStreamPacket(false));
       await engine.sendCommandAndWaitForAck(
         engine.protocol.buildDownloadPreflightPacket(developmentSlot),
         'Development-program download preflight'
       );
-      await transferProgramArea(engine, 0, developmentSlot, cp.bytes, cp.usableLength);
+      await transferProgramArea(engine, 0, developmentSlot, cp.bytes, cp.usableLength, (chunkBytes) => {
+        transferredBytes += chunkBytes;
+        emitProgress(5 + (transferredBytes / totalTransferBytes) * 88, 'program');
+      });
       if (image.usableLength > 0) {
-        await transferProgramArea(engine, 1, developmentSlot, image.bytes, image.usableLength);
+        await transferProgramArea(engine, 1, developmentSlot, image.bytes, image.usableLength, (chunkBytes) => {
+          transferredBytes += chunkBytes;
+          emitProgress(5 + (transferredBytes / totalTransferBytes) * 88, 'image');
+        });
       }
 
       if (sound.usableLength > 0) {
-        const canSkipSound = !forceSoundReload
-          && engine.stagedSoundChecksum === checksums.sound
-          && engine.stagedSoundLength === sound.usableLength;
-
         if (canSkipSound) {
           soundSkipped = true;
           engine.log(
@@ -333,6 +357,8 @@
               sound.bytes.subarray(offset + 192, offset + 256),
               `Development sound data at ${offset}`
             );
+            transferredBytes += 256;
+            emitProgress(5 + (transferredBytes / totalTransferBytes) * 88, 'sound');
           }
           await engine.sendCommandAndWaitForAck(
             engine.protocol.buildDevelopmentSoundFinalizePacket(sound.usableLength, soundByteSum),
@@ -343,6 +369,7 @@
         }
       }
 
+      emitProgress(96, 'finalize');
       await engine.sendCommandAndWaitForAck(
         engine.protocol.buildDownloadFinalizePacket(
           developmentSlot,
@@ -376,6 +403,7 @@
       startProfile: result.startProfile,
       stagedAt: Date.now()
     };
+    emitProgress(100, 'complete');
     engine.log(
       `Staged ${result.name || 'compiled program'} in the development-program area; it was not started or read back.`,
       'success'
@@ -383,13 +411,16 @@
     return result;
   }
 
-  async function runDevelopmentProgram(engine, compiledProgram, { singleStep = false, forceSoundReload = false } = {}) {
+  async function runDevelopmentProgram(engine, compiledProgram, { singleStep = false, forceSoundReload = false, onProgress = null } = {}) {
     if (!engine.isConnected || !engine.device) {
       throw new Error('Controller is not connected.');
     }
+    const progressCallback = typeof onProgress === 'function'
+      ? onProgress
+      : (compiledProgram && typeof compiledProgram.onProgress === 'function' ? compiledProgram.onProgress : null);
     const staged = typeof engine.stageDevelopmentProgram === 'function'
-      ? await engine.stageDevelopmentProgram({ ...compiledProgram, forceSoundReload: forceSoundReload })
-      : await stageDevelopmentProgram(engine, { ...compiledProgram, forceSoundReload: forceSoundReload });
+      ? await engine.stageDevelopmentProgram({ ...compiledProgram, forceSoundReload: forceSoundReload, onProgress: progressCallback })
+      : await stageDevelopmentProgram(engine, { ...compiledProgram, forceSoundReload: forceSoundReload, onProgress: progressCallback });
     await engine.startControlProgram({ force: true, singleStep: singleStep });
     engine.log(`Started ${staged.name || 'development program'} on Control Box via Slot 255.`, 'success');
     return { ...staged, started: true };

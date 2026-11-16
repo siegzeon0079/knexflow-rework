@@ -452,6 +452,7 @@
       const textEditor = this.elements.textProgramEditor || getDocElement('textProgramEditor');
       const programNameInput = this.elements.programNameInput || getDocElement('programNameInput');
       const { headerFlashBtn, headerFlashBtnText, headerFlashStatus } = this.elements;
+      const headerFlashProgressFill = this.elements.headerFlashProgressFill || getDocElement('headerFlashProgressFill');
       const progName = (programNameInput && programNameInput.value && programNameInput.value.trim()) || 'Studio Program';
       const targetSlot = Number.isInteger(Number(slot)) ? Number(slot) : 0;
 
@@ -493,12 +494,17 @@
       this.emitCompilerDiagnostic(null);
       if (headerFlashBtn) headerFlashBtn.disabled = true;
       if (headerFlashBtnText) headerFlashBtnText.textContent = '...';
+      if (headerFlashProgressFill && headerFlashProgressFill.style) headerFlashProgressFill.style.width = '0%';
       if (typeof setFlashStatus === 'function') setFlashStatus('COMPILING...', 'info');
       this.callbacks.onLog('sys', `Compiling "${progName}" via Studio compiler...`);
 
       const onProgress = (percent, phase) => {
+        const pct = Math.max(0, Math.min(100, Math.round(percent)));
+        if (headerFlashProgressFill && headerFlashProgressFill.style) {
+          headerFlashProgressFill.style.width = `${pct}%`;
+        }
         if (headerFlashBtnText && phase !== 'complete') {
-          headerFlashBtnText.textContent = `${Math.max(0, Math.min(100, Math.round(percent)))}%`;
+          headerFlashBtnText.textContent = `${pct}%`;
         }
         if (typeof setFlashStatus === 'function') {
           setFlashStatus(this.formatFlashPhaseStatus(targetSlot, percent, phase), phase === 'complete' ? 'success' : 'info');
@@ -568,6 +574,7 @@
       } finally {
         if (headerFlashBtn) headerFlashBtn.disabled = false;
         if (headerFlashBtnText) headerFlashBtnText.textContent = 'FLASH';
+        if (headerFlashProgressFill && headerFlashProgressFill.style) headerFlashProgressFill.style.width = '0%';
         const setTo = (typeof window !== 'undefined' && typeof window.setTimeout === 'function')
           ? window.setTimeout.bind(window)
           : setTimeout;

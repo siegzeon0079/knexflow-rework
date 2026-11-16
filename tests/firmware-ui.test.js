@@ -278,4 +278,30 @@ test('KnexHidEngine.uploadCompiledProgram emits incremental onProgress callbacks
   const last = progressEvents[progressEvents.length - 1];
   assert.equal(last.phase, 'complete');
   assert.equal(last.percent, 100);
+
+  // Also verify Slot 255 stageDevelopmentProgram emits incremental onProgress callbacks
+  hid.interpreter.state = 0;
+  hid.interpreter.stateReceivedAt = Date.now();
+  const devProgressEvents = [];
+  const devResult = await hid.stageDevelopmentProgram({
+    controlProgram: cp,
+    controlProgramLength: 512,
+    imageArea: img,
+    imageLength: 256,
+    soundArea: snd,
+    soundLength: 512,
+    programName: 'DevAudioTest',
+    onProgress: (percent, phase) => devProgressEvents.push({ percent, phase }),
+  });
+
+  assert.equal(devResult.slot, 255);
+  assert.equal(devResult.soundSkipped, false);
+  assert.ok(devProgressEvents.length >= 6);
+  assert.equal(devProgressEvents[0].phase, 'preflight');
+  assert.ok(devProgressEvents.some((e) => e.phase === 'program'));
+  assert.ok(devProgressEvents.some((e) => e.phase === 'image'));
+  assert.ok(devProgressEvents.some((e) => e.phase === 'sound'));
+  assert.ok(devProgressEvents.some((e) => e.phase === 'finalize' && e.percent === 96));
+  assert.equal(devProgressEvents[devProgressEvents.length - 1].phase, 'complete');
+  assert.equal(devProgressEvents[devProgressEvents.length - 1].percent, 100);
 });
