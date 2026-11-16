@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-15 18:07
+Status updated: 2026-11-15 19:37
 
 ---
 
@@ -67,11 +67,17 @@ Status updated: 2026-11-15 18:07
   - Supports Stored Slot upload (`Slots 0–9`), volatile Dev Slot staging (`Slot 255`), In-Flight Debugger opcodes (`CA`–`CH`), Motor Action 4 homing, 50 Hz Port 7 microphone (`data[50..51]`) and membrane keypad (`data[54] ^ 0x0F`) streaming, and factory production commands (`'XC'` serial string, `'XD'`/`'XE'` flash & mic self-tests, `'XH'` 128-byte ultrasonic sensor EEPROM calibration read).
   - Board hardware documentation confirms a dual-MCU architecture (Main Microchip PIC16F1527 MCU + Slave sensor/audio MCU), MCP6004 quad op-amp, Nuvoton ISD2130YYI voice/audio IC, and ULN2003A driver IC.
 
+- **ESP32-S3 Wireless Bridge, Standalone On-Chip Studio & BLE GATT (`firmware/esp32_knex_bridge/`, `js/esp32-client.js`, `python/knexflow_library/esp32.py`):**
+  - **Multi-Transport Bridge (`EspUsbHost`):** Bridges 64-byte K'NEX Control Box HID reports (`VID: 0x2A3A`, `PID: 0x03E8`) over USB-UART Serial (`115200` baud), Wi-Fi TCP (`:3333`), RFC 6455 WebSocket (`:81`), and BLE GATT Nordic UART Service (`6e400001-...`).
+  - **Standalone On-Chip Web Studio (`SoftAP` + `LittleFS`):** Packages 76 gzipped Web Studio assets (~852 KB) into `/w/000.gz`–`/w/075.gz` with short-path route lookup (`web_fs_routes.h`) and 16 MB partition layout (`partitions.csv`), served from ESP32-S3 `WIFI_AP_STA` (`KNEXFlow-Bridge-XXXX`, `192.168.4.1`) with automatic WebSocket attach.
+  - **Browser & Python Clients:** `KnexEsp32Client` (`js/esp32-client.js`) supports Web Serial, WebSocket, and Web Bluetooth (`connectBle()`), wrapped in a WebHID-compatible `asHidDevice()` adapter integrated into Web Studio (`#esp32BleConnectBtn`, `#esp32WsConnectBtn`, `#esp32SerialConnectBtn`). Python SDK provides `Esp32SerialTransport`, `Esp32TcpTransport`, `Esp32BleTransport` (`bleak`), and `knexflow esp32 --build-fs/--flash-fs/--ble-scan/--ble`.
+
 ---
 
 ## 2. Active Roadmap
 
-### Phase 29: Wireless ESP32-S3 Studio, WebSocket & BLE Bridge
+### Phase 29: Wireless ESP32-S3 Studio, WebSocket & BLE Bridge *(Completed & Merged to `main` — `c1823a3`)*
+- **Physical Hardware Verified (2026-11-15 on `COM5`):** Flashed firmware (`arduino-cli upload`) + LittleFS Web Studio partition (`0x610000`, 76 gzipped assets); verified `Esp32SerialTransport("COM5")` + `probe_controller()` against live K'NEX Control Box (`8.75V`, Port 7 sound sensor, `hid_ready: true`); verified Web Bluetooth (`KNEXFlow-Bridge`) pairing in Web Studio. *(Note: `WIFI <ssid> <pass>` STA-mode TCP `:3333` / WS `:81` live test with Control Box remains optional whenever router credentials are configured.)*
 - [x] **Milestone 78 — Wi-Fi TCP (`:3333`) & WebSocket Bridge (`firmware/esp32_knex_bridge/`, `js/esp32-client.js`, `python/knexflow_library/esp32.py`):**
   - [x] **Task 78.1 — Fix `Esp32TcpTransport` Init & Add Socket Unit Tests (`python/knexflow_library/esp32.py`, `tests/python/test_esp32.py`):**
     - Remove the stray `if hasattr(self._serial, "reset_input_buffer"):` block in `Esp32TcpTransport.__init__` (`esp32.py`) that raises `AttributeError`.
