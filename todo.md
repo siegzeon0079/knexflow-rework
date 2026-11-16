@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-16 08:50
+Status updated: 2026-11-16 15:05
 
 ---
 
@@ -168,6 +168,83 @@ Status updated: 2026-11-16 08:50
   - [x] **Task 81.4 — Asset Sync & Automated Regression Verification (`tests/esp32-client.test.js`, `tests/webpage-integration.test.js`, `tests/python/test_esp32.py`):**
     - Added unit and integration tests covering `AUDIO_STAGE` framing, `firmware-ui.js` descriptor forwarding, Slot `255` & Slot `0` offload/caching/fallback, `#esp32AudioOffloadToggle` UI transitions, Python `soundDescriptors` emission, and PlatformIO build helpers; synchronized Web/Android/LittleFS assets (`tools/sync_web_assets.py`, `tools/build_esp32_web_fs.py`).
     - **Verify:** `python tools/test_all.py` (**938 / 938 passing**: 448 Node.js + 490 Python)
+
+### Phase 31 — Python SDK Completeness, Native Python ESP32 Audio Offload, PEP 561 Typing & AI-Agent Reference Documentation *(Planned — Next Up)*
+> [!IMPORTANT]
+> **Mandatory Git & Repository Practices (Enforced Across All Tasks in Phase 31):**
+> 1. **Feature Branch Workflow:** Always work on a dedicated feature branch (e.g., `feat/esp32-audio-offload` or `git checkout -b feat/python-sdk-completeness`). Never commit untested or partial changes directly to `main`.
+> 2. **Asset Synchronization Before Every Commit:** Whenever any file under `docs/`, `js/`, `css/`, `vendor/`, or `index.html` is added or modified, run `python tools/sync_web_assets.py` (syncing `python/knexflow_library/web/` and `android/app/src/main/assets/web/`) and `python tools/build_esp32_web_fs.py --check` (re-running `python tools/build_esp32_web_fs.py` if any web asset changed).
+> 3. **Full Unified Test Gate:** Every task must run its targeted unit tests first and then pass `python tools/test_all.py` with **0 failures** (`100% synchronized` + all Node.js and Python tests passing) before committing.
+> 4. **Clean Working Tree & Atomic Commits:** Run `git status --short` and `git diff --stat` before each commit to verify zero untracked build caches (`build/`, `dist/`, `*.egg-info/`, `.pio/`, `*.ino.cpp`). Use clear conventional commit messages (`feat(python): ...`, `docs(sdk): ...`, `test(esp32): ...`).
+
+- [ ] **Milestone 82 — Native Python `AUDIO_STAGE` Offload in `Esp32*Transport` & `ProgramUploader` (`python/knexflow_library/packages.py`, `esp32.py`, `transport.py`, `tests/python/test_esp32.py`):**
+  - [ ] **Task 82.1 — Preserve `sound_descriptors` & `sound_sample_rate` on `CompiledProgram` (`python/knexflow_library/packages.py`, `box.py`, `parser.py`):**
+    - **Goal:** Allow Python `CompiledProgram` objects (returned by `KnexBox.compile()`, `compile_text()`, and `CompiledProgram.from_manifest()`) to carry the compact ESP32 audio offload metadata already emitted in compiler manifest dicts.
+    - **Implementation:**
+      1. Add optional fields `sound_descriptors: tuple[dict[str, Any], ...] = ()` and `sound_sample_rate: int = 8000` to `CompiledProgram` in `python/knexflow_library/packages.py`.
+      2. In `CompiledProgram.from_manifest(manifest)`, parse `manifest.get("soundDescriptors")` into `tuple(dict(d) for d in ...)` and `int(manifest.get("soundSampleRate", 8000))`.
+      3. In `CompiledProgram.to_manifest()`, include `"soundDescriptors": list(self.sound_descriptors)` and `"soundSampleRate": self.sound_sample_rate` when `self.sound_descriptors` is non-empty.
+    - **Verify:** `python -m unittest tests/python/test_esp32.py -v`
+  - [ ] **Task 82.2 — Add `format_audio_offload_spec()`, `can_offload_audio_descriptors()`, and `stage_audio_offload()` to `_LineBridgeBase` (`python/knexflow_library/esp32.py`):**
+    - **Goal:** Give `Esp32SerialTransport`, `Esp32TcpTransport`, and `Esp32BleTransport` native Python parity with `KnexEsp32Client.stageAudioOffload()` in `js/esp32-client.js`.
+    - **Implementation:**
+      1. Implement `format_audio_offload_spec(desc: dict[str, Any]) -> str | None` in `python/knexflow_library/esp32.py`:
+         - `type == "melody"` -> `f"M:{desc['preset'].strip().lower()}"`
+         - `type == "note"` -> `f"N:{round(float(desc['freq']) * 100)}:{max(1, round(float(desc['durationSec']) * 1000))}"`
+         - `type == "synth"` -> `f"S:{round(float(desc['startFreq']) * 100)}:{round(float(desc['endFreq']) * 100)}:{max(1, round(float(desc['durationSec']) * 1000))}:{wf_code}"` (mapping `square->q`, `sine->s`, `sawtooth->w`, `triangle->t`, `noise->n`)
+         - `type == "pairs"` -> `"P:" + ";".join(f"{round(float(f))},{max(1, round(float(d) * 1000))}" for f, d in desc["pairs"])`
+         - Return `None` if `desc.get("offloadable") is False` or for unsupported types (`cue`, `voice`).
+      2. Implement `can_offload_audio_descriptors(descriptors: Sequence[dict[str, Any]] | None) -> bool` returning `True` iff `descriptors` is non-empty and every entry produces a valid spec string.
+      3. Add `stage_audio_offload(self, slot: int, descriptors: Sequence[dict[str, Any]], sample_rate: int = 8000, timeout_sec: float = 45.0) -> dict[str, int]` on `_LineBridgeBase` that sends `AUDIO_STAGE <slot> <sample_rate> <spec0|spec1|...>` via `self._send_control_command(..., timeout_sec=timeout_sec)` and parses `OK <soundLength> <soundChecksum>` into `{"slot": int(slot), "sound_length": int(length), "sound_checksum": int(checksum)}`. Export the new helper functions in `esp32.py` and `__init__.py`.
+    - **Verify:** `python -m unittest tests/python/test_esp32.py -v`
+  - [ ] **Task 82.3 — Integrate ESP32 Audio Offload into Python `ProgramUploader` (`python/knexflow_library/transport.py`, `tests/python/test_esp32.py`):**
+    - **Goal:** Automatically offload audio synthesis and ISD2130 encoding to the ESP32-S3 when uploading from Python (`ProgramUploader.upload_dev()` and `ProgramUploader.upload_to_slot()`, `box.run()`, `box.upload()`, or `knexflow run`/`upload`) over an ESP32 Serial, Wi-Fi TCP, or BLE transport.
+    - **Implementation:**
+      1. Add `_get_esp32_offload_transport(self)` on `ProgramUploader` (`transport.py`) that unwraps `DemuxedTransport` (if wrapped) and returns the underlying transport if `hasattr(t, "stage_audio_offload")` is true.
+      2. Add `audio_offload: bool = True` parameter to `upload_to_slot()` and `upload_dev()`.
+      3. In `upload_dev()` (Slot `255`): when `audio_offload` is true, `esp32_transport` is present, and `can_offload_audio_descriptors(compiled.sound_descriptors)` is true, compute a session cache key `(compiled.sound_sample_rate, specs_joined)`. If cached in `_DEV_SOUND_SESSION_CACHE` (and not `force_sound_reload`), skip `stage_audio_offload` (`sound_skipped = True`); otherwise invoke `esp32_transport.stage_audio_offload(255, compiled.sound_descriptors, compiled.sound_sample_rate)` and cache the returned `(sound_length, sound_checksum)`.
+      4. In `upload_to_slot()` (Slots `0–9`): after transferring Area `0` (Control) and Area `1` (Image), if offloadable on `esp32_transport`, call `stage_audio_offload(slot, ...)` instead of streaming Area `2` (`'MD'` 128 KB sound area) from host Python, and pass the ESP32's returned `sound_length` and `sound_checksum` into `_finalize_download()` (`'MD'` phase `3`).
+      5. Fall back cleanly to standard host `'ME'`/`'MD'` sound transfer when `audio_offload=False` or when non-offloadable `cue`/`voice` descriptors are present.
+      6. Add unit tests in `tests/python/test_esp32.py` covering Python `ProgramUploader` Slot `255` offload + session caching, Slot `0` offload + phase-3 finalize checksum, and automatic fallback on `cue`/`voice` descriptors.
+    - **Verify:** `python -m unittest tests/python/test_esp32.py -v && python tools/test_all.py`
+
+- [ ] **Milestone 83 — PEP 561 `py.typed` Marker, Package Hygiene & Runnable ESP32 Bridge Example (`python/knexflow_library/py.typed`, `python/pyproject.toml`, `examples/esp32_wireless_bridge.py`):**
+  - [ ] **Task 83.1 — Add PEP 561 `py.typed` Marker & Package Data Rules (`python/knexflow_library/py.typed`, `python/pyproject.toml`, `python/MANIFEST.in`):**
+    - **Goal:** Enable static type checkers (Pylance, Mypy, Pyright, Cursor) and AI coding agents inspecting an installed `knexflow` wheel to automatically use `knexflow_library`'s inline type hints.
+    - **Implementation:**
+      1. Create an empty `python/knexflow_library/py.typed` marker file.
+      2. Update `[tool.setuptools.package-data]` in `python/pyproject.toml` to `"*" = ["py.typed", "web/**/*", "web/*"]` and add `include knexflow_library/py.typed` to `python/MANIFEST.in`.
+      3. Align version strings if needed and verify no untracked build artifacts exist under `python/`.
+    - **Verify:** `python tools/test_all.py`
+  - [ ] **Task 83.2 — Create Runnable ESP32-S3 Wireless Bridge Example Script (`examples/esp32_wireless_bridge.py`, `tests/python/test_esp32.py`):**
+    - **Goal:** Provide a clear, copy-pasteable reference script in `examples/` showing how to discover and use the ESP32-S3 bridge over Serial, Standalone SoftAP Wi-Fi TCP (`192.168.4.1:3333`), and BLE GATT (`KNEXFlow-Bridge`) with on-device audio offload.
+    - **Implementation:**
+      1. Create `examples/esp32_wireless_bridge.py` with CLI flags `--port COMx`, `--host 192.168.4.1`, `--ble KNEXFlow-Bridge`, `--slot 255`, and `--dry-run`.
+      2. In the script, build a `KnexBox("ESP32 Wireless Rover")` program that displays status text on the 128×64 LCD, plays a melody (`box.play_rtttl("tetris")`) and retro synth effect, runs Motors A & B, and stages/starts on Slot `255` via `ProgramUploader(transport).upload_dev(compiled, start_after_upload=True)`.
+      3. In `--dry-run` mode, use an in-memory mock ESP32 bridge transport so users and CI tests can execute `python examples/esp32_wireless_bridge.py --dry-run` without physical hardware connected.
+      4. Add a unit test in `tests/python/test_esp32.py` invoking `esp32_wireless_bridge.main(["--dry-run"])` and asserting exit code `0`.
+    - **Verify:** `python examples/esp32_wireless_bridge.py --dry-run && python -m unittest tests/python/test_esp32.py -v`
+
+- [ ] **Milestone 84 — Comprehensive Python SDK & AI-Agent Reference Documentation (`docs/PYTHON_SDK_REFERENCE.md`, `docs/PYTHON_SUBSYSTEM_ANALYSIS.md`, `python/README.md`):**
+  - [ ] **Task 84.1 — Author Complete Single-File Python SDK & AI-Agent Reference (`docs/PYTHON_SDK_REFERENCE.md`):**
+    - **Goal:** Give human developers and LLM/AI agents a single, authoritative markdown reference covering 100% of the Python SDK surface area (automatically synced into `python/knexflow_library/web/docs/PYTHON_SDK_REFERENCE.md` so it ships inside the PyPI wheel).
+    - **Implementation:**
+      1. Create `docs/PYTHON_SDK_REFERENCE.md` covering:
+         - **Package Overview & Safety Rules:** `import knexflow` vs `import knexflow_library`, extras (`[hid]`, `[esp32]`, `[desktop]`), Stored Slots `0–9` (manual keypad start; never auto-send `'CA'`) vs Volatile Dev Slot `255` (`upload_dev` + `'CA'`).
+         - **`KnexBox` Fluent API (`box.py`):** Complete method table + runnable examples for Motors, Drivetrain, Control Flow, Parameterized Procedures (`def`/`call`/`return`), 16-Thread Concurrency & Joins (`thread`/`join_thread`), Variables & Bounded Dynamic Arrays ($N \le 8$), Smart-Lowered Math (`abs`, `min`, `max`, `clamp`, `%`, `sqrt`, `pow`, `log2`, `sin`, `cos`), Audio (`tone`, `play_note`, `play_melody`, `play_rtttl`, `cue`, `say`, `sound`), 128×64 LCD Graphics (`clear_lcd`, `display_text`, `display_image`, `load_gif`, `show_lion_mascot`), and Execution (`compile`, `upload`, `upload_dev`, `run`, `play_on_hardware`, `run_tethered`).
+         - **VEX-Style Classroom API (`knexflow_library.devices`):** `Brain`, `Motor`, `Drivetrain`, `Bumper`, `DistanceSensor`, `OpticalSensor`, `TouchLED`.
+         - **KinexBasic Text Compiler, Formatter & Linter (`parser.py`, `formatter.py`):** `parse_text`, `compile_text`, `format_kinexbasic`, `lint_kinexbasic`.
+         - **Hardware Transports & ESP32-S3 Bridge (`transport.py`, `esp32.py`):** `HidApiTransport`, `PyWinUsbTransport`, `DemuxedTransport`, `Esp32SerialTransport`, `Esp32TcpTransport`, `Esp32BleTransport`, `ProgramUploader`, `stage_audio_offload`, `build_firmware_platformio`, `build_littlefs_partition`.
+         - **Portable `.knexproj` Bundler, Debugger, Navigation, CAD & ROS 2:** `KnexProject` (`project.py`), `ControllerDebugger` (`debugger.py`), `PathNavigator` (`navigation/`), `parse_cad_file` (`cad/`), and `KnexRosBridge` (`ros/`).
+      2. Run `python tools/sync_web_assets.py` so `docs/PYTHON_SDK_REFERENCE.md` is copied into `python/knexflow_library/web/docs/` and `android/app/src/main/assets/web/docs/`.
+    - **Verify:** `python tools/sync_web_assets.py --check && python tools/test_all.py`
+  - [ ] **Task 84.2 — Refresh `docs/PYTHON_SUBSYSTEM_ANALYSIS.md`, Link from `python/README.md` & Run Final Phase 31 Gate:**
+    - **Goal:** Bring `docs/PYTHON_SUBSYSTEM_ANALYSIS.md` up to date with Phases 5–31 and link all reference docs from `python/README.md`.
+    - **Implementation:**
+      1. Update the architecture diagram and module breakdown in `docs/PYTHON_SUBSYSTEM_ANALYSIS.md` to include the 5-module compiler split (`compiler*.py`), Symbolic IR (`ir.py`, `codegen.py`), pure-software ISD2130 codec & vocal tract cues (`isd2130.py`, `audio_cues.py`), ESP32-S3 Serial/TCP/BLE bridge & audio offload (`esp32.py`), `.knexproj` bundler (`project.py`), and in-flight hardware debugger (`debugger.py`).
+      2. Add a "Documentation & Examples Index" section in `python/README.md` linking to `docs/PYTHON_SDK_REFERENCE.md`, `docs/PYTHON_SUBSYSTEM_ANALYSIS.md`, `docs/KNEXFLOW_TECHNICAL_SPECIFICATION.md`, `docs/grammar_text_dsl.ebnf`, and `examples/esp32_wireless_bridge.py`.
+      3. Run `python tools/sync_web_assets.py`, `python tools/build_esp32_web_fs.py --check`, and `python tools/test_all.py`, then commit cleanly following the Phase 31 Git rules.
+    - **Verify:** `python tools/sync_web_assets.py --check && python tools/build_esp32_web_fs.py --check && python tools/test_all.py`
 
 *All earlier phases through **Phase 28 (Milestones 1–77)** are complete and archived in Section 7.*
 
