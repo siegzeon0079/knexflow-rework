@@ -183,6 +183,13 @@
             <button id="esp32BleConnectBtn" type="button" title="Pair ESP32-S3 via Web Bluetooth (BLE)" class="flex-1 px-2 py-1 rounded bg-indigo-900/60 hover:bg-indigo-800/80 border border-indigo-500/50 text-indigo-200 text-[10px] font-bold">PAIR BLE</button>
             <button id="esp32SerialConnectBtn" type="button" title="Connect ESP32-S3 via Web Serial" class="flex-1 px-2 py-1 rounded bg-emerald-900/60 hover:bg-emerald-800/80 border border-emerald-500/50 text-emerald-200 text-[10px] font-bold">ESP32 USB</button>
           </div>
+          <div class="pt-1 border-t border-slate-800/80 space-y-1">
+            <div class="flex items-center gap-1">
+              <input id="esp32WifiSsidInput" type="text" placeholder="2.4GHz SSID" aria-label="ESP32 Wi-Fi SSID" class="w-1/2 min-w-0 bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[10px] text-slate-200 focus:outline-none focus:border-cyan-400" />
+              <input id="esp32WifiPassInput" type="password" placeholder="Password" aria-label="ESP32 Wi-Fi Password" class="w-1/2 min-w-0 bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[10px] text-slate-200 focus:outline-none focus:border-cyan-400" />
+            </div>
+            <button id="esp32WifiApplyBtn" type="button" title="Send Wi-Fi credentials to connected ESP32-S3 (via BLE or USB)" class="w-full px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-200 text-[10px] font-bold">SET ESP32 WI-FI</button>
+          </div>
         </div>
       </div>
 

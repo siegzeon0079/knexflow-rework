@@ -441,3 +441,135 @@ test('KnexEsp32Client falls back to KnexAndroidBle native bridge when Web Blueto
     delete globalThis.__knexOnAndroidBleState;
   }
 });
+
+test('KnexEsp32Client.configureWifi sends WIFI command over BLE and parses LAN IP', async () => {
+  let rxListeners = new Set();
+  let rxBuf = '';
+  const sentLines = [];
+  const emitRxText = (text) => {
+    const bytes = Uint8Array.from(Buffer.from(text, 'utf8'));
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    for (const fn of rxListeners) fn({ target: { value: dv } });
+  };
+  const mockDevice = {
+    gatt: {
+      connected: true,
+      async connect() {
+        return {
+          async getPrimaryService() {
+            return {
+              async getCharacteristic(uuid) {
+                if (uuid.endsWith('0002-b5a3-f393-e0a9-e50e24dcca9e')) {
+                  return {
+                    async writeValueWithoutResponse(chunk) {
+                      rxBuf += Buffer.from(chunk).toString('utf8');
+                      if (rxBuf.includes('\n')) {
+                        const line = rxBuf.split('\n')[0].trim();
+                        rxBuf = '';
+                        sentLines.push(line);
+                        if (line === 'WIFI LabNet secret123') {
+                          emitRxText('OK 192.168.1.42\n');
+                        }
+                      }
+                    },
+                  };
+                }
+                return {
+                  addEventListener(_t, fn) { rxListeners.add(fn); },
+                  removeEventListener(_t, fn) { rxListeners.delete(fn); },
+                  async startNotifications() {},
+                  async stopNotifications() {},
+                };
+              },
+            };
+          },
+        };
+      },
+      disconnect() { this.connected = false; },
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+
+  const client = new KnexEsp32Client({ bootHoldoffMs: 0 });
+  await client.connectBle({ device: mockDevice });
+  const res = await client.configureWifi('LabNet', 'secret123');
+  assert.deepEqual(res, { ok: true, ip: '192.168.1.42' });
+  assert.deepEqual(sentLines, ['WIFI LabNet secret123']);
+  await client.disconnect();
+});
+
+test('Differential sound staging skips redundant ME transfers over KnexEsp32Client.asHidDevice()', async () => {
+  const KnexHidUploader = require('../js/hid-uploader.js');
+
+  const txOpcodes = [];
+  class MockWs {
+    constructor(url) {
+      this.url = url;
+      setTimeout(() => { if (this.onopen) this.onopen(); }, 0);
+    }
+    send(msg) {
+      const line = msg.trim();
+      if (line.startsWith('TX ')) {
+        const pkt = hexToBytes(line.slice(3));
+        const tag = String.fromCharCode(pkt[0], pkt[1]);
+        txOpcodes.push(tag);
+        this.onmessage({ data: 'OK' });
+      }
+    }
+    close() { if (this.onclose) this.onclose(); }
+  }
+
+  const client = new KnexEsp32Client({ WebSocket: MockWs, bootHoldoffMs: 0 });
+  await client.connectWebSocket('ws://192.168.4.1:81');
+  const hidDevice = client.asHidDevice();
+
+  const engine = {
+    isConnected: true,
+    device: hidDevice,
+    protocol: {
+      buildDataTransferPacket: (area, slot, cmd, offset) => new Uint8Array([0x4D, 0x44, area, slot, cmd, offset & 0xFF]),
+      buildTelemetryStreamPacket: (enabled) => new Uint8Array([0x49, 0x42, enabled ? 1 : 0]),
+      buildDownloadPreflightPacket: (slot) => new Uint8Array([0x4D, 0x43, slot]),
+      buildDownloadFinalizePacket: (slot) => new Uint8Array([0x4D, 0x44, 0x03, slot]),
+      buildDevelopmentSoundStartPacket: () => new Uint8Array([0x4D, 0x45, 0x00]),
+      buildDevelopmentSoundChunkPacket: (offset) => new Uint8Array([0x4D, 0x45, 0x01, offset & 0xFF]),
+      buildDevelopmentSoundFinalizePacket: (len) => new Uint8Array([0x4D, 0x45, 0x02, len & 0xFF]),
+    },
+    interpreter: { state: 0, stateReceivedAt: Date.now() },
+    motors: [{ present: false, speed: 0 }, { present: false, speed: 0 }, { present: false, speed: 0 }, { present: false, speed: 0 }],
+    motorPortsReceivedAt: Date.now(),
+    unverifiedProgramSlots: new Set(),
+    stagedDevelopmentProgram: null,
+    stagedSoundChecksum: null,
+    stagedSoundLength: null,
+    log() {},
+    sendCommandAndWaitForAck: async (pkt) => hidDevice.sendReport(0x00, pkt),
+  };
+
+  const cp = new Uint8Array(64).fill(0x11);
+  const sound = new Uint8Array(512).fill(0x22);
+
+  const first = await KnexHidUploader.stageDevelopmentProgram(engine, {
+    controlProgram: cp,
+    controlProgramLength: 64,
+    soundArea: sound,
+    soundLength: 512,
+  });
+  assert.equal(first.soundSkipped, false);
+  const firstMeCount = txOpcodes.filter((t) => t === 'ME').length;
+  assert.ok(firstMeCount > 0, 'First upload must transfer ME sound packets');
+
+  txOpcodes.length = 0;
+  engine.interpreter.stateReceivedAt = Date.now();
+  const second = await KnexHidUploader.stageDevelopmentProgram(engine, {
+    controlProgram: cp,
+    controlProgramLength: 64,
+    soundArea: sound,
+    soundLength: 512,
+  });
+  assert.equal(second.soundSkipped, true);
+  assert.equal(txOpcodes.filter((t) => t === 'ME').length, 0, 'Second upload must skip ME sound packets');
+
+  await client.disconnect();
+});

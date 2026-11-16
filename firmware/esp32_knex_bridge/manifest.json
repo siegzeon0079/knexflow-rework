@@ -1,7 +1,7 @@
 {
   "file_count": 76,
-  "total_raw_bytes": 3263626,
-  "total_gz_bytes": 852983,
+  "total_raw_bytes": 3266968,
+  "total_gz_bytes": 853675,
   "routes": [
     {
       "url_path": "/css/custom.css",
@@ -34,10 +34,10 @@
       "url_path": "/index.html",
       "fs_path": "/w/003.gz",
       "mime_type": "text/html; charset=utf-8",
-      "raw_size": 158861,
-      "gz_size": 28292,
-      "raw_sha256": "64fc6bf2cd249da2205c1853d751a1576d72c4c95f8f46c618f02536d49998fc",
-      "gz_sha256": "1144feb29c9059bc3b02f5b54bd3625fdef21bd1c3e6030274094493012da014"
+      "raw_size": 159832,
+      "gz_size": 28448,
+      "raw_sha256": "05ece6b42db179cc0f22994feee642292c85f795c62c0cb9dc597ece29c1c25e",
+      "gz_sha256": "9f8fb589c77d9ec6b8321777542db5392855193213c82759fa0b9cd63abc3164"
     },
     {
       "url_path": "/js/android-bridge.js",
@@ -52,10 +52,10 @@
       "url_path": "/js/app.js",
       "fs_path": "/w/005.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 79767,
-      "gz_size": 15767,
-      "raw_sha256": "d09c960a13f4598ff5c67fb741b537d9b4dca50272a0929c308f26a302286833",
-      "gz_sha256": "952d5e8803198a18c7455e4de4777e603cf457ac80ecb704bce0f6d5a16a47ae"
+      "raw_size": 81407,
+      "gz_size": 16136,
+      "raw_sha256": "bddae5c085ea5cbc7ec25b026fb4cad20c262f2113f9852c78ffa9d42e560e78",
+      "gz_sha256": "c1a1cfb60c8afcb995801f60844f4633c200bf877dfc8e2c6ecb8a96f39ec7dd"
     },
     {
       "url_path": "/js/arena-controller.js",
@@ -160,10 +160,10 @@
       "url_path": "/js/esp32-client.js",
       "fs_path": "/w/017.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 24912,
-      "gz_size": 5537,
-      "raw_sha256": "31d8fa2daa27ddf1a43429b6dc2aa0f5da5ca1877e584a21b2e17491badf108a",
-      "gz_sha256": "9c63068664002b68953082b999b8cccd626caa0e1a7cb012dbefb339fb3455f4"
+      "raw_size": 25643,
+      "gz_size": 5704,
+      "raw_sha256": "89c67391e2dcce222239be03817303bf1cee4713e6030d5c01b58d949e480d97",
+      "gz_sha256": "8aa9b197daa3c860afc1cc81ba55da2a5309fe10fa919c310471a17557db6024"
     },
     {
       "url_path": "/js/firmware-ui.js",

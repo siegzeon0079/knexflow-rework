@@ -604,6 +604,9 @@ test('webpage integration: ESP32 wireless bridge UI controls are present and wir
     'id="esp32BleConnectBtn"',
     'id="esp32WsConnectBtn"',
     'id="esp32SerialConnectBtn"',
+    'id="esp32WifiSsidInput"',
+    'id="esp32WifiPassInput"',
+    'id="esp32WifiApplyBtn"',
   ]) {
     assert.ok(html.includes(token), `index.html missing ${token}`);
   }
@@ -614,6 +617,7 @@ test('webpage integration: ESP32 wireless bridge UI controls are present and wir
   const bleCalls = [];
   const wsCalls = [];
   const serialCalls = [];
+  const wifiCalls = [];
 
   env.window.KnexEsp32Client = class MockKnexEsp32Client {
     constructor() {
@@ -632,6 +636,10 @@ test('webpage integration: ESP32 wireless bridge UI controls are present and wir
     async connectSerial() {
       serialCalls.push(true);
       this.isConnected = true;
+    }
+    async configureWifi(ssid, pass) {
+      wifiCalls.push({ ssid, pass });
+      return { ok: true, ip: '192.168.1.99' };
     }
     async disconnect() {
       this.isConnected = false;
@@ -653,4 +661,10 @@ test('webpage integration: ESP32 wireless bridge UI controls are present and wir
   await env.document.getElementById('esp32SerialConnectBtn').click();
   assert.equal(env.document.getElementById('transportSelect').value, 'esp32-serial');
   assert.equal(serialCalls.length, 1);
+
+  env.document.getElementById('esp32WifiSsidInput').value = 'ClassroomWiFi';
+  env.document.getElementById('esp32WifiPassInput').value = 'robotics2026';
+  await env.document.getElementById('esp32WifiApplyBtn').click();
+  assert.deepEqual(wifiCalls, [{ ssid: 'ClassroomWiFi', pass: 'robotics2026' }]);
+  assert.equal(env.document.getElementById('esp32WsUrlInput').value, 'ws://192.168.1.99:81');
 });

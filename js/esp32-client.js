@@ -509,6 +509,23 @@
       return parsed;
     }
 
+    async configureWifi(ssid, password, timeoutMs = 10000) {
+      const cleanSsid = String(ssid || '').replace(/[\r\n]/g, '').trim();
+      const cleanPass = String(password || '').replace(/[\r\n]/g, '');
+      if (!cleanSsid || !cleanPass) {
+        throw new Error('Both Wi-Fi SSID and password are required.');
+      }
+      const reply = await this._sendCommand(`WIFI ${cleanSsid} ${cleanPass}`, timeoutMs);
+      if (reply.startsWith('ERR ')) {
+        throw new Error(`ESP32 Wi-Fi setup failed: ${reply.slice(4)}`);
+      }
+      if (!reply.startsWith('OK')) {
+        throw new Error(`Unexpected WIFI reply: ${reply}`);
+      }
+      const ip = reply.slice(2).trim();
+      return { ok: true, ip };
+    }
+
     async sendReport(report) {
       const bytes = report instanceof Uint8Array ? report : Uint8Array.from(report || []);
       if (bytes.length !== REPORT_SIZE) {

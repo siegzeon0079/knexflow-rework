@@ -1835,6 +1835,41 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const esp32WifiApplyBtn = document.getElementById('esp32WifiApplyBtn');
+  if (esp32WifiApplyBtn) {
+    esp32WifiApplyBtn.addEventListener('click', async () => {
+      if (!esp32Client || !esp32Client.isConnected) {
+        appendLog('warn', 'Connect to the ESP32-S3 (via PAIR BLE or ESP32 USB) before configuring Wi-Fi.');
+        return;
+      }
+      const ssidInput = document.getElementById('esp32WifiSsidInput');
+      const passInput = document.getElementById('esp32WifiPassInput');
+      const ssid = ssidInput && ssidInput.value ? ssidInput.value.trim() : '';
+      const pass = passInput && passInput.value ? passInput.value : '';
+      if (!ssid || !pass) {
+        appendLog('warn', 'Enter both a 2.4 GHz Wi-Fi SSID and password.');
+        return;
+      }
+      esp32WifiApplyBtn.disabled = true;
+      try {
+        appendLog('sys', `Configuring ESP32-S3 Wi-Fi STA for '${ssid}'...`);
+        const res = await esp32Client.configureWifi(ssid, pass);
+        if (res && res.ip) {
+          const wsUrl = `ws://${res.ip}:81`;
+          const wsInput = document.getElementById('esp32WsUrlInput');
+          if (wsInput) wsInput.value = wsUrl;
+          appendLog('success', `ESP32-S3 connected to '${ssid}'! LAN IP: ${res.ip} (WebSocket updated to ${wsUrl} — click WI-FI to switch).`);
+        } else {
+          appendLog('success', `ESP32-S3 Wi-Fi configured for '${ssid}'.`);
+        }
+      } catch (err) {
+        appendLog('err', `ESP32 Wi-Fi setup failed: ${err && err.message ? err.message : err}`);
+      } finally {
+        esp32WifiApplyBtn.disabled = false;
+      }
+    });
+  }
+
   async function probeOnChipEsp32Host() {
     if (typeof KnexPlatformBridge === 'undefined' || !KnexPlatformBridge.isEsp32SoftApHost(window)) {
       return;
