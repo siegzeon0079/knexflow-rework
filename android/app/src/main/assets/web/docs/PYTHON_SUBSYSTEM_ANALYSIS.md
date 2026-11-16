@@ -19,34 +19,43 @@ The following diagram illustrates how the Python subsystem bridges the user appl
 
 ```mermaid
 flowchart TD
-    subgraph UI_Layer["Application & Backup Layer"]
-        BrowserApp["K'NEX Flow Browser UI\n(HTML5 / JS / Blockly)"]
-        BackupJSON["Program Library Backup\n(JSON Envelope v1)"]
-        CLI["CLI Tool\n(python -m knexflow_library)"]
+    subgraph UI_Layer["Application, SDK & Project Layer"]
+        BrowserApp["K'NEX Flow Web Studio\n(HTML5 / JS / Blockly)"]
+        SDK["KnexBox / devices / parser.py\n(Fluent API & KinexBasic)"]
+        Proj["project.py\n(.knexproj ZIP+CRC32 Bundler)"]
+        CLI["CLI Tool\n(knexflow / python -m knexflow_library)"]
     end
 
     subgraph Core_Package["knexflow_library Subsystem"]
-        LibInit["__init__.py\nProgram Record CRUD & Atomic I/O"]
-        Comp["compiler.py\nPure-Python Bytecode Compiler\n(AST, Expression Parser, Fixup Linker)"]
-        Pkg["packages.py\nCompiledProgram\n(Memory Validation & Checksums)"]
-        Trans["transport.py\nProgramUploader & HidApiTransport\n(Report Framing & Protocol State Machine)"]
+        Comp["5-Module Compiler\n(compiler.py, _blocks, _charts, _expressions, _flow)"]
+        IR["Symbolic IR & Linker\n(ir.py, codegen.py)"]
+        Audio["Pure-Python Audio & LCD\n(isd2130.py, audio_cues.py, audio_pipeline.py, image.py)"]
+        Pkg["packages.py\nCompiledProgram\n(32KB Code + 32KB LCD + 128KB Sound + soundDescriptors)"]
+        Dbg["debugger.py\nControllerDebugger\n(Breakpoints, Step, Float Registers)"]
+        Trans["transport.py & esp32.py\nProgramUploader, HID, Serial, TCP, BLE & AUDIO_STAGE"]
     end
 
-    subgraph Hardware_Target["K'NEX Controller (USB HID)"]
-        HID["USB HID Interface\nVID: 0x2A3A | PID: 0x03E8"]
-        SlotFlash["Stored Controller Slots\n(Slots 0 - 9)"]
+    subgraph Hardware_Target["K'NEX Controller (VID: 0x2A3A | PID: 0x03E8)"]
+        HID["Direct USB HID"]
+        ESP32["ESP32-S3-N16R8 Bridge\n(Serial / SoftAP TCP / BLE + PSRAM Audio Offload)"]
+        SlotFlash["Stored Slots 0-9 & Volatile Dev Slot 255"]
     end
-
-    BrowserApp <-->|Export / Import JSON| BackupJSON
-    BackupJSON <--> LibInit
-    CLI --> LibInit
-    CLI --> Trans
 
     BrowserApp -.->|Blockly XML| Comp
-    Comp -->|Manifest / Bytecode| Pkg
+    SDK --> Comp
+    Proj --> Comp
+    CLI --> Comp
+    CLI --> Trans
+    Comp --> IR
+    Comp --> Audio
+    IR -->|Bytecode| Pkg
+    Audio -->|ISD2130 ADPCM + soundDescriptors| Pkg
     Pkg --> Trans
+    Dbg --> Trans
     Trans -->|64-Byte HID Reports| HID
+    Trans -->|TX/RX + AUDIO_STAGE| ESP32
     HID --> SlotFlash
+    ESP32 -->|USB-OTG Host HID| SlotFlash
 ```
 
 ---
@@ -172,6 +181,41 @@ sequenceDiagram
 
 ---
 
+### 3.5. 5-Module Compiler Split & Symbolic IR (`compiler*.py`, `ir.py`, `codegen.py`)
+
+The compiler has been modularized into 5 focused files:
+- [`compiler.py`](../python/knexflow_library/compiler.py): Public entry points (`compile_workspace`, `compile_wait_workspace`, `profile_program_resources`).
+- [`compiler_blocks.py`](../python/knexflow_library/compiler_blocks.py): Blockly XML sanitization, block lowering, and bounded dynamic array (`N <= 8`) / procedure lowering.
+- [`compiler_charts.py`](../python/knexflow_library/compiler_charts.py): Multi-thread chart layout (`<= 16` concurrent threads) and join barrier resolution.
+- [`compiler_expressions.py`](../python/knexflow_library/compiler_expressions.py): Recursive-descent expression parser and smart-lowered math (`abs`, `min`, `max`, `clamp`, `%`, `sqrt`, `pow`, `log2`, `sin`, `cos`).
+- [`compiler_flow.py`](../python/knexflow_library/compiler_flow.py): Structured control-flow (`if/else`, `while`, `repeat`, `break`, `continue`) and jump fixup passes.
+- [`ir.py`](../python/knexflow_library/ir.py) & [`codegen.py`](../python/knexflow_library/codegen.py): Symbolic `ProgramIR`, `Instruction`, `Opcode`, `Label`, and `assemble_ir()` / `build_control_program()` emitter.
+
+---
+
+### 3.6. Pure-Software ISD2130 Audio, Vocal Tract Cues & 128×64 LCD (`isd2130.py`, `audio_cues.py`, `audio_pipeline.py`, `image.py`)
+
+- [`isd2130.py`](../python/knexflow_library/isd2130.py): Clean-room Nuvoton ISD2130 4-bit Enhanced ADPCM encoder/decoder (`isd2130_encode`, `isd2130_decode`), eliminating any dependency on legacy 32-bit Windows `ISD.dll`.
+- [`audio_cues.py`](../python/knexflow_library/audio_cues.py): Procedural telemetry audio cues (`ready`, `obstacle`, `warning`, `error`, `success`, `scan`, `click`, `low_battery`) and 3-formant robotic voice synthesis (`say`).
+- [`audio_pipeline.py`](../python/knexflow_library/audio_pipeline.py): Synthesizes `soundArea` payloads during compilation and emits compact `soundDescriptors` + `soundSampleRate` metadata on `CompiledProgram`.
+- [`image.py`](../python/knexflow_library/image.py): Page-based 128×64 monochrome bitmap encoder (up to 32 frames in 32 KB `imageArea`), GIF dithering, and procedural animations.
+
+---
+
+### 3.7. ESP32-S3 Wireless Bridge & `AUDIO_STAGE` Offload (`esp32.py`, `transport.py`)
+
+- [`esp32.py`](../python/knexflow_library/esp32.py): Implements `Esp32SerialTransport` (DTR/RTS kept de-asserted), `Esp32TcpTransport` (SoftAP `192.168.4.1:3333` / STA), and `Esp32BleTransport` (`bleak` Nordic UART GATT), plus `discover_esp32_ports()`, `discover_esp32_ble_devices()`, `build_firmware_platformio()`, and `build_littlefs_partition()`.
+- **ESP32 Audio Offload (`AUDIO_STAGE`):** `format_audio_offload_spec()`, `can_offload_audio_descriptors()`, and `_LineBridgeBase.stage_audio_offload()` allow `ProgramUploader` (`upload_dev` and `upload_to_slot`) to offload synthesis and ISD2130 encoding to the ESP32-S3's 8 MB PSRAM instead of streaming 128 KB `soundArea` over wireless links, with automatic fallback for non-offloadable `cue`/`voice` descriptors.
+
+---
+
+### 3.8. Portable `.knexproj` Bundler & In-Flight Debugger (`project.py`, `debugger.py`)
+
+- [`project.py`](../python/knexflow_library/project.py): `KnexProject` single-file ZIP+CRC32 archive format storing KinexBasic drafts, Blockly XML, LCD frames, audio tracks, and 2D Virtual Arena layouts.
+- [`debugger.py`](../python/knexflow_library/debugger.py): `ControllerDebugger` supporting hardware breakpoints (`'CF'`/`'CH'`), remote start/pause/resume/single-step (`'CA'`/`'CD'`/`'CE'`/`'CC'`), and live PIC float register read/write (`'CG'`).
+
+---
+
 ## 4. Testing & Conformance Verification
 
 The test suite in [`tests/python/`](../tests/python) contains tests using standard library `unittest`:
@@ -200,9 +244,10 @@ python -m unittest discover -s tests\python -v
 
 ---
 
-## 6. Recommendations & Future Enhancements
+## 6. Milestone History & Completed Enhancements (Phases 5–31)
 
-1. **Procedural Calls & Runtime Loops**: Expand `compiler.py` from statically unrolled loops to dynamic runtime loop opcodes.
-2. **Display Image Generation**: Implement a Python-native generator for the 32 KB LCD `imageArea` (currently initialized to zeros).
-3. **Sound Synthesizer / Converter**: Build a WAV-to-PCM conversion pipeline matching the 128 KB sound area directory and checksum specification.
-4. **Integration with Browser Backend**: Allow the web interface to optionally invoke the Python compiler service locally via HTTP or CLI instead of relying on PowerShell.
+All originally identified architectural recommendations have been implemented:
+1. **Procedural Calls & Runtime Loops**: Implemented parameterized `def`/`call`/`return`, runtime `while`/`repeat` loops, bounded dynamic arrays (`N <= 8`), and 16-thread concurrency.
+2. **Display Image Generation**: Implemented 128×64 monochrome bitmap encoding, GIF dithering, and procedural animations in `image.py`.
+3. **Sound Synthesizer / Converter**: Implemented pure-Python ISD2130 ADPCM (`isd2130.py`), retro SFX, RTTTL melodies, vocal-tract cues (`audio_cues.py`), and ESP32-S3 `AUDIO_STAGE` offload (`esp32.py`).
+4. **Offline Web Studio & Wireless Bridge**: Bundled Web Studio inside `knexflow_library/web/`, added `knexflow studio` / `knexflow app`, and added ESP32-S3 Serial/Wi-Fi TCP/BLE bridges.

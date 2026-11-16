@@ -106,6 +106,7 @@ All three transports implement the standard `ReportTransport` interface and drop
 
 ```python
 from knexflow_library import (
+    ControllerDebugger,
     Esp32BleTransport,
     Esp32SerialTransport,
     Esp32TcpTransport,
@@ -126,7 +127,9 @@ transport = Esp32TcpTransport("192.168.4.1", port=3333)
 try:
     print(transport.get_status())  # {"board": "ESP32-S3-N16R8", "hid_ready": True, "audio_offload": True, ...}
     uploader = ProgramUploader(transport)
-    uploader.upload_dev(compiled, start_after_upload=True)
+    result = uploader.upload_dev(compiled)
+    if result.verified:
+        ControllerDebugger(transport).start()
 finally:
     transport.close()
 ```
@@ -164,6 +167,16 @@ print(f"Sound entries: {len(compiled.sounds)}, Descriptors: {manifest.get('sound
 - **Portable Project Bundler (`KnexProject`):** Single-file `.knexproj` archives with deterministic CRC32 tamper detection storing KinexBasic source, Blockly XML, LCD frames, audio tracks, and 2D Virtual Arena state (`KnexProject.load("lab01.knexproj").compile()`).
 - **In-Flight Hardware Debugger (`ControllerDebugger`):** Hardware PC breakpoint traps (`'CF'`/`'CH'`), pause/resume/single-step (`'CD'`/`'CE'`/`'CC'`), and live PIC float register watch & injection (`'CG'`).
 - **Autonomous Navigation, CAD & ROS 2 (`knexflow_library.navigation`, `.cad`, `.ros`):** Shortest-arc 2D PID waypoint controller with Motor Action 4 encoder origin homing, K'NEX Studio `.json` 3D CAD parser & BOM analyzer, and ROS 2 `/odom`, `/tf`, `/range`, `/cmd_vel` bridge.
+
+---
+
+## Documentation & Examples Index
+
+- **Complete Python SDK & AI-Agent Reference:** [`docs/PYTHON_SDK_REFERENCE.md`](../docs/PYTHON_SDK_REFERENCE.md) (also bundled in `knexflow_library/web/docs/PYTHON_SDK_REFERENCE.md`)
+- **Python Subsystem Architecture Analysis:** [`docs/PYTHON_SUBSYSTEM_ANALYSIS.md`](../docs/PYTHON_SUBSYSTEM_ANALYSIS.md)
+- **Hardware & Bytecode Technical Specification:** [`docs/KNEXFLOW_TECHNICAL_SPECIFICATION.md`](../docs/KNEXFLOW_TECHNICAL_SPECIFICATION.md)
+- **KinexBasic EBNF Grammar:** [`docs/grammar_text_dsl.ebnf`](../docs/grammar_text_dsl.ebnf)
+- **ESP32-S3 Wireless Bridge Example (with `--dry-run`):** [`examples/esp32_wireless_bridge.py`](../examples/esp32_wireless_bridge.py)
 
 ---
 

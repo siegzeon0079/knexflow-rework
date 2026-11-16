@@ -225,8 +225,8 @@ Status updated: 2026-11-16 15:05
       4. Add a unit test in `tests/python/test_esp32.py` invoking `esp32_wireless_bridge.main(["--dry-run"])` and asserting exit code `0`.
     - **Verify:** `python examples/esp32_wireless_bridge.py --dry-run && python -m unittest tests/python/test_esp32.py -v`
 
-- [ ] **Milestone 84 — Comprehensive Python SDK & AI-Agent Reference Documentation (`docs/PYTHON_SDK_REFERENCE.md`, `docs/PYTHON_SUBSYSTEM_ANALYSIS.md`, `python/README.md`):**
-  - [ ] **Task 84.1 — Author Complete Single-File Python SDK & AI-Agent Reference (`docs/PYTHON_SDK_REFERENCE.md`):**
+- [x] **Milestone 84 — Comprehensive Python SDK & AI-Agent Reference Documentation (`docs/PYTHON_SDK_REFERENCE.md`, `docs/PYTHON_SUBSYSTEM_ANALYSIS.md`, `python/README.md`):**
+  - [x] **Task 84.1 — Author Complete Single-File Python SDK & AI-Agent Reference (`docs/PYTHON_SDK_REFERENCE.md`):**
     - **Goal:** Give human developers and LLM/AI agents a single, authoritative markdown reference covering 100% of the Python SDK surface area (automatically synced into `python/knexflow_library/web/docs/PYTHON_SDK_REFERENCE.md` so it ships inside the PyPI wheel).
     - **Implementation:**
       1. Create `docs/PYTHON_SDK_REFERENCE.md` covering:
@@ -238,7 +238,7 @@ Status updated: 2026-11-16 15:05
          - **Portable `.knexproj` Bundler, Debugger, Navigation, CAD & ROS 2:** `KnexProject` (`project.py`), `ControllerDebugger` (`debugger.py`), `PathNavigator` (`navigation/`), `parse_cad_file` (`cad/`), and `KnexRosBridge` (`ros/`).
       2. Run `python tools/sync_web_assets.py` so `docs/PYTHON_SDK_REFERENCE.md` is copied into `python/knexflow_library/web/docs/` and `android/app/src/main/assets/web/docs/`.
     - **Verify:** `python tools/sync_web_assets.py --check && python tools/test_all.py`
-  - [ ] **Task 84.2 — Refresh `docs/PYTHON_SUBSYSTEM_ANALYSIS.md`, Link from `python/README.md` & Run Final Phase 31 Gate:**
+  - [x] **Task 84.2 — Refresh `docs/PYTHON_SUBSYSTEM_ANALYSIS.md`, Link from `python/README.md` & Run Final Phase 31 Gate:**
     - **Goal:** Bring `docs/PYTHON_SUBSYSTEM_ANALYSIS.md` up to date with Phases 5–31 and link all reference docs from `python/README.md`.
     - **Implementation:**
       1. Update the architecture diagram and module breakdown in `docs/PYTHON_SUBSYSTEM_ANALYSIS.md` to include the 5-module compiler split (`compiler*.py`), Symbolic IR (`ir.py`, `codegen.py`), pure-software ISD2130 codec & vocal tract cues (`isd2130.py`, `audio_cues.py`), ESP32-S3 Serial/TCP/BLE bridge & audio offload (`esp32.py`), `.knexproj` bundler (`project.py`), and in-flight hardware debugger (`debugger.py`).
