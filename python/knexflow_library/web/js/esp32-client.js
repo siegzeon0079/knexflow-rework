@@ -79,6 +79,7 @@
       this.bleServer = null;
       this.bleTxChar = null;
       this.bleRxChar = null;
+      this._androidBle = null;
       this._bleChunkSize = DEFAULT_BLE_CHUNK_SIZE;
       this._bleWriteChain = Promise.resolve();
       this._onBleRxNotify = null;
@@ -98,7 +99,10 @@
     }
 
     static isWebBluetoothSupported(nav = (typeof navigator !== 'undefined' ? navigator : null)) {
-      return Boolean(nav && 'bluetooth' in nav && nav.bluetooth && typeof nav.bluetooth.requestDevice === 'function');
+      const hasWebBt = Boolean(nav && 'bluetooth' in nav && nav.bluetooth && typeof nav.bluetooth.requestDevice === 'function');
+      if (hasWebBt) return true;
+      const androidBle = typeof globalThis !== 'undefined' ? globalThis.KnexAndroidBle : null;
+      return Boolean(androidBle && typeof androidBle.isSupported === 'function' && androidBle.isSupported());
     }
 
     log(msg, type = 'info') {
@@ -185,8 +189,21 @@
 
     async connectBle({ device = null, chunkSize = DEFAULT_BLE_CHUNK_SIZE } = {}) {
       if (this.isConnected) return true;
+      const resolvedChunkSize = Number(chunkSize) > 0 ? Math.min(Number(chunkSize), 512) : DEFAULT_BLE_CHUNK_SIZE;
+      const hasWebBt = Boolean(
+        this.navigator &&
+        'bluetooth' in this.navigator &&
+        this.navigator.bluetooth &&
+        typeof this.navigator.bluetooth.requestDevice === 'function'
+      );
+      const androidBle = typeof globalThis !== 'undefined' ? globalThis.KnexAndroidBle : null;
+
+      if (!device && !hasWebBt && androidBle && typeof androidBle.isSupported === 'function' && androidBle.isSupported()) {
+        return this._connectAndroidBle(androidBle, resolvedChunkSize);
+      }
+
       if (!device) {
-        if (!KnexEsp32Client.isWebBluetoothSupported(this.navigator)) {
+        if (!hasWebBt) {
           throw new Error('Web Bluetooth API is not supported in this browser.');
         }
         device = await this.navigator.bluetooth.requestDevice({
@@ -201,7 +218,6 @@
         throw new Error('Selected BLE device does not expose a GATT server.');
       }
 
-      const resolvedChunkSize = Number(chunkSize) > 0 ? Math.min(Number(chunkSize), 512) : DEFAULT_BLE_CHUNK_SIZE;
       const server = await device.gatt.connect();
       const service = await server.getPrimaryService(KNEX_BLE_SERVICE_UUID);
       const txChar = await service.getCharacteristic(KNEX_BLE_CHAR_TX_UUID);
@@ -261,6 +277,62 @@
       if (this.bootHoldoffMs > 0) {
         await waitMs(this.bootHoldoffMs);
       }
+      this.isConnected = true;
+      if (typeof this.onStateChange === 'function') {
+        this.onStateChange({ connected: true, mode: 'ble', hidReady: this.hidReady });
+      }
+      return true;
+    }
+
+    async _connectAndroidBle(androidBle, chunkSize = DEFAULT_BLE_CHUNK_SIZE) {
+      const decoder = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
+      globalThis.__knexOnAndroidBleChunk = (b64) => {
+        if (!b64) return;
+        let bytes;
+        if (typeof atob === 'function') {
+          const bin = atob(b64);
+          bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        } else if (typeof Buffer !== 'undefined') {
+          bytes = Uint8Array.from(Buffer.from(b64, 'base64'));
+        } else {
+          return;
+        }
+        const text = decoder
+          ? decoder.decode(bytes, { stream: true })
+          : String.fromCharCode(...bytes);
+        this._consumeChunk(text);
+      };
+
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          reject(new Error('Timed out scanning/connecting to KNEXFlow-Bridge over Android BLE.'));
+        }, 10000);
+        if (timer && typeof timer.unref === 'function') timer.unref();
+
+        globalThis.__knexOnAndroidBleState = (connected, detail) => {
+          if (connected) {
+            clearTimeout(timer);
+            resolve(true);
+          } else if (!this.isConnected) {
+            clearTimeout(timer);
+            reject(new Error(detail || 'Android BLE connection failed.'));
+          } else {
+            this.isConnected = false;
+            this.hidReady = false;
+            this.mode = null;
+            this._androidBle = null;
+            if (typeof this.onStateChange === 'function') {
+              this.onStateChange({ connected: false, mode: 'ble', hidReady: false });
+            }
+          }
+        };
+        androidBle.connect();
+      });
+
+      this._androidBle = androidBle;
+      this._bleChunkSize = chunkSize;
+      this.mode = 'ble';
       this.isConnected = true;
       if (typeof this.onStateChange === 'function') {
         this.onStateChange({ connected: true, mode: 'ble', hidReady: this.hidReady });
@@ -347,6 +419,29 @@
           ? new TextEncoder().encode(payload)
           : Uint8Array.from(payload.split('').map((c) => c.charCodeAt(0)));
         await this.writer.write(encoded);
+        return;
+      }
+      if (this.mode === 'ble' && this._androidBle) {
+        const encoded = typeof TextEncoder !== 'undefined'
+          ? new TextEncoder().encode(payload)
+          : Uint8Array.from(payload.split('').map((c) => c.charCodeAt(0)));
+        const chunkSize = this._bleChunkSize > 0 ? this._bleChunkSize : DEFAULT_BLE_CHUNK_SIZE;
+        for (let offset = 0; offset < encoded.length; offset += chunkSize) {
+          const slice = encoded.slice(offset, offset + chunkSize);
+          let b64;
+          if (typeof btoa === 'function') {
+            let bin = '';
+            for (let i = 0; i < slice.length; i++) bin += String.fromCharCode(slice[i]);
+            b64 = btoa(bin);
+          } else if (typeof Buffer !== 'undefined') {
+            b64 = Buffer.from(slice).toString('base64');
+          } else {
+            throw new Error('Base64 encoding unavailable for Android BLE.');
+          }
+          if (!this._androidBle.writeChunkBase64(b64)) {
+            throw new Error('Android BLE writeChunkBase64 failed.');
+          }
+        }
         return;
       }
       if (this.mode === 'ble' && this.bleTxChar) {
@@ -541,6 +636,10 @@
       }
       this._onBleDisconnected = null;
       this.bleServer = null;
+      if (this._androidBle) {
+        try { this._androidBle.disconnect(); } catch (_) {}
+        this._androidBle = null;
+      }
       if (typeof this.onStateChange === 'function') {
         this.onStateChange({ connected: false, mode: prevMode, hidReady: false });
       }

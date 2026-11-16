@@ -1,7 +1,7 @@
 {
   "file_count": 76,
-  "total_raw_bytes": 3259516,
-  "total_gz_bytes": 852410,
+  "total_raw_bytes": 3263626,
+  "total_gz_bytes": 852983,
   "routes": [
     {
       "url_path": "/css/custom.css",
@@ -160,10 +160,10 @@
       "url_path": "/js/esp32-client.js",
       "fs_path": "/w/017.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 20802,
-      "gz_size": 4964,
-      "raw_sha256": "615f07ceeeedd73066ad3be24013e96c9a025d26f7df428bbb22ceecf8647536",
-      "gz_sha256": "7a56f7db9fffc67756bf8dd1acd8bb1764bb636667045df82362af40d2783a41"
+      "raw_size": 24912,
+      "gz_size": 5537,
+      "raw_sha256": "31d8fa2daa27ddf1a43429b6dc2aa0f5da5ca1877e584a21b2e17491badf108a",
+      "gz_sha256": "9c63068664002b68953082b999b8cccd626caa0e1a7cb012dbefb339fb3455f4"
     },
     {
       "url_path": "/js/firmware-ui.js",

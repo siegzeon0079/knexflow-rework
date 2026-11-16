@@ -30,11 +30,27 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private lateinit var usbManager: KnexUsbManager
+    private lateinit var bleManager: KnexBleManager
     private lateinit var bridge: KnexBridge
     private lateinit var assetLoader: WebViewAssetLoader
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var pendingExportBytes: ByteArray? = null
+    private var pendingPermissionCallback: (() -> Unit)? = null
+
+    private val requestBlePermissionsLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+            val cb = pendingPermissionCallback
+            pendingPermissionCallback = null
+            if (results.values.all { it }) {
+                cb?.invoke()
+            } else {
+                webView.evaluateJavascript(
+                    "window.__knexOnAndroidBleState && window.__knexOnAndroidBleState(false, 'Bluetooth permission denied');",
+                    null
+                )
+            }
+        }
 
     private val openDocumentsLauncher =
         registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -95,6 +111,10 @@ class MainActivity : AppCompatActivity() {
             }
         )
         bridge = KnexBridge(webView, usbManager)
+        bleManager = KnexBleManager(this, webView) { perms, onGranted ->
+            pendingPermissionCallback = onGranted
+            requestBlePermissionsLauncher.launch(perms)
+        }
 
         configureWebView()
         webView.loadUrl(STUDIO_ASSET_URL)
@@ -112,8 +132,10 @@ class MainActivity : AppCompatActivity() {
         settings.useWideViewPort = true
         settings.loadWithOverviewMode = true
         settings.cacheMode = WebSettings.LOAD_DEFAULT
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
 
         webView.addJavascriptInterface(bridge, "KnexAndroidNative")
+        webView.addJavascriptInterface(bleManager, "KnexAndroidBle")
         webView.addJavascriptInterface(DownloadHelper(), "KnexAndroidDownloads")
 
         webView.setDownloadListener { url, _, contentDisposition, mimeType, _ ->
@@ -258,6 +280,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        bleManager.disconnect()
         usbManager.disconnect()
         webView.destroy()
         super.onDestroy()

@@ -389,3 +389,55 @@ test('KnexEsp32Client Web Bluetooth connects, chunks TX/RX, integrates with asHi
   assert.equal(rxListeners.size, 0);
   assert.equal(disconnectListeners.size, 0);
 });
+
+test('KnexEsp32Client falls back to KnexAndroidBle native bridge when Web Bluetooth is absent', async () => {
+  const prevAndroidBle = globalThis.KnexAndroidBle;
+  const writes = [];
+  let disconnected = false;
+
+  globalThis.KnexAndroidBle = {
+    isSupported: () => true,
+    connect: () => {
+      setTimeout(() => {
+        globalThis.__knexOnAndroidBleState(true, 'KNEXFlow-Bridge');
+      }, 0);
+    },
+    writeChunkBase64: (b64) => {
+      const text = Buffer.from(b64, 'base64').toString('utf8');
+      writes.push(text);
+      if (text.trim() === 'PING') {
+        globalThis.__knexOnAndroidBleChunk(Buffer.from('PONG\n', 'utf8').toString('base64'));
+      }
+      return true;
+    },
+    disconnect: () => {
+      disconnected = true;
+    },
+  };
+
+  try {
+    assert.equal(KnexEsp32Client.isWebBluetoothSupported({}), true);
+    const client = new KnexEsp32Client({ navigator: {}, bootHoldoffMs: 0 });
+    await client.connectBle();
+    assert.equal(client.isConnected, true);
+    assert.equal(client.mode, 'ble');
+    assert.equal(await client.ping(), true);
+    assert.deepEqual(writes, ['PING\n']);
+
+    const rxPkt = new Uint8Array(64);
+    rxPkt[0] = 0xff;
+    rxPkt[1] = 0x01;
+    const reports = [];
+    client.onReport = (r) => reports.push(r);
+    globalThis.__knexOnAndroidBleChunk(Buffer.from(`RX ${bytesToHex(rxPkt)}\n`, 'utf8').toString('base64'));
+    assert.equal(reports.length, 1);
+    assert.equal(reports[0][0], 0xff);
+
+    await client.disconnect();
+    assert.equal(disconnected, true);
+  } finally {
+    globalThis.KnexAndroidBle = prevAndroidBle;
+    delete globalThis.__knexOnAndroidBleChunk;
+    delete globalThis.__knexOnAndroidBleState;
+  }
+});
