@@ -69,6 +69,13 @@
     return Boolean(w && w.location && w.location.protocol === 'file:');
   }
 
+  function isEsp32SoftApHost(win) {
+    const w = defaultWin(win);
+    if (!w) return false;
+    if (w.__KNEX_ESP32_ONCHIP__ === true) return true;
+    return Boolean(w.location && w.location.hostname === '192.168.4.1');
+  }
+
   function defaultNav(nav, win) {
     if (nav !== undefined) return nav;
     if (win && win.navigator) return win.navigator;
@@ -91,6 +98,7 @@
 
     const hasWebHid = Boolean(n && 'hid' in n);
     const hasWebSerial = Boolean(n && 'serial' in n);
+    const hasWebBluetooth = Boolean(n && 'bluetooth' in n);
     const hasAudioContext = Boolean(w && (w.AudioContext || w.webkitAudioContext));
     const usesWebkitAudioPrefix = Boolean(w && !w.AudioContext && w.webkitAudioContext);
     const recommendedTransport = hasWebHid ? 'hid' : 'studio';
@@ -99,6 +107,7 @@
       browserFamily,
       hasWebHid,
       hasWebSerial,
+      hasWebBluetooth,
       hasAudioContext,
       usesWebkitAudioPrefix,
       recommendedTransport,
@@ -176,6 +185,7 @@
     isTauri,
     isAndroidWebView,
     isStandalone,
+    isEsp32SoftApHost,
     detectBrowserCapabilities,
     saveExportFile,
   };

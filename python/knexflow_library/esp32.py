@@ -340,11 +340,6 @@ class Esp32TcpTransport(_LineBridgeBase):
         self._sock = sock
         self._file = sock.makefile("r", encoding="utf-8", errors="replace")
         super().__init__(boot_holdoff_sec=boot_holdoff_sec)
-        if hasattr(self._serial, "reset_input_buffer"):
-            try:
-                self._serial.reset_input_buffer()
-            except Exception:
-                pass
         self._start_reader()
 
     def _write_raw(self, payload: bytes) -> None:
@@ -364,3 +359,126 @@ class Esp32TcpTransport(_LineBridgeBase):
             self._file.close()
         finally:
             self._sock.close()
+
+
+def find_arduino_esp32_tool(tool_name: str) -> str | None:
+    """Locate an Arduino-ESP32 CLI tool (e.g. mklittlefs, esptool) on PATH or in Arduino15."""
+    import os
+    import shutil
+    from pathlib import Path
+
+    for candidate in (tool_name, f"{tool_name}.exe"):
+        found = shutil.which(candidate)
+        if found:
+            return found
+
+    search_roots = []
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if local_app_data:
+        search_roots.append(Path(local_app_data) / "Arduino15" / "packages" / "esp32" / "tools" / tool_name)
+    home = Path.home()
+    search_roots.extend([
+        home / "AppData" / "Local" / "Arduino15" / "packages" / "esp32" / "tools" / tool_name,
+        home / ".arduino15" / "packages" / "esp32" / "tools" / tool_name,
+        home / "Library" / "Arduino15" / "packages" / "esp32" / "tools" / tool_name,
+    ])
+
+    for root in search_roots:
+        if not root.is_dir():
+            continue
+        for exe_name in (f"{tool_name}.exe", tool_name):
+            matches = sorted(root.glob(f"*/{exe_name}"), reverse=True)
+            if matches:
+                return str(matches[0])
+    return None
+
+
+def build_littlefs_partition(
+    *,
+    repo_root: str | object | None = None,
+    output_bin: str | object | None = None,
+    partition_size: int = 0x9E0000,
+    block_size: int = 4096,
+    page_size: int = 256,
+    flash_offset: int = 0x610000,
+    mklittlefs_path: str | object | None = None,
+    esptool_path: str | object | None = None,
+    flash: bool = False,
+    port: str | None = None,
+    runner: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """Package Web Studio assets and build (optionally flash) the ESP32 LittleFS partition."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    root = Path(repo_root) if repo_root is not None else Path(__file__).resolve().parents[2]
+    fw_dir = root / "firmware" / "esp32_knex_bridge"
+    data_dir = fw_dir / "data"
+    bin_path = Path(output_bin) if output_bin is not None else (fw_dir / "build" / "littlefs.bin")
+    bin_path.parent.mkdir(parents=True, exist_ok=True)
+
+    run_fn = runner if runner is not None else subprocess.run
+
+    build_script = root / "tools" / "build_esp32_web_fs.py"
+    if not build_script.is_file():
+        raise FileNotFoundError(f"Asset packager script not found: {build_script}")
+
+    run_fn([sys.executable, str(build_script), "--output-dir", str(fw_dir)], check=True)
+
+    mklittlefs_bin = str(mklittlefs_path) if mklittlefs_path is not None else find_arduino_esp32_tool("mklittlefs")
+    if not mklittlefs_bin:
+        raise RuntimeError(
+            "mklittlefs binary not found on PATH or in Arduino15 esp32 tools directory."
+        )
+
+    run_fn(
+        [
+            mklittlefs_bin,
+            "-c",
+            str(data_dir),
+            "-b",
+            str(block_size),
+            "-p",
+            str(page_size),
+            "-s",
+            str(partition_size),
+            str(bin_path),
+        ],
+        check=True,
+    )
+
+    flashed = False
+    if flash:
+        if not port:
+            raise ValueError("Serial --port is required when flash=True.")
+        esptool_bin = str(esptool_path) if esptool_path is not None else find_arduino_esp32_tool("esptool")
+        flash_cmd = (
+            [esptool_bin]
+            if esptool_bin
+            else [sys.executable, "-m", "esptool"]
+        )
+        flash_cmd.extend([
+            "--chip",
+            "esp32s3",
+            "--port",
+            str(port),
+            "--baud",
+            "460800",
+            "write_flash",
+            hex(flash_offset),
+            str(bin_path),
+        ])
+        run_fn(flash_cmd, check=True)
+        flashed = True
+
+    return {
+        "firmware_dir": str(fw_dir),
+        "data_dir": str(data_dir),
+        "image_path": str(bin_path),
+        "partition_size": partition_size,
+        "flash_offset": hex(flash_offset),
+        "mklittlefs": mklittlefs_bin,
+        "flashed": flashed,
+        "port": port,
+    }

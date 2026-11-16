@@ -73,6 +73,7 @@
       this._readLoopActive = false;
       this._lineBuffer = '';
       this._pendingCtrlResolvers = [];
+      this._hidInputListeners = new Set();
 
       this.onReport = null;
       this.onStateChange = null;
@@ -199,8 +200,11 @@
     _handleLine(line) {
       if (line.startsWith('RX ') || line.startsWith('rx ')) {
         const bytes = hexToBytes(line.slice(3));
-        if (bytes && typeof this.onReport === 'function') {
-          this.onReport(bytes);
+        if (bytes) {
+          if (typeof this.onReport === 'function') {
+            this.onReport(bytes);
+          }
+          this._emitHidInputReport(bytes);
         }
         return;
       }
@@ -294,6 +298,75 @@
         throw new Error(`ESP32 HID transmit failed: ${reply.slice(4)}`);
       }
       return true;
+    }
+
+    _emitHidInputReport(bytes) {
+      if (!this._hidInputListeners || this._hidInputListeners.size === 0) return;
+      for (const entry of this._hidInputListeners) {
+        const event = {
+          device: entry.device,
+          reportId: 0x00,
+          data: new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+        };
+        if (typeof entry.device.oninputreport === 'function') {
+          try { entry.device.oninputreport(event); } catch (_) {}
+        }
+        for (const fn of entry.listeners) {
+          try { fn(event); } catch (_) {}
+        }
+      }
+    }
+
+    asHidDevice() {
+      const client = this;
+      const listeners = new Set();
+      const adapter = {
+        get opened() {
+          return Boolean(client.isConnected);
+        },
+        vendorId: 0x2A3A,
+        productId: 0x03E8,
+        productName: "K'NEX Control Box (ESP32 Bridge)",
+        oninputreport: null,
+        async open() {
+          return true;
+        },
+        async close() {
+          return client.disconnect();
+        },
+        async sendReport(_reportId, data) {
+          let bytes;
+          if (data instanceof Uint8Array) {
+            bytes = data;
+          } else if (ArrayBuffer.isView(data)) {
+            bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+          } else if (data instanceof ArrayBuffer) {
+            bytes = new Uint8Array(data);
+          } else {
+            bytes = Uint8Array.from(data || []);
+          }
+          if (bytes.length < REPORT_SIZE) {
+            const padded = new Uint8Array(REPORT_SIZE);
+            padded.set(bytes);
+            bytes = padded;
+          } else if (bytes.length > REPORT_SIZE) {
+            bytes = bytes.slice(0, REPORT_SIZE);
+          }
+          return client.sendReport(bytes);
+        },
+        addEventListener(type, fn) {
+          if (type === 'inputreport' && typeof fn === 'function') {
+            listeners.add(fn);
+          }
+        },
+        removeEventListener(type, fn) {
+          if (type === 'inputreport') {
+            listeners.delete(fn);
+          }
+        },
+      };
+      this._hidInputListeners.add({ device: adapter, listeners });
+      return adapter;
     }
 
     async disconnect() {

@@ -94,12 +94,13 @@ test('KnexPlatformBridge.saveExportFile uses browser Blob download fallback', ()
 test('KnexPlatformBridge.detectBrowserCapabilities classifies Chrome, Edge, Firefox, and Safari/WebKit', () => {
   const chromeCaps = KnexPlatformBridge.detectBrowserCapabilities(
     { AudioContext: function () {} },
-    { userAgent: 'Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36', hid: {}, serial: {} }
+    { userAgent: 'Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36', hid: {}, serial: {}, bluetooth: {} }
   );
   assert.deepEqual(chromeCaps, {
     browserFamily: 'chromium',
     hasWebHid: true,
     hasWebSerial: true,
+    hasWebBluetooth: true,
     hasAudioContext: true,
     usesWebkitAudioPrefix: false,
     recommendedTransport: 'hid',
@@ -111,6 +112,7 @@ test('KnexPlatformBridge.detectBrowserCapabilities classifies Chrome, Edge, Fire
   );
   assert.equal(edgeCaps.browserFamily, 'chromium');
   assert.equal(edgeCaps.hasWebHid, true);
+  assert.equal(edgeCaps.hasWebBluetooth, false);
   assert.equal(edgeCaps.recommendedTransport, 'hid');
 
   const firefoxCaps = KnexPlatformBridge.detectBrowserCapabilities(
@@ -121,6 +123,7 @@ test('KnexPlatformBridge.detectBrowserCapabilities classifies Chrome, Edge, Fire
     browserFamily: 'firefox',
     hasWebHid: false,
     hasWebSerial: false,
+    hasWebBluetooth: false,
     hasAudioContext: true,
     usesWebkitAudioPrefix: false,
     recommendedTransport: 'studio',
@@ -134,8 +137,16 @@ test('KnexPlatformBridge.detectBrowserCapabilities classifies Chrome, Edge, Fire
     browserFamily: 'webkit',
     hasWebHid: false,
     hasWebSerial: false,
+    hasWebBluetooth: false,
     hasAudioContext: true,
     usesWebkitAudioPrefix: true,
     recommendedTransport: 'studio',
   });
+});
+
+test('KnexPlatformBridge.isEsp32SoftApHost detects 192.168.4.1 and __KNEX_ESP32_ONCHIP__', () => {
+  assert.equal(KnexPlatformBridge.isEsp32SoftApHost({ location: { hostname: '192.168.4.1' } }), true);
+  assert.equal(KnexPlatformBridge.isEsp32SoftApHost({ __KNEX_ESP32_ONCHIP__: true, location: { hostname: 'example.com' } }), true);
+  assert.equal(KnexPlatformBridge.isEsp32SoftApHost({ location: { hostname: '127.0.0.1' } }), false);
+  assert.equal(KnexPlatformBridge.isEsp32SoftApHost(null), false);
 });

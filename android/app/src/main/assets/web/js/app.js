@@ -686,6 +686,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         await hid.disconnect();
         if (serial.isConnected) await serial.disconnect();
+        if (esp32Client && esp32Client.isConnected) await esp32Client.disconnect();
         updateConnectionStatus(false, 'DISCONNECTED');
       }
     } else {
@@ -1724,6 +1725,70 @@ document.addEventListener('DOMContentLoaded', () => {
   if (arenaController) window.__knexArenaController = arenaController;
   if (telemetryUi) window.__knexTelemetryUi = telemetryUi;
 
-  // Check for already-paired HID devices on initial page load
-  hid.autoConnect().catch(() => {});
+  /* =========================================================================
+     ESP32-S3 WIRELESS / ON-CHIP BRIDGE AUTO-ATTACH (Milestone 79 / Task 79.5)
+     ========================================================================= */
+  let esp32Client = null;
+
+  async function connectEsp32Bridge({ mode = 'websocket', url = null } = {}) {
+    if (typeof KnexEsp32Client === 'undefined') {
+      throw new Error('KnexEsp32Client module is not loaded.');
+    }
+    if (esp32Client && esp32Client.isConnected) {
+      await esp32Client.disconnect();
+    }
+    const bootHoldoffMs = mode === 'serial' ? 2500 : 0;
+    esp32Client = new KnexEsp32Client({ bootHoldoffMs });
+    esp32Client.onLog = (msg, type = 'sys') => appendLog(type, msg);
+    esp32Client.onStateChange = (info) => {
+      if (!info.connected && state.connected) {
+        updateConnectionStatus(false, 'DISCONNECTED');
+      }
+    };
+
+    if (mode === 'serial') {
+      await esp32Client.connectSerial();
+    } else if (mode === 'ble' && typeof esp32Client.connectBle === 'function') {
+      await esp32Client.connectBle();
+    } else {
+      const host = (typeof location !== 'undefined' && location.hostname) ? location.hostname : '192.168.4.1';
+      const wsUrl = url || `ws://${host}:81`;
+      await esp32Client.connectWebSocket(wsUrl);
+    }
+
+    await hid.attachDevice(esp32Client.asHidDevice());
+    const labelMap = {
+      serial: "K'NEX BOX (ESP32 SERIAL)",
+      ble: "K'NEX BOX (ESP32 BLE)",
+      websocket: "K'NEX BOX (ESP32 WI-FI)",
+    };
+    updateConnectionStatus(true, labelMap[mode] || "K'NEX BOX (ESP32 BRIDGE)");
+    return esp32Client;
+  }
+
+  window.__knexConnectEsp32Bridge = connectEsp32Bridge;
+
+  async function probeOnChipEsp32Host() {
+    if (typeof KnexPlatformBridge === 'undefined' || !KnexPlatformBridge.isEsp32SoftApHost(window)) {
+      return;
+    }
+    try {
+      const res = await fetch('/api/esp32/status', { cache: 'no-store' });
+      if (!res.ok) return;
+      const status = await res.json();
+      const wsPort = Number(status && status.ws_port) || 81;
+      const host = (typeof location !== 'undefined' && location.hostname) ? location.hostname : '192.168.4.1';
+      appendLog('sys', `On-chip ESP32-S3 studio detected (${status.board || 'ESP32-S3'}). Connecting WebSocket bridge...`);
+      await connectEsp32Bridge({ mode: 'websocket', url: `ws://${host}:${wsPort}` });
+    } catch (err) {
+      appendLog('warn', `ESP32-S3 auto-attach skipped: ${err && err.message ? err.message : err}`);
+    }
+  }
+
+  // Check for already-paired HID devices on initial page load, or auto-attach on-chip ESP32 bridge
+  if (typeof KnexPlatformBridge !== 'undefined' && KnexPlatformBridge.isEsp32SoftApHost(window)) {
+    probeOnChipEsp32Host();
+  } else {
+    hid.autoConnect().catch(() => {});
+  }
 });

@@ -167,3 +167,69 @@ test('KnexEsp32Client WebSocket transport connects, sends TX, and decodes RX', a
 
   await client.disconnect();
 });
+
+test('KnexEsp32Client.asHidDevice() exposes WebHID-compatible HIDDevice adapter', async () => {
+  const sent = [];
+  let wsInstance = null;
+  class MockWebSocket {
+    constructor(url) {
+      this.url = url;
+      wsInstance = this;
+      setTimeout(() => { if (this.onopen) this.onopen(); }, 0);
+    }
+    send(msg) {
+      sent.push(msg.trim());
+      if (msg.trim().startsWith('TX ')) {
+        this.onmessage({ data: 'OK' });
+      }
+    }
+    close() {
+      if (this.onclose) this.onclose();
+    }
+  }
+
+  const client = new KnexEsp32Client({ WebSocket: MockWebSocket, bootHoldoffMs: 0 });
+  const hidDevice = client.asHidDevice();
+  assert.equal(hidDevice.vendorId, 0x2A3A);
+  assert.equal(hidDevice.productId, 0x03E8);
+  assert.equal(hidDevice.productName, "K'NEX Control Box (ESP32 Bridge)");
+  assert.equal(hidDevice.opened, false);
+
+  await client.connectWebSocket('ws://192.168.4.1:81');
+  assert.equal(hidDevice.opened, true);
+  assert.equal(await hidDevice.open(), true);
+
+  const listenerEvents = [];
+  const onInputReportEvents = [];
+  const listener = (evt) => listenerEvents.push(evt);
+  hidDevice.addEventListener('inputreport', listener);
+  hidDevice.oninputreport = (evt) => onInputReportEvents.push(evt);
+
+  const outBuf = new Uint8Array(64);
+  outBuf[0] = 0x49;
+  outBuf[1] = 0x49;
+  await hidDevice.sendReport(0x00, outBuf);
+  assert.ok(sent.some((s) => s.startsWith('TX 4949')));
+
+  const inPkt = new Uint8Array(64);
+  inPkt[0] = 0xff;
+  inPkt[1] = 0x01;
+  inPkt[2] = 0x55;
+  wsInstance.onmessage({ data: `RX ${bytesToHex(inPkt)}` });
+
+  assert.equal(listenerEvents.length, 1);
+  assert.equal(onInputReportEvents.length, 1);
+  assert.equal(listenerEvents[0].device, hidDevice);
+  assert.equal(listenerEvents[0].reportId, 0x00);
+  assert.ok(listenerEvents[0].data instanceof DataView);
+  assert.equal(listenerEvents[0].data.getUint8(0), 0xff);
+  assert.equal(listenerEvents[0].data.getUint8(2), 0x55);
+
+  hidDevice.removeEventListener('inputreport', listener);
+  wsInstance.onmessage({ data: `RX ${bytesToHex(inPkt)}` });
+  assert.equal(listenerEvents.length, 1);
+  assert.equal(onInputReportEvents.length, 2);
+
+  await hidDevice.close();
+  assert.equal(hidDevice.opened, false);
+});

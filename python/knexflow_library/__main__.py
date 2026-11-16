@@ -312,6 +312,8 @@ def main(argv: list[str] | None = None) -> int:
     p_esp32.add_argument("--host", help="ESP32 Wi-Fi bridge IP/hostname")
     p_esp32.add_argument("--tcp-port", type=int, default=3333, help="TCP port (default: 3333)")
     p_esp32.add_argument("--probe", action="store_true", help="Probe K'NEX Control Box through the ESP32 bridge")
+    p_esp32.add_argument("--build-fs", action="store_true", help="Package Web Studio assets into ESP32 LittleFS partition")
+    p_esp32.add_argument("--flash-fs", action="store_true", help="Flash packaged LittleFS partition to ESP32-S3 (requires --port)")
 
     if not raw_argv:
         parser.print_help()
@@ -365,8 +367,21 @@ def main(argv: list[str] | None = None) -> int:
     if args.subcommand == "cad":
         return _cmd_cad(args)
     if args.subcommand == "esp32":
-        from .esp32 import Esp32SerialTransport, Esp32TcpTransport, discover_esp32_ports
+        from .esp32 import (
+            Esp32SerialTransport,
+            Esp32TcpTransport,
+            build_littlefs_partition,
+            discover_esp32_ports,
+        )
         from .probe import probe_controller
+
+        if args.build_fs or args.flash_fs:
+            result = build_littlefs_partition(
+                flash=bool(args.flash_fs),
+                port=args.port,
+            )
+            _safe_print(json.dumps(result, indent=2))
+            return 0
 
         if args.scan or (not args.port and not args.host):
             ports = discover_esp32_ports()
