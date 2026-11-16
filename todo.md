@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-16 15:05
+Status updated: 2026-11-16 16:20
 
 ---
 
@@ -151,7 +151,7 @@ Status updated: 2026-11-16 15:05
     - Pipelined 256-byte BLE chunks via compact `TXN` framing (`sendReportNowait` microtask coalescing) and switched `knex_play_melody` to `5333 Hz` (`fast` quality), reducing melody payload size by ~33%.
     - **Verify:** `python tools/test_all.py` (**935 / 935 passing**: 446 Node.js + 489 Python)
 
-### Phase 30 — ESP32-S3 On-Device Melody Synthesis, ISD2130 Encoding Offload & PlatformIO Toolchain *(Completed on `feat/esp32-audio-offload`)*
+### Phase 30 — ESP32-S3 On-Device Melody Synthesis, ISD2130 Encoding Offload & PlatformIO Toolchain *(Completed)*
 - [x] **Milestone 81 — ESP32-S3 On-Device Audio Offload & PlatformIO `ESP32-S3-N16R8` Build System (`firmware/esp32_knex_bridge/`, `js/bytecode-compiler.js`, `js/firmware-ui.js`, `js/esp32-client.js`, `js/hid-uploader.js`, `python/knexflow_library/`, `index.html`, `js/app.js`):**
   - [x] **Task 81.1 — On-Device PSRAM Synthesizer, Fast ISD2130 ADPCM Encoder & USB-OTG HID Streamer (`firmware/esp32_knex_bridge/esp32_audio_offload.h`, `esp32_knex_bridge.ino`):**
     - Implemented `AUDIO_STAGE <slot> <sampleRate> <specs>` command synthesizing all 17 `MELODY_PRESETS` (`M:<preset>`), single notes (`N:<freq_x100>:<dur_ms>`), retro synth sweeps (`S:<sf_x100>:<ef_x100>:<dur_ms>:<wf>` across square/sine/sawtooth/triangle/noise), and custom `(freq, dur)` pairs (`P:...`) into 16-bit mono PCM in 8 MB Octal PSRAM.
@@ -169,7 +169,7 @@ Status updated: 2026-11-16 15:05
     - Added unit and integration tests covering `AUDIO_STAGE` framing, `firmware-ui.js` descriptor forwarding, Slot `255` & Slot `0` offload/caching/fallback, `#esp32AudioOffloadToggle` UI transitions, Python `soundDescriptors` emission, and PlatformIO build helpers; synchronized Web/Android/LittleFS assets (`tools/sync_web_assets.py`, `tools/build_esp32_web_fs.py`).
     - **Verify:** `python tools/test_all.py` (**938 / 938 passing**: 448 Node.js + 490 Python)
 
-### Phase 31 — Python SDK Completeness, Native Python ESP32 Audio Offload, PEP 561 Typing & AI-Agent Reference Documentation *(Planned — Next Up)*
+### Phase 31 — Python SDK Completeness, Native Python ESP32 Audio Offload, PEP 561 Typing & AI-Agent Reference Documentation *(Completed)*
 > [!IMPORTANT]
 > **Mandatory Git & Repository Practices (Enforced Across All Tasks in Phase 31):**
 > 1. **Feature Branch Workflow:** Always work on a dedicated feature branch (e.g., `feat/esp32-audio-offload` or `git checkout -b feat/python-sdk-completeness`). Never commit untested or partial changes directly to `main`.
@@ -244,7 +244,7 @@ Status updated: 2026-11-16 15:05
       1. Update the architecture diagram and module breakdown in `docs/PYTHON_SUBSYSTEM_ANALYSIS.md` to include the 5-module compiler split (`compiler*.py`), Symbolic IR (`ir.py`, `codegen.py`), pure-software ISD2130 codec & vocal tract cues (`isd2130.py`, `audio_cues.py`), ESP32-S3 Serial/TCP/BLE bridge & audio offload (`esp32.py`), `.knexproj` bundler (`project.py`), and in-flight hardware debugger (`debugger.py`).
       2. Add a "Documentation & Examples Index" section in `python/README.md` linking to `docs/PYTHON_SDK_REFERENCE.md`, `docs/PYTHON_SUBSYSTEM_ANALYSIS.md`, `docs/KNEXFLOW_TECHNICAL_SPECIFICATION.md`, `docs/grammar_text_dsl.ebnf`, and `examples/esp32_wireless_bridge.py`.
       3. Run `python tools/sync_web_assets.py`, `python tools/build_esp32_web_fs.py --check`, and `python tools/test_all.py`, then commit cleanly following the Phase 31 Git rules.
-    - **Verify:** `python tools/sync_web_assets.py --check && python tools/build_esp32_web_fs.py --check && python tools/test_all.py`
+    - **Verify:** `python tools/sync_web_assets.py --check && python tools/build_esp32_web_fs.py --check && python tools/test_all.py` (**942 / 942 passing**: 448 Node.js + 494 Python)
 
 *All earlier phases through **Phase 28 (Milestones 1–77)** are complete and archived in Section 7.*
 
