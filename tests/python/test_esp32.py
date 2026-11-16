@@ -697,6 +697,15 @@ class Esp32BridgeTests(unittest.TestCase):
         self.assertEqual(len(raw_disabled.stage_calls), 0)
         self.assertTrue(any(r[0] == 0x4D and r[1] == 0x45 for r in raw_disabled.sent_reports))
 
+    def test_esp32_wireless_bridge_example_dry_run(self) -> None:
+        examples_dir = str(ROOT / "examples")
+        if examples_dir not in sys.path:
+            sys.path.insert(0, examples_dir)
+        import esp32_wireless_bridge  # noqa: E402
+
+        exit_code = esp32_wireless_bridge.main(["--dry-run"])
+        self.assertEqual(exit_code, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

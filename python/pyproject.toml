@@ -51,7 +51,7 @@ knexflow = "knexflow_library.__main__:main"
 py-modules = ["knexflow"]
 
 [tool.setuptools.package-data]
-"*" = ["web/**/*", "web/*"]
+"*" = ["py.typed", "web/**/*", "web/*"]
 
 [tool.setuptools.packages.find]
 where = ["."]

@@ -208,15 +208,15 @@ Status updated: 2026-11-16 15:05
       6. Add unit tests in `tests/python/test_esp32.py` covering Python `ProgramUploader` Slot `255` offload + session caching, Slot `0` offload + phase-3 finalize checksum, and automatic fallback on `cue`/`voice` descriptors.
     - **Verify:** `python -m unittest tests/python/test_esp32.py -v && python tools/test_all.py`
 
-- [ ] **Milestone 83 — PEP 561 `py.typed` Marker, Package Hygiene & Runnable ESP32 Bridge Example (`python/knexflow_library/py.typed`, `python/pyproject.toml`, `examples/esp32_wireless_bridge.py`):**
-  - [ ] **Task 83.1 — Add PEP 561 `py.typed` Marker & Package Data Rules (`python/knexflow_library/py.typed`, `python/pyproject.toml`, `python/MANIFEST.in`):**
+- [x] **Milestone 83 — PEP 561 `py.typed` Marker, Package Hygiene & Runnable ESP32 Bridge Example (`python/knexflow_library/py.typed`, `python/pyproject.toml`, `examples/esp32_wireless_bridge.py`):**
+  - [x] **Task 83.1 — Add PEP 561 `py.typed` Marker & Package Data Rules (`python/knexflow_library/py.typed`, `python/pyproject.toml`, `python/MANIFEST.in`):**
     - **Goal:** Enable static type checkers (Pylance, Mypy, Pyright, Cursor) and AI coding agents inspecting an installed `knexflow` wheel to automatically use `knexflow_library`'s inline type hints.
     - **Implementation:**
       1. Create an empty `python/knexflow_library/py.typed` marker file.
       2. Update `[tool.setuptools.package-data]` in `python/pyproject.toml` to `"*" = ["py.typed", "web/**/*", "web/*"]` and add `include knexflow_library/py.typed` to `python/MANIFEST.in`.
       3. Align version strings if needed and verify no untracked build artifacts exist under `python/`.
     - **Verify:** `python tools/test_all.py`
-  - [ ] **Task 83.2 — Create Runnable ESP32-S3 Wireless Bridge Example Script (`examples/esp32_wireless_bridge.py`, `tests/python/test_esp32.py`):**
+  - [x] **Task 83.2 — Create Runnable ESP32-S3 Wireless Bridge Example Script (`examples/esp32_wireless_bridge.py`, `tests/python/test_esp32.py`):**
     - **Goal:** Provide a clear, copy-pasteable reference script in `examples/` showing how to discover and use the ESP32-S3 bridge over Serial, Standalone SoftAP Wi-Fi TCP (`192.168.4.1:3333`), and BLE GATT (`KNEXFlow-Bridge`) with on-device audio offload.
     - **Implementation:**
       1. Create `examples/esp32_wireless_bridge.py` with CLI flags `--port COMx`, `--host 192.168.4.1`, `--ble KNEXFlow-Bridge`, `--slot 255`, and `--dry-run`.

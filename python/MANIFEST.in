@@ -1,1 +1,2 @@
+include knexflow_library/py.typed
 recursive-include knexflow_library/web *
