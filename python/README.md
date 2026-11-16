@@ -1,282 +1,175 @@
-# K'NEX Flow Python library
+# K'NEX Flow Python Library (`knexflow`)
 
-This package is a cross-platform library and controller compiler for K'NEX Flow programs, validating compiled-package JSON, and uploading compiled packages into stored controller slots. It requires Python 3.10 or later. Library and package validation use only the standard library.
+Cross-platform Python SDK, pure-Python bytecode compiler, Nuvoton ISD2130 ADPCM audio engine, offline Web Studio server, and wired/wireless hardware transport suite for the K'NEX Robotics Control Box (`VID: 0x2A3A`, `PID: 0x03E8`).
 
-## Install
+Requires **Python 3.10+**. Core compilation, KinexBasic parsing/linting, ISD2130 audio encoding, 128×64 LCD bitmap generation, and `.knexproj` packaging use **only the Python standard library**.
 
-Install from [PyPI](https://pypi.org/project/knexflow/):
+---
+
+## Installation
+
+Install the core library and compiler from [PyPI](https://pypi.org/project/knexflow/):
 
 ```powershell
 pip install knexflow
 ```
 
-For USB HID uploads to the physical K'NEX Control Box, install the optional `hid` backend:
+Optional hardware and desktop extras:
 
 ```powershell
+# Direct USB HID connection to the K'NEX Control Box (pywinusb on Windows, hidapi on Linux/macOS):
 pip install "knexflow[hid]"
+
+# ESP32-S3 USB-Host Serial, Wi-Fi TCP, and BLE GATT wireless bridge support (pyserial + bleak):
+pip install "knexflow[esp32]"
+
+# Native standalone desktop window wrapper around Web Studio (pywebview):
+pip install "knexflow[desktop]"
 ```
 
-> [!NOTE]
-> On Windows, `knexflow[hid]` uses pure-Python `pywinusb` (no C compiler needed). On Linux and macOS, it uses `hidapi`. The package does not require the vendor Windows desktop application for package validation or upload.
+---
 
-## Command-line interface (`knexflow`)
-
-The CLI provides subcommands for bytecode disassembly, sound bundle management, hardware visualization, diagnostic reporting, backup management, and controller slot uploads:
+## Command-Line Interface (`knexflow`)
 
 ```powershell
-# 1. Disassemble controller bytecode (.knexpackage or compiled JSON):
+# Launch the offline Web Studio IDE (http://127.0.0.1:8765) or native desktop app:
+knexflow studio
+knexflow app
+
+# Compile, lint, format, profile, or disassemble KinexBasic (.kbas) / Blockly / .knexpackage files:
+knexflow compile path\to\program.kbas -o compiled.json
+knexflow lint path\to\program.kbas --format
+knexflow profile path\to\program.kbas
 knexflow disasm path\to\program.knexpackage
-knexflow disasm path\to\program.json -o program.asm
 
-# 2. Inspect sound assets or extract audio payloads from .knexsound bundles / packages:
+# Probe hardware, upload to Stored Slots (0-9), or 1-click stage & run in Dev Slot 255:
+knexflow probe --factory --eeprom
+knexflow upload path\to\compiled.json --slot 0 --yes
+knexflow run path\to\program.kbas
+
+# ESP32-S3 USB-Host bridge discovery, probing, and PlatformIO firmware / LittleFS packaging:
+knexflow esp32 --scan
+knexflow esp32 --ble-scan
+knexflow esp32 --port COM5 --probe
+knexflow esp32 --host 192.168.4.1 --probe
+knexflow esp32 --ble KNEXFlow-Bridge --probe
+knexflow esp32 --build-fw
+knexflow esp32 --build-fs
+
+# Inspect sound bundles, render hardware diagrams, or generate telemetry diagnostic reports:
 knexflow sounds path\to\robot_audio.knexsound
-knexflow sounds path\to\robot_audio.knexsound -x extracted_sounds\
-
-# 3. Render hardware diagrams (terminal Unicode, SVG vector graphic, or HTML5 digital twin):
-knexflow visualize path\to\program.json --format terminal
-knexflow visualize path\to\program.json --format svg -o hardware.svg
-knexflow visualize path\to\program.json --format html --show
-
-# 4. Analyze recorded telemetry runs and generate anomaly diagnostic reports:
-knexflow diagnostics path\to\telemetry.json --format terminal
+knexflow visualize path\to\compiled.json --format terminal
 knexflow diagnostics path\to\telemetry.json --format markdown -o report.md
-knexflow diagnostics path\to\telemetry.json --format html -o report.html
-
-# 5. Inspect and verify program library backups (legacy positional syntax also supported):
-knexflow backup path\to\library-backup.json
-knexflow backup path\to\library-backup.json --verify-only
-
-# 6. Upload compiled package to a stored controller slot (0-9):
-knexflow upload path\to\compiled-package.json --slot 0 --yes
-```
-
-## Program library
-
-The version-1 JSON backup envelope remains compatible with the browser app:
-
-```powershell
-knexflow backup path\to\library-backup.json
 knexflow backup path\to\library-backup.json --verify-only
 ```
 
-The API includes `create_text_program`, `create_blocks_program`, `update_program`, `duplicate_program`, `load_backup`, and `save_backup`. Program XML and source text remain user data; backup operations do not parse or execute either language.
+---
 
-## Compiled packages and upload
+## High-Level Controller API (`KnexBox`)
 
-`CompiledProgram.from_manifest` validates the browser-compatible compiler JSON areas (base64 encoding, fixed area sizes, usable lengths, and sound directory checksums). A `ProgramUploader` accepts a validated package and a `ReportTransport`; it sends the HID download protocol to stored slots 0-9 and checks the controller's slot-presence response. A mock transport can be used for tests or alternative cross-platform HID implementations.
-
-To upload from the CLI, connect the controller and specify the target slot:
-
-```powershell
-knexflow upload path\to\compiled-package.json --slot 0
-```
-
-The command confirms before replacing a stored slot. `--yes` bypasses that prompt. Upload does **not** start or resume a program; starting remains outside the Python uploader API. Do not confuse a stored-slot upload with temporary development-program staging.
-
-## Compiler status
-
-The pure-Python compiler supports linear Blockly charts and bounded `knex_repeat` blocks, expanded into linear actions, with numeric arithmetic expressions in `knex_wait`, constant-speed `knex_motor_run`, and single-motor `knex_motor_rotations`, plus optional `knex_motor_pair`, `knex_stop_motors` blocks targeting `all`, `knex_output_value` (TriLED channels 0 and 1; off, red, green, yellow, notset), and compile-time sensor configuration blocks `knex_sensor_led` and `knex_sensor_gain` (ports 1-6, LED ON/OFF, gain 0-2). Paired motors support independent ports, directions, and speeds, with continuous or rotation-limited actions. Rotation actions wait for the selected motors to finish. If a motor chart does not end in a stop-all block, a safety stop is appended, matching the official compiler.
-
-Literal rotation counts are limited to 0.1 to 1000. Supported expression operators are `+`, `-`, `*`, `/`, unary minus, and parentheses over numeric literals. Official wait, motor, arithmetic, rotation, coordinated-motor, bounded-repeat, numeric-variable, distance-conditional, sensor-configuration, display block, bounded while loop, and named procedure fixtures match byte-for-byte, including package header and code area when given each fixture timestamp. Repeat counts must be integer literals from 1 to 100, nested repeat depth is limited to 8, and expanded programs are limited to 250 blocks.
-
-Conditional support includes `knex_if_variable`, `knex_if_sensor_distance`, and `knex_if_boolean` (push-button). Numeric conditions may read assigned variables; distance conditions use a port from 1 to 6 and a numeric or previously assigned variable threshold in millimetres. Branches support waits, constant-speed motor runs, single-motor rotations, coordinated-motor actions, output values, and LCD display commands (clear LCD and print text on lines 0-3).
-
-## High-level controller API (`KnexBox`)
-
-For interactive or robotic scripting, `KnexBox` provides a fluent, object-oriented API for building and compiling controller programs:
+`KnexBox` provides a fluent API for authoring standalone controller bytecode programs or running 50 Hz host-tethered RPC loops:
 
 ```python
 from knexflow import KnexBox
 
-box = KnexBox("Rover")
-box.motor("A", speed=50, direction="forward")
-box.wait(1.5)
-box.display_text(line=0, text="Moving...")
-box.stop_all()
+box = KnexBox("Autonomous Rover")
 
-# Or with bounded while loops and variable assignments:
-box.assign("count", 3)
-with box.while_loop("count > 0", max_iterations=3):
-    box.motor("A", speed=40)
-    box.wait(1.0)
-    box.assign("count", "count - 1")
-
-# Or modular named procedures:
-box.call("step", times=2)
-box.wait(1.0)
-with box.procedure("step"):
-    box.motor("A", speed=50)
+# Parameterized procedures, variables, and smart-lowered math (abs, min, max, clamp, sqrt, pow, log2):
+with box.procedure("spin_check", params=["speed"]):
+    box.motor("A", speed="speed", direction="forward")
     box.wait(0.5)
     box.stop_all()
 
-# Compile to validated bytecode
+box.assign("dist_cm", "distance(1) / 10")
+with box.if_sensor_distance(port=1, operator="<", threshold_mm=200):
+    box.cue("obstacle", volume=90)
+    box.say("obstacle", volume=100)
+    box.call("spin_check", args=[60])
+
+# Compile to validated controller package (bytecode + ISD2130 ADPCM soundArea + 128x64 imageArea):
 compiled = box.compile()
 
-# Upload directly to slot 0 over USB HID (requires knexflow[hid])
+# 1-Click remote execution on physical hardware via volatile Development Slot 255 (requires knexflow[hid]):
+# box.run()
+
+# Or upload to non-volatile Stored Slots 0-9 (started manually via the Control Box keypad):
 # box.upload(slot=0)
 ```
 
-## Hardware graphical representation
+---
 
-The library includes a zero-dependency hardware visualization submodule that renders the physical K'NEX Control Box, 4 motor ports (A–D with direction/speed), 6 sensor ports (1–6 with distance/button/color states), 2 TriLED channels, and the 4-line LCD screen:
+## ESP32-S3 Wireless & Serial Bridge (`knexflow_library.esp32`)
+
+Connect to a K'NEX Control Box plugged into an **ESP32-S3-DevKitC-1 N16R8** USB-OTG Host bridge over USB-UART Serial (`115200` baud), Wi-Fi TCP (`:3333`, including the ESP32's standalone `192.168.4.1` SoftAP `KNEXFlow-Bridge-XXXX`), or Bluetooth Low Energy GATT (`bleak`).
+
+All three transports implement the standard `ReportTransport` interface and drop directly into `ProgramUploader`, `DemuxedTransport`, `ControllerDebugger`, and `KnexBox`:
 
 ```python
-from knexflow import KnexBox
+from knexflow_library import (
+    Esp32BleTransport,
+    Esp32SerialTransport,
+    Esp32TcpTransport,
+    ProgramUploader,
+    discover_esp32_ble_devices,
+    discover_esp32_ports,
+)
 
-box = KnexBox("Rover")
-box.motor("A", speed=50, direction="forward")
-box.wait(1.5)
-box.stop_all()
+# 1. Discover local serial or BLE bridges:
+print(discover_esp32_ports())
+print(discover_esp32_ble_devices())
 
-# 1. Console Unicode dashboard (instant view in terminal/PyCharm):
-print(box.hardware_dashboard())
+# 2. Connect over Serial (DTR/RTS disabled automatically), Wi-Fi SoftAP/STA TCP, or BLE GATT:
+transport = Esp32TcpTransport("192.168.4.1", port=3333)
+# transport = Esp32SerialTransport("COM5")
+# transport = Esp32BleTransport("KNEXFlow-Bridge")
 
-# 2. Export vector SVG graphic (previews directly in browser or IDE):
-box.hardware_svg("rover_hardware.svg")
-
-# 3. Open interactive digital twin in the default web browser:
-box.show_hardware()
-
-# 4. Interactive execution timeline & step-by-step scrubber:
-print(box.timeline_dashboard())  # Terminal ASCII/Unicode table
-box.show_timeline()              # Browser player with Play/Pause and scrubber
+try:
+    print(transport.get_status())  # {"board": "ESP32-S3-N16R8", "hid_ready": True, "audio_offload": True, ...}
+    uploader = ProgramUploader(transport)
+    uploader.upload_dev(compiled, start_after_upload=True)
+finally:
+    transport.close()
 ```
 
-## Sound asset management
+---
 
-The package subsystem provides official-compiler parity for inspecting, building, and packing compressed K'NEX sound assets (`131,072`-byte sound area):
+## Pure-Software Nuvoton ISD2130 Audio, Melodies & Voice Synthesis
+
+The library includes a clean-room, zero-dependency Python implementation of the Nuvoton ISD2130 4-bit Enhanced ADPCM codec (`isd2130_encode` / `isd2130_decode`), eliminating any dependency on legacy 32-bit Windows `ISD.dll`:
+
+- **Musical Tones & 17 Built-in RTTTL Melodies:** `box.tone()`, `box.play_note()`, `box.play_melody()`, `box.play_rtttl()`
+- **9 Procedural 8-Bit Retro SFX Presets:** `lion_roar`, `jump`, `laser`, `coin`, `alarm`, `siren`, `robot_chirp`, `powerup`, `explosion`
+- **Autonomous Audio Telemetry Cues (`box.cue`):** `ready`, `obstacle`, `warning`, `error`, `success`, `scan`, `click`, `low_battery`
+- **3-Formant Robotic Voice Prompts (`box.say`):** `"ready"`, `"go"`, `"obstacle"`, `"warning"`, `"stop"`, `"error"`, `"complete"`
+- **ESP32-S3 Audio Offload Descriptors:** Compiled manifests (`compile_workspace`) automatically include compact `soundDescriptors` (`M:...`, `N:...`, `S:...`, `P:...`) so Web Studio and ESP32-S3 bridges can synthesize and encode ISD2130 audio directly in the ESP32-S3's 8 MB PSRAM (`AUDIO_STAGE`).
 
 ```python
-from knexflow import KnexBox, build_sound_area, parse_sound_area
+from knexflow import KnexBox, build_sound_area, compile_workspace, isd2130_decode, isd2130_encode
 
-# Sample raw sound data (e.g. ISD2130 compressed voice/sfx bytes):
-sound1_bytes = bytes([0x55] * 128)
-sound2_bytes = bytes([0xAA] * 256)
+box = KnexBox("Audio Demo")
+box.cue("ready", volume=80)
+box.say("go", volume=100)
+box.play_rtttl("tetris")
 
-# Build a sound area from raw compressed audio payloads:
-area, length, checksum = build_sound_area([sound1_bytes, sound2_bytes])
-
-# Inspect individual sound directory entries and payloads:
-entries = parse_sound_area(area, length, checksum)
-for entry in entries:
-    print(f"Sound {entry.index}: {entry.length} bytes at [{entry.start_offset}:{entry.end_offset}]")
-
-# Attach sound assets to a KnexBox or compiled package:
-box = KnexBox("Sound Demo")
-box.wait(1.0)
-box.set_sounds([sound1_bytes, sound2_bytes])
 compiled = box.compile()
-print(f"Compiled sounds: {len(compiled.sounds)}")
-sound_blobs = compiled.extract_sounds()
-
-# Export or import portable .knexsound bundles (zip archives with manifest):
-box.export_sound_bundle("robot_audio.knexsound")
-box.load_sound_bundle("robot_audio.knexsound")
+manifest = compile_workspace(box.to_xml(), "Audio Demo", compile_tones=True)
+print(f"Sound entries: {len(compiled.sounds)}, Descriptors: {manifest.get('soundDescriptors')}")
 ```
 
-## Telemetry replay bridge
+---
 
-Decode raw USB HID telemetry reports and replay recorded runs into the interactive digital twin:
+## 128×64 Graphic LCD, Portable `.knexproj` Archives & Robotics Submodules
 
-```python
-from knexflow import KnexBox
+- **128×64 Monochrome LCD (`knexflow_library.image`):** Page-based bitmap encoder (32 frames in 32 KB `imageArea`), GIF dithering, and procedural animations (`generate_lion_mascot_animation`, `generate_oiia_spinning_cat_animation`, `generate_radar_sweep_animation`, `generate_dashboard_frames`).
+- **Portable Project Bundler (`KnexProject`):** Single-file `.knexproj` archives with deterministic CRC32 tamper detection storing KinexBasic source, Blockly XML, LCD frames, audio tracks, and 2D Virtual Arena state (`KnexProject.load("lab01.knexproj").compile()`).
+- **In-Flight Hardware Debugger (`ControllerDebugger`):** Hardware PC breakpoint traps (`'CF'`/`'CH'`), pause/resume/single-step (`'CD'`/`'CE'`/`'CC'`), and live PIC float register watch & injection (`'CG'`).
+- **Autonomous Navigation, CAD & ROS 2 (`knexflow_library.navigation`, `.cad`, `.ros`):** Shortest-arc 2D PID waypoint controller with Motor Action 4 encoder origin homing, K'NEX Studio `.json` 3D CAD parser & BOM analyzer, and ROS 2 `/odom`, `/tf`, `/range`, `/cmd_vel` bridge.
 
-box = KnexBox("Telemetry Replay")
-box.motor("A", speed=50)
-box.wait(1.0)
-box.stop_all()
-
-# Recorded sequence of timestamped raw packets or telemetry dictionaries:
-sample_packets = [
-    {"timestamp_ms": 0, "motors": {"A": {"speed": 50, "direction": "forward"}}, "sensors": {"1": 150}, "lcd_lines": ["System Boot"]},
-    {"timestamp_ms": 500, "motors": {"A": {"speed": 50, "direction": "forward"}}, "sensors": {"1": 80}, "lcd_lines": ["Moving"]},
-    {"timestamp_ms": 1000, "motors": {"A": {"speed": 0, "direction": "off"}}, "sensors": {"1": 20}, "lcd_lines": ["Stopped"]},
-]
-
-timeline = box.replay_telemetry(sample_packets, title="Diagnostic Run 1")
-print(timeline.render_dashboard())
-timeline.show()
-```
-
-## Offline diagnostic reporting
-
-Analyze recorded controller sessions, detect hardware/interpreter anomalies (low battery, motor stalls, stop codes), and generate structured diagnostic reports in Markdown, HTML, or Terminal formats:
-
-```python
-from knexflow import KnexBox
-
-box = KnexBox("Diagnostic Demo")
-
-# Sample recorded session telemetry:
-sample_records = [
-    {"timestamp_ms": 0, "battery_mv": 7200, "cpu_load": 10, "events": ["BOOT"]},
-    {"timestamp_ms": 1000, "battery_mv": 7150, "cpu_load": 25, "events": ["MOTOR_RUN"]},
-    {"timestamp_ms": 2000, "battery_mv": 7100, "cpu_load": 15, "events": ["IDLE"]},
-]
-
-# 1. Quick terminal summary table:
-print(box.diagnostic_summary(sample_records))
-
-# 2. Export full Markdown or HTML report:
-box.generate_diagnostic_report(sample_records, output_path="diagnostic_run.md", format="markdown")
-box.generate_diagnostic_report(sample_records, output_path="diagnostic_run.html", format="html")
-```
-
-## Tone and melody generator
-
-Compose musical tones and melodies with 12-TET note resolution (`C3`–`C6`), standard beat fraction timings (`whole`, `half`, `quarter`, `eighth`, `sixteenth`), and offline WAV generation:
-
-> [!NOTE]
-> **Hardware Compatibility**: The K'NEX Control Box firmware does not have a raw tone frequency generator opcode (official audio relies on opcode `0x0A OutputSound` pointing to compressed sound payloads in the ISD2130 chip sound area). Tones preview interactively in the browser timeline player (`box.show_timeline()`) and can be exported to standard WAV files (`generate_tone_wav`). When programs containing tone blocks are compiled to controller packages (`box.compile()`), tone blocks are lowered to equivalent duration pauses (`knex_wait`) to preserve package validity without sending unverified opcodes to the hardware.
-
-```python
-from knexflow import KnexBox, generate_tone_wav, generate_melody_wav
-
-box = KnexBox("Audio & Melody Demo")
-
-# 1. Fluent box tone and melody programming:
-box.tone("C4", 0.5)                 # Play 261.63 Hz for 0.5s
-box.play_note("G4", "quarter")      # Play note G4 at current BPM (default 120 BPM = 0.5s)
-box.beep(880, 0.1)                  # Play quick 880 Hz beep
-box.play_melody([                   # Play sequenced melody
-    ("C4", "quarter"),
-    ("E4", "quarter"),
-    ("G4", "half"),
-    ("rest", "quarter"),
-], bpm=120)
-
-# 2. Offline audio synthesis to 16-bit PCM WAV (zero external dependencies):
-wav_data = generate_tone_wav("A4", duration_seconds=1.0)
-melody_wav = generate_melody_wav([("C4", "quarter"), ("G4", "half")], bpm=120)
-
-# 3. Interactive Web Audio preview:
-# Tones play back automatically via the browser Web Audio API in the timeline player:
-box.show_timeline()
-```
-
-## Bytecode disassembly inspection
-
-Inspect compiled controller p-code with mnemonics, byte addresses, and parameter decoding:
-
-```python
-from knexflow import KnexBox
-
-box = KnexBox("Rover")
-box.motor("A", speed=50, direction="forward")
-box.wait(1.0)
-box.stop_all()
-
-# 1. Disassemble directly from KnexBox:
-print(box.disassemble())
-
-# 2. Disassemble a compiled package or official fixture:
-compiled = box.compile()
-print(compiled.disassemble())
-```
+---
 
 ## Tests
 
-Run the standard-library tests from the repository root:
+Run the unified Node.js and Python test suite from the repository root:
 
 ```powershell
 python tools/test_all.py
