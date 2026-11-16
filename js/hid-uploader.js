@@ -94,6 +94,21 @@
     }
   }
 
+  function resolveEsp32AudioOffload(engine, soundDescriptors, soundLength, options = {}) {
+    if (options && options.audioOffload === false) return null;
+    if (engine && engine.audioOffloadEnabled === false) return null;
+    if (!soundLength || !Array.isArray(soundDescriptors) || soundDescriptors.length === 0) return null;
+    const client = engine && engine.device ? engine.device._esp32Client : null;
+    if (!client || typeof client.stageAudioOffload !== 'function') return null;
+    const formatter = client.constructor && typeof client.constructor.formatAudioOffloadSpec === 'function'
+      ? client.constructor.formatAudioOffloadSpec
+      : null;
+    if (!formatter) return null;
+    const spec = formatter(soundDescriptors);
+    if (!spec) return null;
+    return { client, spec };
+  }
+
   async function uploadCompiledProgram(engine, slot, {
     controlProgram,
     controlProgramLength,
@@ -102,6 +117,8 @@
     soundArea,
     soundLength,
     soundChecksum,
+    soundDescriptors = null,
+    soundSampleRate = 8000,
     programName,
     onProgress = null
   }, options = {}) {
@@ -131,11 +148,13 @@
       throw new RangeError('A compiled control-program area is required.');
     }
 
+    const offloadInfo = resolveEsp32AudioOffload(engine, soundDescriptors, sound.usableLength, options);
     const cpPadded = Math.ceil(cp.usableLength / 256) * 256;
     const imagePadded = Math.ceil(image.usableLength / 256) * 256;
-    const soundPadded = Math.ceil(sound.usableLength / 256) * 256;
+    const soundPadded = offloadInfo ? 256 : Math.ceil(sound.usableLength / 256) * 256;
     const totalPaddedBytes = Math.max(1, cpPadded + imagePadded + soundPadded);
     let completedBytes = 0;
+    let finalSoundLength = sound.usableLength;
 
     const checksums = {
       controlProgram: computeChecksum24(engine, cp.bytes),
@@ -172,10 +191,25 @@
         completedBytes += imagePadded;
       }
       if (sound.usableLength > 0) {
-        await transferProgramArea(engine, 2, slotValue, sound.bytes, sound.usableLength, (doneBytes) => {
-          emitProgress(5 + ((completedBytes + doneBytes) / totalPaddedBytes) * 90, 'sound');
-        });
-        completedBytes += soundPadded;
+        if (offloadInfo) {
+          emitProgress(5 + (completedBytes / totalPaddedBytes) * 90, 'sound');
+          const offloaded = await offloadInfo.client.stageAudioOffload(slotValue, soundDescriptors, {
+            sampleRate: soundSampleRate || 8000
+          });
+          checksums.sound = offloaded.soundChecksum;
+          finalSoundLength = offloaded.soundLength;
+          completedBytes += soundPadded;
+          emitProgress(5 + (completedBytes / totalPaddedBytes) * 90, 'sound');
+          engine.log(
+            `Offloaded sound synthesis & ISD2130 encoding to ESP32-S3 for slot ${slotValue} (${finalSoundLength} bytes).`,
+            'info'
+          );
+        } else {
+          await transferProgramArea(engine, 2, slotValue, sound.bytes, sound.usableLength, (doneBytes) => {
+            emitProgress(5 + ((completedBytes + doneBytes) / totalPaddedBytes) * 90, 'sound');
+          });
+          completedBytes += soundPadded;
+        }
       }
 
       emitProgress(96, 'finalize');
@@ -185,7 +219,7 @@
           checksums.controlProgram,
           checksums.image,
           checksums.sound,
-          sound.usableLength
+          finalSoundLength
         ),
         `Program download finalize for slot ${slotValue}`
       );
@@ -228,7 +262,8 @@
         name: resolvedName,
         nameVerified: storedName.length > 0 && availableNameLength === nameLength && storedName === programName,
         ...checksums,
-        soundLength: sound.usableLength
+        soundLength: finalSoundLength,
+        audioOffloaded: Boolean(offloadInfo && sound.usableLength > 0)
       };
     } finally {
       await engine.device.sendReport(0x00, engine.protocol.buildTelemetryStreamPacket(true));
@@ -245,6 +280,9 @@
     soundArea,
     soundLength,
     soundChecksum,
+    soundDescriptors = null,
+    soundSampleRate = 8000,
+    audioOffload,
     programName,
     forceSoundReload = false,
     onProgress = null
@@ -281,13 +319,21 @@
       soundLength: sound.usableLength
     });
 
+    const offloadInfo = resolveEsp32AudioOffload(engine, soundDescriptors, sound.usableLength, { audioOffload });
     const canSkipSound = sound.usableLength > 0
       && !forceSoundReload
-      && engine.stagedSoundChecksum === checksums.sound
-      && engine.stagedSoundLength === sound.usableLength;
+      && (
+        (engine.stagedSoundChecksum === checksums.sound && engine.stagedSoundLength === sound.usableLength)
+        || (offloadInfo
+          && engine.stagedOffloadKey === offloadInfo.spec
+          && Number.isInteger(engine.stagedSoundChecksum)
+          && Number.isInteger(engine.stagedSoundLength))
+      );
     const paddedSoundBytes = (sound.usableLength > 0 && !canSkipSound)
-      ? Math.ceil(sound.usableLength / 256) * 256
+      ? (offloadInfo ? 256 : Math.ceil(sound.usableLength / 256) * 256)
       : 0;
+    let effectiveSoundLength = sound.usableLength;
+    let audioOffloaded = false;
     const totalTransferBytes = Math.max(
       1,
       cp.usableLength + image.usableLength + paddedSoundBytes
@@ -326,13 +372,38 @@
       if (sound.usableLength > 0) {
         if (canSkipSound) {
           soundSkipped = true;
+          if (offloadInfo && engine.stagedOffloadKey === offloadInfo.spec) {
+            checksums.sound = engine.stagedSoundChecksum;
+            effectiveSoundLength = engine.stagedSoundLength;
+          }
           engine.log(
-            `Skipped redundant sound transfer for Slot 255 (cached ${sound.usableLength} bytes, checksum 0x${checksums.sound.toString(16)}).`,
+            `Skipped redundant sound transfer for Slot 255 (cached ${effectiveSoundLength} bytes, checksum 0x${checksums.sound.toString(16)}).`,
+            'info'
+          );
+        } else if (offloadInfo) {
+          engine.stagedSoundChecksum = null;
+          engine.stagedSoundLength = null;
+          engine.stagedOffloadKey = null;
+          emitProgress(5 + (transferredBytes / totalTransferBytes) * 88, 'sound');
+          const offloaded = await offloadInfo.client.stageAudioOffload(developmentSlot, soundDescriptors, {
+            sampleRate: soundSampleRate || 8000
+          });
+          checksums.sound = offloaded.soundChecksum;
+          effectiveSoundLength = offloaded.soundLength;
+          audioOffloaded = true;
+          transferredBytes += 256;
+          emitProgress(5 + (transferredBytes / totalTransferBytes) * 88, 'sound');
+          engine.stagedSoundChecksum = offloaded.soundChecksum;
+          engine.stagedSoundLength = offloaded.soundLength;
+          engine.stagedOffloadKey = offloadInfo.spec;
+          engine.log(
+            `Offloaded melody synthesis & ISD2130 encoding to ESP32-S3 (${effectiveSoundLength} bytes).`,
             'info'
           );
         } else {
           engine.stagedSoundChecksum = null;
           engine.stagedSoundLength = null;
+          engine.stagedOffloadKey = null;
           const paddedLength = Math.ceil(sound.usableLength / 256) * 256;
           if (paddedLength > sound.bytes.length) {
             throw new RangeError('Development sound area does not contain final 256-byte transfer padding.');
@@ -379,7 +450,7 @@
           checksums.controlProgram,
           checksums.image,
           checksums.sound,
-          sound.usableLength
+          effectiveSoundLength
         ),
         'Development-program download finalize'
       );
@@ -388,14 +459,16 @@
         developmentProgram: true,
         staged: true,
         soundSkipped: soundSkipped,
+        audioOffloaded: audioOffloaded,
         name: typeof programName === 'string' ? programName : '',
         startProfile: startProfile,
         ...checksums,
-        soundLength: sound.usableLength
+        soundLength: effectiveSoundLength
       };
     } catch (error) {
       engine.stagedSoundChecksum = null;
       engine.stagedSoundLength = null;
+      engine.stagedOffloadKey = null;
       throw error;
     } finally {
       await engine.device.sendReport(0x00, engine.protocol.buildTelemetryStreamPacket(true));

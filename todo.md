@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-16 06:46
+Status updated: 2026-11-16 08:50
 
 ---
 
@@ -67,10 +67,11 @@ Status updated: 2026-11-16 06:46
   - Supports Stored Slot upload (`Slots 0–9`), volatile Dev Slot staging (`Slot 255`), In-Flight Debugger opcodes (`CA`–`CH`), Motor Action 4 homing, 50 Hz Port 7 microphone (`data[50..51]`) and membrane keypad (`data[54] ^ 0x0F`) streaming, and factory production commands (`'XC'` serial string, `'XD'`/`'XE'` flash & mic self-tests, `'XH'` 128-byte ultrasonic sensor EEPROM calibration read).
   - Board hardware documentation confirms a dual-MCU architecture (Main Microchip PIC16F1527 MCU + Slave sensor/audio MCU), MCP6004 quad op-amp, Nuvoton ISD2130YYI voice/audio IC, and ULN2003A driver IC.
 
-- **ESP32-S3 Wireless Bridge, Standalone On-Chip Studio & BLE GATT (`firmware/esp32_knex_bridge/`, `js/esp32-client.js`, `python/knexflow_library/esp32.py`):**
+- **ESP32-S3 Wireless Bridge, Standalone On-Chip Studio, BLE GATT & On-Device Audio Offload (`firmware/esp32_knex_bridge/`, `js/esp32-client.js`, `python/knexflow_library/esp32.py`):**
   - **Multi-Transport Bridge (`EspUsbHost`):** Bridges 64-byte K'NEX Control Box HID reports (`VID: 0x2A3A`, `PID: 0x03E8`) over USB-UART Serial (`115200` baud), Wi-Fi TCP (`:3333`), RFC 6455 WebSocket (`:81`), and BLE GATT Nordic UART Service (`6e400001-...`).
-  - **Standalone On-Chip Web Studio (`SoftAP` + `LittleFS`):** Packages 76 gzipped Web Studio assets (~852 KB) into `/w/000.gz`–`/w/075.gz` with short-path route lookup (`web_fs_routes.h`) and 16 MB partition layout (`partitions.csv`), served from ESP32-S3 `WIFI_AP_STA` (`KNEXFlow-Bridge-XXXX`, `192.168.4.1`) with automatic WebSocket attach.
-  - **Browser & Python Clients:** `KnexEsp32Client` (`js/esp32-client.js`) supports Web Serial, WebSocket, and Web Bluetooth (`connectBle()`), wrapped in a WebHID-compatible `asHidDevice()` adapter integrated into Web Studio (`#esp32BleConnectBtn`, `#esp32WsConnectBtn`, `#esp32SerialConnectBtn`). Python SDK provides `Esp32SerialTransport`, `Esp32TcpTransport`, `Esp32BleTransport` (`bleak`), and `knexflow esp32 --build-fs/--flash-fs/--ble-scan/--ble`.
+  - **On-Device Melody Synthesis & ISD2130 Encoding Offload (`esp32_audio_offload.h`):** Synthesizes all 17 `MELODY_PRESETS`, single notes (`N:...`), retro synth sweeps (`S:...`), and custom `(freq, dur)` pairs (`P:...`) into 16-bit mono PCM in 8 MB Octal PSRAM on the ESP32-S3 (`240 MHz`), encodes directly with a C++ `fast` ISD2130 4-bit ADPCM encoder, packs the 131,072-byte `soundArea` with exact pre-trailer 24-bit `soundChecksum`, and streams `'ME'` (Slot `255`) or `'MD'` (Slots `0–9`) HID reports locally over 12 Mbps USB-OTG — eliminating multi-kilobyte wireless BLE/Wi-Fi sound payload transfers.
+  - **Standalone On-Chip Web Studio (`SoftAP` + `LittleFS`) & PlatformIO Toolchain (`platformio.ini`):** Packages 76 gzipped Web Studio assets (~858 KB) into `/w/000.gz`–`/w/075.gz` with short-path route lookup (`web_fs_routes.h`) and 16 MB partition layout (`partitions.csv`), served from ESP32-S3 `WIFI_AP_STA` (`KNEXFlow-Bridge-XXXX`, `192.168.4.1`) with automatic WebSocket attach. Configured for reproducible builds via PlatformIO (`[env:esp32-s3-n16r8]`: `espressif32@8.0.0`, Arduino-ESP32 `3.3.12`, `EspUsbHost@2.10.2`, 16 MB QIO Flash, 8 MB OPI PSRAM, `ARDUINO_USB_CDC_ON_BOOT=0`).
+  - **Browser & Python Clients:** `KnexEsp32Client` (`js/esp32-client.js`) supports Web Serial, WebSocket, Web Bluetooth (`connectBle()`), and `stageAudioOffload()` (`AUDIO_STAGE`), wrapped in a WebHID-compatible `asHidDevice()` adapter integrated into Web Studio (`#esp32BleConnectBtn`, `#esp32WsConnectBtn`, `#esp32SerialConnectBtn`, `#esp32AudioOffloadToggle`). Python SDK provides `Esp32SerialTransport`, `Esp32TcpTransport`, `Esp32BleTransport` (`bleak`), and `knexflow esp32 --build-fw/--flash-fw/--build-fs/--flash-fs/--ble-scan/--ble`.
 
 ---
 
@@ -150,20 +151,29 @@ Status updated: 2026-11-16 06:46
     - Pipelined 256-byte BLE chunks via compact `TXN` framing (`sendReportNowait` microtask coalescing) and switched `knex_play_melody` to `5333 Hz` (`fast` quality), reducing melody payload size by ~33%.
     - **Verify:** `python tools/test_all.py` (**935 / 935 passing**: 446 Node.js + 489 Python)
 
+### Phase 30 — ESP32-S3 On-Device Melody Synthesis, ISD2130 Encoding Offload & PlatformIO Toolchain *(Completed on `feat/esp32-audio-offload`)*
+- [x] **Milestone 81 — ESP32-S3 On-Device Audio Offload & PlatformIO `ESP32-S3-N16R8` Build System (`firmware/esp32_knex_bridge/`, `js/bytecode-compiler.js`, `js/firmware-ui.js`, `js/esp32-client.js`, `js/hid-uploader.js`, `python/knexflow_library/`, `index.html`, `js/app.js`):**
+  - [x] **Task 81.1 — On-Device PSRAM Synthesizer, Fast ISD2130 ADPCM Encoder & USB-OTG HID Streamer (`firmware/esp32_knex_bridge/esp32_audio_offload.h`, `esp32_knex_bridge.ino`):**
+    - Implemented `AUDIO_STAGE <slot> <sampleRate> <specs>` command synthesizing all 17 `MELODY_PRESETS` (`M:<preset>`), single notes (`N:<freq_x100>:<dur_ms>`), retro synth sweeps (`S:<sf_x100>:<ef_x100>:<dur_ms>:<wf>` across square/sine/sawtooth/triangle/noise), and custom `(freq, dur)` pairs (`P:...`) into 16-bit mono PCM in 8 MB Octal PSRAM.
+    - Ported the `fast` 128-candidate Nuvoton ISD2130 4-bit Enhanced ADPCM encoder to C++ on ESP32-S3 (`240 MHz`), packing the 131,072-byte `soundArea` with exact pre-trailer 24-bit `soundChecksum`, streaming `'ME'` (Slot `255`) or `'MD'` Area 2 (Slots `0–9`) HID reports locally over 12 Mbps USB-OTG with semaphore-synchronized `0x4F` ACK handshaking (`g_hid_ack_sem`), and replying `OK <soundLength> <soundChecksum>`. Exposed `"audio_offload":true` in `STATUS` and `/api/esp32/status`. *(Physical hardware verification with live Control Box ready on next firmware flash.)*
+  - [x] **Task 81.2 — PlatformIO Migration & `ESP32-S3-N16R8` Hardware Configuration (`firmware/esp32_knex_bridge/platformio.ini`, `README.md`, `python/knexflow_library/esp32.py`, `__main__.py`):**
+    - Migrated firmware & filesystem builds from `arduino-cli` to **PlatformIO** (`[env:esp32-s3-n16r8]`), pinning `platformio/espressif32@^8.0.0` (Arduino-ESP32 `3.3.12`), `tanakamasayuki/EspUsbHost@^2.10.2`, `tool-mklittlefs`, and `tool-esptool`.
+    - Configured full **ESP32-S3-DevKitC-1 N16R8** hardware profile: `240 MHz` CPU, `16 MB` QIO Flash @ `80 MHz`, `8 MB` Octal (`qio_opi`) PSRAM (`-DBOARD_HAS_PSRAM`), custom `partitions.csv` (`3 MB` `app0`, `3 MB` `app1`, `~9.9 MB` `littlefs`), and dual USB-C port isolation (`-DARDUINO_USB_MODE=1`, `-DARDUINO_USB_CDC_ON_BOOT=0`).
+    - Added `find_platformio_cli()`, `build_firmware_platformio()`, PlatformIO tool discovery in `find_arduino_esp32_tool()`, and `knexflow esp32 --build-fw / --flash-fw` CLI flags.
+    - **Verify:** `pio run -d firmware/esp32_knex_bridge` (`RAM: 20.0% [65,464 B]`, `Flash: 41.4% [1,302,030 / 3,145,728 B]`), `pio run -d firmware/esp32_knex_bridge -t buildfs`, and `knexflow esp32 --build-fw` / `--build-fs`.
+  - [x] **Task 81.3 — Cross-Compiler `soundDescriptors`, Uploader Offload & `#esp32AudioOffloadToggle` UI (`js/bytecode-compiler.js`, `js/firmware-ui.js`, `js/esp32-client.js`, `js/hid-uploader.js`, `python/knexflow_library/audio_pipeline.py`, `index.html`, `js/app.js`):**
+    - Emitted compact `soundDescriptors` and `soundSampleRate` from both offline JS (`js/bytecode-compiler.js`) and Python (`audio_pipeline.py`) compilers and forwarded them through `prepareCompiledProgramPackage()` (`js/firmware-ui.js`).
+    - Added `formatAudioOffloadSpec()`, `canOffloadAudioDescriptors()`, and `stageAudioOffload()` to `KnexEsp32Client` (`js/esp32-client.js`) and wired `KnexHidUploader` (`js/hid-uploader.js`) to offload Slot `255` (with `stagedOffloadKey` session deduplication) and Slots `0–9` (feeding ESP32's `soundLength`/`soundChecksum` into `'MD'` phase-3 finalize), falling back seamlessly to standard host `'ME'`/`'MD'` streaming when disabled or when non-offloadable `cue`/`voice` prompts are present.
+    - Added `#esp32AudioOffloadToggle` in Serial & Protocol Settings (`index.html`, `js/app.js`), automatically enabled when connected via an ESP32-S3 bridge and disabled/greyed out when disconnected or on direct wired WebHID.
+  - [x] **Task 81.4 — Asset Sync & Automated Regression Verification (`tests/esp32-client.test.js`, `tests/webpage-integration.test.js`, `tests/python/test_esp32.py`):**
+    - Added unit and integration tests covering `AUDIO_STAGE` framing, `firmware-ui.js` descriptor forwarding, Slot `255` & Slot `0` offload/caching/fallback, `#esp32AudioOffloadToggle` UI transitions, Python `soundDescriptors` emission, and PlatformIO build helpers; synchronized Web/Android/LittleFS assets (`tools/sync_web_assets.py`, `tools/build_esp32_web_fs.py`).
+    - **Verify:** `python tools/test_all.py` (**938 / 938 passing**: 448 Node.js + 490 Python)
+
 *All earlier phases through **Phase 28 (Milestones 1–77)** are complete and archived in Section 7.*
 
 ---
 
 ## 3. Open Investigations & On-Hold Items
-
-- **`[INVESTIGATION — ESP32-S3 Edge Hardware]` ESP32-S3 On-Device Melody Synthesis & ISD2130 Encoding Offload (`esp32_knex_bridge.ino`, `js/esp32-client.js`, `js/hid-uploader.js`):**
-  - **Context:** Even with `TXN` chunk pipelining and `5333 Hz` encoding, transferring ~19 KB of compressed ADPCM over BLE takes tens of seconds.
-  - **Proposed Architecture:**
-    1. **Studio -> ESP32-S3 (over BLE):** Send only the compact melody preset or note sequence (`MELODY <name>` or `(freq_hz, duration_ms)` pairs, typically `< 200 bytes` in a single BLE packet `< 50 ms`).
-    2. **On-Device ESP32-S3 Processing (240 MHz dual-core + 8 MB PSRAM):** Synthesize 16-bit mono PCM notes in PSRAM (matching `python/knexflow_library/audio.py`), run a lightweight C++ port of the ISD2130 4-bit ADPCM encoder (`isd2130.py`, `fast` integer mode, ~0.3–1.5 s), and stream the resulting `'ME'` (Slot `255`) or `'MD'` (Slots `0–9`) HID packets directly to the K'NEX Control Box over the ESP32-S3 USB-OTG Host port (`send_hid_out_report`) at full 12 Mbps USB speed.
-    3. **Handshake Back to Studio:** Reply `OK <soundLength> <soundChecksum>` over BLE so `stageDevelopmentProgram` (`js/hid-uploader.js`) can issue `buildDownloadFinalizePacket` and start execution normally.
-    4. **Serial & Protocol Settings Toggle (`index.html`, `js/app.js`):** Add a setting toggle in Serial & Protocol Settings to enable ESP32-S3 audio offload (with automatic activation when connected via an ESP32 bridge, and disabled/greyed out automatically when connected directly by wire via WebHID).
-  - **Caveats & Scope:** Applies only to ESP32-S3 bridge connections (direct WebHID USB already runs at full USB speed from the host); covers notes, RTTTL melodies, and synth sweeps (arbitrary `.wav` files still require transfer or LittleFS pre-storage); fits comfortably within `PartitionScheme=huge_app` (3 MB app partition; currently ~1.30 MB / 41% used) and 8 MB Octal PSRAM.
 
 - **`[INVESTIGATION — Standalone Enhancement]` Differential Sensing & Dynamic Ambient Tare (`lightdiff` & Startup Calibrations):**
   - **Context:** Prevent standalone line followers and optical sensors from failing when transitioning from USB desk tethering to classroom floors with variable ambient sunlight or fluorescent flicker.
@@ -230,9 +240,9 @@ Status updated: 2026-11-16 06:46
 
 ## 5. Validation & Test Health
 
-- **Unified Automated Test Suite (`python tools/test_all.py`):** **935 / 935 tests passing (100% pass rate)**
-  - **Node.js Test Suite (`node --test`):** **446 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, offline JS bytecode compiler & symbolic IR, platform/Android/Tauri bridges, ESP32 Web Serial/WebSocket/Web Bluetooth client, workspace perspectives & split layout, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control/firmware UIs, LCD pixel editor & studio UI, project bundler, audio telemetry / formant voice synthesis, GPU 3D compositor lifecycle optimization, webpage integration, High-DPI canvas scaling, and cross-language DSL conformance.
-  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **489 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, procedural audio cues / voice synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, 3D CAD viewer & 79100 robotics models, ROS 2 bridge, LD core/transpiler, standalone desktop & PyInstaller build tooling, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, session service, ESP32-S3 Serial/TCP/BLE bridge & LittleFS packager, cross-OS HID transport matrix, formatter/linter CLI, acoustic cadence detection, and math lowering.
+- **Unified Automated Test Suite (`python tools/test_all.py`):** **938 / 938 tests passing (100% pass rate)**
+  - **Node.js Test Suite (`node --test`):** **448 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, offline JS bytecode compiler & symbolic IR, platform/Android/Tauri bridges, ESP32 Web Serial/WebSocket/Web Bluetooth client & on-device audio offload, workspace perspectives & split layout, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control/firmware UIs, LCD pixel editor & studio UI, project bundler, audio telemetry / formant voice synthesis, GPU 3D compositor lifecycle optimization, webpage integration, High-DPI canvas scaling, and cross-language DSL conformance.
+  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **490 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, procedural audio cues / voice synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, 3D CAD viewer & 79100 robotics models, ROS 2 bridge, LD core/transpiler, standalone desktop & PyInstaller build tooling, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, session service, ESP32-S3 Serial/TCP/BLE bridge, LittleFS packager & PlatformIO build toolchain, cross-OS HID transport matrix, formatter/linter CLI, acoustic cadence detection, and math lowering.
 - **Official Vendor Fixture Parity:** **57 / 57 official `.knexpackage` fixtures** matched byte-for-byte (`tests/fixtures/compiler/`).
 - **Physical Hardware Verification Matrix (`VID: 0x2A3A, PID: 0x03E8`):**
   - **Stored Slot 0:** Verified `motor_ab_test`, `closed_loop_button_test`, `obstacle_avoidance_test`, `sound_motion_test`, `sound_obstacle_avoidance`, `lion_mascot`, `WaypointPath`, and `PatrolHoming` (Motor Action 4 origin tare + multi-loop ultrasonic waypoint patrol).

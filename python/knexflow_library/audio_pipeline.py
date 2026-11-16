@@ -25,6 +25,20 @@ def _field(block: ET.Element, name: str, default: str) -> str:
     return default
 
 
+class _AutoSoundBundle(list):
+    """List of compressed ISD2130 payloads paired with ESP32 offload descriptors."""
+
+    def __init__(
+        self,
+        payloads: list[bytes] | None = None,
+        descriptors: list[dict[str, Any]] | None = None,
+        sample_rate: int = 8000,
+    ) -> None:
+        super().__init__(payloads or [])
+        self.descriptors: list[dict[str, Any]] = list(descriptors or [])
+        self.sample_rate: int = sample_rate
+
+
 def preprocess_audio_synth_blocks(root: ET.Element, *, quality: str = "high") -> list[bytes]:
     """Synthesize ISD2130 ADPCM sound assets for Blockly audio synth blocks in-place.
 
@@ -64,6 +78,7 @@ def preprocess_audio_synth_blocks(root: ET.Element, *, quality: str = "high") ->
     from .synth import RETRO_PRESETS, SynthParams, synthesize_wav
 
     payloads: list[bytes] = []
+    descriptors: list[dict[str, Any]] = []
     key_to_index: dict[str, int] = {}
 
     def _set_block_fields(el: ET.Element, new_type: str, fields: list[tuple[str, str]]) -> None:
@@ -97,6 +112,12 @@ def preprocess_audio_synth_blocks(root: ET.Element, *, quality: str = "high") ->
             if key not in key_to_index:
                 key_to_index[key] = len(payloads)
                 payloads.append(compile_tone_payload(freq, dur, quality=quality))
+                descriptors.append({
+                    "type": "note",
+                    "freq": round(freq, 2),
+                    "durationMs": round(dur * 1000),
+                    "offloadable": True,
+                })
             s_idx = key_to_index[key]
             _set_block_fields(
                 el,
@@ -117,6 +138,12 @@ def preprocess_audio_synth_blocks(root: ET.Element, *, quality: str = "high") ->
             if key not in key_to_index:
                 key_to_index[key] = len(payloads)
                 payloads.append(compile_tone_payload(freq, dur, quality=quality))
+                descriptors.append({
+                    "type": "tone",
+                    "freq": round(freq, 2),
+                    "durationMs": round(dur * 1000),
+                    "offloadable": True,
+                })
             s_idx = key_to_index[key]
             _set_block_fields(
                 el,
@@ -131,9 +158,18 @@ def preprocess_audio_synth_blocks(root: ET.Element, *, quality: str = "high") ->
                 key_to_index[key] = len(payloads)
                 if effect == "lion_roar":
                     payloads.append(get_lion_roar_sound_payload(quality=quality))
+                    descriptors.append({"type": "roar", "name": "lion_roar", "offloadable": False})
                 else:
                     patch = RETRO_PRESETS.get(effect, RETRO_PRESETS["jump"])
                     payloads.append(compile_wav_payload(synthesize_wav(patch), quality=quality))
+                    descriptors.append({
+                        "type": "synth",
+                        "startFreq": round(patch.start_freq, 2),
+                        "endFreq": round(patch.end_freq if patch.end_freq is not None else patch.start_freq, 2),
+                        "durationMs": round(patch.duration * 1000),
+                        "waveform": patch.waveform,
+                        "offloadable": patch.waveform in ("square", "sine", "sawtooth", "triangle", "noise"),
+                    })
             s_idx = key_to_index[key]
             _set_block_fields(
                 el,
@@ -166,6 +202,14 @@ def preprocess_audio_synth_blocks(root: ET.Element, *, quality: str = "high") ->
                     duration=dur,
                 )
                 payloads.append(compile_wav_payload(synthesize_wav(patch), quality=quality))
+                descriptors.append({
+                    "type": "synth",
+                    "startFreq": round(sf, 2),
+                    "endFreq": round(ef, 2),
+                    "durationMs": round(dur * 1000),
+                    "waveform": wf,
+                    "offloadable": wf in ("square", "sine", "sawtooth", "triangle", "noise"),
+                })
             s_idx = key_to_index[key]
             _set_block_fields(
                 el,
@@ -180,6 +224,7 @@ def preprocess_audio_synth_blocks(root: ET.Element, *, quality: str = "high") ->
                 key_to_index[key] = len(payloads)
                 if melody == "lion_roar":
                     payloads.append(get_lion_roar_sound_payload(quality=quality))
+                    descriptors.append({"type": "roar", "name": "lion_roar", "offloadable": False})
                 else:
                     try:
                         _, raw_notes = parse_rtttl(melody)
@@ -193,6 +238,11 @@ def preprocess_audio_synth_blocks(root: ET.Element, *, quality: str = "high") ->
                             quality=melody_quality,
                         )
                     )
+                    descriptors.append({
+                        "type": "pairs",
+                        "notes": [[round(f), max(50, round(d * 1000))] for f, d in notes],
+                        "offloadable": True,
+                    })
             s_idx = key_to_index[key]
             _set_block_fields(
                 el,
@@ -208,6 +258,7 @@ def preprocess_audio_synth_blocks(root: ET.Element, *, quality: str = "high") ->
             if key not in key_to_index:
                 key_to_index[key] = len(payloads)
                 payloads.append(compile_wav_payload(synthesize_cue_wav(cue), quality=quality))
+                descriptors.append({"type": "cue", "name": cue, "offloadable": False})
             s_idx = key_to_index[key]
             _set_block_fields(
                 el,
@@ -223,6 +274,7 @@ def preprocess_audio_synth_blocks(root: ET.Element, *, quality: str = "high") ->
             if key not in key_to_index:
                 key_to_index[key] = len(payloads)
                 payloads.append(compile_wav_payload(synthesize_voice_wav(prompt), quality=quality))
+                descriptors.append({"type": "voice", "name": prompt, "offloadable": False})
             s_idx = key_to_index[key]
             _set_block_fields(
                 el,
@@ -230,7 +282,7 @@ def preprocess_audio_synth_blocks(root: ET.Element, *, quality: str = "high") ->
                 [("SOUND_INDEX", str(s_idx)), ("ACTION", act), ("VOLUME", vol)],
             )
 
-    return payloads
+    return _AutoSoundBundle(payloads, descriptors, sample_rate=5333)
 
 
 def attach_auto_sounds(manifest: dict[str, Any], auto_sounds: list[bytes]) -> dict[str, Any]:
@@ -242,5 +294,9 @@ def attach_auto_sounds(manifest: dict[str, Any], auto_sounds: list[bytes]) -> di
     manifest["soundArea"] = base64.b64encode(sound_area).decode("ascii")
     manifest["soundLength"] = sound_length
     manifest["soundChecksum"] = sound_checksum
+    descriptors = getattr(auto_sounds, "descriptors", None)
+    if isinstance(descriptors, list) and descriptors:
+        manifest["soundDescriptors"] = descriptors
+        manifest["soundSampleRate"] = int(getattr(auto_sounds, "sample_rate", 8000))
     return manifest
 

@@ -80,10 +80,17 @@
 
   const SYNTH_PRESETS = Object.freeze({
     beep: { startFreq: 880, endFreq: 880, duration: 0.18, waveform: 'square' },
+    jump: { startFreq: 220, endFreq: 880, duration: 0.22, waveform: 'square' },
     chirp: { startFreq: 600, endFreq: 1400, duration: 0.15, waveform: 'sine' },
+    robot_chirp: { startFreq: 600, endFreq: 1400, duration: 0.16, waveform: 'sine' },
+    coin: { startFreq: 988, endFreq: 1319, duration: 0.25, waveform: 'square' },
     laser: { startFreq: 1400, endFreq: 260, duration: 0.22, waveform: 'sawtooth' },
     powerup: { startFreq: 330, endFreq: 990, duration: 0.35, waveform: 'square' },
+    alarm: { startFreq: 950, endFreq: 480, duration: 0.32, waveform: 'square' },
     alert: { startFreq: 950, endFreq: 480, duration: 0.28, waveform: 'square' },
+    siren: { startFreq: 520, endFreq: 1040, duration: 0.45, waveform: 'sine' },
+    explosion: { startFreq: 320, endFreq: 65, duration: 0.45, waveform: 'noise' },
+    lion_roar: { startFreq: 196, endFreq: 110, duration: 0.65, waveform: 'sawtooth' },
     click: { startFreq: 1200, endFreq: 400, duration: 0.06, waveform: 'triangle' },
   });
 
@@ -148,6 +155,9 @@
       } else if (waveform === 'triangle') {
         const cyc = (phase / (2 * Math.PI)) % 1;
         raw = 1 - 4 * Math.abs(Math.round(cyc - 0.25) - (cyc - 0.25));
+      } else if (waveform === 'noise') {
+        raw = Math.sin(i * 12.9898 + phase) * 43758.5453;
+        raw = 2 * (raw - Math.floor(raw)) - 1;
       } else {
         raw = Math.sin(phase) >= 0 ? 0.75 : -0.75;
       }
@@ -207,11 +217,13 @@
     const audioCues = getAudioCues();
     const keyToIndex = new Map();
     const payloads = [];
+    const descriptors = [];
     const AUDIO_BLOCK_TYPES = [
       'knex_play_melody',
       'knex_play_note',
       'knex_tone',
       'knex_play_synth',
+      'knex_synth_effect',
       'knex_synth_custom',
       'knex_audio_cue',
       'knex_voice_say',
@@ -230,6 +242,7 @@
       let action = 1;
       let key;
       let pcm;
+      let descriptor = null;
 
       if (btype === 'knex_play_melody') {
         const melody = fieldValue(block, 'MELODY', 'lion_fanfare').toLowerCase();
@@ -237,6 +250,9 @@
         if (!keyToIndex.has(key)) {
           const notes = MELODY_PRESETS[melody] || MELODY_PRESETS.lion_fanfare;
           pcm = synthesizeMelodyPcm(notes);
+          descriptor = MELODY_PRESETS[melody]
+            ? { type: 'melody', name: melody, offloadable: true }
+            : { type: 'melody', name: 'lion_fanfare', offloadable: true };
         }
       } else if (btype === 'knex_play_note') {
         const note = fieldValue(block, 'NOTE', 'C4').toUpperCase();
@@ -245,6 +261,7 @@
         if (!keyToIndex.has(key)) {
           const freq = NOTE_FREQS[note] ?? 261.63;
           pcm = synthesizeSegmentPcm(freq, freq, dur, 'square');
+          descriptor = { type: 'note', freq, durationMs: Math.round(dur * 1000), offloadable: true };
         }
       } else if (btype === 'knex_tone') {
         const freq = Math.max(50, Math.min(4000, parseFloat(fieldValue(block, 'FREQ', '440')) || 440));
@@ -252,13 +269,22 @@
         key = `tone:${freq.toFixed(1)}:${dur.toFixed(3)}`;
         if (!keyToIndex.has(key)) {
           pcm = synthesizeSegmentPcm(freq, freq, dur, 'square');
+          descriptor = { type: 'tone', freq, durationMs: Math.round(dur * 1000), offloadable: true };
         }
-      } else if (btype === 'knex_play_synth') {
-        const presetName = fieldValue(block, 'PRESET', 'beep').toLowerCase();
+      } else if (btype === 'knex_play_synth' || btype === 'knex_synth_effect') {
+        const presetName = fieldValue(block, 'EFFECT', fieldValue(block, 'PRESET', 'beep')).toLowerCase();
         key = `synth:${presetName}`;
         if (!keyToIndex.has(key)) {
           const p = SYNTH_PRESETS[presetName] || SYNTH_PRESETS.beep;
           pcm = synthesizeSegmentPcm(p.startFreq, p.endFreq, p.duration, p.waveform);
+          descriptor = {
+            type: 'synth',
+            startFreq: p.startFreq,
+            endFreq: p.endFreq,
+            durationMs: Math.round(p.duration * 1000),
+            waveform: p.waveform,
+            offloadable: true,
+          };
         }
       } else if (btype === 'knex_audio_cue' || btype === 'knex_voice_say') {
         if (!audioCues) {
@@ -271,12 +297,14 @@
           key = `cue:${cueName}`;
           if (!keyToIndex.has(key)) {
             pcm = Int16Array.from(audioCues.synthesizeCuePcm(cueName, AUDIO_SAMPLE_RATE));
+            descriptor = { type: 'cue', name: cueName, offloadable: false };
           }
         } else {
           const prompt = audioCues.canonicalVoicePrompt(fieldValue(block, 'PROMPT', 'ready'));
           key = `voice:${prompt}`;
           if (!keyToIndex.has(key)) {
             pcm = Int16Array.from(audioCues.synthesizeVoicePcm(prompt, AUDIO_SAMPLE_RATE));
+            descriptor = { type: 'voice', name: prompt, offloadable: false };
           }
         }
       } else {
@@ -287,6 +315,14 @@
         key = `custom:${wf}:${sf.toFixed(1)}:${ef.toFixed(1)}:${dur.toFixed(3)}`;
         if (!keyToIndex.has(key)) {
           pcm = synthesizeSegmentPcm(sf, ef, dur, wf);
+          descriptor = {
+            type: 'synth',
+            startFreq: sf,
+            endFreq: ef,
+            durationMs: Math.round(dur * 1000),
+            waveform: wf,
+            offloadable: true,
+          };
         }
       }
 
@@ -294,6 +330,7 @@
         keyToIndex.set(key, payloads.length);
         const compressed = encoder.isd2130Encode(pcm, AUDIO_SAMPLE_RATE, 'high');
         payloads.push(compressed instanceof Uint8Array ? compressed : new Uint8Array(compressed));
+        descriptors.push(descriptor || { type: 'unknown', offloadable: false });
       }
       rewriteToSoundOutput(block, keyToIndex.get(key), vol, action);
     }
@@ -308,6 +345,8 @@
       soundLength: usableLength,
       soundChecksum: checksum,
       sounds: payloads.map((p) => bytesToBase64(p)),
+      soundDescriptors: descriptors,
+      soundSampleRate: AUDIO_SAMPLE_RATE,
     };
   }
 
@@ -521,6 +560,8 @@
     const soundLength = audioData ? audioData.soundLength : 0;
     const soundChecksum = audioData ? audioData.soundChecksum : 0;
     const sounds = audioData ? audioData.sounds : [];
+    const soundDescriptors = audioData ? audioData.soundDescriptors : [];
+    const soundSampleRate = audioData ? audioData.soundSampleRate : AUDIO_SAMPLE_RATE;
 
     return {
       name: safeName,
@@ -533,6 +574,8 @@
       soundLength,
       soundChecksum,
       sounds,
+      soundDescriptors,
+      soundSampleRate,
       supportedBlocks: Array.from(SUPPORTED_BLOCKS),
       motorPorts: [0, 1, 2, 3].filter((i) => ir.requiredMotors.has(i)).map((i) => 'ABCD'[i]),
       outputChannels: Array.from(ir.requiredOutputs).sort((a, b) => a - b),

@@ -31,6 +31,7 @@
 #include <mbedtls/sha1.h>
 #include <mbedtls/base64.h>
 #include "web_fs_routes.h"
+#include "esp32_audio_offload.h"
 
 static constexpr uint16_t KNEX_VID = 0x2A3A;
 static constexpr uint16_t KNEX_PID = 0x03E8;
@@ -51,6 +52,8 @@ static volatile uint16_t g_last_vid = 0;
 static volatile uint16_t g_last_pid = 0;
 
 static SemaphoreHandle_t g_io_mutex = nullptr;
+static SemaphoreHandle_t g_hid_ack_sem = nullptr;
+static volatile bool g_waiting_hid_ack = false;
 
 // Optional Wi-Fi TCP bridge & On-Chip Web Studio HTTP Server
 static WiFiServer g_tcp_server(TCP_BRIDGE_PORT);
@@ -276,11 +279,11 @@ static bool start_soft_ap(const String &ssid, const String &pass = "") {
 static void handle_http_status() {
   String sta_ip = WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : "";
   String ap_ip = g_ap_enabled ? WiFi.softAPIP().toString() : "";
-  char buf[320];
+  char buf[352];
   snprintf(
     buf,
     sizeof(buf),
-    "{\"mode\":\"esp32-onchip\",\"board\":\"ESP32-S3-N16R8\",\"hid_ready\":%s,\"ws_port\":%u,\"ap_ip\":\"%s\",\"sta_ip\":\"%s\",\"littlefs\":%s}",
+    "{\"mode\":\"esp32-onchip\",\"board\":\"ESP32-S3-N16R8\",\"hid_ready\":%s,\"audio_offload\":true,\"ws_port\":%u,\"ap_ip\":\"%s\",\"sta_ip\":\"%s\",\"littlefs\":%s}",
     g_hid_ready ? "true" : "false",
     static_cast<unsigned>(WS_BRIDGE_PORT),
     ap_ip.c_str(),
@@ -405,6 +408,11 @@ static void on_hid_input(const EspUsbHostHIDInput &input) {
   }
   memcpy(report, src, copy_len);
 
+  if (g_waiting_hid_ack && report[0] != 0xFF && report[1] == 0x4F && g_hid_ack_sem != nullptr) {
+    xSemaphoreGive(g_hid_ack_sem);
+    return;
+  }
+
   char line[4 + KNEX_REPORT_SIZE * 2 + 2];
   memcpy(line, "RX ", 3);
   bytes_to_hex(report, KNEX_REPORT_SIZE, line + 3);
@@ -416,6 +424,11 @@ static bool send_hid_out_report(const uint8_t *report64) {
     return false;
   }
   return g_usb.sendHIDVendorOutput(report64, KNEX_REPORT_SIZE, g_knex_addr);
+}
+
+static bool wait_hid_ack(uint32_t timeout_ms) {
+  if (g_hid_ack_sem == nullptr) return false;
+  return xSemaphoreTake(g_hid_ack_sem, pdMS_TO_TICKS(timeout_ms)) == pdTRUE;
 }
 
 static void handle_command_line(String line) {
@@ -434,7 +447,7 @@ static void handle_command_line(String line) {
     snprintf(
       buf,
       sizeof(buf),
-      "STATUS {\"board\":\"ESP32-S3-N16R8\",\"hid_ready\":%s,\"host_ok\":%s,\"client_ok\":%s,\"vid\":%u,\"pid\":%u,\"usb_devs\":%lu,\"last_vid\":%u,\"last_pid\":%u,\"uptime_ms\":%lu,\"ip\":\"%s\",\"ap_ip\":\"%s\",\"ap_ssid\":\"%s\"}",
+      "STATUS {\"board\":\"ESP32-S3-N16R8\",\"hid_ready\":%s,\"host_ok\":%s,\"client_ok\":%s,\"audio_offload\":true,\"vid\":%u,\"pid\":%u,\"usb_devs\":%lu,\"last_vid\":%u,\"last_pid\":%u,\"uptime_ms\":%lu,\"ip\":\"%s\",\"ap_ip\":\"%s\",\"ap_ssid\":\"%s\"}",
       g_hid_ready ? "true" : "false",
       g_host_ok ? "true" : "false",
       g_client_ok ? "true" : "false",
@@ -477,6 +490,53 @@ static void handle_command_line(String line) {
       }
     } else {
       emit_line("ERR usb_tx_failed");
+    }
+    return;
+  }
+
+  if (line.startsWith("AUDIO_STAGE ")) {
+    if (!g_hid_ready) {
+      emit_line("ERR hid_not_ready");
+      return;
+    }
+    String rest = line.substring(12);
+    rest.trim();
+    int sp1 = rest.indexOf(' ');
+    int sp2 = (sp1 > 0) ? rest.indexOf(' ', sp1 + 1) : -1;
+    if (sp1 <= 0 || sp2 <= sp1) {
+      emit_line("ERR usage_audio_stage");
+      return;
+    }
+    int slot = rest.substring(0, sp1).toInt();
+    uint32_t sample_rate = static_cast<uint32_t>(rest.substring(sp1 + 1, sp2).toInt());
+    String specs = rest.substring(sp2 + 1);
+    specs.trim();
+
+    if (g_hid_ack_sem != nullptr) {
+      xSemaphoreTake(g_hid_ack_sem, 0);
+    }
+    g_waiting_hid_ack = true;
+    uint32_t sound_len = 0;
+    uint32_t sound_sum = 0;
+    String err_msg;
+    bool ok = esp32_stage_audio_offload(
+      slot,
+      sample_rate,
+      specs,
+      send_hid_out_report,
+      wait_hid_ack,
+      &sound_len,
+      &sound_sum,
+      err_msg
+    );
+    g_waiting_hid_ack = false;
+    if (ok) {
+      char ok_buf[64];
+      snprintf(ok_buf, sizeof(ok_buf), "OK %lu %lu", static_cast<unsigned long>(sound_len), static_cast<unsigned long>(sound_sum));
+      emit_line(ok_buf);
+    } else {
+      String err_line = String("ERR ") + err_msg;
+      emit_line(err_line.c_str());
     }
     return;
   }
@@ -545,6 +605,7 @@ static void handle_command_line(String line) {
 void setup() {
   Serial.begin(SERIAL_BAUD);
   g_io_mutex = xSemaphoreCreateMutex();
+  g_hid_ack_sem = xSemaphoreCreateBinary();
 
   g_usb.onDeviceConnected(on_usb_device_connected);
   g_usb.onDeviceDisconnected(on_usb_device_disconnected);

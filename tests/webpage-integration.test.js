@@ -645,14 +645,38 @@ test('webpage integration: ESP32 wireless bridge UI controls are present and wir
       this.isConnected = false;
     }
     asHidDevice() {
-      return env.mockHidDevice;
+      return Object.assign({}, env.mockHidDevice, { _esp32Client: this });
     }
   };
+
+  const offloadToggle = env.document.getElementById('esp32AudioOffloadToggle');
+  const offloadHint = env.document.getElementById('esp32AudioOffloadHint');
+  assert.ok(offloadToggle, 'Expected #esp32AudioOffloadToggle in Serial & Protocol Settings');
+  assert.equal(offloadToggle.disabled, true);
+  assert.equal(offloadToggle.checked, false);
+
+  // Direct wired WebHID keeps ESP32 audio offload disabled/greyed out
+  await env.document.getElementById('connectBtn').click();
+  assert.equal(offloadToggle.disabled, true);
+  assert.equal(offloadToggle.checked, false);
+  assert.match(offloadHint.textContent, /direct WebHID/i);
+  await env.document.getElementById('connectBtn').click(); // disconnect wired WebHID
 
   env.document.getElementById('esp32WsUrlInput').value = 'ws://192.168.4.1:81';
   await env.document.getElementById('esp32WsConnectBtn').click();
   assert.equal(env.document.getElementById('transportSelect').value, 'esp32-ws');
   assert.deepEqual(wsCalls, ['ws://192.168.4.1:81']);
+  assert.equal(offloadToggle.disabled, false);
+  assert.equal(offloadToggle.checked, true);
+  assert.match(offloadHint.textContent, /Active/i);
+
+  // Toggling off pauses offload while staying enabled for user control
+  offloadToggle.checked = false;
+  offloadToggle.dispatchEvent(new env.window.Event('change'));
+  assert.match(offloadHint.textContent, /paused/i);
+  offloadToggle.checked = true;
+  offloadToggle.dispatchEvent(new env.window.Event('change'));
+  assert.match(offloadHint.textContent, /Active/i);
 
   await env.document.getElementById('esp32BleConnectBtn').click();
   assert.equal(env.document.getElementById('transportSelect').value, 'esp32-ble');

@@ -769,8 +769,50 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  const esp32AudioOffloadToggle = document.getElementById('esp32AudioOffloadToggle');
+  const esp32AudioOffloadHint = document.getElementById('esp32AudioOffloadHint');
+  if (typeof state.esp32AudioOffloadEnabled !== 'boolean') {
+    state.esp32AudioOffloadEnabled = true;
+  }
+
+  function syncEsp32AudioOffloadUi() {
+    const isEsp32Bridge = Boolean(hid && hid.isConnected && hid.device && hid.device._esp32Client);
+    if (hid) {
+      hid.audioOffloadEnabled = isEsp32Bridge && Boolean(state.esp32AudioOffloadEnabled);
+    }
+    if (esp32AudioOffloadToggle) {
+      esp32AudioOffloadToggle.disabled = !isEsp32Bridge;
+      esp32AudioOffloadToggle.checked = isEsp32Bridge && Boolean(state.esp32AudioOffloadEnabled);
+    }
+    if (esp32AudioOffloadHint) {
+      if (isEsp32Bridge) {
+        esp32AudioOffloadHint.textContent = state.esp32AudioOffloadEnabled
+          ? 'Active: melodies synthesized & encoded on ESP32-S3'
+          : 'Offload paused (transferring ADPCM over bridge)';
+        esp32AudioOffloadHint.className = state.esp32AudioOffloadEnabled
+          ? 'text-[10px] text-cyan-400 block font-semibold'
+          : 'text-[10px] text-amber-400 block';
+      } else {
+        esp32AudioOffloadHint.textContent = (hid && hid.isConnected)
+          ? 'Disabled (direct WebHID runs at full USB speed)'
+          : 'Connect via ESP32-S3 bridge to enable';
+        esp32AudioOffloadHint.className = 'text-[10px] text-slate-500 block';
+      }
+    }
+  }
+
+  if (esp32AudioOffloadToggle) {
+    esp32AudioOffloadToggle.addEventListener('change', () => {
+      state.esp32AudioOffloadEnabled = Boolean(esp32AudioOffloadToggle.checked);
+      syncEsp32AudioOffloadUi();
+      appendLog('sys', `ESP32-S3 audio offload ${state.esp32AudioOffloadEnabled ? 'enabled' : 'disabled'}.`);
+    });
+  }
+  syncEsp32AudioOffloadUi();
+
   function updateConnectionStatus(connected, label) {
     state.connected = connected;
+    syncEsp32AudioOffloadUi();
     if (!connected) latestTelemetry.interpreter = null;
     renderInterpreterStatus(latestTelemetry.interpreter);
     if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {

@@ -66,6 +66,9 @@ android/local.properties
 android/.idea/
 android/app/src/main/assets/web/
 
-# ESP32 Arduino CLI build cache
+# ESP32 PlatformIO & Arduino CLI build caches
+**/.pio/
+firmware/esp32_knex_bridge/*.ino.cpp
 firmware/esp32_knex_bridge/.build/
+firmware/esp32_knex_bridge/build/
 

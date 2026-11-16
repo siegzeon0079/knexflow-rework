@@ -400,6 +400,83 @@ class Esp32BridgeTests(unittest.TestCase):
                 self.assertTrue(created_clients[0].stopped_notify)
                 self.assertTrue(created_clients[0].disconnected)
 
+    def test_platformio_config_and_builder_for_esp32_s3_n16r8(self) -> None:
+        import configparser
+        import tempfile
+        from knexflow_library.esp32 import build_firmware_platformio, find_arduino_esp32_tool
+        from knexflow_library.compiler import compile_workspace
+
+        repo_root = Path(__file__).resolve().parents[2]
+        pio_ini = repo_root / "firmware" / "esp32_knex_bridge" / "platformio.ini"
+        self.assertTrue(pio_ini.is_file(), "Expected firmware/esp32_knex_bridge/platformio.ini")
+
+        cfg = configparser.ConfigParser()
+        cfg.read(pio_ini, encoding="utf-8")
+        self.assertIn("env:esp32-s3-n16r8", cfg.sections())
+        env_sec = cfg["env:esp32-s3-n16r8"]
+        self.assertEqual(env_sec.get("board_build.mcu"), "esp32s3")
+        self.assertEqual(env_sec.get("board_build.psram_type"), "opi")
+        self.assertEqual(env_sec.get("board_build.arduino.memory_type"), "qio_opi")
+        self.assertEqual(env_sec.get("board_upload.flash_size"), "16MB")
+        self.assertEqual(env_sec.get("board_build.partitions"), "partitions.csv")
+        self.assertEqual(env_sec.get("board_build.filesystem"), "littlefs")
+        self.assertIn("-DARDUINO_USB_CDC_ON_BOOT=0", env_sec.get("build_flags", ""))
+        self.assertIn("tanakamasayuki/EspUsbHost", env_sec.get("lib_deps", ""))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            fw_dir = tmp_path / "firmware" / "esp32_knex_bridge"
+            fw_dir.mkdir(parents=True)
+            (fw_dir / "platformio.ini").write_text("[env:esp32-s3-n16r8]\n", encoding="utf-8")
+
+            pio_pkg = tmp_path / ".pio_core" / "packages" / "tool-mklittlefs"
+            pio_pkg.mkdir(parents=True)
+            fake_mklittlefs = pio_pkg / "mklittlefs.exe"
+            fake_mklittlefs.write_bytes(b"MZ")
+            with (
+                mock.patch.dict("os.environ", {"PLATFORMIO_CORE_DIR": str(tmp_path / ".pio_core")}),
+                mock.patch("shutil.which", return_value=None),
+            ):
+                found_tool = find_arduino_esp32_tool("mklittlefs")
+                self.assertEqual(found_tool, str(fake_mklittlefs))
+
+            calls: list[list[str]] = []
+
+            def fake_runner(cmd: list[str], check: bool = True) -> None:
+                self.assertTrue(check)
+                calls.append([str(c) for c in cmd])
+
+            res = build_firmware_platformio(
+                repo_root=tmp_path,
+                pio_path="C:/pio/pio.exe",
+                upload=True,
+                port="COM5",
+                runner=fake_runner,
+            )
+            self.assertTrue(res["uploaded"])
+            self.assertEqual(res["environment"], "esp32-s3-n16r8")
+            self.assertEqual(calls[0][:5], ["C:/pio/pio.exe", "run", "-d", str(fw_dir), "-e"])
+            self.assertIn("upload", calls[0])
+            self.assertIn("COM5", calls[0])
+
+        manifest = compile_workspace(
+            """<xml xmlns="https://developers.google.com/blockly/xml">
+              <block type="knex_start">
+                <statement name="DO">
+                  <block type="knex_play_melody">
+                    <field name="MELODY">star_wars</field>
+                    <field name="VOLUME">80</field>
+                  </block>
+                </statement>
+              </block>
+            </xml>""",
+            "PioAudioOffload",
+        )
+        self.assertIn("soundDescriptors", manifest)
+        self.assertEqual(len(manifest["soundDescriptors"]), 1)
+        self.assertTrue(manifest["soundDescriptors"][0]["offloadable"])
+        self.assertEqual(manifest["soundSampleRate"], 5333)
+
 
 if __name__ == "__main__":
     unittest.main()

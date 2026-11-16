@@ -630,8 +630,36 @@ class Esp32BleTransport(_LineBridgeBase):
                 pass
 
 
+def find_platformio_cli() -> str | None:
+    """Locate PlatformIO CLI (`pio` or `platformio`) on PATH or user install dirs."""
+    import os
+    import shutil
+    from pathlib import Path
+
+    for candidate in ("pio", "pio.exe", "platformio", "platformio.exe"):
+        found = shutil.which(candidate)
+        if found:
+            return found
+
+    home = Path.home()
+    extra_bins = [
+        home / ".platformio" / "penv" / "Scripts" / "pio.exe",
+        home / ".platformio" / "penv" / "bin" / "pio",
+    ]
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if local_app_data:
+        extra_bins.append(Path(local_app_data) / "Programs" / "Python" / "Python312" / "Scripts" / "pio.exe")
+    for p in extra_bins:
+        try:
+            if p.is_file():
+                return str(p)
+        except OSError:
+            continue
+    return None
+
+
 def find_arduino_esp32_tool(tool_name: str) -> str | None:
-    """Locate an Arduino-ESP32 CLI tool (e.g. mklittlefs, esptool) on PATH or in Arduino15."""
+    """Locate an ESP32 CLI tool (e.g. mklittlefs, esptool) in PlatformIO packages, PATH, or Arduino15."""
     import os
     import shutil
     from pathlib import Path
@@ -641,11 +669,33 @@ def find_arduino_esp32_tool(tool_name: str) -> str | None:
         if found:
             return found
 
+    home = Path.home()
+    pio_pkg_dirs = [
+        Path(os.environ["PLATFORMIO_CORE_DIR"]) / "packages"
+        if os.environ.get("PLATFORMIO_CORE_DIR")
+        else home / ".platformio" / "packages",
+        home / ".platformio" / "packages",
+    ]
+    for pkg_root in pio_pkg_dirs:
+        try:
+            if not pkg_root.is_dir():
+                continue
+            pkg_dirs = sorted(pkg_root.glob(f"tool-{tool_name}*"), reverse=True)
+        except OSError:
+            continue
+        for pkg_dir in pkg_dirs:
+            for exe_name in (f"{tool_name}.exe", tool_name, f"{tool_name}.py"):
+                cand = pkg_dir / exe_name
+                try:
+                    if cand.is_file():
+                        return str(cand)
+                except OSError:
+                    continue
+
     search_roots = []
     local_app_data = os.environ.get("LOCALAPPDATA")
     if local_app_data:
         search_roots.append(Path(local_app_data) / "Arduino15" / "packages" / "esp32" / "tools" / tool_name)
-    home = Path.home()
     search_roots.extend([
         home / "AppData" / "Local" / "Arduino15" / "packages" / "esp32" / "tools" / tool_name,
         home / ".arduino15" / "packages" / "esp32" / "tools" / tool_name,
@@ -653,13 +703,60 @@ def find_arduino_esp32_tool(tool_name: str) -> str | None:
     ])
 
     for root in search_roots:
-        if not root.is_dir():
+        try:
+            if not root.is_dir():
+                continue
+            for exe_name in (f"{tool_name}.exe", tool_name):
+                matches = sorted(root.glob(f"*/{exe_name}"), reverse=True)
+                if matches:
+                    return str(matches[0])
+        except OSError:
             continue
-        for exe_name in (f"{tool_name}.exe", tool_name):
-            matches = sorted(root.glob(f"*/{exe_name}"), reverse=True)
-            if matches:
-                return str(matches[0])
     return None
+
+
+def build_firmware_platformio(
+    *,
+    repo_root: str | object | None = None,
+    environment: str = "esp32-s3-n16r8",
+    upload: bool = False,
+    port: str | None = None,
+    pio_path: str | object | None = None,
+    runner: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """Compile (and optionally upload) ESP32-S3-N16R8 bridge firmware via PlatformIO."""
+    import subprocess
+    from pathlib import Path
+
+    root = Path(repo_root) if repo_root is not None else Path(__file__).resolve().parents[2]
+    fw_dir = root / "firmware" / "esp32_knex_bridge"
+    ini_path = fw_dir / "platformio.ini"
+    if not ini_path.is_file():
+        raise FileNotFoundError(f"PlatformIO config not found: {ini_path}")
+
+    pio_bin = str(pio_path) if pio_path is not None else find_platformio_cli()
+    if not pio_bin:
+        raise RuntimeError("PlatformIO CLI ('pio') not found on PATH. Install with: pip install platformio")
+
+    if upload and not port:
+        raise ValueError("Serial --port is required when upload=True.")
+
+    cmd = [pio_bin, "run", "-d", str(fw_dir), "-e", environment]
+    if upload:
+        cmd.extend(["-t", "upload", "--upload-port", str(port)])
+
+    run_fn = runner if runner is not None else subprocess.run
+    run_fn(cmd, check=True)
+
+    firmware_bin = fw_dir / ".pio" / "build" / environment / "firmware.bin"
+    return {
+        "firmware_dir": str(fw_dir),
+        "environment": environment,
+        "pio": pio_bin,
+        "firmware_bin": str(firmware_bin),
+        "uploaded": bool(upload),
+        "port": port,
+    }
 
 
 def build_littlefs_partition(
@@ -698,7 +795,7 @@ def build_littlefs_partition(
     mklittlefs_bin = str(mklittlefs_path) if mklittlefs_path is not None else find_arduino_esp32_tool("mklittlefs")
     if not mklittlefs_bin:
         raise RuntimeError(
-            "mklittlefs binary not found on PATH or in Arduino15 esp32 tools directory."
+            "mklittlefs binary not found on PATH or in PlatformIO/Arduino15 packages."
         )
 
     run_fn(
@@ -722,11 +819,12 @@ def build_littlefs_partition(
         if not port:
             raise ValueError("Serial --port is required when flash=True.")
         esptool_bin = str(esptool_path) if esptool_path is not None else find_arduino_esp32_tool("esptool")
-        flash_cmd = (
-            [esptool_bin]
-            if esptool_bin
-            else [sys.executable, "-m", "esptool"]
-        )
+        if esptool_bin and esptool_bin.lower().endswith(".py"):
+            flash_cmd = [sys.executable, esptool_bin]
+        elif esptool_bin:
+            flash_cmd = [esptool_bin]
+        else:
+            flash_cmd = [sys.executable, "-m", "esptool"]
         flash_cmd.extend([
             "--chip",
             "esp32s3",

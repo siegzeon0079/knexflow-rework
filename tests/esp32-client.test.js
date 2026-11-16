@@ -634,3 +634,164 @@ test('BLE sendReportNowait coalesces concurrent 256-byte chunk packets using com
 
   await client.disconnect();
 });
+
+test('KnexEsp32Client formats and dispatches AUDIO_STAGE offload commands', async () => {
+  assert.equal(
+    KnexEsp32Client.formatAudioOffloadSpec([
+      { type: 'melody', name: 'star_wars', offloadable: true },
+      { type: 'note', freq: 261.63, durationMs: 500, offloadable: true },
+      { type: 'synth', startFreq: 1400, endFreq: 260, durationMs: 220, waveform: 'sawtooth', offloadable: true },
+    ]),
+    'M:star_wars|N:26163:500|S:140000:26000:220:w'
+  );
+  assert.equal(
+    KnexEsp32Client.formatAudioOffloadSpec([
+      { type: 'melody', name: 'star_wars', offloadable: true },
+      { type: 'cue', name: 'ready', offloadable: false },
+    ]),
+    null
+  );
+  assert.equal(KnexEsp32Client.canOffloadAudioDescriptors([{ type: 'melody', name: 'tetris' }]), true);
+
+  const sentLines = [];
+  const client = new KnexEsp32Client({ bootHoldoffMs: 0 });
+  client.mode = 'ble';
+  client.isConnected = true;
+  client._writeLine = async (line) => {
+    sentLines.push(line);
+    if (line.startsWith('AUDIO_STAGE ')) {
+      queueMicrotask(() => client._consumeChunk('OK 12345 987654\n'));
+    }
+  };
+
+  const res = await client.stageAudioOffload(
+    255,
+    [{ type: 'melody', name: 'star_wars', offloadable: true }],
+    { sampleRate: 8000 }
+  );
+  assert.equal(sentLines[0], 'AUDIO_STAGE 255 8000 M:star_wars');
+  assert.deepEqual(res, {
+    offloaded: true,
+    soundLength: 12345,
+    soundChecksum: 987654,
+    spec: 'M:star_wars',
+  });
+});
+
+test('KnexHidUploader offloads sound synthesis to ESP32-S3 and caches Slot 255 offload key', async () => {
+  const KnexProtocolEngine = require('../js/protocol-knex.js');
+  const KnexHidUploader = require('../js/hid-uploader.js');
+  const { compileWorkspace } = require('../js/bytecode-compiler.js');
+
+  const compiled = compileWorkspace(`
+    <xml xmlns="https://developers.google.com/blockly/xml">
+      <block type="knex_start">
+        <statement name="DO">
+          <block type="knex_play_melody">
+            <field name="MELODY">star_wars</field>
+            <field name="VOLUME">80</field>
+          </block>
+        </statement>
+      </block>
+    </xml>
+  `, 'OffloadTest');
+
+  assert.ok(Array.isArray(compiled.soundDescriptors) && compiled.soundDescriptors.length === 1);
+  assert.equal(compiled.soundDescriptors[0].type, 'melody');
+  assert.equal(compiled.soundDescriptors[0].name, 'star_wars');
+  assert.equal(compiled.soundDescriptors[0].offloadable, true);
+  assert.equal(compiled.soundSampleRate, 8000);
+
+  const compiledBinary = {
+    ...compiled,
+    controlProgram: Uint8Array.from(Buffer.from(compiled.controlProgram, 'base64')),
+    imageArea: Uint8Array.from(Buffer.from(compiled.imageArea, 'base64')),
+    soundArea: Uint8Array.from(Buffer.from(compiled.soundArea, 'base64')),
+  };
+
+  const sentReports = [];
+  const offloadCalls = [];
+  const client = new KnexEsp32Client({ bootHoldoffMs: 0 });
+  client.mode = 'ble';
+  client.isConnected = true;
+  client._writeLine = async () => {};
+  client.stageAudioOffload = async (slot, descriptors, opts) => {
+    offloadCalls.push({ slot, descriptors, opts });
+    return { offloaded: true, soundLength: 4321, soundChecksum: 0x123456, spec: 'M:star_wars' };
+  };
+  client.sendReport = async (bytes) => {
+    sentReports.push(Uint8Array.from(bytes));
+    return true;
+  };
+
+  const device = client.asHidDevice();
+  const protocol = new KnexProtocolEngine();
+  const engine = {
+    isConnected: true,
+    device,
+    protocol,
+    audioOffloadEnabled: true,
+    interpreter: { state: 0, stateReceivedAt: Date.now() },
+    unverifiedProgramSlots: new Set(),
+    stagedDevelopmentProgram: null,
+    stagedSoundChecksum: null,
+    stagedSoundLength: null,
+    stagedOffloadKey: null,
+    logs: [],
+    log(msg, lvl) { this.logs.push({ msg, lvl }); },
+    async sendCommandAndWaitForAck(pkt) {
+      sentReports.push(Uint8Array.from(pkt));
+      if (pkt[0] === 0x4D && (pkt[1] === 0x41 || pkt[1] === 0x42)) {
+        return Uint8Array.from([0x01, 0x4F, 1, 0, 0, 0, 0, 0, 0, 0]);
+      }
+      return Uint8Array.from([0x01, 0x4F]);
+    },
+  };
+
+  // First Slot 255 stage: should offload instead of sending 'ME' sound chunks
+  const stage1 = await KnexHidUploader.stageDevelopmentProgram(engine, compiledBinary);
+  assert.equal(stage1.audioOffloaded, true);
+  assert.equal(stage1.soundLength, 4321);
+  assert.equal(stage1.sound, 0x123456);
+  assert.equal(offloadCalls.length, 1);
+  assert.equal(offloadCalls[0].slot, 255);
+  assert.equal(sentReports.some((r) => r[0] === 0x4D && r[1] === 0x45), false);
+
+  // Finalize packet ('MD' phase 3) must carry ESP32-returned soundChecksum & soundLength
+  const finalizePkt = sentReports.find((r) => r[0] === 0x4D && r[1] === 0x44 && r[2] === 3);
+  assert.ok(finalizePkt);
+  const finSoundSum = (finalizePkt[10] << 16) | (finalizePkt[11] << 8) | finalizePkt[12];
+  const finSoundLen = (finalizePkt[13] << 16) | (finalizePkt[14] << 8) | finalizePkt[15];
+  assert.equal(finSoundSum, 0x123456);
+  assert.equal(finSoundLen, 4321);
+
+  // Second Slot 255 stage: should skip even AUDIO_STAGE
+  const stage2 = await KnexHidUploader.stageDevelopmentProgram(engine, compiledBinary);
+  assert.equal(stage2.soundSkipped, true);
+  assert.equal(offloadCalls.length, 1);
+
+  // Stored Slot 0 upload: should offload to slot 0 instead of sending 'MD' area-2 chunks
+  const storedRes = await KnexHidUploader.uploadCompiledProgram(engine, 0, compiledBinary);
+  assert.equal(storedRes.audioOffloaded, true);
+  assert.equal(storedRes.soundLength, 4321);
+  assert.equal(offloadCalls.length, 2);
+  assert.equal(offloadCalls[1].slot, 0);
+
+  // Firmware UI package preparation preserves soundDescriptors & soundSampleRate
+  const KnexFirmwareUi = require('../js/firmware-ui.js');
+  const fwUi = new KnexFirmwareUi({ protocolClass: KnexProtocolEngine });
+  const prepared = fwUi.prepareCompiledProgramPackage({ ...compiled, slot: 255 });
+  assert.deepEqual(prepared.compiledProgram.soundDescriptors, compiled.soundDescriptors);
+  assert.equal(prepared.compiledProgram.soundSampleRate, 8000);
+
+  // Disabling audioOffloadEnabled falls back to normal 'ME' sound transfer
+  engine.audioOffloadEnabled = false;
+  engine.stagedSoundChecksum = null;
+  engine.stagedSoundLength = null;
+  engine.stagedOffloadKey = null;
+  sentReports.length = 0;
+  const fallbackRes = await KnexHidUploader.stageDevelopmentProgram(engine, prepared.compiledProgram);
+  assert.equal(fallbackRes.audioOffloaded, false);
+  assert.equal(offloadCalls.length, 2);
+  assert.equal(sentReports.some((r) => r[0] === 0x4D && r[1] === 0x45), true);
+});

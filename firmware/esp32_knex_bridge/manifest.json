@@ -1,7 +1,7 @@
 {
   "file_count": 76,
-  "total_raw_bytes": 3278912,
-  "total_gz_bytes": 855758,
+  "total_raw_bytes": 3290790,
+  "total_gz_bytes": 858211,
   "routes": [
     {
       "url_path": "/css/custom.css",
@@ -34,10 +34,10 @@
       "url_path": "/index.html",
       "fs_path": "/w/003.gz",
       "mime_type": "text/html; charset=utf-8",
-      "raw_size": 161264,
-      "gz_size": 28791,
-      "raw_sha256": "10cc47d5356c3be0764c7e5bc8719fa34f2e8fc010a9644f4a3c2f7d58c39177",
-      "gz_sha256": "b080087c3288ca601e4f4e5c43cb4e686bac1b9c106f70a419d2a16cbef41fd0"
+      "raw_size": 161838,
+      "gz_size": 28899,
+      "raw_sha256": "fed2e4c45990039ab20bfc5352f296417cff33cec85ed032db08b251c0ff645b",
+      "gz_sha256": "1013421e16e1ce2fb2c4c3a9602ffffddc86e4dbf0c945e369e213b7006a6788"
     },
     {
       "url_path": "/js/android-bridge.js",
@@ -52,10 +52,10 @@
       "url_path": "/js/app.js",
       "fs_path": "/w/005.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 82307,
-      "gz_size": 16289,
-      "raw_sha256": "a7efbcf322c78182f98e004824fa0786a300d75b8c09c94433be003c0691dc33",
-      "gz_sha256": "d91acb877cc0575906ab8383dafcef0b5c2ef16675ca65f9a2aef640da5eea45"
+      "raw_size": 84205,
+      "gz_size": 16665,
+      "raw_sha256": "af384c45b550868527fd2e9eef9c0d7e204feb57dde9b2492df8ef756fbef1b4",
+      "gz_sha256": "b06967901d8b7f78774b558fac58cd781818706d35d488f9c27182ec752eca40"
     },
     {
       "url_path": "/js/arena-controller.js",
@@ -106,10 +106,10 @@
       "url_path": "/js/bytecode-compiler.js",
       "fs_path": "/w/011.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 42964,
-      "gz_size": 10542,
-      "raw_sha256": "86b3c768a876eb17f839b4becf688036d750725ca4342f8d6c83dfefb95e5207",
-      "gz_sha256": "0fe3db3a52bb2f8b89c021177f4e813917b9afd1f9607c07b80a4e32ccae5768"
+      "raw_size": 45266,
+      "gz_size": 10978,
+      "raw_sha256": "b6a95df3e4f9d69f25923332e140ebe35169ca7019ccfd64a2134d43e5a7b27e",
+      "gz_sha256": "66e6cd16fc552fab9536ac8f4d97f6d9d8a762964cadd6b4c4ecaceecf263b23"
     },
     {
       "url_path": "/js/bytecode-ir.js",
@@ -160,19 +160,19 @@
       "url_path": "/js/esp32-client.js",
       "fs_path": "/w/017.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 27908,
-      "gz_size": 6000,
-      "raw_sha256": "332ea8b8aafdc1c7fd2bb968745a7472a6f372264304a4b4ba11e645ee5e9697",
-      "gz_sha256": "0bb50f756299151f5d6f14b25881c1ea8f44578b76aa46629160ec9e82ba2f95"
+      "raw_size": 31039,
+      "gz_size": 6861,
+      "raw_sha256": "d6410060729cf3e3a5dfe346f7bdd07e85bd02b4ce0cdbc97a236af24e8e36ac",
+      "gz_sha256": "f5b43f082e3115b63b86db6c6b5ebd755eec150b27e4640b453231c1546fedc1"
     },
     {
       "url_path": "/js/firmware-ui.js",
       "fs_path": "/w/018.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 33921,
-      "gz_size": 7230,
-      "raw_sha256": "7a1e255d0a83c20efc927b9f6503c50748db395df985af7c60104f99cf0806d9",
-      "gz_sha256": "52c1a005d54c7579edc2be2f53d63de107cd0741305b2fe72e5d149a7561828b"
+      "raw_size": 34162,
+      "gz_size": 7295,
+      "raw_sha256": "da2d69630ab2e4de6c1a96faf86f5bc6572953066a4e1ddfc43747f68ff6bd2c",
+      "gz_sha256": "bacc6b7738932e8044ee5e5457fe29da52addf23f403ca922f7a9c6a1d562619"
     },
     {
       "url_path": "/js/generators.js",
@@ -205,10 +205,10 @@
       "url_path": "/js/hid-uploader.js",
       "fs_path": "/w/022.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 21963,
-      "gz_size": 4463,
-      "raw_sha256": "a61ad8c985e858fbadd5fe0badbead88cc0a8427c680b7d496bb3f377c42e440",
-      "gz_sha256": "8a80d115daa8782cd713504984015eccabc89785e14b7a5f9d27810641e07df7"
+      "raw_size": 25695,
+      "gz_size": 5070,
+      "raw_sha256": "ad78a69b29a5e395864aff5afd19f175ac353589aa4de58d7ae312c0da0f6afa",
+      "gz_sha256": "d1b04cdfe5f9a976ee636d4713be704af2c0889361d5469e55e349ea1b6ee47f"
     },
     {
       "url_path": "/js/image-editor.js",

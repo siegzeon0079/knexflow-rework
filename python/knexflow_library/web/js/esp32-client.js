@@ -564,6 +564,68 @@
       return { ok: true, ip };
     }
 
+    static formatAudioOffloadSpec(descriptors) {
+      if (!Array.isArray(descriptors) || descriptors.length === 0) return null;
+      const wfCharMap = { square: 'q', sine: 's', sawtooth: 'w', triangle: 't', noise: 'n' };
+      const parts = [];
+      for (const desc of descriptors) {
+        if (!desc || desc.offloadable === false) return null;
+        if (desc.type === 'melody' && desc.name) {
+          const cleanName = String(desc.name).replace(/[^a-zA-Z0-9_]/g, '').toLowerCase();
+          if (!cleanName) return null;
+          parts.push(`M:${cleanName}`);
+        } else if ((desc.type === 'note' || desc.type === 'tone') && Number.isFinite(Number(desc.freq))) {
+          const fx100 = Math.max(0, Math.round(Number(desc.freq) * 100));
+          const durMs = Math.max(50, Math.round(Number(desc.durationMs || 500)));
+          parts.push(`N:${fx100}:${durMs}`);
+        } else if (desc.type === 'synth' && Number.isFinite(Number(desc.startFreq)) && Number.isFinite(Number(desc.endFreq))) {
+          const sf100 = Math.max(0, Math.round(Number(desc.startFreq) * 100));
+          const ef100 = Math.max(0, Math.round(Number(desc.endFreq) * 100));
+          const durMs = Math.max(50, Math.round(Number(desc.durationMs || 250)));
+          const wf = wfCharMap[String(desc.waveform || 'square').toLowerCase()] || 'q';
+          parts.push(`S:${sf100}:${ef100}:${durMs}:${wf}`);
+        } else if (desc.type === 'pairs' && Array.isArray(desc.notes) && desc.notes.length > 0) {
+          const pairStr = desc.notes
+            .map(([f, d]) => `${Math.max(0, Math.round(Number(f) || 0))},${Math.max(50, Math.round(Number(d) || 200))}`)
+            .join(';');
+          parts.push(`P:${pairStr}`);
+        } else {
+          return null;
+        }
+      }
+      return parts.length > 0 ? parts.join('|') : null;
+    }
+
+    static canOffloadAudioDescriptors(descriptors) {
+      return KnexEsp32Client.formatAudioOffloadSpec(descriptors) !== null;
+    }
+
+    async stageAudioOffload(slot, descriptors, { sampleRate = 8000, timeoutMs = 15000 } = {}) {
+      const slotNum = Number(slot);
+      if (slotNum !== 255 && (!Number.isInteger(slotNum) || slotNum < 0 || slotNum > 9)) {
+        throw new RangeError('ESP32 audio offload slot must be 0..9 or 255.');
+      }
+      const spec = KnexEsp32Client.formatAudioOffloadSpec(descriptors);
+      if (!spec) {
+        throw new Error('Audio descriptors cannot be offloaded to ESP32-S3.');
+      }
+      const rate = Number(sampleRate) || 8000;
+      const reply = await this._sendCommand(`AUDIO_STAGE ${slotNum} ${rate} ${spec}`, timeoutMs);
+      if (reply.startsWith('ERR ')) {
+        throw new Error(`ESP32 audio offload failed: ${reply.slice(4)}`);
+      }
+      const match = /^OK\s+(\d+)\s+(\d+)$/.exec(reply.trim());
+      if (!match) {
+        throw new Error(`Unexpected AUDIO_STAGE reply: ${reply}`);
+      }
+      return {
+        offloaded: true,
+        soundLength: Number(match[1]),
+        soundChecksum: Number(match[2]) & 0xFFFFFF,
+        spec,
+      };
+    }
+
     async sendReport(report, options = {}) {
       const bytes = report instanceof Uint8Array ? report : Uint8Array.from(report || []);
       if (bytes.length !== REPORT_SIZE) {
@@ -627,6 +689,7 @@
         vendorId: 0x2A3A,
         productId: 0x03E8,
         productName: "K'NEX Control Box (ESP32 Bridge)",
+        _esp32Client: client,
         oninputreport: null,
         async open() {
           return true;

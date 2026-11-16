@@ -314,6 +314,8 @@ def main(argv: list[str] | None = None) -> int:
     p_esp32.add_argument("--ble", help="ESP32 BLE device address or name (e.g. KNEXFlow-Bridge)")
     p_esp32.add_argument("--tcp-port", type=int, default=3333, help="TCP port (default: 3333)")
     p_esp32.add_argument("--probe", action="store_true", help="Probe K'NEX Control Box through the ESP32 bridge")
+    p_esp32.add_argument("--build-fw", action="store_true", help="Compile ESP32-S3-N16R8 firmware via PlatformIO")
+    p_esp32.add_argument("--flash-fw", action="store_true", help="Compile and upload ESP32-S3-N16R8 firmware via PlatformIO (requires --port)")
     p_esp32.add_argument("--build-fs", action="store_true", help="Package Web Studio assets into ESP32 LittleFS partition")
     p_esp32.add_argument("--flash-fs", action="store_true", help="Flash packaged LittleFS partition to ESP32-S3 (requires --port)")
 
@@ -373,11 +375,21 @@ def main(argv: list[str] | None = None) -> int:
             Esp32BleTransport,
             Esp32SerialTransport,
             Esp32TcpTransport,
+            build_firmware_platformio,
             build_littlefs_partition,
             discover_esp32_ble_devices,
             discover_esp32_ports,
         )
         from .probe import probe_controller
+
+        if args.build_fw or args.flash_fw:
+            result = build_firmware_platformio(
+                upload=bool(args.flash_fw),
+                port=args.port,
+            )
+            _safe_print(json.dumps(result, indent=2))
+            if not (args.build_fs or args.flash_fs):
+                return 0
 
         if args.build_fs or args.flash_fs:
             result = build_littlefs_partition(

@@ -258,6 +258,8 @@
           soundArea: soundArea.bytes,
           soundLength: soundArea.usableLength,
           soundChecksum: soundArea.checksum,
+          ...(Array.isArray(manifest.soundDescriptors) ? { soundDescriptors: manifest.soundDescriptors } : {}),
+          ...(Number.isFinite(Number(manifest.soundSampleRate)) ? { soundSampleRate: Number(manifest.soundSampleRate) } : {}),
           programName: typeof manifest.name === 'string' ? manifest.name : 'Compiled Blockly program'
         }
       };
