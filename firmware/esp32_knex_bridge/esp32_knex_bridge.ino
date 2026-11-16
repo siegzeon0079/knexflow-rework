@@ -24,6 +24,12 @@
 #include <WebServer.h>
 #include <LittleFS.h>
 #include <EspUsbHost.h>
+#include <BLEDevice.h>
+#include <BLEServer.h>
+#include <BLEUtils.h>
+#include <BLE2902.h>
+#include <mbedtls/sha1.h>
+#include <mbedtls/base64.h>
 #include "web_fs_routes.h"
 
 static constexpr uint16_t KNEX_VID = 0x2A3A;
@@ -55,6 +61,197 @@ static WebServer g_http_server(HTTP_STUDIO_PORT);
 static bool g_littlefs_mounted = false;
 static bool g_ap_enabled = false;
 static String g_ap_ssid = "";
+
+// Lightweight RFC 6455 WebSocket Server on port 81
+static constexpr size_t MAX_WS_CLIENTS = 4;
+struct WsClientSlot {
+  WiFiClient client;
+  bool handshake_done = false;
+  String handshake_buf;
+  String rx_text_buf;
+};
+static WiFiServer g_ws_server(WS_BRIDGE_PORT);
+static WsClientSlot g_ws_clients[MAX_WS_CLIENTS];
+static bool g_ws_started = false;
+
+// BLE GATT Nordic UART Service (NUS) Bridge (Milestone 80 / Task 80.1)
+static const char *KNEX_BLE_SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+static const char *KNEX_BLE_CHAR_TX_UUID = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+static const char *KNEX_BLE_CHAR_RX_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+
+static BLEServer *g_ble_server = nullptr;
+static BLECharacteristic *g_ble_rx_char = nullptr;
+static volatile bool g_ble_connected = false;
+static volatile uint16_t g_ble_mtu = 23;
+static String g_ble_buf;
+static SemaphoreHandle_t g_ble_mutex = nullptr;
+
+class KnexBleServerCallbacks : public BLEServerCallbacks {
+  void onConnect(BLEServer *pServer) override {
+    g_ble_connected = true;
+    uint16_t peer_mtu = pServer->getPeerMTU(pServer->getConnId());
+    if (peer_mtu >= 23) {
+      g_ble_mtu = peer_mtu;
+    }
+  }
+
+  void onDisconnect(BLEServer *pServer) override {
+    g_ble_connected = false;
+    g_ble_mtu = 23;
+    BLEDevice::startAdvertising();
+  }
+};
+
+class KnexBleTxCallbacks : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic *pCharacteristic) override {
+    String val = pCharacteristic->getValue();
+    if (val.length() == 0) return;
+    if (g_ble_mutex) xSemaphoreTake(g_ble_mutex, portMAX_DELAY);
+    g_ble_buf += val;
+    if (g_ble_mutex) xSemaphoreGive(g_ble_mutex);
+  }
+};
+
+static void ble_notify_line(const char *line) {
+  if (!g_ble_connected || g_ble_rx_char == nullptr || line == nullptr) return;
+  String msg = String(line) + "\n";
+  uint16_t mtu = g_ble_mtu;
+  if (g_ble_server != nullptr) {
+    uint16_t peer_mtu = g_ble_server->getPeerMTU(g_ble_server->getConnId());
+    if (peer_mtu >= 23) {
+      mtu = peer_mtu;
+      g_ble_mtu = peer_mtu;
+    }
+  }
+  size_t chunk_max = (mtu > 3) ? static_cast<size_t>(mtu - 3) : 20;
+  if (chunk_max > 244) chunk_max = 244;
+
+  const uint8_t *bytes = reinterpret_cast<const uint8_t *>(msg.c_str());
+  size_t total = msg.length();
+  size_t offset = 0;
+  while (offset < total && g_ble_connected) {
+    size_t n = total - offset;
+    if (n > chunk_max) n = chunk_max;
+    g_ble_rx_char->setValue(const_cast<uint8_t *>(bytes + offset), n);
+    g_ble_rx_char->notify();
+    offset += n;
+  }
+}
+
+static void ws_reset_slot(WsClientSlot &slot) {
+  if (slot.client) {
+    slot.client.stop();
+  }
+  slot.handshake_done = false;
+  slot.handshake_buf = "";
+  slot.rx_text_buf = "";
+}
+
+static bool ws_read_exact(WiFiClient &c, uint8_t *buf, size_t len, uint32_t timeout_ms = 50) {
+  size_t got = 0;
+  unsigned long t0 = millis();
+  while (got < len) {
+    int avail = c.available();
+    if (avail > 0) {
+      int n = c.read(buf + got, len - got);
+      if (n > 0) {
+        got += static_cast<size_t>(n);
+        continue;
+      }
+    }
+    if (!c.connected() || (millis() - t0) >= timeout_ms) {
+      return false;
+    }
+    delay(1);
+  }
+  return true;
+}
+
+static void ws_send_frame(WiFiClient &c, uint8_t opcode, const uint8_t *data, size_t len) {
+  if (!c || !c.connected()) return;
+  uint8_t header[4];
+  size_t hlen = 0;
+  header[0] = static_cast<uint8_t>(0x80 | (opcode & 0x0F));
+  if (len <= 125) {
+    header[1] = static_cast<uint8_t>(len);
+    hlen = 2;
+  } else if (len <= 65535) {
+    header[1] = 126;
+    header[2] = static_cast<uint8_t>((len >> 8) & 0xFF);
+    header[3] = static_cast<uint8_t>(len & 0xFF);
+    hlen = 4;
+  } else {
+    return;
+  }
+  c.write(header, hlen);
+  if (len > 0 && data != nullptr) {
+    c.write(data, len);
+  }
+}
+
+static void ws_broadcast_text(const char *line) {
+  if (!g_ws_started || line == nullptr) return;
+  size_t len = strlen(line);
+  for (size_t i = 0; i < MAX_WS_CLIENTS; ++i) {
+    if (g_ws_clients[i].handshake_done && g_ws_clients[i].client && g_ws_clients[i].client.connected()) {
+      ws_send_frame(g_ws_clients[i].client, 0x01, reinterpret_cast<const uint8_t *>(line), len);
+    }
+  }
+}
+
+static String ws_compute_accept_key(const String &client_key) {
+  static const char WS_GUID[] = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+  String combined = client_key + WS_GUID;
+  uint8_t sha1_out[20];
+  mbedtls_sha1(reinterpret_cast<const unsigned char *>(combined.c_str()), combined.length(), sha1_out);
+  unsigned char b64_out[64];
+  size_t b64_len = 0;
+  mbedtls_base64_encode(b64_out, sizeof(b64_out), &b64_len, sha1_out, sizeof(sha1_out));
+  b64_out[b64_len] = '\0';
+  return String(reinterpret_cast<const char *>(b64_out));
+}
+
+static bool ws_try_handshake(WsClientSlot &slot) {
+  while (slot.client.available() > 0) {
+    char c = static_cast<char>(slot.client.read());
+    slot.handshake_buf += c;
+    if (slot.handshake_buf.length() > 2048) {
+      ws_reset_slot(slot);
+      return false;
+    }
+    if (slot.handshake_buf.endsWith("\r\n\r\n")) {
+      String lower = slot.handshake_buf;
+      lower.toLowerCase();
+      int key_pos = lower.indexOf("sec-websocket-key:");
+      if (key_pos < 0) {
+        slot.client.print("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
+        ws_reset_slot(slot);
+        return false;
+      }
+      int val_start = key_pos + 18;
+      int val_end = slot.handshake_buf.indexOf("\r\n", val_start);
+      if (val_end < 0) {
+        ws_reset_slot(slot);
+        return false;
+      }
+      String client_key = slot.handshake_buf.substring(val_start, val_end);
+      client_key.trim();
+      String accept_key = ws_compute_accept_key(client_key);
+
+      slot.client.print("HTTP/1.1 101 Switching Protocols\r\n");
+      slot.client.print("Upgrade: websocket\r\n");
+      slot.client.print("Connection: Upgrade\r\n");
+      slot.client.print("Sec-WebSocket-Accept: ");
+      slot.client.print(accept_key);
+      slot.client.print("\r\n\r\n");
+
+      slot.handshake_done = true;
+      slot.handshake_buf = "";
+      return true;
+    }
+  }
+  return false;
+}
 
 static String default_ap_ssid() {
   uint64_t mac = ESP.getEfuseMac();
@@ -138,6 +335,8 @@ static void emit_line(const char *line) {
   if (g_tcp_client && g_tcp_client.connected()) {
     g_tcp_client.println(line);
   }
+  ws_broadcast_text(line);
+  ble_notify_line(line);
   if (g_io_mutex) xSemaphoreGive(g_io_mutex);
 }
 
@@ -356,7 +555,135 @@ void setup() {
   g_http_server.onNotFound(handle_http_static);
   g_http_server.begin();
 
+  g_ws_server.begin();
+  g_ws_started = true;
+
+  g_ble_mutex = xSemaphoreCreateMutex();
+  BLEDevice::init("KNEXFlow-Bridge");
+  BLEDevice::setMTU(247);
+  g_ble_server = BLEDevice::createServer();
+  g_ble_server->setCallbacks(new KnexBleServerCallbacks());
+  BLEService *ble_service = g_ble_server->createService(KNEX_BLE_SERVICE_UUID);
+  BLECharacteristic *ble_tx_char = ble_service->createCharacteristic(
+    KNEX_BLE_CHAR_TX_UUID,
+    BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR
+  );
+  ble_tx_char->setCallbacks(new KnexBleTxCallbacks());
+  g_ble_rx_char = ble_service->createCharacteristic(
+    KNEX_BLE_CHAR_RX_UUID,
+    BLECharacteristic::PROPERTY_NOTIFY
+  );
+  g_ble_rx_char->addDescriptor(new BLE2902());
+  ble_service->start();
+  BLEAdvertising *ble_adv = BLEDevice::getAdvertising();
+  ble_adv->addServiceUUID(KNEX_BLE_SERVICE_UUID);
+  ble_adv->setScanResponse(true);
+  BLEDevice::startAdvertising();
+
   emit_line("KNEXFLOW_BRIDGE READY");
+}
+
+static void ws_poll_server() {
+  if (!g_ws_started) return;
+
+  WiFiClient incoming = g_ws_server.accept();
+  if (incoming) {
+    bool placed = false;
+    for (size_t i = 0; i < MAX_WS_CLIENTS; ++i) {
+      if (!g_ws_clients[i].client || !g_ws_clients[i].client.connected()) {
+        ws_reset_slot(g_ws_clients[i]);
+        g_ws_clients[i].client = incoming;
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) {
+      incoming.stop();
+    }
+  }
+
+  for (size_t i = 0; i < MAX_WS_CLIENTS; ++i) {
+    WsClientSlot &slot = g_ws_clients[i];
+    if (!slot.client) continue;
+    if (!slot.client.connected()) {
+      ws_reset_slot(slot);
+      continue;
+    }
+
+    if (!slot.handshake_done) {
+      ws_try_handshake(slot);
+      continue;
+    }
+
+    while (slot.client.available() >= 2) {
+      uint8_t hdr[2];
+      if (!ws_read_exact(slot.client, hdr, 2)) {
+        ws_reset_slot(slot);
+        break;
+      }
+      bool fin = (hdr[0] & 0x80) != 0;
+      uint8_t opcode = hdr[0] & 0x0F;
+      bool masked = (hdr[1] & 0x80) != 0;
+      uint64_t plen = hdr[1] & 0x7F;
+
+      if (plen == 126) {
+        uint8_t ext[2];
+        if (!ws_read_exact(slot.client, ext, 2)) {
+          ws_reset_slot(slot);
+          break;
+        }
+        plen = (static_cast<uint64_t>(ext[0]) << 8) | ext[1];
+      } else if (plen == 127) {
+        ws_reset_slot(slot);
+        break;
+      }
+
+      if (plen > 1024) {
+        ws_reset_slot(slot);
+        break;
+      }
+
+      uint8_t mask[4] = {0, 0, 0, 0};
+      if (masked && !ws_read_exact(slot.client, mask, 4)) {
+        ws_reset_slot(slot);
+        break;
+      }
+
+      uint8_t payload[1025];
+      if (plen > 0 && !ws_read_exact(slot.client, payload, static_cast<size_t>(plen))) {
+        ws_reset_slot(slot);
+        break;
+      }
+      if (masked) {
+        for (size_t j = 0; j < plen; ++j) {
+          payload[j] ^= mask[j % 4];
+        }
+      }
+      payload[plen] = '\0';
+
+      if (opcode == 0x08) {
+        ws_send_frame(slot.client, 0x08, nullptr, 0);
+        ws_reset_slot(slot);
+        break;
+      } else if (opcode == 0x09) {
+        ws_send_frame(slot.client, 0x0A, payload, static_cast<size_t>(plen));
+      } else if (opcode == 0x01 || opcode == 0x00) {
+        slot.rx_text_buf += reinterpret_cast<const char *>(payload);
+        int nl = slot.rx_text_buf.indexOf('\n');
+        while (nl >= 0) {
+          String cmd = slot.rx_text_buf.substring(0, nl);
+          slot.rx_text_buf = slot.rx_text_buf.substring(nl + 1);
+          handle_command_line(cmd);
+          nl = slot.rx_text_buf.indexOf('\n');
+        }
+        if (fin && slot.rx_text_buf.length() > 0) {
+          String cmd = slot.rx_text_buf;
+          slot.rx_text_buf = "";
+          handle_command_line(cmd);
+        }
+      }
+    }
+  }
 }
 
 static String g_serial_buf;
@@ -394,6 +721,20 @@ void loop() {
   }
 
   g_http_server.handleClient();
+  ws_poll_server();
+
+  if (g_ble_mutex) xSemaphoreTake(g_ble_mutex, portMAX_DELAY);
+  int ble_nl = g_ble_buf.indexOf('\n');
+  while (ble_nl >= 0) {
+    String cmd = g_ble_buf.substring(0, ble_nl);
+    g_ble_buf = g_ble_buf.substring(ble_nl + 1);
+    if (g_ble_mutex) xSemaphoreGive(g_ble_mutex);
+    cmd.replace("\r", "");
+    handle_command_line(cmd);
+    if (g_ble_mutex) xSemaphoreTake(g_ble_mutex, portMAX_DELAY);
+    ble_nl = g_ble_buf.indexOf('\n');
+  }
+  if (g_ble_mutex) xSemaphoreGive(g_ble_mutex);
 
   delay(1);
 }
