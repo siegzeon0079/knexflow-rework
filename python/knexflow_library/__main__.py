@@ -308,8 +308,10 @@ def main(argv: list[str] | None = None) -> int:
         help="Discover, inspect, or probe an ESP32-S3 USB-Host bridge",
     )
     p_esp32.add_argument("--scan", action="store_true", help="List detected ESP32-S3 COM ports")
+    p_esp32.add_argument("--ble-scan", action="store_true", help="Scan for ESP32-S3 BLE GATT bridges")
     p_esp32.add_argument("--port", help="Serial COM port (e.g. COM3)")
     p_esp32.add_argument("--host", help="ESP32 Wi-Fi bridge IP/hostname")
+    p_esp32.add_argument("--ble", help="ESP32 BLE device address or name (e.g. KNEXFlow-Bridge)")
     p_esp32.add_argument("--tcp-port", type=int, default=3333, help="TCP port (default: 3333)")
     p_esp32.add_argument("--probe", action="store_true", help="Probe K'NEX Control Box through the ESP32 bridge")
     p_esp32.add_argument("--build-fs", action="store_true", help="Package Web Studio assets into ESP32 LittleFS partition")
@@ -368,9 +370,11 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_cad(args)
     if args.subcommand == "esp32":
         from .esp32 import (
+            Esp32BleTransport,
             Esp32SerialTransport,
             Esp32TcpTransport,
             build_littlefs_partition,
+            discover_esp32_ble_devices,
             discover_esp32_ports,
         )
         from .probe import probe_controller
@@ -383,16 +387,22 @@ def main(argv: list[str] | None = None) -> int:
             _safe_print(json.dumps(result, indent=2))
             return 0
 
-        if args.scan or (not args.port and not args.host):
+        if args.ble_scan:
+            devices = discover_esp32_ble_devices()
+            _safe_print(json.dumps([d.to_dict() for d in devices], indent=2))
+            return 0
+
+        if args.scan or (not args.port and not args.host and not args.ble):
             ports = discover_esp32_ports()
             _safe_print(json.dumps([p.to_dict() for p in ports], indent=2))
-            if not args.port and not args.host:
+            if not args.port and not args.host and not args.ble:
                 return 0
-        transport = (
-            Esp32TcpTransport(args.host, port=args.tcp_port)
-            if args.host
-            else Esp32SerialTransport(args.port)
-        )
+        if args.ble:
+            transport = Esp32BleTransport(args.ble)
+        elif args.host:
+            transport = Esp32TcpTransport(args.host, port=args.tcp_port)
+        else:
+            transport = Esp32SerialTransport(args.port)
         try:
             status = transport.get_status()
             _safe_print(json.dumps({"bridge": status}, indent=2))

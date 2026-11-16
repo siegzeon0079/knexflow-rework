@@ -3,6 +3,10 @@ const assert = require('node:assert/strict');
 const {
   KnexEsp32Client,
   DEFAULT_BOOT_HOLDOFF_MS,
+  KNEX_BLE_SERVICE_UUID,
+  KNEX_BLE_CHAR_TX_UUID,
+  KNEX_BLE_CHAR_RX_UUID,
+  DEFAULT_BLE_CHUNK_SIZE,
   bytesToHex,
   hexToBytes,
 } = require('../js/esp32-client.js');
@@ -232,4 +236,156 @@ test('KnexEsp32Client.asHidDevice() exposes WebHID-compatible HIDDevice adapter'
 
   await hidDevice.close();
   assert.equal(hidDevice.opened, false);
+});
+
+test('KnexEsp32Client Web Bluetooth connects, chunks TX/RX, integrates with asHidDevice(), and cleans up', async () => {
+  assert.equal(KNEX_BLE_SERVICE_UUID, '6e400001-b5a3-f393-e0a9-e50e24dcca9e');
+  assert.equal(KNEX_BLE_CHAR_TX_UUID, '6e400002-b5a3-f393-e0a9-e50e24dcca9e');
+  assert.equal(KNEX_BLE_CHAR_RX_UUID, '6e400003-b5a3-f393-e0a9-e50e24dcca9e');
+  assert.equal(DEFAULT_BLE_CHUNK_SIZE, 180);
+
+  assert.equal(KnexEsp32Client.isWebBluetoothSupported({}), false);
+  assert.equal(KnexEsp32Client.isWebBluetoothSupported({ bluetooth: { requestDevice: async () => {} } }), true);
+
+  const txChunks = [];
+  let rxAssembleBuf = '';
+  let rxListeners = new Set();
+  let disconnectListeners = new Set();
+  let notificationsStarted = false;
+  let notificationsStopped = false;
+  let gattDisconnectedCalled = false;
+  let requestedOptions = null;
+
+  const emitRxText = (text) => {
+    const bytes = Uint8Array.from(Buffer.from(text, 'utf8'));
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    for (const fn of rxListeners) {
+      fn({ target: { value: dv } });
+    }
+  };
+
+  const rxChar = {
+    addEventListener(type, fn) {
+      if (type === 'characteristicvaluechanged') rxListeners.add(fn);
+    },
+    removeEventListener(type, fn) {
+      if (type === 'characteristicvaluechanged') rxListeners.delete(fn);
+    },
+    async startNotifications() {
+      notificationsStarted = true;
+    },
+    async stopNotifications() {
+      notificationsStopped = true;
+    },
+  };
+
+  const txChar = {
+    async writeValueWithoutResponse(chunk) {
+      assert.ok(chunk.byteLength <= 20, `Expected chunk <= 20 bytes, got ${chunk.byteLength}`);
+      txChunks.push(Buffer.from(chunk).toString('utf8'));
+      rxAssembleBuf += Buffer.from(chunk).toString('utf8');
+      if (rxAssembleBuf.includes('\n')) {
+        const line = rxAssembleBuf.split('\n')[0].trim();
+        rxAssembleBuf = '';
+        if (line === 'PING') {
+          emitRxText('PONG\n');
+        } else if (line.startsWith('TX ')) {
+          emitRxText('OK\n');
+        }
+      }
+    },
+  };
+
+  const mockDevice = {
+    name: 'KNEXFlow-Bridge',
+    gatt: {
+      connected: true,
+      async connect() {
+        return {
+          async getPrimaryService(uuid) {
+            assert.equal(uuid, KNEX_BLE_SERVICE_UUID);
+            return {
+              async getCharacteristic(charUuid) {
+                if (charUuid === KNEX_BLE_CHAR_TX_UUID) return txChar;
+                if (charUuid === KNEX_BLE_CHAR_RX_UUID) return rxChar;
+                throw new Error(`Unexpected characteristic ${charUuid}`);
+              },
+            };
+          },
+        };
+      },
+      disconnect() {
+        this.connected = false;
+        gattDisconnectedCalled = true;
+      },
+    },
+    addEventListener(type, fn) {
+      if (type === 'gattserverdisconnected') disconnectListeners.add(fn);
+    },
+    removeEventListener(type, fn) {
+      if (type === 'gattserverdisconnected') disconnectListeners.delete(fn);
+    },
+  };
+
+  const client = new KnexEsp32Client({
+    navigator: {
+      bluetooth: {
+        async requestDevice(opts) {
+          requestedOptions = opts;
+          return mockDevice;
+        },
+      },
+    },
+    bootHoldoffMs: 0,
+  });
+
+  const hidDevice = client.asHidDevice();
+  const hidEvents = [];
+  hidDevice.addEventListener('inputreport', (evt) => hidEvents.push(evt));
+
+  await client.connectBle({ chunkSize: 20 });
+  assert.equal(client.isConnected, true);
+  assert.equal(client.mode, 'ble');
+  assert.equal(notificationsStarted, true);
+  assert.equal(hidDevice.opened, true);
+  assert.deepEqual(requestedOptions, {
+    filters: [
+      { services: [KNEX_BLE_SERVICE_UUID] },
+      { namePrefix: 'KNEXFlow' },
+    ],
+    optionalServices: [KNEX_BLE_SERVICE_UUID],
+  });
+
+  assert.equal(await client.ping(), true);
+
+  // Send a 64-byte HID report via asHidDevice(); 132-byte line should split into 7 chunks of <= 20 bytes
+  txChunks.length = 0;
+  const outPkt = new Uint8Array(64);
+  outPkt[0] = 0x49;
+  outPkt[1] = 0x49;
+  outPkt[2] = 0x7f;
+  await hidDevice.sendReport(0x00, outPkt);
+  assert.equal(txChunks.length, 7);
+  assert.equal(txChunks.join(''), `TX ${bytesToHex(outPkt)}\n`);
+
+  // Receive a 64-byte RX report split across multiple 20-byte BLE notifications
+  const inPkt = new Uint8Array(64);
+  inPkt[0] = 0xff;
+  inPkt[1] = 0x03;
+  inPkt[5] = 0x2a;
+  const rxLine = `RX ${bytesToHex(inPkt)}\n`;
+  for (let i = 0; i < rxLine.length; i += 20) {
+    emitRxText(rxLine.slice(i, i + 20));
+  }
+  assert.equal(hidEvents.length, 1);
+  assert.equal(hidEvents[0].data.getUint8(0), 0xff);
+  assert.equal(hidEvents[0].data.getUint8(1), 0x03);
+  assert.equal(hidEvents[0].data.getUint8(5), 0x2a);
+
+  await client.disconnect();
+  assert.equal(client.isConnected, false);
+  assert.equal(notificationsStopped, true);
+  assert.equal(gattDisconnectedCalled, true);
+  assert.equal(rxListeners.size, 0);
+  assert.equal(disconnectListeners.size, 0);
 });

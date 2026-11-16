@@ -15,10 +15,15 @@ sys.path.insert(0, str(ROOT / "python"))
 from knexflow_library.esp32 import (  # noqa: E402
     ESP32_BOOT_HOLDOFF_SEC,
     ESP32_DEFAULT_TCP_PORT,
+    KNEX_BLE_CHAR_RX_UUID,
+    KNEX_BLE_CHAR_TX_UUID,
+    KNEX_BLE_SERVICE_UUID,
+    Esp32BleTransport,
     Esp32SerialTransport,
     Esp32TcpTransport,
     build_littlefs_partition,
     decode_rx_line,
+    discover_esp32_ble_devices,
     discover_esp32_ports,
     encode_tx_line,
 )
@@ -240,6 +245,160 @@ class Esp32BridgeTests(unittest.TestCase):
                     port=None,
                     runner=fake_runner,
                 )
+
+    def test_discover_esp32_ble_devices_filters_by_name_and_service_uuid(self) -> None:
+        class _FakeScanner:
+            @staticmethod
+            async def discover(timeout: float = 4.0, return_adv: bool = True):
+                dev1 = types.SimpleNamespace(name="KNEXFlow-Bridge", address="AA:BB:CC:DD:EE:01", metadata={})
+                adv1 = types.SimpleNamespace(local_name="KNEXFlow-Bridge", rssi=-52, service_uuids=[KNEX_BLE_SERVICE_UUID])
+                dev2 = types.SimpleNamespace(name="OtherDevice", address="11:22:33:44:55:66", metadata={})
+                adv2 = types.SimpleNamespace(local_name="OtherDevice", rssi=-80, service_uuids=["0000180f-0000-1000-8000-00805f9b34fb"])
+                return {dev1.address: (dev1, adv1), dev2.address: (dev2, adv2)}
+
+        found = discover_esp32_ble_devices(timeout_sec=1.0, scanner_cls=_FakeScanner)
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0].name, "KNEXFlow-Bridge")
+        self.assertEqual(found[0].address, "AA:BB:CC:DD:EE:01")
+        self.assertEqual(found[0].rssi, -52)
+
+    def test_esp32_ble_transport_mock_adapter_chunks_tx_and_reassembles_rx(self) -> None:
+        class _FakeBleAdapter:
+            def __init__(self) -> None:
+                self.connected_to: str | None = None
+                self.on_notify = None
+                self.chunks: list[bytes] = []
+                self.disconnected = False
+                self._buf = ""
+
+            def connect(self, address_or_name: str, on_notify) -> None:
+                self.connected_to = address_or_name
+                self.on_notify = on_notify
+
+            def write(self, chunk: bytes) -> None:
+                assert len(chunk) <= 20
+                self.chunks.append(chunk)
+                self._buf += chunk.decode("utf-8")
+                while "\n" in self._buf:
+                    line, self._buf = self._buf.split("\n", 1)
+                    line = line.strip()
+                    if line == "PING":
+                        self.on_notify(0, b"PONG\n")
+                    elif line == "STATUS":
+                        self.on_notify(0, b'STATUS {"board":"ESP32-S3-N16R8","hid_ready":true}\n')
+                    elif line.startswith("TX "):
+                        self.on_notify(0, b"OK\n")
+
+            def disconnect(self) -> None:
+                self.disconnected = True
+
+        adapter = _FakeBleAdapter()
+        transport = Esp32BleTransport("KNEXFlow-Bridge", chunk_size=20, ble_adapter=adapter)
+        try:
+            self.assertEqual(adapter.connected_to, "KNEXFlow-Bridge")
+            self.assertTrue(transport.ping())
+            status = transport.get_status()
+            self.assertEqual(status["board"], "ESP32-S3-N16R8")
+            self.assertTrue(status["hid_ready"])
+
+            adapter.chunks.clear()
+            out_pkt = _make_report(0x49, 0x49, b"\x7f")
+            transport.send_report(out_pkt)
+            self.assertEqual(len(adapter.chunks), 7)
+            self.assertEqual(b"".join(adapter.chunks), f"TX {out_pkt.hex()}\n".encode("ascii"))
+
+            in_pkt = _make_report(0xFF, 0x02, b"\x11\x22")
+            rx_bytes = f"RX {in_pkt.hex()}\n".encode("ascii")
+            for i in range(0, len(rx_bytes), 20):
+                adapter.on_notify(0, rx_bytes[i : i + 20])
+            received = transport.receive_report(timeout_ms=500)
+            self.assertEqual(received, in_pkt)
+        finally:
+            transport.close()
+            self.assertTrue(adapter.disconnected)
+
+    def test_esp32_ble_transport_async_bleak_client_bridge(self) -> None:
+        import concurrent.futures
+
+        created_clients: list[object] = []
+
+        class _FakeBleakClient:
+            def __init__(self, target, timeout: float = 10.0) -> None:
+                self.target = target
+                self.timeout = timeout
+                self.notify_cb = None
+                self.writes: list[tuple[str, bytes, bool]] = []
+                self.stopped_notify = False
+                self.disconnected = False
+                self._buf = ""
+                created_clients.append(self)
+
+            async def connect(self) -> None:
+                return None
+
+            async def start_notify(self, uuid: str, cb) -> None:
+                assert uuid == KNEX_BLE_CHAR_RX_UUID
+                self.notify_cb = cb
+
+            async def write_gatt_char(self, uuid: str, data: bytes, response: bool = False) -> None:
+                assert uuid == KNEX_BLE_CHAR_TX_UUID
+                self.writes.append((uuid, data, response))
+                self._buf += data.decode("utf-8")
+                if "\n" in self._buf:
+                    line, self._buf = self._buf.split("\n", 1)
+                    if line.strip() == "PING":
+                        self.notify_cb(uuid, b"PONG\n")
+
+            async def stop_notify(self, uuid: str) -> None:
+                assert uuid == KNEX_BLE_CHAR_RX_UUID
+                self.stopped_notify = True
+
+            async def disconnect(self) -> None:
+                self.disconnected = True
+
+        class _FakeLoop:
+            def __init__(self) -> None:
+                self.stopped = False
+
+            def run_forever(self) -> None:
+                return None
+
+            def close(self) -> None:
+                return None
+
+            def call_soon_threadsafe(self, fn, *args) -> None:
+                fn(*args)
+
+            def stop(self) -> None:
+                self.stopped = True
+
+        def _fake_run_coro_threadsafe(coro, _loop):
+            fut: concurrent.futures.Future = concurrent.futures.Future()
+            try:
+                while True:
+                    coro.send(None)
+            except StopIteration as done:
+                fut.set_result(done.value)
+            except BaseException as exc:
+                fut.set_exception(exc)
+            return fut
+
+        with (
+            mock.patch("asyncio.new_event_loop", side_effect=_FakeLoop),
+            mock.patch("asyncio.set_event_loop"),
+            mock.patch("asyncio.run_coroutine_threadsafe", side_effect=_fake_run_coro_threadsafe),
+        ):
+            transport = Esp32BleTransport(
+                "AA:BB:CC:DD:EE:01",
+                client_cls=_FakeBleakClient,
+            )
+            try:
+                self.assertEqual(len(created_clients), 1)
+                self.assertTrue(transport.ping())
+            finally:
+                transport.close()
+                self.assertTrue(created_clients[0].stopped_notify)
+                self.assertTrue(created_clients[0].disconnected)
 
 
 if __name__ == "__main__":

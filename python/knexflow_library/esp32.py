@@ -26,6 +26,10 @@ from .transport import REPORT_SIZE
 ESP32_DEFAULT_BAUD = 115200
 ESP32_DEFAULT_TCP_PORT = 3333
 ESP32_BOOT_HOLDOFF_SEC = 2.5
+KNEX_BLE_SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+KNEX_BLE_CHAR_TX_UUID = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+KNEX_BLE_CHAR_RX_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+ESP32_DEFAULT_BLE_CHUNK_SIZE = 180
 
 # Common USB-UART / Native USB VIDs for ESP32-S3 DevKitC-1 boards
 ESP32_KNOWN_VIDS: frozenset[int] = frozenset({
@@ -359,6 +363,271 @@ class Esp32TcpTransport(_LineBridgeBase):
             self._file.close()
         finally:
             self._sock.close()
+
+
+@dataclass(frozen=True)
+class Esp32BleDeviceInfo:
+    """Metadata for a discovered ESP32-S3 BLE GATT bridge."""
+
+    name: str
+    address: str
+    rssi: int | None = None
+    service_uuids: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "address": self.address,
+            "rssi": self.rssi,
+            "service_uuids": list(self.service_uuids),
+        }
+
+
+def _run_coro_sync(coro: Any) -> Any:
+    """Execute an asyncio coroutine synchronously, even if a loop is active in this thread."""
+    import asyncio
+    import inspect
+
+    if not inspect.isawaitable(coro):
+        return coro
+
+    # Fast-path for simple coroutines (e.g. unit test mocks) that complete without awaiting I/O.
+    if inspect.iscoroutine(coro):
+        try:
+            first_yielded = coro.send(None)
+        except StopIteration as done:
+            return done.value
+
+        async def _resume() -> Any:
+            val = await first_yielded
+            while True:
+                try:
+                    nxt = coro.send(val)
+                except StopIteration as done:
+                    return done.value
+                val = await nxt
+
+        coro = _resume()
+
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+
+    result_box: list[Any] = []
+    error_box: list[BaseException] = []
+
+    def _runner() -> None:
+        try:
+            result_box.append(asyncio.run(coro))
+        except BaseException as exc:
+            error_box.append(exc)
+
+    t = threading.Thread(target=_runner, daemon=True)
+    t.start()
+    t.join()
+    if error_box:
+        raise error_box[0]
+    return result_box[0]
+
+
+def discover_esp32_ble_devices(
+    timeout_sec: float = 4.0,
+    scanner_cls: Any = None,
+) -> list[Esp32BleDeviceInfo]:
+    """Scan for ESP32-S3 KNEXFlow BLE GATT bridges using bleak."""
+    if scanner_cls is None:
+        try:
+            from bleak import BleakScanner
+        except ImportError as exc:
+            raise RuntimeError(
+                "ESP32 BLE discovery requires 'bleak'. Install with: pip install bleak"
+            ) from exc
+        scanner_cls = BleakScanner
+
+    async def _scan() -> Any:
+        try:
+            return await scanner_cls.discover(timeout=timeout_sec, return_adv=True)
+        except TypeError:
+            return await scanner_cls.discover(timeout=timeout_sec)
+
+    raw = _run_coro_sync(_scan())
+    items: list[tuple[Any, Any]] = []
+    if isinstance(raw, dict):
+        items = list(raw.values())
+    else:
+        items = [(dev, None) for dev in (raw or [])]
+
+    results: list[Esp32BleDeviceInfo] = []
+    target_uuid = KNEX_BLE_SERVICE_UUID.lower()
+    for dev, adv in items:
+        name = (getattr(dev, "name", None) or getattr(adv, "local_name", None) or "")
+        address = str(getattr(dev, "address", "") or "")
+        uuids_raw = (
+            getattr(adv, "service_uuids", None)
+            or getattr(dev, "metadata", {}).get("uuids", [])
+            or []
+        )
+        uuids = tuple(str(u).lower() for u in uuids_raw)
+        rssi = getattr(adv, "rssi", None) if adv is not None else getattr(dev, "rssi", None)
+        if (
+            target_uuid in uuids
+            or name.upper().startswith("KNEXFLOW")
+            or "KNEX" in name.upper()
+        ):
+            results.append(
+                Esp32BleDeviceInfo(
+                    name=name,
+                    address=address,
+                    rssi=rssi,
+                    service_uuids=uuids,
+                )
+            )
+    return results
+
+
+class Esp32BleTransport(_LineBridgeBase):
+    """BLE GATT NUS `ReportTransport` to an ESP32-S3-N16R8 bridge via bleak."""
+
+    def __init__(
+        self,
+        address_or_name: str,
+        *,
+        boot_holdoff_sec: float = 0.0,
+        connect_timeout: float = 10.0,
+        chunk_size: int = ESP32_DEFAULT_BLE_CHUNK_SIZE,
+        ble_adapter: Any | None = None,
+        client_cls: Any | None = None,
+        scanner_cls: Any | None = None,
+    ) -> None:
+        self.address_or_name = address_or_name
+        self.chunk_size = max(20, int(chunk_size))
+        self._ble_adapter = ble_adapter
+        self._rx_line_buf = ""
+        self._rx_buf_lock = threading.Lock()
+        self._loop: Any = None
+        self._loop_thread: threading.Thread | None = None
+        self._bleak_client: Any = None
+
+        super().__init__(boot_holdoff_sec=boot_holdoff_sec)
+
+        if ble_adapter is not None:
+            ble_adapter.connect(address_or_name, on_notify=self._on_ble_notify)
+            return
+
+        if client_cls is None:
+            try:
+                from bleak import BleakClient, BleakScanner
+            except ImportError as exc:
+                raise RuntimeError(
+                    "Esp32BleTransport requires 'bleak'. Install with: pip install bleak"
+                ) from exc
+            client_cls = BleakClient
+            if scanner_cls is None:
+                scanner_cls = BleakScanner
+
+        import asyncio
+
+        loop_ready = threading.Event()
+
+        def _loop_main() -> None:
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            self._loop = loop
+            loop_ready.set()
+            try:
+                loop.run_forever()
+            finally:
+                loop.close()
+
+        self._loop_thread = threading.Thread(
+            target=_loop_main,
+            name="knex-esp32-ble-loop",
+            daemon=True,
+        )
+        self._loop_thread.start()
+        loop_ready.wait(timeout=2.0)
+
+        async def _connect_async() -> None:
+            target: Any = address_or_name
+            if scanner_cls is not None and ":" not in address_or_name and "-" not in address_or_name:
+                found = await scanner_cls.find_device_by_name(address_or_name, timeout=connect_timeout)
+                if found is not None:
+                    target = found
+            client = client_cls(target, timeout=connect_timeout)
+            await client.connect()
+            await client.start_notify(KNEX_BLE_CHAR_RX_UUID, self._on_ble_notify)
+            self._bleak_client = client
+
+        fut = asyncio.run_coroutine_threadsafe(_connect_async(), self._loop)
+        fut.result(timeout=connect_timeout + 3.0)
+
+    def _on_ble_notify(self, _sender: Any, data: bytes | bytearray) -> None:
+        text = bytes(data).decode("utf-8", errors="replace")
+        lines: list[str] = []
+        with self._rx_buf_lock:
+            self._rx_line_buf += text
+            while "\n" in self._rx_line_buf:
+                line, self._rx_line_buf = self._rx_line_buf.split("\n", 1)
+                lines.append(line)
+        for line in lines:
+            self._handle_incoming_line(line)
+
+    def _write_raw(self, payload: bytes) -> None:
+        if self._ble_adapter is not None:
+            for offset in range(0, len(payload), self.chunk_size):
+                self._ble_adapter.write(payload[offset : offset + self.chunk_size])
+            return
+
+        if self._loop is None or self._bleak_client is None:
+            raise OSError("ESP32 BLE transport is not connected.")
+
+        import asyncio
+
+        async def _write_async() -> None:
+            for offset in range(0, len(payload), self.chunk_size):
+                chunk = payload[offset : offset + self.chunk_size]
+                await self._bleak_client.write_gatt_char(
+                    KNEX_BLE_CHAR_TX_UUID,
+                    chunk,
+                    response=False,
+                )
+
+        fut = asyncio.run_coroutine_threadsafe(_write_async(), self._loop)
+        fut.result(timeout=3.0)
+
+    def _read_line_raw(self) -> str | None:
+        return None
+
+    def _close_raw(self) -> None:
+        if self._ble_adapter is not None:
+            self._ble_adapter.disconnect()
+            return
+
+        if self._loop is not None:
+            import asyncio
+
+            async def _disconnect_async() -> None:
+                if self._bleak_client is not None:
+                    try:
+                        await self._bleak_client.stop_notify(KNEX_BLE_CHAR_RX_UUID)
+                    except Exception:
+                        pass
+                    try:
+                        await self._bleak_client.disconnect()
+                    except Exception:
+                        pass
+                    self._bleak_client = None
+
+            try:
+                fut = asyncio.run_coroutine_threadsafe(_disconnect_async(), self._loop)
+                fut.result(timeout=3.0)
+            except Exception:
+                pass
+            try:
+                self._loop.call_soon_threadsafe(self._loop.stop)
+            except Exception:
+                pass
 
 
 def find_arduino_esp32_tool(tool_name: str) -> str | None:

@@ -593,3 +593,64 @@ test('Resource profiler gauge, step-by-step trace highlighting, and USB Tethered
   assert.equal(robot.isTetheredMode(), true);
   assert.equal(env.document.getElementById('tetheredModeToggle').checked, true);
 });
+
+test('webpage integration: ESP32 wireless bridge UI controls are present and wired', async () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  for (const token of [
+    'value="esp32-ble"',
+    'value="esp32-ws"',
+    'value="esp32-serial"',
+    'id="esp32WsUrlInput"',
+    'id="esp32BleConnectBtn"',
+    'id="esp32WsConnectBtn"',
+    'id="esp32SerialConnectBtn"',
+  ]) {
+    assert.ok(html.includes(token), `index.html missing ${token}`);
+  }
+
+  const env = buildAppDomEnvironment();
+  await env.document.fireDOMContentLoaded();
+
+  const bleCalls = [];
+  const wsCalls = [];
+  const serialCalls = [];
+
+  env.window.KnexEsp32Client = class MockKnexEsp32Client {
+    constructor() {
+      this.isConnected = false;
+      this.onLog = null;
+      this.onStateChange = null;
+    }
+    async connectBle() {
+      bleCalls.push(true);
+      this.isConnected = true;
+    }
+    async connectWebSocket(url) {
+      wsCalls.push(url);
+      this.isConnected = true;
+    }
+    async connectSerial() {
+      serialCalls.push(true);
+      this.isConnected = true;
+    }
+    async disconnect() {
+      this.isConnected = false;
+    }
+    asHidDevice() {
+      return env.mockHidDevice;
+    }
+  };
+
+  env.document.getElementById('esp32WsUrlInput').value = 'ws://192.168.4.1:81';
+  await env.document.getElementById('esp32WsConnectBtn').click();
+  assert.equal(env.document.getElementById('transportSelect').value, 'esp32-ws');
+  assert.deepEqual(wsCalls, ['ws://192.168.4.1:81']);
+
+  await env.document.getElementById('esp32BleConnectBtn').click();
+  assert.equal(env.document.getElementById('transportSelect').value, 'esp32-ble');
+  assert.equal(bleCalls.length, 1);
+
+  await env.document.getElementById('esp32SerialConnectBtn').click();
+  assert.equal(env.document.getElementById('transportSelect').value, 'esp32-serial');
+  assert.equal(serialCalls.length, 1);
+});

@@ -734,6 +734,29 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (err) {
           appendLog('err', `Studio proxy connection failed: ${err.message}`);
         }
+      } else if (state.transportMode === 'esp32-ble') {
+        try {
+          appendLog('sys', 'Requesting ESP32-S3 Web Bluetooth (BLE) pairing...');
+          await connectEsp32Bridge({ mode: 'ble' });
+        } catch (err) {
+          appendLog('err', `ESP32 BLE connection failed: ${err && err.message ? err.message : err}`);
+        }
+      } else if (state.transportMode === 'esp32-ws') {
+        const wsInput = document.getElementById('esp32WsUrlInput');
+        const wsUrl = (wsInput && wsInput.value ? wsInput.value.trim() : '') || 'ws://192.168.4.1:81';
+        try {
+          appendLog('sys', `Connecting to ESP32-S3 WebSocket bridge (${wsUrl})...`);
+          await connectEsp32Bridge({ mode: 'websocket', url: wsUrl });
+        } catch (err) {
+          appendLog('err', `ESP32 WebSocket connection failed: ${err && err.message ? err.message : err}`);
+        }
+      } else if (state.transportMode === 'esp32-serial') {
+        try {
+          appendLog('sys', 'Requesting ESP32-S3 Web Serial bridge port...');
+          await connectEsp32Bridge({ mode: 'serial' });
+        } catch (err) {
+          appendLog('err', `ESP32 Serial connection failed: ${err && err.message ? err.message : err}`);
+        }
       } else if (state.transportMode === 'serial') {
         try {
           appendLog('sys', `Requesting Web Serial port...`);
@@ -1767,6 +1790,50 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   window.__knexConnectEsp32Bridge = connectEsp32Bridge;
+
+  const esp32BleConnectBtn = document.getElementById('esp32BleConnectBtn');
+  if (esp32BleConnectBtn) {
+    esp32BleConnectBtn.addEventListener('click', async () => {
+      state.transportMode = 'esp32-ble';
+      if (transportSelect) transportSelect.value = 'esp32-ble';
+      try {
+        appendLog('sys', 'Requesting ESP32-S3 Web Bluetooth (BLE) pairing...');
+        await connectEsp32Bridge({ mode: 'ble' });
+      } catch (err) {
+        appendLog('err', `ESP32 BLE connection failed: ${err && err.message ? err.message : err}`);
+      }
+    });
+  }
+
+  const esp32WsConnectBtn = document.getElementById('esp32WsConnectBtn');
+  if (esp32WsConnectBtn) {
+    esp32WsConnectBtn.addEventListener('click', async () => {
+      state.transportMode = 'esp32-ws';
+      if (transportSelect) transportSelect.value = 'esp32-ws';
+      const wsInput = document.getElementById('esp32WsUrlInput');
+      const wsUrl = (wsInput && wsInput.value ? wsInput.value.trim() : '') || 'ws://192.168.4.1:81';
+      try {
+        appendLog('sys', `Connecting to ESP32-S3 WebSocket bridge (${wsUrl})...`);
+        await connectEsp32Bridge({ mode: 'websocket', url: wsUrl });
+      } catch (err) {
+        appendLog('err', `ESP32 WebSocket connection failed: ${err && err.message ? err.message : err}`);
+      }
+    });
+  }
+
+  const esp32SerialConnectBtn = document.getElementById('esp32SerialConnectBtn');
+  if (esp32SerialConnectBtn) {
+    esp32SerialConnectBtn.addEventListener('click', async () => {
+      state.transportMode = 'esp32-serial';
+      if (transportSelect) transportSelect.value = 'esp32-serial';
+      try {
+        appendLog('sys', 'Requesting ESP32-S3 Web Serial bridge port...');
+        await connectEsp32Bridge({ mode: 'serial' });
+      } catch (err) {
+        appendLog('err', `ESP32 Serial connection failed: ${err && err.message ? err.message : err}`);
+      }
+    });
+  }
 
   async function probeOnChipEsp32Host() {
     if (typeof KnexPlatformBridge === 'undefined' || !KnexPlatformBridge.isEsp32SoftApHost(window)) {

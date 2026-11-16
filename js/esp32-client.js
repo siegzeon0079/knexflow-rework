@@ -4,6 +4,7 @@
  * Bridges 64-byte K'NEX Control Box HID reports over:
  *   1. Web Serial API (CH343 / Native UART USB-C, e.g. COM3)
  *   2. WebSocket (Wi-Fi TCP/WS bridge)
+ *   3. Web Bluetooth API (BLE GATT NUS bridge)
  *
  * Hardware Constraints Enforced:
  *   - Serial Signal Policy: Sets `{ dataTerminalReady: false, requestToSend: false }`
@@ -22,6 +23,10 @@
   const REPORT_SIZE = 64;
   const DEFAULT_BOOT_HOLDOFF_MS = 2500;
   const DEFAULT_BAUD_RATE = 115200;
+  const KNEX_BLE_SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+  const KNEX_BLE_CHAR_TX_UUID = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+  const KNEX_BLE_CHAR_RX_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+  const DEFAULT_BLE_CHUNK_SIZE = 180;
 
   function bytesToHex(bytes) {
     let out = '';
@@ -63,13 +68,21 @@
         ? Number(options.bootHoldoffMs)
         : DEFAULT_BOOT_HOLDOFF_MS;
 
-      this.mode = null; // 'serial' | 'websocket'
+      this.mode = null; // 'serial' | 'websocket' | 'ble'
       this.isConnected = false;
       this.hidReady = false;
       this.port = null;
       this.writer = null;
       this.reader = null;
       this.ws = null;
+      this.bleDevice = null;
+      this.bleServer = null;
+      this.bleTxChar = null;
+      this.bleRxChar = null;
+      this._bleChunkSize = DEFAULT_BLE_CHUNK_SIZE;
+      this._bleWriteChain = Promise.resolve();
+      this._onBleRxNotify = null;
+      this._onBleDisconnected = null;
       this._readLoopActive = false;
       this._lineBuffer = '';
       this._pendingCtrlResolvers = [];
@@ -82,6 +95,10 @@
 
     static isWebSerialSupported(nav = (typeof navigator !== 'undefined' ? navigator : null)) {
       return Boolean(nav && 'serial' in nav && nav.serial && typeof nav.serial.requestPort === 'function');
+    }
+
+    static isWebBluetoothSupported(nav = (typeof navigator !== 'undefined' ? navigator : null)) {
+      return Boolean(nav && 'bluetooth' in nav && nav.bluetooth && typeof nav.bluetooth.requestDevice === 'function');
     }
 
     log(msg, type = 'info') {
@@ -166,6 +183,91 @@
       return true;
     }
 
+    async connectBle({ device = null, chunkSize = DEFAULT_BLE_CHUNK_SIZE } = {}) {
+      if (this.isConnected) return true;
+      if (!device) {
+        if (!KnexEsp32Client.isWebBluetoothSupported(this.navigator)) {
+          throw new Error('Web Bluetooth API is not supported in this browser.');
+        }
+        device = await this.navigator.bluetooth.requestDevice({
+          filters: [
+            { services: [KNEX_BLE_SERVICE_UUID] },
+            { namePrefix: 'KNEXFlow' },
+          ],
+          optionalServices: [KNEX_BLE_SERVICE_UUID],
+        });
+      }
+      if (!device || !device.gatt || typeof device.gatt.connect !== 'function') {
+        throw new Error('Selected BLE device does not expose a GATT server.');
+      }
+
+      const resolvedChunkSize = Number(chunkSize) > 0 ? Math.min(Number(chunkSize), 512) : DEFAULT_BLE_CHUNK_SIZE;
+      const server = await device.gatt.connect();
+      const service = await server.getPrimaryService(KNEX_BLE_SERVICE_UUID);
+      const txChar = await service.getCharacteristic(KNEX_BLE_CHAR_TX_UUID);
+      const rxChar = await service.getCharacteristic(KNEX_BLE_CHAR_RX_UUID);
+
+      const decoder = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
+      this._onBleRxNotify = (event) => {
+        const value = event && event.target ? event.target.value : null;
+        if (!value) return;
+        let bytes;
+        if (value instanceof Uint8Array) {
+          bytes = value;
+        } else if (ArrayBuffer.isView(value)) {
+          bytes = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+        } else if (value instanceof ArrayBuffer) {
+          bytes = new Uint8Array(value);
+        } else {
+          return;
+        }
+        const text = decoder
+          ? decoder.decode(bytes, { stream: true })
+          : String.fromCharCode(...bytes);
+        this._consumeChunk(text);
+      };
+
+      this._onBleDisconnected = () => {
+        const wasConnected = this.isConnected;
+        this.isConnected = false;
+        this.hidReady = false;
+        this.mode = null;
+        this.bleServer = null;
+        this.bleTxChar = null;
+        this.bleRxChar = null;
+        if (wasConnected && typeof this.onStateChange === 'function') {
+          this.onStateChange({ connected: false, mode: 'ble', hidReady: false });
+        }
+      };
+
+      if (typeof rxChar.addEventListener === 'function') {
+        rxChar.addEventListener('characteristicvaluechanged', this._onBleRxNotify);
+      }
+      if (typeof rxChar.startNotifications === 'function') {
+        await rxChar.startNotifications();
+      }
+      if (typeof device.addEventListener === 'function') {
+        device.addEventListener('gattserverdisconnected', this._onBleDisconnected);
+      }
+
+      this.bleDevice = device;
+      this.bleServer = server;
+      this.bleTxChar = txChar;
+      this.bleRxChar = rxChar;
+      this._bleChunkSize = resolvedChunkSize;
+      this._bleWriteChain = Promise.resolve();
+      this.mode = 'ble';
+
+      if (this.bootHoldoffMs > 0) {
+        await waitMs(this.bootHoldoffMs);
+      }
+      this.isConnected = true;
+      if (typeof this.onStateChange === 'function') {
+        this.onStateChange({ connected: true, mode: 'ble', hidReady: this.hidReady });
+      }
+      return true;
+    }
+
     _startSerialReadLoop() {
       if (!this.reader) return;
       const decoder = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
@@ -245,6 +347,30 @@
           ? new TextEncoder().encode(payload)
           : Uint8Array.from(payload.split('').map((c) => c.charCodeAt(0)));
         await this.writer.write(encoded);
+        return;
+      }
+      if (this.mode === 'ble' && this.bleTxChar) {
+        const encoded = typeof TextEncoder !== 'undefined'
+          ? new TextEncoder().encode(payload)
+          : Uint8Array.from(payload.split('').map((c) => c.charCodeAt(0)));
+        const chunkSize = this._bleChunkSize > 0 ? this._bleChunkSize : DEFAULT_BLE_CHUNK_SIZE;
+        const writeTask = async () => {
+          for (let offset = 0; offset < encoded.length; offset += chunkSize) {
+            const slice = encoded.slice(offset, offset + chunkSize);
+            if (typeof this.bleTxChar.writeValueWithoutResponse === 'function') {
+              await this.bleTxChar.writeValueWithoutResponse(slice);
+            } else if (typeof this.bleTxChar.writeValue === 'function') {
+              await this.bleTxChar.writeValue(slice);
+            } else if (typeof this.bleTxChar.writeValueWithResponse === 'function') {
+              await this.bleTxChar.writeValueWithResponse(slice);
+            } else {
+              throw new Error('BLE TX characteristic does not support writing.');
+            }
+          }
+        };
+        const next = this._bleWriteChain.then(writeTask, writeTask);
+        this._bleWriteChain = next.catch(() => {});
+        await next;
         return;
       }
       throw new Error('ESP32 bridge is not connected.');
@@ -393,6 +519,28 @@
         try { this.ws.close(); } catch (_) {}
         this.ws = null;
       }
+      if (this.bleRxChar) {
+        if (this._onBleRxNotify && typeof this.bleRxChar.removeEventListener === 'function') {
+          try { this.bleRxChar.removeEventListener('characteristicvaluechanged', this._onBleRxNotify); } catch (_) {}
+        }
+        if (typeof this.bleRxChar.stopNotifications === 'function') {
+          try { await this.bleRxChar.stopNotifications(); } catch (_) {}
+        }
+        this.bleRxChar = null;
+      }
+      this._onBleRxNotify = null;
+      this.bleTxChar = null;
+      if (this.bleDevice) {
+        if (this._onBleDisconnected && typeof this.bleDevice.removeEventListener === 'function') {
+          try { this.bleDevice.removeEventListener('gattserverdisconnected', this._onBleDisconnected); } catch (_) {}
+        }
+        if (this.bleDevice.gatt && this.bleDevice.gatt.connected && typeof this.bleDevice.gatt.disconnect === 'function') {
+          try { this.bleDevice.gatt.disconnect(); } catch (_) {}
+        }
+        this.bleDevice = null;
+      }
+      this._onBleDisconnected = null;
+      this.bleServer = null;
       if (typeof this.onStateChange === 'function') {
         this.onStateChange({ connected: false, mode: prevMode, hidReady: false });
       }
@@ -403,6 +551,10 @@
     KnexEsp32Client,
     DEFAULT_BOOT_HOLDOFF_MS,
     DEFAULT_BAUD_RATE,
+    KNEX_BLE_SERVICE_UUID,
+    KNEX_BLE_CHAR_TX_UUID,
+    KNEX_BLE_CHAR_RX_UUID,
+    DEFAULT_BLE_CHUNK_SIZE,
     bytesToHex,
     hexToBytes,
   };

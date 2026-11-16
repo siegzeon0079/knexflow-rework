@@ -72,12 +72,12 @@ Status updated: 2026-11-15 18:07
 ## 2. Active Roadmap
 
 ### Phase 29: Wireless ESP32-S3 Studio, WebSocket & BLE Bridge
-- [ ] **Milestone 78 — Wi-Fi TCP (`:3333`) & WebSocket Bridge (`firmware/esp32_knex_bridge/`, `js/esp32-client.js`, `python/knexflow_library/esp32.py`):**
+- [x] **Milestone 78 — Wi-Fi TCP (`:3333`) & WebSocket Bridge (`firmware/esp32_knex_bridge/`, `js/esp32-client.js`, `python/knexflow_library/esp32.py`):**
   - [x] **Task 78.1 — Fix `Esp32TcpTransport` Init & Add Socket Unit Tests (`python/knexflow_library/esp32.py`, `tests/python/test_esp32.py`):**
     - Remove the stray `if hasattr(self._serial, "reset_input_buffer"):` block in `Esp32TcpTransport.__init__` (`esp32.py`) that raises `AttributeError`.
     - Add a mock-socket unit test in `tests/python/test_esp32.py` verifying `Esp32TcpTransport` connect, `ping()`, `get_status()`, `send_report()`, and `receive_report()`.
     - **Verify:** `python -m unittest tests/python/test_esp32.py -v`
-  - [ ] **Task 78.2 — Add WebSocket Server (`:81`) to ESP32 Firmware (`firmware/esp32_knex_bridge/esp32_knex_bridge.ino`):**
+  - [x] **Task 78.2 — Add WebSocket Server (`:81`) to ESP32 Firmware (`firmware/esp32_knex_bridge/esp32_knex_bridge.ino`):**
     - Add a lightweight RFC 6455 WebSocket server on port `81` (or `WebSocketsServer` / built-in handshake helper) that accepts text frames (`PING`, `STATUS`, `TX <128-hex>`) and broadcasts `emit_line()` (`RX <128-hex>`, `HID READY`, `HID DISCONNECTED`) to connected WebSocket clients alongside UART and TCP `:3333`.
     - Verify `WIFI <ssid> <pass>` STA mode and `Esp32TcpTransport` (`:3333`) + `KnexEsp32Client.connectWebSocket()` (`:81`) end-to-end with a live Control Box.
     - **Verify:** `arduino-cli compile --fqbn esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M firmware/esp32_knex_bridge`
@@ -111,15 +111,15 @@ Status updated: 2026-11-15 18:07
   - [x] **Task 79.6 — CLI LittleFS Image Builder & Flasher (`python/knexflow_library/esp32.py`, `python/knexflow_library/__main__.py`, `tests/python/test_esp32.py`):**
     - Add `build_littlefs_partition()` / `knexflow esp32 --build-fs` (and optional `--flash-fs --port COMx`) in `esp32.py` and `__main__.py` that invokes `tools/build_esp32_web_fs.py` and locates `mklittlefs` / `esptool` from the Arduino ESP32 tools directory when available.
     - **Verify:** `python -m unittest tests/python/test_esp32.py -v`
-- [ ] **Milestone 80 — BLE GATT Bridge (`Web Bluetooth` & `bleak` Classroom Mode):**
-  - [ ] **Task 80.1 — BLE GATT NUS Service in ESP32 Firmware (`firmware/esp32_knex_bridge/esp32_knex_bridge.ino`):**
+- [x] **Milestone 80 — BLE GATT Bridge (`Web Bluetooth` & `bleak` Classroom Mode):**
+  - [x] **Task 80.1 — BLE GATT NUS Service in ESP32 Firmware (`firmware/esp32_knex_bridge/esp32_knex_bridge.ino`):**
     - **Complication Avoided:** Standard BLE 4.0 default ATT MTU is 23 bytes (20-byte payload), whereas `RX <128-hex>\n` is 132 bytes. Using newline-terminated ASCII framing chunked into `<= (mtu - 3)` slices works at any negotiated MTU (from 20 bytes up to 244 bytes) and reuses `_consumeChunk()` without binary packet-boundary ambiguity.
     - **Implementation:**
       1. Define GATT UUIDs: Service `6e400001-b5a3-f393-e0a9-e50e24dcca9e`, TX Characteristic (Write / WriteNR, Host -> ESP32) `6e400002-b5a3-f393-e0a9-e50e24dcca9e`, RX Characteristic (Notify, ESP32 -> Host) `6e400003-b5a3-f393-e0a9-e50e24dcca9e`.
       2. Initialize `BLEDevice::init("KNEXFlow-Bridge")`, `BLEDevice::setMTU(247)`, start advertising on boot, and auto-restart advertising on client disconnect.
       3. Feed incoming TX characteristic writes into a line buffer (`g_ble_buf`) calling `handle_command_line()`, and in `emit_line()` send newline-terminated notifications over the RX characteristic in slices of `min(len, negotiated_mtu - 3)`.
     - **Verify:** `arduino-cli compile --fqbn esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M firmware/esp32_knex_bridge`
-  - [ ] **Task 80.2 — Web Bluetooth Transport in `KnexEsp32Client` (`js/esp32-client.js`, `tests/esp32-client.test.js`):**
+  - [x] **Task 80.2 — Web Bluetooth Transport in `KnexEsp32Client` (`js/esp32-client.js`, `tests/esp32-client.test.js`):**
     - **Complication Avoided:** Web Bluetooth `writeValueWithoutResponse` / `writeValue` fails if a single write exceeds the browser's negotiated GATT payload limit (especially on ChromeOS/Windows if MTU fallback occurs).
     - **Implementation:**
       1. Export constants `KNEX_BLE_SERVICE_UUID`, `KNEX_BLE_CHAR_TX_UUID`, `KNEX_BLE_CHAR_RX_UUID`, and `DEFAULT_BLE_CHUNK_SIZE = 180`.
@@ -127,7 +127,7 @@ Status updated: 2026-11-15 18:07
       3. Request device with `{ filters: [{ services: [KNEX_BLE_SERVICE_UUID] }, { namePrefix: 'KNEXFlow' }], optionalServices: [KNEX_BLE_SERVICE_UUID] }`, subscribe to `RX` characteristic notifications (`startNotifications()` + `'characteristicvaluechanged'` -> `_consumeChunk()`), slice outgoing `_writeLine()` payloads into `chunkSize` byte chunks, and handle `'gattserverdisconnected'`.
       4. Add mock Web Bluetooth unit tests in `tests/esp32-client.test.js` covering multi-chunk TX/RX reassembly, `asHidDevice()` integration, and disconnect cleanup. Run `python tools/sync_web_assets.py`.
     - **Verify:** `node --test tests/esp32-client.test.js`
-  - [ ] **Task 80.3 — Python `Esp32BleTransport` & `bleak` Discovery (`python/knexflow_library/esp32.py`, `python/knexflow_library/__main__.py`, `tests/python/test_esp32.py`):**
+  - [x] **Task 80.3 — Python `Esp32BleTransport` & `bleak` Discovery (`python/knexflow_library/esp32.py`, `python/knexflow_library/__main__.py`, `tests/python/test_esp32.py`):**
     - **Complication Avoided:** Python `bleak` is async (`asyncio`), whereas `knexflow_library` transports (`ReportTransport`) are synchronous (`send_report`, `receive_report`, `ping`, `get_status`). Calling `asyncio.run()` per packet breaks persistent GATT notification subscriptions.
     - **Implementation:**
       1. Add `discover_esp32_ble_devices(timeout_sec=4.0, scanner_cls=None)` and `Esp32BleTransport(_LineBridgeBase)` in `python/knexflow_library/esp32.py`.
@@ -135,7 +135,7 @@ Status updated: 2026-11-15 18:07
       3. Add `--ble-scan` and `--ble <address-or-name>` flags to `knexflow esp32` in `python/knexflow_library/__main__.py`.
       4. Add offline unit tests in `tests/python/test_esp32.py` using a mock BLE adapter (no physical Bluetooth hardware or `bleak` package required for test pass).
     - **Verify:** `python -m unittest tests/python/test_esp32.py -v`
-  - [ ] **Task 80.4 — Web Studio Wireless Bridge UI Controls (`index.html`, `js/app.js`, `tests/webpage-integration.test.js`):**
+  - [x] **Task 80.4 — Web Studio Wireless Bridge UI Controls (`index.html`, `js/app.js`, `tests/webpage-integration.test.js`):**
     - Add wireless connection actions (ESP32 Web Serial, ESP32 Web Bluetooth BLE, and ESP32 WebSocket URL) to the Studio connection toolbar/menu so Chromebook, Android, and desktop users can pair in 1 click, routing the connected `KnexEsp32Client.asHidDevice()` directly into `KnexHidEngine`. Run `python tools/sync_web_assets.py`.
     - **Verify:** `python tools/test_all.py`
 
