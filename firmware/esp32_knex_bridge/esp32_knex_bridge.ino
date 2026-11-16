@@ -331,7 +331,10 @@ static void handle_http_static() {
 
 static void emit_line(const char *line) {
   if (g_io_mutex) xSemaphoreTake(g_io_mutex, portMAX_DELAY);
-  Serial.println(line);
+  size_t len = line ? strlen(line) : 0;
+  if (!g_ble_connected || Serial.availableForWrite() >= static_cast<int>(len + 2)) {
+    Serial.println(line);
+  }
   if (g_tcp_client && g_tcp_client.connected()) {
     g_tcp_client.println(line);
   }
@@ -449,15 +452,18 @@ static void handle_command_line(String line) {
     return;
   }
 
-  if (line.startsWith("TX ") || line.startsWith("tx ")) {
-    String hex_part = line.substring(3);
+  if (line.startsWith("TXN ") || line.startsWith("txn ") || line.startsWith("TX ") || line.startsWith("tx ")) {
+    bool silent_ok = line.startsWith("TXN ") || line.startsWith("txn ");
+    String hex_part = line.substring(silent_ok ? 4 : 3);
     hex_part.trim();
-    if (hex_part.length() != KNEX_REPORT_SIZE * 2) {
+    size_t hex_len = hex_part.length();
+    if (hex_len < 2 || hex_len > KNEX_REPORT_SIZE * 2 || (hex_len % 2) != 0) {
       emit_line("ERR invalid_report_length");
       return;
     }
     uint8_t report[KNEX_REPORT_SIZE];
-    if (!hex_to_bytes(hex_part.c_str(), report, KNEX_REPORT_SIZE)) {
+    memset(report, 0, KNEX_REPORT_SIZE);
+    if (!hex_to_bytes(hex_part.c_str(), report, hex_len / 2)) {
       emit_line("ERR invalid_hex");
       return;
     }
@@ -466,7 +472,9 @@ static void handle_command_line(String line) {
       return;
     }
     if (send_hid_out_report(report)) {
-      emit_line("OK");
+      if (!silent_ok) {
+        emit_line("OK");
+      }
     } else {
       emit_line("ERR usb_tx_failed");
     }

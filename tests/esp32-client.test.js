@@ -573,3 +573,64 @@ test('Differential sound staging skips redundant ME transfers over KnexEsp32Clie
 
   await client.disconnect();
 });
+
+test('BLE sendReportNowait coalesces concurrent 256-byte chunk packets using compact TXN framing', async () => {
+  const bleWrites = [];
+  const mockDevice = {
+    gatt: {
+      connected: true,
+      async connect() {
+        return {
+          async getPrimaryService() {
+            return {
+              async getCharacteristic(uuid) {
+                if (uuid.endsWith('0002-b5a3-f393-e0a9-e50e24dcca9e')) {
+                  return {
+                    async writeValueWithoutResponse(chunk) {
+                      bleWrites.push(Buffer.from(chunk).toString('utf8'));
+                    },
+                  };
+                }
+                return {
+                  addEventListener() {},
+                  removeEventListener() {},
+                  async startNotifications() {},
+                  async stopNotifications() {},
+                };
+              },
+            };
+          },
+        };
+      },
+      disconnect() { this.connected = false; },
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+
+  const client = new KnexEsp32Client({ bootHoldoffMs: 0 });
+  await client.connectBle({ device: mockDevice, chunkSize: 180 });
+  const hidDevice = client.asHidDevice();
+
+  // Send 4 reports concurrently via sendReportNowait (like a 256-byte chunk header + 3 slices)
+  const hdr = new Uint8Array(64);
+  hdr.set([0x4d, 0x45, 0x01, 0x00, 0x01, 0x00]); // 6 non-zero bytes -> 12 hex chars
+  const slice = new Uint8Array(64).fill(0xaa);
+
+  await Promise.all([
+    hidDevice.sendReportNowait(0x00, hdr),
+    hidDevice.sendReportNowait(0x00, slice),
+    hidDevice.sendReportNowait(0x00, slice),
+    hidDevice.sendReportNowait(0x00, slice),
+  ]);
+
+  const combined = bleWrites.join('');
+  const lines = combined.trim().split('\n');
+  assert.equal(lines.length, 4);
+  assert.equal(lines[0], 'TXN 4d45010001');
+  assert.ok(lines[1].startsWith('TXN aaaaaaaa'));
+  // Coalesced 4 lines (~414 bytes) at chunkSize=180 fit into 3 BLE GATT writes instead of 4+
+  assert.equal(bleWrites.length, 3);
+
+  await client.disconnect();
+});

@@ -36,11 +36,24 @@
     return out;
   }
 
+  function bytesToCompactHex(bytes) {
+    let end = bytes.length;
+    while (end > 2 && bytes[end - 1] === 0) {
+      end--;
+    }
+    let out = '';
+    for (let i = 0; i < end; i++) {
+      out += (bytes[i] & 0xff).toString(16).padStart(2, '0');
+    }
+    return out;
+  }
+
   function hexToBytes(hex) {
     const clean = String(hex || '').trim();
-    if (clean.length !== REPORT_SIZE * 2) return null;
+    if (clean.length < 2 || clean.length > REPORT_SIZE * 2 || (clean.length % 2) !== 0) return null;
     const out = new Uint8Array(REPORT_SIZE);
-    for (let i = 0; i < REPORT_SIZE; i++) {
+    const byteCount = clean.length / 2;
+    for (let i = 0; i < byteCount; i++) {
       const byteVal = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
       if (Number.isNaN(byteVal)) return null;
       out[i] = byteVal;
@@ -422,50 +435,75 @@
         return;
       }
       if (this.mode === 'ble' && this._androidBle) {
-        const encoded = typeof TextEncoder !== 'undefined'
-          ? new TextEncoder().encode(payload)
-          : Uint8Array.from(payload.split('').map((c) => c.charCodeAt(0)));
-        const chunkSize = this._bleChunkSize > 0 ? this._bleChunkSize : DEFAULT_BLE_CHUNK_SIZE;
-        for (let offset = 0; offset < encoded.length; offset += chunkSize) {
-          const slice = encoded.slice(offset, offset + chunkSize);
-          let b64;
-          if (typeof btoa === 'function') {
-            let bin = '';
-            for (let i = 0; i < slice.length; i++) bin += String.fromCharCode(slice[i]);
-            b64 = btoa(bin);
-          } else if (typeof Buffer !== 'undefined') {
-            b64 = Buffer.from(slice).toString('base64');
-          } else {
-            throw new Error('Base64 encoding unavailable for Android BLE.');
-          }
-          if (!this._androidBle.writeChunkBase64(b64)) {
-            throw new Error('Android BLE writeChunkBase64 failed.');
-          }
+        if (!this._blePendingPayloads) this._blePendingPayloads = [];
+        this._blePendingPayloads.push(payload);
+        if (!this._bleFlushScheduled) {
+          this._bleFlushScheduled = true;
+          const flushTask = async () => {
+            await Promise.resolve();
+            this._bleFlushScheduled = false;
+            const batch = this._blePendingPayloads.splice(0, this._blePendingPayloads.length).join('');
+            if (!batch || !this._androidBle) return;
+            const encoded = typeof TextEncoder !== 'undefined'
+              ? new TextEncoder().encode(batch)
+              : Uint8Array.from(batch.split('').map((c) => c.charCodeAt(0)));
+            const chunkSize = this._bleChunkSize > 0 ? this._bleChunkSize : DEFAULT_BLE_CHUNK_SIZE;
+            for (let offset = 0; offset < encoded.length; offset += chunkSize) {
+              const slice = encoded.slice(offset, offset + chunkSize);
+              let b64;
+              if (typeof btoa === 'function') {
+                let bin = '';
+                for (let i = 0; i < slice.length; i++) bin += String.fromCharCode(slice[i]);
+                b64 = btoa(bin);
+              } else if (typeof Buffer !== 'undefined') {
+                b64 = Buffer.from(slice).toString('base64');
+              } else {
+                throw new Error('Base64 encoding unavailable for Android BLE.');
+              }
+              if (!this._androidBle.writeChunkBase64(b64)) {
+                throw new Error('Android BLE writeChunkBase64 failed.');
+              }
+            }
+          };
+          const next = (this._bleWriteChain || Promise.resolve()).then(flushTask, flushTask);
+          this._bleFlushPromise = next;
+          this._bleWriteChain = next.catch(() => {});
         }
+        await this._bleFlushPromise;
         return;
       }
       if (this.mode === 'ble' && this.bleTxChar) {
-        const encoded = typeof TextEncoder !== 'undefined'
-          ? new TextEncoder().encode(payload)
-          : Uint8Array.from(payload.split('').map((c) => c.charCodeAt(0)));
-        const chunkSize = this._bleChunkSize > 0 ? this._bleChunkSize : DEFAULT_BLE_CHUNK_SIZE;
-        const writeTask = async () => {
-          for (let offset = 0; offset < encoded.length; offset += chunkSize) {
-            const slice = encoded.slice(offset, offset + chunkSize);
-            if (typeof this.bleTxChar.writeValueWithoutResponse === 'function') {
-              await this.bleTxChar.writeValueWithoutResponse(slice);
-            } else if (typeof this.bleTxChar.writeValue === 'function') {
-              await this.bleTxChar.writeValue(slice);
-            } else if (typeof this.bleTxChar.writeValueWithResponse === 'function') {
-              await this.bleTxChar.writeValueWithResponse(slice);
-            } else {
-              throw new Error('BLE TX characteristic does not support writing.');
+        if (!this._blePendingPayloads) this._blePendingPayloads = [];
+        this._blePendingPayloads.push(payload);
+        if (!this._bleFlushScheduled) {
+          this._bleFlushScheduled = true;
+          const flushTask = async () => {
+            await Promise.resolve();
+            this._bleFlushScheduled = false;
+            const batch = this._blePendingPayloads.splice(0, this._blePendingPayloads.length).join('');
+            if (!batch || !this.bleTxChar) return;
+            const encoded = typeof TextEncoder !== 'undefined'
+              ? new TextEncoder().encode(batch)
+              : Uint8Array.from(batch.split('').map((c) => c.charCodeAt(0)));
+            const chunkSize = this._bleChunkSize > 0 ? this._bleChunkSize : DEFAULT_BLE_CHUNK_SIZE;
+            for (let offset = 0; offset < encoded.length; offset += chunkSize) {
+              const slice = encoded.slice(offset, offset + chunkSize);
+              if (typeof this.bleTxChar.writeValueWithoutResponse === 'function') {
+                await this.bleTxChar.writeValueWithoutResponse(slice);
+              } else if (typeof this.bleTxChar.writeValue === 'function') {
+                await this.bleTxChar.writeValue(slice);
+              } else if (typeof this.bleTxChar.writeValueWithResponse === 'function') {
+                await this.bleTxChar.writeValueWithResponse(slice);
+              } else {
+                throw new Error('BLE TX characteristic does not support writing.');
+              }
             }
-          }
-        };
-        const next = this._bleWriteChain.then(writeTask, writeTask);
-        this._bleWriteChain = next.catch(() => {});
-        await next;
+          };
+          const next = this._bleWriteChain.then(flushTask, flushTask);
+          this._bleFlushPromise = next;
+          this._bleWriteChain = next.catch(() => {});
+        }
+        await this._bleFlushPromise;
         return;
       }
       throw new Error('ESP32 bridge is not connected.');
@@ -526,10 +564,14 @@
       return { ok: true, ip };
     }
 
-    async sendReport(report) {
+    async sendReport(report, options = {}) {
       const bytes = report instanceof Uint8Array ? report : Uint8Array.from(report || []);
       if (bytes.length !== REPORT_SIZE) {
         throw new Error(`Expected ${REPORT_SIZE}-byte HID report, got ${bytes.length}.`);
+      }
+      if (options && options.waitForAck === false) {
+        await this._writeLine(`TXN ${bytesToCompactHex(bytes)}`);
+        return true;
       }
       const reply = await this._sendCommand(`TX ${bytesToHex(bytes)}`);
       if (reply.startsWith('ERR ')) {
@@ -558,6 +600,26 @@
     asHidDevice() {
       const client = this;
       const listeners = new Set();
+      const normalizeReportBytes = (data) => {
+        let bytes;
+        if (data instanceof Uint8Array) {
+          bytes = data;
+        } else if (ArrayBuffer.isView(data)) {
+          bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+        } else if (data instanceof ArrayBuffer) {
+          bytes = new Uint8Array(data);
+        } else {
+          bytes = Uint8Array.from(data || []);
+        }
+        if (bytes.length < REPORT_SIZE) {
+          const padded = new Uint8Array(REPORT_SIZE);
+          padded.set(bytes);
+          bytes = padded;
+        } else if (bytes.length > REPORT_SIZE) {
+          bytes = bytes.slice(0, REPORT_SIZE);
+        }
+        return bytes;
+      };
       const adapter = {
         get opened() {
           return Boolean(client.isConnected);
@@ -573,22 +635,12 @@
           return client.disconnect();
         },
         async sendReport(_reportId, data) {
-          let bytes;
-          if (data instanceof Uint8Array) {
-            bytes = data;
-          } else if (ArrayBuffer.isView(data)) {
-            bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
-          } else if (data instanceof ArrayBuffer) {
-            bytes = new Uint8Array(data);
-          } else {
-            bytes = Uint8Array.from(data || []);
-          }
-          if (bytes.length < REPORT_SIZE) {
-            const padded = new Uint8Array(REPORT_SIZE);
-            padded.set(bytes);
-            bytes = padded;
-          } else if (bytes.length > REPORT_SIZE) {
-            bytes = bytes.slice(0, REPORT_SIZE);
+          return client.sendReport(normalizeReportBytes(data));
+        },
+        async sendReportNowait(_reportId, data) {
+          const bytes = normalizeReportBytes(data);
+          if (client.mode === 'ble') {
+            return client.sendReport(bytes, { waitForAck: false });
           }
           return client.sendReport(bytes);
         },

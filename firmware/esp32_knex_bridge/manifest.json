@@ -1,7 +1,7 @@
 {
   "file_count": 76,
-  "total_raw_bytes": 3276394,
-  "total_gz_bytes": 855421,
+  "total_raw_bytes": 3278912,
+  "total_gz_bytes": 855758,
   "routes": [
     {
       "url_path": "/css/custom.css",
@@ -160,10 +160,10 @@
       "url_path": "/js/esp32-client.js",
       "fs_path": "/w/017.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 25643,
-      "gz_size": 5704,
-      "raw_sha256": "89c67391e2dcce222239be03817303bf1cee4713e6030d5c01b58d949e480d97",
-      "gz_sha256": "8aa9b197daa3c860afc1cc81ba55da2a5309fe10fa919c310471a17557db6024"
+      "raw_size": 27908,
+      "gz_size": 6000,
+      "raw_sha256": "332ea8b8aafdc1c7fd2bb968745a7472a6f372264304a4b4ba11e645ee5e9697",
+      "gz_sha256": "0bb50f756299151f5d6f14b25881c1ea8f44578b76aa46629160ec9e82ba2f95"
     },
     {
       "url_path": "/js/firmware-ui.js",
@@ -205,10 +205,10 @@
       "url_path": "/js/hid-uploader.js",
       "fs_path": "/w/022.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 21710,
-      "gz_size": 4422,
-      "raw_sha256": "74a8fabd8c4842c076261b49b2d03d46657199dbe28f26af2b74b1efdafd7a76",
-      "gz_sha256": "4921c6384fc092809d1d37db39c156a52880351088bb4286931b0ab5375c5061"
+      "raw_size": 21963,
+      "gz_size": 4463,
+      "raw_sha256": "a61ad8c985e858fbadd5fe0badbead88cc0a8427c680b7d496bb3f377c42e440",
+      "gz_sha256": "8a80d115daa8782cd713504984015eccabc89785e14b7a5f9d27810641e07df7"
     },
     {
       "url_path": "/js/image-editor.js",

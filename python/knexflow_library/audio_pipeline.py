@@ -186,7 +186,13 @@ def preprocess_audio_synth_blocks(root: ET.Element, *, quality: str = "high") ->
                     except ValueError:
                         _, raw_notes = parse_rtttl("lion_fanfare")
                     notes = [(f, d) for f, d, _ in raw_notes]
-                    payloads.append(compile_wav_payload(generate_melody_wav(notes), quality=quality))
+                    melody_quality = "fast" if quality == "high" else quality
+                    payloads.append(
+                        compile_wav_payload(
+                            generate_melody_wav(notes, sample_rate=5333),
+                            quality=melody_quality,
+                        )
+                    )
             s_idx = key_to_index[key]
             _set_block_fields(
                 el,
