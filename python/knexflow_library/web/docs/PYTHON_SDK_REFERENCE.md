@@ -1,6 +1,6 @@
 # K'NEX Flow Python SDK & AI-Agent Reference
 
-Single-file authoritative reference for the `knexflow` / `knexflow_library` Python SDK (v0.3.0, Python 3.10+, PEP 561 typed).
+Single-file authoritative reference for the `knexflow` / `knexflow_library` Python SDK (v0.3.1, Python 3.10+, PEP 561 typed).
 
 ---
 
