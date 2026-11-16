@@ -177,15 +177,15 @@ Status updated: 2026-11-16 15:05
 > 3. **Full Unified Test Gate:** Every task must run its targeted unit tests first and then pass `python tools/test_all.py` with **0 failures** (`100% synchronized` + all Node.js and Python tests passing) before committing.
 > 4. **Clean Working Tree & Atomic Commits:** Run `git status --short` and `git diff --stat` before each commit to verify zero untracked build caches (`build/`, `dist/`, `*.egg-info/`, `.pio/`, `*.ino.cpp`). Use clear conventional commit messages (`feat(python): ...`, `docs(sdk): ...`, `test(esp32): ...`).
 
-- [ ] **Milestone 82 — Native Python `AUDIO_STAGE` Offload in `Esp32*Transport` & `ProgramUploader` (`python/knexflow_library/packages.py`, `esp32.py`, `transport.py`, `tests/python/test_esp32.py`):**
-  - [ ] **Task 82.1 — Preserve `sound_descriptors` & `sound_sample_rate` on `CompiledProgram` (`python/knexflow_library/packages.py`, `box.py`, `parser.py`):**
+- [x] **Milestone 82 — Native Python `AUDIO_STAGE` Offload in `Esp32*Transport` & `ProgramUploader` (`python/knexflow_library/packages.py`, `esp32.py`, `transport.py`, `tests/python/test_esp32.py`):**
+  - [x] **Task 82.1 — Preserve `sound_descriptors` & `sound_sample_rate` on `CompiledProgram` (`python/knexflow_library/packages.py`, `box.py`, `parser.py`):**
     - **Goal:** Allow Python `CompiledProgram` objects (returned by `KnexBox.compile()`, `compile_text()`, and `CompiledProgram.from_manifest()`) to carry the compact ESP32 audio offload metadata already emitted in compiler manifest dicts.
     - **Implementation:**
       1. Add optional fields `sound_descriptors: tuple[dict[str, Any], ...] = ()` and `sound_sample_rate: int = 8000` to `CompiledProgram` in `python/knexflow_library/packages.py`.
       2. In `CompiledProgram.from_manifest(manifest)`, parse `manifest.get("soundDescriptors")` into `tuple(dict(d) for d in ...)` and `int(manifest.get("soundSampleRate", 8000))`.
       3. In `CompiledProgram.to_manifest()`, include `"soundDescriptors": list(self.sound_descriptors)` and `"soundSampleRate": self.sound_sample_rate` when `self.sound_descriptors` is non-empty.
     - **Verify:** `python -m unittest tests/python/test_esp32.py -v`
-  - [ ] **Task 82.2 — Add `format_audio_offload_spec()`, `can_offload_audio_descriptors()`, and `stage_audio_offload()` to `_LineBridgeBase` (`python/knexflow_library/esp32.py`):**
+  - [x] **Task 82.2 — Add `format_audio_offload_spec()`, `can_offload_audio_descriptors()`, and `stage_audio_offload()` to `_LineBridgeBase` (`python/knexflow_library/esp32.py`):**
     - **Goal:** Give `Esp32SerialTransport`, `Esp32TcpTransport`, and `Esp32BleTransport` native Python parity with `KnexEsp32Client.stageAudioOffload()` in `js/esp32-client.js`.
     - **Implementation:**
       1. Implement `format_audio_offload_spec(desc: dict[str, Any]) -> str | None` in `python/knexflow_library/esp32.py`:
@@ -197,7 +197,7 @@ Status updated: 2026-11-16 15:05
       2. Implement `can_offload_audio_descriptors(descriptors: Sequence[dict[str, Any]] | None) -> bool` returning `True` iff `descriptors` is non-empty and every entry produces a valid spec string.
       3. Add `stage_audio_offload(self, slot: int, descriptors: Sequence[dict[str, Any]], sample_rate: int = 8000, timeout_sec: float = 45.0) -> dict[str, int]` on `_LineBridgeBase` that sends `AUDIO_STAGE <slot> <sample_rate> <spec0|spec1|...>` via `self._send_control_command(..., timeout_sec=timeout_sec)` and parses `OK <soundLength> <soundChecksum>` into `{"slot": int(slot), "sound_length": int(length), "sound_checksum": int(checksum)}`. Export the new helper functions in `esp32.py` and `__init__.py`.
     - **Verify:** `python -m unittest tests/python/test_esp32.py -v`
-  - [ ] **Task 82.3 — Integrate ESP32 Audio Offload into Python `ProgramUploader` (`python/knexflow_library/transport.py`, `tests/python/test_esp32.py`):**
+  - [x] **Task 82.3 — Integrate ESP32 Audio Offload into Python `ProgramUploader` (`python/knexflow_library/transport.py`, `tests/python/test_esp32.py`):**
     - **Goal:** Automatically offload audio synthesis and ISD2130 encoding to the ESP32-S3 when uploading from Python (`ProgramUploader.upload_dev()` and `ProgramUploader.upload_to_slot()`, `box.run()`, `box.upload()`, or `knexflow run`/`upload`) over an ESP32 Serial, Wi-Fi TCP, or BLE transport.
     - **Implementation:**
       1. Add `_get_esp32_offload_transport(self)` on `ProgramUploader` (`transport.py`) that unwraps `DemuxedTransport` (if wrapped) and returns the underlying transport if `hasattr(t, "stage_audio_offload")` is true.

@@ -20,8 +20,10 @@ from .esp32 import (
     Esp32PortInfo,
     Esp32SerialTransport,
     Esp32TcpTransport,
+    can_offload_audio_descriptors,
     discover_esp32_ble_devices,
     discover_esp32_ports,
+    format_audio_offload_spec,
 )
 from .debugger import ControllerDebugger, DebuggerError
 from .compiler import compile_wait_workspace, compile_workspace, profile_program_resources
@@ -576,8 +578,10 @@ __all__ = [
     "Esp32PortInfo",
     "Esp32SerialTransport",
     "Esp32TcpTransport",
+    "can_offload_audio_descriptors",
     "discover_esp32_ble_devices",
     "discover_esp32_ports",
+    "format_audio_offload_spec",
     "MAX_PROGRAM_NAME_LENGTH",
     "ProgramUploader",
     "UploadResult",

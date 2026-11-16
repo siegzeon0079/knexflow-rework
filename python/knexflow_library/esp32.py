@@ -15,9 +15,11 @@ from __future__ import annotations
 
 import json
 import queue
+import re
 import socket
 import threading
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -107,6 +109,70 @@ def decode_rx_line(line: str) -> bytes | None:
     except ValueError:
         return None
     return data if len(data) == REPORT_SIZE else None
+
+
+_OFFLOAD_WAVEFORM_CODES: dict[str, str] = {
+    "square": "q",
+    "sine": "s",
+    "sawtooth": "w",
+    "triangle": "t",
+    "noise": "n",
+}
+
+
+def format_audio_offload_spec(desc: dict[str, Any]) -> str | None:
+    """Format a single sound descriptor dict into an ESP32 `AUDIO_STAGE` spec token."""
+    if not isinstance(desc, dict) or desc.get("offloadable") is False:
+        return None
+    dtype = desc.get("type")
+    if dtype == "melody":
+        raw_name = desc.get("preset") or desc.get("name")
+        if not raw_name:
+            return None
+        clean = re.sub(r"[^a-zA-Z0-9_]", "", str(raw_name)).lower()
+        return f"M:{clean}" if clean else None
+    if dtype in ("note", "tone"):
+        freq = desc.get("freq")
+        if freq is None:
+            return None
+        if desc.get("durationMs") is not None:
+            dur_ms = max(1, round(float(desc["durationMs"])))
+        elif desc.get("durationSec") is not None:
+            dur_ms = max(1, round(float(desc["durationSec"]) * 1000))
+        else:
+            dur_ms = 500
+        return f"N:{max(0, round(float(freq) * 100))}:{dur_ms}"
+    if dtype == "synth":
+        sf = desc.get("startFreq")
+        ef = desc.get("endFreq")
+        if sf is None or ef is None:
+            return None
+        if desc.get("durationMs") is not None:
+            dur_ms = max(1, round(float(desc["durationMs"])))
+        elif desc.get("durationSec") is not None:
+            dur_ms = max(1, round(float(desc["durationSec"]) * 1000))
+        else:
+            dur_ms = 250
+        wf_code = _OFFLOAD_WAVEFORM_CODES.get(str(desc.get("waveform", "square")).strip().lower(), "q")
+        return f"S:{max(0, round(float(sf) * 100))}:{max(0, round(float(ef) * 100))}:{dur_ms}:{wf_code}"
+    if dtype == "pairs":
+        notes = desc.get("notes")
+        if isinstance(notes, (list, tuple)) and len(notes) > 0:
+            parts = [f"{max(0, round(float(f)))},{max(1, round(float(d)))}" for f, d in notes]
+            return "P:" + ";".join(parts)
+        pairs = desc.get("pairs")
+        if isinstance(pairs, (list, tuple)) and len(pairs) > 0:
+            parts = [f"{max(0, round(float(f)))},{max(1, round(float(d) * 1000))}" for f, d in pairs]
+            return "P:" + ";".join(parts)
+        return None
+    return None
+
+
+def can_offload_audio_descriptors(descriptors: Sequence[dict[str, Any]] | None) -> bool:
+    """Return True iff descriptors is non-empty and every entry is offloadable to ESP32-S3."""
+    if not descriptors:
+        return False
+    return all(format_audio_offload_spec(d) is not None for d in descriptors)
 
 
 class _LineBridgeBase:
@@ -228,6 +294,43 @@ class _LineBridgeBase:
         if not reply.startswith("OK"):
             raise OSError(f"ESP32 Wi-Fi configuration failed: {reply}")
         return reply[3:].strip()
+
+    def stage_audio_offload(
+        self,
+        slot: int,
+        descriptors: Sequence[dict[str, Any]],
+        sample_rate: int = 8000,
+        timeout_sec: float = 45.0,
+    ) -> dict[str, int]:
+        """Offload audio synthesis & ISD2130 encoding to the ESP32-S3 via `AUDIO_STAGE`."""
+        slot_num = int(slot)
+        if slot_num != 255 and not (0 <= slot_num <= 9):
+            raise ValueError("ESP32 audio offload slot must be 0..9 or 255.")
+        specs: list[str] = []
+        for desc in descriptors:
+            spec = format_audio_offload_spec(desc)
+            if spec is None:
+                raise ValueError("Audio descriptors cannot be offloaded to ESP32-S3.")
+            specs.append(spec)
+        if not specs:
+            raise ValueError("Audio descriptors cannot be empty.")
+        spec_str = "|".join(specs)
+        rate = int(sample_rate) if sample_rate else 8000
+        reply = self._send_command(
+            f"AUDIO_STAGE {slot_num} {rate} {spec_str}",
+            timeout_sec=timeout_sec,
+            predicate=lambda r: r.startswith("OK ") or r.startswith("ERR "),
+        )
+        if reply.startswith("ERR "):
+            raise OSError(f"ESP32 audio offload failed: {reply[4:].strip()}")
+        match = re.match(r"^OK\s+(\d+)\s+(\d+)$", reply.strip())
+        if not match:
+            raise OSError(f"Unexpected AUDIO_STAGE reply: {reply}")
+        return {
+            "slot": slot_num,
+            "sound_length": int(match.group(1)),
+            "sound_checksum": int(match.group(2)) & 0xFFFFFF,
+        }
 
     def send_report(self, report: bytes) -> None:
         """Send a 64-byte K'NEX HID OUT report through the ESP32 USB Host bridge."""

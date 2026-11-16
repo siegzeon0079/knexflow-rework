@@ -319,14 +319,17 @@ class UploadResult:
 
 # Session-scoped cache for differential sound staging on Development Slot 255 (keyed by transport id)
 _DEV_SOUND_SESSION_CACHE: dict[int, tuple[int, int]] = {}
+_DEV_OFFLOAD_SESSION_CACHE: dict[int, tuple[tuple[int, str], tuple[int, int]]] = {}
 
 
 def clear_dev_sound_cache(transport: Any | None = None) -> None:
     """Clear cached Development Slot 255 sound state for a transport (or all transports)."""
     if transport is None:
         _DEV_SOUND_SESSION_CACHE.clear()
+        _DEV_OFFLOAD_SESSION_CACHE.clear()
     else:
         _DEV_SOUND_SESSION_CACHE.pop(id(transport), None)
+        _DEV_OFFLOAD_SESSION_CACHE.pop(id(transport), None)
 
 
 class ProgramUploader:
@@ -423,12 +426,22 @@ class ProgramUploader:
                 else:
                     self._transport.send_report(report)
 
+    def _get_esp32_offload_transport(self) -> Any | None:
+        """Unwrap DemuxedTransport (if present) and return underlying transport if it supports audio offload."""
+        t: Any = self._transport
+        while isinstance(t, DemuxedTransport):
+            t = t._transport
+        if hasattr(t, "stage_audio_offload"):
+            return t
+        return None
+
     def upload_to_slot(
         self,
         slot: int,
         program: CompiledProgram,
         *,
         force_sound_reload: bool = False,
+        audio_offload: bool = True,
     ) -> UploadResult:
         if type(slot) is not int or not (0 <= slot <= 9 or slot in (-1, DEV_SLOT)):
             raise ValueError(f"Program slot must be an integer from 0 to 9 or {DEV_SLOT} (dev slot).")
@@ -459,7 +472,55 @@ class ProgramUploader:
 
             )
 
-            if target_slot == DEV_SLOT and program.sound_length:
+            esp32_transport = self._get_esp32_offload_transport() if audio_offload else None
+            can_offload = False
+            if esp32_transport is not None and program.sound_descriptors:
+                from .esp32 import can_offload_audio_descriptors, format_audio_offload_spec
+                can_offload = can_offload_audio_descriptors(program.sound_descriptors)
+
+            final_sound_length = program.sound_length
+            final_sound_checksum = program.sound_checksum if program.sound_length else 0
+
+            if can_offload and esp32_transport is not None:
+                self._transfer_area(0, target_slot, program.control_program, program.control_program_length)
+                if program.image_length:
+                    self._transfer_area(1, target_slot, program.image_area, program.image_length)
+
+                if target_slot == DEV_SLOT:
+                    specs_joined = "|".join(
+                        spec
+                        for d in program.sound_descriptors
+                        if (spec := format_audio_offload_spec(d)) is not None
+                    )
+                    offload_sig = (int(program.sound_sample_rate), specs_joined)
+                    cache_key = id(self._transport)
+                    cached_offload = _DEV_OFFLOAD_SESSION_CACHE.get(cache_key)
+                    if not force_sound_reload and cached_offload is not None and cached_offload[0] == offload_sig:
+                        sound_skipped = True
+                        final_sound_length, final_sound_checksum = cached_offload[1]
+                    else:
+                        _DEV_OFFLOAD_SESSION_CACHE.pop(cache_key, None)
+                        staged = esp32_transport.stage_audio_offload(
+                            DEV_SLOT,
+                            program.sound_descriptors,
+                            sample_rate=program.sound_sample_rate,
+                        )
+                        final_sound_length = int(staged["sound_length"])
+                        final_sound_checksum = int(staged["sound_checksum"]) & 0xFFFFFF
+                        _DEV_OFFLOAD_SESSION_CACHE[cache_key] = (
+                            offload_sig,
+                            (final_sound_length, final_sound_checksum),
+                        )
+                else:
+                    staged = esp32_transport.stage_audio_offload(
+                        target_slot,
+                        program.sound_descriptors,
+                        sample_rate=program.sound_sample_rate,
+                    )
+                    final_sound_length = int(staged["sound_length"])
+                    final_sound_checksum = int(staged["sound_checksum"]) & 0xFFFFFF
+
+            elif target_slot == DEV_SLOT and program.sound_length:
                 # Area 0 (control program) and Area 1 (image) use standard _transfer_area
                 self._transfer_area(0, target_slot, program.control_program, program.control_program_length)
                 if program.image_length:
@@ -521,17 +582,15 @@ class ProgramUploader:
                     if usable_length:
                         self._transfer_area(area, target_slot, data, usable_length)
 
-            sound_checksum = program.sound_checksum if program.sound_length else 0
-
             finalize_payload = bytes((3, target_slot))
 
             finalize_payload += self._checksum24(program.control_program).to_bytes(3, "big")
 
             finalize_payload += self._checksum24(program.image_area).to_bytes(3, "big")
 
-            finalize_payload += sound_checksum.to_bytes(3, "big")
+            finalize_payload += final_sound_checksum.to_bytes(3, "big")
 
-            finalize_payload += program.sound_length.to_bytes(3, "big")
+            finalize_payload += final_sound_length.to_bytes(3, "big")
 
             self._send_acknowledged(
                 self._packet(0x4D, 0x44, finalize_payload),
@@ -585,9 +644,15 @@ class ProgramUploader:
         program: CompiledProgram,
         *,
         force_sound_reload: bool = False,
+        audio_offload: bool = True,
     ) -> UploadResult:
         """Upload a program directly to the volatile development/debug slot (Slot 255)."""
-        return self.upload_to_slot(DEV_SLOT, program, force_sound_reload=force_sound_reload)
+        return self.upload_to_slot(
+            DEV_SLOT,
+            program,
+            force_sound_reload=force_sound_reload,
+            audio_offload=audio_offload,
+        )
 
 
 class DemuxedTransport:

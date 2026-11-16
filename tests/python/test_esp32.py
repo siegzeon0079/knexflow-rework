@@ -22,12 +22,23 @@ from knexflow_library.esp32 import (  # noqa: E402
     Esp32SerialTransport,
     Esp32TcpTransport,
     build_littlefs_partition,
+    can_offload_audio_descriptors,
     decode_rx_line,
     discover_esp32_ble_devices,
     discover_esp32_ports,
     encode_tx_line,
+    format_audio_offload_spec,
 )
-from knexflow_library.transport import REPORT_SIZE, _make_report  # noqa: E402
+from knexflow_library.box import KnexBox  # noqa: E402
+from knexflow_library.packages import CompiledProgram  # noqa: E402
+from knexflow_library.parser import compile_text  # noqa: E402
+from knexflow_library.transport import (  # noqa: E402
+    REPORT_SIZE,
+    DemuxedTransport,
+    ProgramUploader,
+    _make_report,
+    clear_dev_sound_cache,
+)
 
 
 class _FakeSerial:
@@ -476,6 +487,215 @@ class Esp32BridgeTests(unittest.TestCase):
         self.assertEqual(len(manifest["soundDescriptors"]), 1)
         self.assertTrue(manifest["soundDescriptors"][0]["offloadable"])
         self.assertEqual(manifest["soundSampleRate"], 5333)
+
+    def test_compiled_program_preserves_sound_descriptors_and_sample_rate(self) -> None:
+        box = KnexBox("OffloadBox")
+        box.synth("laser")
+        prog = box.compile()
+        self.assertTrue(prog.sound_descriptors)
+        self.assertEqual(prog.sound_sample_rate, 5333)
+        self.assertTrue(prog.sound_descriptors[0]["offloadable"])
+
+        # Round-trip through to_manifest() / from_manifest()
+        manifest = prog.to_manifest()
+        self.assertEqual(manifest["soundSampleRate"], 5333)
+        self.assertEqual(len(manifest["soundDescriptors"]), len(prog.sound_descriptors))
+        reloaded = CompiledProgram.from_manifest(manifest)
+        self.assertEqual(reloaded.sound_descriptors, prog.sound_descriptors)
+        self.assertEqual(reloaded.sound_sample_rate, 5333)
+
+        # Preserved across with_images()
+        with_img = prog.with_images([bytes(1024)])
+        self.assertEqual(with_img.sound_descriptors, prog.sound_descriptors)
+        self.assertEqual(with_img.sound_sample_rate, 5333)
+
+        # compile_text() also preserves descriptors
+        text_prog = compile_text("synth laser\n", name="TextOffload")
+        self.assertTrue(text_prog.sound_descriptors)
+        self.assertEqual(text_prog.sound_sample_rate, 5333)
+
+    def test_audio_offload_spec_formatting_and_stage_command(self) -> None:
+        self.assertEqual(
+            format_audio_offload_spec({"type": "melody", "preset": "Tetris"}),
+            "M:tetris",
+        )
+        self.assertEqual(
+            format_audio_offload_spec({"type": "melody", "name": "star_wars"}),
+            "M:star_wars",
+        )
+        self.assertEqual(
+            format_audio_offload_spec({"type": "note", "freq": 440.0, "durationSec": 0.5}),
+            "N:44000:500",
+        )
+        self.assertEqual(
+            format_audio_offload_spec({"type": "tone", "freq": 523.25, "durationMs": 250}),
+            "N:52325:250",
+        )
+        self.assertEqual(
+            format_audio_offload_spec(
+                {
+                    "type": "synth",
+                    "startFreq": 150,
+                    "endFreq": 600,
+                    "durationMs": 250,
+                    "waveform": "triangle",
+                }
+            ),
+            "S:15000:60000:250:t",
+        )
+        self.assertEqual(
+            format_audio_offload_spec({"type": "pairs", "notes": [[440, 200], [880, 300]]}),
+            "P:440,200;880,300",
+        )
+        self.assertEqual(
+            format_audio_offload_spec({"type": "pairs", "pairs": [(440, 0.2), (880, 0.3)]}),
+            "P:440,200;880,300",
+        )
+        self.assertIsNone(format_audio_offload_spec({"type": "cue", "name": "ready"}))
+        self.assertIsNone(format_audio_offload_spec({"type": "voice", "name": "hello"}))
+        self.assertIsNone(format_audio_offload_spec({"type": "melody", "name": "tetris", "offloadable": False}))
+
+        self.assertFalse(can_offload_audio_descriptors([]))
+        self.assertFalse(can_offload_audio_descriptors([{"type": "melody", "name": "tetris"}, {"type": "cue", "name": "ready"}]))
+        self.assertTrue(can_offload_audio_descriptors([{"type": "melody", "name": "tetris"}, {"type": "note", "freq": 440, "durationMs": 200}]))
+
+        fake_serial = _FakeSerial()
+        orig_write = fake_serial.write
+
+        def write_with_stage(data: bytes) -> int:
+            text = data.decode("ascii", errors="replace").strip()
+            if text.startswith("AUDIO_STAGE "):
+                fake_serial.writes.append(bytes(data))
+                fake_serial._rx_lines.put(b"OK 4096 123456\n")
+                return len(data)
+            return orig_write(data)
+
+        fake_serial.write = write_with_stage  # type: ignore[method-assign]
+        fake_pyserial = types.SimpleNamespace(Serial=mock.Mock(return_value=fake_serial))
+        with mock.patch.dict(sys.modules, {"serial": fake_pyserial}):
+            transport = Esp32SerialTransport("COM7", boot_holdoff_sec=0.0)
+            try:
+                res = transport.stage_audio_offload(
+                    255,
+                    [{"type": "melody", "name": "tetris"}],
+                    sample_rate=5333,
+                )
+                self.assertEqual(res, {"slot": 255, "sound_length": 4096, "sound_checksum": 123456})
+                sent = [w.decode("ascii").strip() for w in fake_serial.writes]
+                self.assertIn("AUDIO_STAGE 255 5333 M:tetris", sent)
+            finally:
+                transport.close()
+
+    def test_program_uploader_esp32_audio_offload_dev_slot_cache_slot0_and_fallback(self) -> None:
+        class _FakeOffloadEsp32Transport:
+            def __init__(self) -> None:
+                self.sent_reports: list[bytes] = []
+                self.stage_calls: list[tuple[int, tuple[dict[str, object], ...], int]] = []
+                self._rx: queue.Queue[bytes] = queue.Queue()
+
+            def stage_audio_offload(
+                self,
+                slot: int,
+                descriptors: tuple[dict[str, object], ...],
+                sample_rate: int = 8000,
+                timeout_sec: float = 45.0,
+            ) -> dict[str, int]:
+                self.stage_calls.append((slot, tuple(descriptors), sample_rate))
+                return {"slot": slot, "sound_length": 2048, "sound_checksum": 0x123456}
+
+            def send_report(self, report: bytes) -> None:
+                self.sent_reports.append(bytes(report))
+                cmd, sub = report[0], report[1]
+                if cmd == 0x4D and sub == 0x43:
+                    self._rx.put(_make_report(0x4D, 0x4F, b"\x00"))
+                elif cmd == 0x4D and sub == 0x44:
+                    phase = report[2]
+                    if phase in (0, 1, 2, 3):
+                        self._rx.put(_make_report(0x4D, 0x4F, bytes((phase, 0))))
+                elif cmd == 0x4D and sub == 0x45:
+                    if report[2] in (0, 2):
+                        self._rx.put(_make_report(0x4D, 0x4F, b"\x00"))
+                elif cmd == 0x4D and sub == 0x41:
+                    self._rx.put(_make_report(0x4D, 0x4F, b"\x01"))
+                # Ack last packet of every 256-byte chunk (when 4th-previous packet was 'MD' phase 1 or 'ME' sub 1)
+                if len(self.sent_reports) >= 5:
+                    prev4 = self.sent_reports[-5]
+                    if (prev4[:2] == b"\x4D\x44" and prev4[2] == 1) or (prev4[:2] == b"\x4D\x45" and prev4[2] == 1):
+                        self._rx.put(_make_report(0x4D, 0x4F, b"\x00"))
+
+            def receive_report(self, timeout_ms: int = 500) -> bytes | None:
+                try:
+                    return self._rx.get(timeout=0.005)
+                except queue.Empty:
+                    return None
+
+        box = KnexBox("UploaderOffload")
+        box.synth("laser")
+        prog = box.compile()
+
+        # 1. Slot 255 through DemuxedTransport + session cache
+        raw_t = _FakeOffloadEsp32Transport()
+        demux = DemuxedTransport(raw_t)
+        demux.start()
+        try:
+            clear_dev_sound_cache(demux)
+            uploader = ProgramUploader(demux, ack_timeout_ms=500)
+            res1 = uploader.upload_dev(prog)
+            self.assertTrue(res1.verified)
+            self.assertFalse(res1.sound_skipped)
+            self.assertEqual(len(raw_t.stage_calls), 1)
+            self.assertEqual(raw_t.stage_calls[0][0], 255)
+            # Ensure no 'ME' (0x4D, 0x45) packets were sent
+            self.assertFalse(any(r[0] == 0x4D and r[1] == 0x45 for r in raw_t.sent_reports))
+            # Check phase 3 finalize carries ESP32's returned checksum & length
+            phase3 = [r for r in raw_t.sent_reports if r[:3] == b"\x4D\x44\x03"]
+            self.assertEqual(len(phase3), 1)
+            self.assertEqual(int.from_bytes(phase3[0][10:13], "big"), 0x123456)
+            self.assertEqual(int.from_bytes(phase3[0][13:16], "big"), 2048)
+
+            # Second upload_dev hits session cache -> skips stage_audio_offload
+            res2 = uploader.upload_dev(prog)
+            self.assertTrue(res2.sound_skipped)
+            self.assertEqual(len(raw_t.stage_calls), 1)
+
+            # force_sound_reload=True bypasses cache
+            res3 = uploader.upload_dev(prog, force_sound_reload=True)
+            self.assertFalse(res3.sound_skipped)
+            self.assertEqual(len(raw_t.stage_calls), 2)
+        finally:
+            demux.stop()
+
+        # 2. Slot 0 offload + phase 3 finalize checksum
+        raw_t0 = _FakeOffloadEsp32Transport()
+        uploader0 = ProgramUploader(raw_t0, ack_timeout_ms=500)
+        with mock.patch.dict("os.environ", {"KNEXFLOW_DISABLE_PHYSICAL_HID": "1"}):
+            res_slot0 = uploader0.upload_to_slot(0, prog)
+        self.assertTrue(res_slot0.verified)
+        self.assertEqual(len(raw_t0.stage_calls), 1)
+        self.assertEqual(raw_t0.stage_calls[0][0], 0)
+        # Ensure Area 2 ('MD' phase 0 with area=2) was NOT transferred from host
+        area_setups = [r[3] for r in raw_t0.sent_reports if r[:3] == b"\x4D\x44\x00"]
+        self.assertNotIn(2, area_setups)
+        phase3_0 = [r for r in raw_t0.sent_reports if r[:3] == b"\x4D\x44\x03"]
+        self.assertEqual(int.from_bytes(phase3_0[0][10:13], "big"), 0x123456)
+        self.assertEqual(int.from_bytes(phase3_0[0][13:16], "big"), 2048)
+
+        # 3. Fallback when cue/voice descriptors are present or audio_offload=False
+        cue_box = KnexBox("CueFallback")
+        cue_box.cue("ready")
+        cue_prog = cue_box.compile()
+        raw_fallback = _FakeOffloadEsp32Transport()
+        clear_dev_sound_cache(raw_fallback)
+        uploader_fb = ProgramUploader(raw_fallback, ack_timeout_ms=500)
+        uploader_fb.upload_dev(cue_prog)
+        self.assertEqual(len(raw_fallback.stage_calls), 0)
+        self.assertTrue(any(r[0] == 0x4D and r[1] == 0x45 for r in raw_fallback.sent_reports))
+
+        raw_disabled = _FakeOffloadEsp32Transport()
+        clear_dev_sound_cache(raw_disabled)
+        ProgramUploader(raw_disabled, ack_timeout_ms=500).upload_dev(prog, audio_offload=False)
+        self.assertEqual(len(raw_disabled.stage_calls), 0)
+        self.assertTrue(any(r[0] == 0x4D and r[1] == 0x45 for r in raw_disabled.sent_reports))
 
 
 if __name__ == "__main__":

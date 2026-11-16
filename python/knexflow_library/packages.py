@@ -262,6 +262,8 @@ class CompiledProgram:
     sound_checksum: int = 0
     compiler: str = "unknown"
     metadata: dict[str, Any] = field(default_factory=dict)
+    sound_descriptors: tuple[dict[str, Any], ...] = ()
+    sound_sample_rate: int = 8000
 
     def __post_init__(self) -> None:
         if not isinstance(self.name, str):
@@ -321,9 +323,19 @@ class CompiledProgram:
             if type(sound_length) is not int or type(sound_checksum) is not int:
                 raise ValueError("soundLength and soundChecksum must be integers.")
 
+        raw_descriptors = manifest.get("soundDescriptors")
+        sound_descriptors: tuple[dict[str, Any], ...] = (
+            tuple(dict(d) for d in raw_descriptors if isinstance(d, dict))
+            if isinstance(raw_descriptors, (list, tuple))
+            else ()
+        )
+        raw_sample_rate = manifest.get("soundSampleRate", 8000)
+        sound_sample_rate = int(raw_sample_rate) if raw_sample_rate is not None else 8000
+
         reserved = {
             "name", "compiler", "controlProgram", "controlProgramLength",
             "imageArea", "imageLength", "soundArea", "soundLength", "soundChecksum",
+            "soundDescriptors", "soundSampleRate",
         }
         return cls(
             name=manifest.get("name", "Compiled K'NEX program"),
@@ -336,6 +348,8 @@ class CompiledProgram:
             sound_checksum=sound_checksum,
             compiler=manifest.get("compiler", "unknown"),
             metadata={key: value for key, value in manifest.items() if key not in reserved},
+            sound_descriptors=sound_descriptors,
+            sound_sample_rate=sound_sample_rate,
         )
 
     def to_manifest(self) -> dict[str, Any]:
@@ -354,6 +368,9 @@ class CompiledProgram:
                 soundLength=self.sound_length,
                 soundChecksum=self.sound_checksum,
             )
+        if self.sound_descriptors:
+            manifest["soundDescriptors"] = [dict(d) for d in self.sound_descriptors]
+            manifest["soundSampleRate"] = self.sound_sample_rate
         return manifest
 
     @property
@@ -398,6 +415,8 @@ class CompiledProgram:
             sound_checksum=self.sound_checksum,
             compiler=self.compiler,
             metadata=dict(self.metadata),
+            sound_descriptors=self.sound_descriptors,
+            sound_sample_rate=self.sound_sample_rate,
         )
 
     def extract_images(self) -> list[bytes]:
