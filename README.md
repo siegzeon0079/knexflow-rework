@@ -57,7 +57,7 @@ Originally created by a robotics teacher to rescue neglected classroom robotics 
 * **ROS 2 & micro-ROS Educational Bridge (`knexflow ros`)**:
   Connect educational robots to standard ROS 2 (Humble, Iron, Jazzy) and Foxglove Studio or RViz2. Operates in dual mode: pure-Python standalone mode (zero external ROS dependencies required) and native `rclpy` mode. Features differential drive forward & inverse kinematics, 2nd-order midpoint dead-reckoning odometry, a 250ms communication safety watchdog, and an active ultrasonic collision auto-brake (< 15 cm). See [ROS2_EDUCATIONAL_BRIDGE.md](docs/ROS2_EDUCATIONAL_BRIDGE.md).
 * **ESP32-S3 Wireless Bridge & On-Chip Web Studio (`knexflow esp32`)**:
-  Bridge the K'NEX Control Box (`VID: 0x2A3A, PID: 0x03E8`) over an **ESP32-S3-DevKitC-1 N16R8** acting as a USB Host (`EspUsbHost`) across four transports: CH343 UART Serial (`115200` baud), Wi-Fi TCP (`:3333`), RFC 6455 WebSocket (`:81`), and BLE GATT Nordic UART Service (`KNEXFlow-Bridge`). Includes **Standalone On-Chip Web Studio** (`WIFI_AP_STA` SoftAP `192.168.4.1` + gzipped `LittleFS` partition via `knexflow esp32 --build-fs` / `--flash-fs`), 1-click Web Bluetooth / WebSocket / Web Serial pairing in Web Studio (`KnexEsp32Client.asHidDevice()`), and Python SDK transports (`Esp32SerialTransport`, `Esp32TcpTransport`, `Esp32BleTransport`, `knexflow esp32 --ble-scan` / `--ble`). Hardware-verified on `COM5` for live Control Box probing, Dev Slot 255 upload, LCD output, ISD2130 audio playback, and Web Bluetooth pairing. See [firmware/esp32_knex_bridge/README.md](firmware/esp32_knex_bridge/README.md).
+  Bridge the K'NEX Control Box (`VID: 0x2A3A, PID: 0x03E8`) over an **ESP32-S3-DevKitC-1 N16R8** acting as a USB Host (`EspUsbHost`) across four transports: CH343 UART Serial (`115200` baud), Wi-Fi TCP (`:3333`), RFC 6455 WebSocket (`:81`), and BLE GATT Nordic UART Service (`KNEXFlow-Bridge`). Includes **Standalone On-Chip Web Studio** (`WIFI_AP_STA` SoftAP `192.168.4.1` + gzipped `LittleFS` partition via `knexflow esp32 --build-fs` / `--flash-fs`), 1-click Web Bluetooth / Android native BLE (`KnexBleManager.kt`) / WebSocket / Web Serial pairing, in-Studio Wi-Fi STA provisioning (`SET ESP32 WI-FI`), differential Slot 255 sound caching with pipelined `TXN` BLE framing + live upload progress bars (`0%–100%`), and Python SDK transports (`Esp32SerialTransport`, `Esp32TcpTransport`, `Esp32BleTransport`, `knexflow esp32 --ble-scan` / `--ble`). Hardware-verified on `COM5` for live Control Box probing, Dev Slot 255 upload, LCD output, ISD2130 audio playback, and Web Bluetooth pairing. See [firmware/esp32_knex_bridge/README.md](firmware/esp32_knex_bridge/README.md).
 * **Autonomous Waypoint Navigation & Closed-Loop Path Following (`knexflow_library.navigation`)**:
   Closed-loop planar trajectory tracking and 2D PID motion control with continuous shortest-arc heading wrapping in $[-\pi, \pi]$ to prevent $360^\circ$ spin-outs. Features two-phase steering (in-place alignment vs curved transit), target arrival tolerances, proportional velocity ramping, and ultrasonic obstacle safety holds. Lowers high-level Cartesian waypoints into discrete turn/drive bytecode for offline Control Box execution. See [AUTONOMOUS_NAVIGATION.md](docs/AUTONOMOUS_NAVIGATION.md).
 * **K'NEX Studio 3D CAD Integration (`knexflow cad`)**:
@@ -358,14 +358,14 @@ Comprehensive unit and cross-language integration test suites:
 python tools/test_all.py
 
 # Or run individual test suites:
-# Run 411 Python unit, CLI, CAD, disassembler, ROS bridge, navigation, tethered RPC, and IR tests
+# Run 489 Python unit, CLI, CAD, disassembler, ROS bridge, navigation, tethered RPC, and IR tests
 python -m unittest discover -s tests\python -v
 
-# Run 306 Node.js protocol, compiler, virtual arena, and DSL conformance tests
+# Run 446 Node.js protocol, compiler, virtual arena, and DSL conformance tests
 node --test
 ```
 
-Total: **718 / 718 tests passing (100% pass rate)**.
+Total: **935 / 935 tests passing (100% pass rate)**.
 
 ---
 

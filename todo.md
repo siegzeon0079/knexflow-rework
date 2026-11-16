@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-15 19:37
+Status updated: 2026-11-15 21:47
 
 ---
 
@@ -144,12 +144,25 @@ Status updated: 2026-11-15 19:37
   - [x] **Task 80.4 — Web Studio Wireless Bridge UI Controls (`index.html`, `js/app.js`, `tests/webpage-integration.test.js`):**
     - Add wireless connection actions (ESP32 Web Serial, ESP32 Web Bluetooth BLE, and ESP32 WebSocket URL) to the Studio connection toolbar/menu so Chromebook, Android, and desktop users can pair in 1 click, routing the connected `KnexEsp32Client.asHidDevice()` directly into `KnexHidEngine`. Run `python tools/sync_web_assets.py`.
     - **Verify:** `python tools/test_all.py`
+  - [x] **Task 80.5 — Post-Merge BLE, Wi-Fi Provisioning & Upload UX Enhancements (`618874d`..`795799c`):**
+    - Added Android native BLE GATT bridge (`KnexBleManager.kt` / `window.KnexAndroidBle`) and ESP32 Wi-Fi STA setup from Web Studio (`configureWifi()`, `#esp32WifiApplyBtn` -> `WIFI <ssid> <pass>`).
+    - Stabilized Header Flash button layout (`#headerFlashProgressFill` + floating `#headerFlashStatus`) and wired live `0%–100%` `onProgress` bars into Slot `0–9` and Slot `255` (`stageDevelopmentProgram` / `runDevelopmentProgram`, `#programUploadProgressContainer`).
+    - Pipelined 256-byte BLE chunks via compact `TXN` framing (`sendReportNowait` microtask coalescing) and switched `knex_play_melody` to `5333 Hz` (`fast` quality), reducing melody payload size by ~33%.
+    - **Verify:** `python tools/test_all.py` (**935 / 935 passing**: 446 Node.js + 489 Python)
 
 *All earlier phases through **Phase 28.5 (Milestone 77 & Milestone 49)** are complete and archived in Section 7.*
 
 ---
 
 ## 3. Open Investigations & On-Hold Items
+
+- **`[INVESTIGATION — ESP32-S3 Edge Hardware]` ESP32-S3 On-Device Melody Synthesis & ISD2130 Encoding Offload (`esp32_knex_bridge.ino`, `js/esp32-client.js`, `js/hid-uploader.js`):**
+  - **Context:** Even with `TXN` chunk pipelining and `5333 Hz` encoding, transferring ~19 KB of compressed ADPCM over BLE takes tens of seconds.
+  - **Proposed Architecture:**
+    1. **Studio -> ESP32-S3 (over BLE):** Send only the compact melody preset or note sequence (`MELODY <name>` or `(freq_hz, duration_ms)` pairs, typically `< 200 bytes` in a single BLE packet `< 50 ms`).
+    2. **On-Device ESP32-S3 Processing (240 MHz dual-core + 8 MB PSRAM):** Synthesize 16-bit mono PCM notes in PSRAM (matching `python/knexflow_library/audio.py`), run a lightweight C++ port of the ISD2130 4-bit ADPCM encoder (`isd2130.py`, `fast` integer mode, ~0.3–1.5 s), and stream the resulting `'ME'` (Slot `255`) or `'MD'` (Slots `0–9`) HID packets directly to the K'NEX Control Box over the ESP32-S3 USB-OTG Host port (`send_hid_out_report`) at full 12 Mbps USB speed.
+    3. **Handshake Back to Studio:** Reply `OK <soundLength> <soundChecksum>` over BLE so `stageDevelopmentProgram` (`js/hid-uploader.js`) can issue `buildDownloadFinalizePacket` and start execution normally.
+  - **Caveats & Scope:** Applies only to ESP32-S3 bridge connections (direct WebHID USB already runs at full USB speed from the host); covers notes, RTTTL melodies, and synth sweeps (arbitrary `.wav` files still require transfer or LittleFS pre-storage); fits comfortably within `PartitionScheme=huge_app` (3 MB app partition; currently ~1.30 MB / 41% used) and 8 MB Octal PSRAM.
 
 - **`[INVESTIGATION — Standalone Enhancement]` Differential Sensing & Dynamic Ambient Tare (`lightdiff` & Startup Calibrations):**
   - **Context:** Prevent standalone line followers and optical sensors from failing when transitioning from USB desk tethering to classroom floors with variable ambient sunlight or fluorescent flicker.
@@ -674,18 +687,3 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
   - **Task 49.2 — Python SDK, CLI & Studio ESP32 Bridge (`python/knexflow_library/esp32.py`, `studio.py`, `__main__.py`):** Added `Esp32SerialTransport`, `Esp32TcpTransport`, `discover_esp32_ports()`, Studio `/api/esp32/ports|connect|disconnect` endpoints, and `knexflow esp32` CLI subcommand.
   - **Task 49.3 — Reference ESP32-S3-N16R8 Firmware (`firmware/esp32_knex_bridge/esp32_knex_bridge.ino`):** Implemented dual USB-C USB-Host HID bridge (`VID: 0x2A3A, PID: 0x03E8` on Native OTG port via `EspUsbHost@2.10.2` `onHIDInput` + `sendHIDVendorOutput`, CH343 UART `115200` baud + optional Wi-Fi TCP `:3333`). Hardware-verified on two ESP32-S3-N16R8 boards (`COM3` & `COM5`) with bridged `USB-OTG` 5V VBUS pads: live K'NEX Control Box probe (`battery_voltage: 8.75V`, `ready_for_upload: true`), Dev Slot `255` verified upload, LCD text display, and ISD2130 audio cue playback.
   - **Task 49.4 — Automated Verification (`tests/esp32-client.test.js`, `tests/python/test_esp32.py`):** Added 6 unit tests covering hex framing, DTR/RTS signal policy, holdoff, Web Serial/WebSocket, and `pyserial` transport, bringing the unified suite to **920 / 920 passing tests (438 Node.js + 482 Python)**.
-
----
-
-### Under Investigation
-
-- **ESP32-S3 On-Device Melody Synthesis & ISD2130 Encoding Offload (`esp32_knex_bridge.ino`, `js/esp32-client.js`, `js/hid-uploader.js`):**
-  - **Goal:** Reduce BLE melody transfer time from ~40s to ~1–2s when connected via an ESP32-S3 bridge (`esp32-ble` / `esp32-ws` / `esp32-serial`).
-  - **Proposed Architecture:**
-    1. **Studio -> ESP32-S3 (over BLE):** Send only the compact melody preset or note sequence (`MELODY <name>` or `(freq_hz, duration_ms)` pairs, typically `< 200 bytes` in a single BLE packet `< 50 ms`) instead of ~19 KB of compressed ADPCM hex packets.
-    2. **On-Device ESP32-S3 Processing (240 MHz dual-core + 8 MB PSRAM):** Synthesize 16-bit mono PCM notes in PSRAM (matching `python/knexflow_library/audio.py`), run a lightweight C++ port of the ISD2130 4-bit ADPCM encoder (`isd2130.py`, `fast` integer mode, ~0.3–1.5 s), and stream the resulting `'ME'` (Slot `255`) or `'MD'` (Slots `0–9`) HID packets directly to the K'NEX Control Box over the ESP32-S3 USB-OTG Host port (`send_hid_out_report`) at full 12 Mbps USB speed.
-    3. **Handshake Back to Studio:** Reply `OK <soundLength> <soundChecksum>` over BLE so `stageDevelopmentProgram` (`js/hid-uploader.js`) can issue `buildDownloadFinalizePacket` and start execution normally.
-  - **Caveats & Scope:**
-    - Applies only to ESP32-S3 bridge connections (direct WebHID USB already runs at full USB speed from the host).
-    - Covers notes, RTTTL melodies, and synth sweeps; arbitrary pre-recorded `.wav` voice/SFX files would still require transfer or LittleFS pre-storage.
-    - Fits comfortably within `PartitionScheme=huge_app` (3 MB app partition; currently ~1.30 MB / 41% used) and 8 MB Octal PSRAM.
