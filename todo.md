@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-16 20:00
+Status updated: 2026-11-17 17:24
 
 ---
 
@@ -77,219 +77,181 @@ Status updated: 2026-11-16 20:00
 
 ## 2. Active Roadmap
 
-### Phase 29 — Wireless ESP32-S3 Studio, WebSocket & BLE Bridge *(Completed & Merged to `main` — `c1823a3`)*
-- **Physical Hardware Verified (2026-11-15 on `COM5`):** Flashed firmware (`arduino-cli upload`) + LittleFS Web Studio partition (`0x610000`, 76 gzipped assets); verified `Esp32SerialTransport("COM5")` + `probe_controller()` against live K'NEX Control Box (`8.75V`, Port 7 sound sensor, `hid_ready: true`); verified Web Bluetooth (`KNEXFlow-Bridge`) pairing in Web Studio. *(Note: `WIFI <ssid> <pass>` STA-mode TCP `:3333` / WS `:81` live test with Control Box remains optional whenever router credentials are configured.)*
-- [x] **Milestone 78 — Wi-Fi TCP (`:3333`) & WebSocket Bridge (`firmware/esp32_knex_bridge/`, `js/esp32-client.js`, `python/knexflow_library/esp32.py`):**
-  - [x] **Task 78.1 — Fix `Esp32TcpTransport` Init & Add Socket Unit Tests (`python/knexflow_library/esp32.py`, `tests/python/test_esp32.py`):**
-    - Remove the stray `if hasattr(self._serial, "reset_input_buffer"):` block in `Esp32TcpTransport.__init__` (`esp32.py`) that raises `AttributeError`.
-    - Add a mock-socket unit test in `tests/python/test_esp32.py` verifying `Esp32TcpTransport` connect, `ping()`, `get_status()`, `send_report()`, and `receive_report()`.
-    - **Verify:** `python -m unittest tests/python/test_esp32.py -v`
-  - [x] **Task 78.2 — Add WebSocket Server (`:81`) to ESP32 Firmware (`firmware/esp32_knex_bridge/esp32_knex_bridge.ino`):**
-    - Add a lightweight RFC 6455 WebSocket server on port `81` (or `WebSocketsServer` / built-in handshake helper) that accepts text frames (`PING`, `STATUS`, `TX <128-hex>`) and broadcasts `emit_line()` (`RX <128-hex>`, `HID READY`, `HID DISCONNECTED`) to connected WebSocket clients alongside UART and TCP `:3333`.
-    - Verify `WIFI <ssid> <pass>` STA mode and `Esp32TcpTransport` (`:3333`) + `KnexEsp32Client.connectWebSocket()` (`:81`) end-to-end with a live Control Box.
-    - **Verify:** `arduino-cli compile --fqbn esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M firmware/esp32_knex_bridge`
-- [x] **Milestone 79 — Standalone On-Chip Web Studio (`SoftAP` + `LittleFS`):**
-  - [x] **Task 79.1 — Gzipped LittleFS Asset Packager & Short-Path Route Table (`tools/build_esp32_web_fs.py`, `tests/python/test_esp32_web_fs.py`):**
-    - **Complication Avoided:** Raw Web Studio assets are ~3.17 MB across 76 files, and filenames like `vendor/fonts/jetbrains-mono-latin-400-normal.woff2` (37 chars, 50 chars with path) exceed the Arduino-ESP32 `LittleFS` 31-character object name limit (`CONFIG_LITTLEFS_OBJ_NAME_LEN = 32`), causing silent truncation if copied directly.
-    - **Implementation:** Create `tools/build_esp32_web_fs.py` that reads the canonical synced web assets (`index.html`, `favicon.ico`, `css/`, `js/`, `vendor/`), compresses each file deterministically (`gzip.compress(data, compresslevel=9, mtime=0)`, ~829 KB total), writes short indexed files `/w/000.gz` .. `/w/075.gz` (all $\le 10$ chars) into `firmware/esp32_knex_bridge/data/w/`, and generates `firmware/esp32_knex_bridge/web_fs_routes.h` mapping exact URL paths (e.g. `"/vendor/fonts/jetbrains-mono-latin-400-normal.woff2"`) to `{ fs_path, mime_type, gz_size }` plus `manifest.json`. Support `--check` and `--output-dir` CLI flags.
-    - **Verify:** `python tools/build_esp32_web_fs.py && python -m unittest tests/python/test_esp32_web_fs.py -v`
-  - [x] **Task 79.2 — Custom 16 MB Partition Table (`firmware/esp32_knex_bridge/partitions.csv`):**
-    - **Complication Avoided:** Default ESP32 partition scheme only allocates ~1.2 MB to `app0` and ~1.5 MB to `spiffs`, which gets tight when combining `EspUsbHost` + `WiFi` + `WebServer` + `BLE` + `LittleFS`.
-    - **Implementation:** Add `firmware/esp32_knex_bridge/partitions.csv` configured for the 16 MB Flash on ESP32-S3-N16R8 (`app0` = 3 MB, `app1` = 3 MB, `spiffs`/`littlefs` = 9.9 MB) so `arduino-cli` automatically picks up the 16 MB layout during compilation.
-    - **Verify:** `arduino-cli compile --fqbn esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M firmware/esp32_knex_bridge`
-  - [x] **Task 79.3 — Firmware SoftAP (`WIFI_AP_STA`) + HTTP Gzipped LittleFS Server (`firmware/esp32_knex_bridge/esp32_knex_bridge.ino`):**
-    - **Complication Avoided:** Using `WIFI_AP` alone drops any existing classroom `WIFI_STA` connection; browser requests also include cache-busting query strings (`?v=20261109a`) that must be stripped before route lookup.
-    - **Implementation:**
-      1. Configure `WiFi.mode(WIFI_AP_STA)` on boot and start a default SoftAP (`KNEXFlow-Bridge-XXXX`, default IP `192.168.4.1`) plus serial commands `AP <ssid> [password]` and `AP OFF`. Include `"ap_ip"` and `"ap_ssid"` in `STATUS` JSON.
-      2. Mount `LittleFS.begin(false)` and start `WebServer` on port `80`.
-      3. Serve `GET /api/esp32/status` returning JSON `{"mode":"esp32-onchip","board":"ESP32-S3-N16R8","hid_ready":...,"ws_port":81,"ap_ip":"192.168.4.1","sta_ip":"..."}`.
-      4. For static requests, strip `?query`, map `"/"` to `"/index.html"`, look up the route in `web_fs_routes.h`, add headers `Content-Encoding: gzip` and `Cache-Control: public, max-age=3600`, and stream the `.gz` file from `LittleFS`. If `LittleFS` is unmounted or missing the file, serve a clean fallback HTML status banner on `"/"` or `404` otherwise.
-    - **Verify:** `arduino-cli compile --fqbn esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M firmware/esp32_knex_bridge`
-  - [x] **Task 79.4 — WebHID `HIDDevice` Adapter on `KnexEsp32Client` (`js/esp32-client.js`, `tests/esp32-client.test.js`):**
-    - **Complication Avoided:** When Web Studio is served directly from the ESP32-S3 (`http://192.168.4.1/`), there is no Python `studio.py` server (`/api/compile`, `/api/upload-slot`, `/api/run-dev`). Wrapping `KnexEsp32Client` in a WebHID-compatible `HIDDevice` adapter lets `KnexHidEngine.attachDevice()`, `KnexHidUploader`, and `KnexBytecodeCompiler` (offline JS compiler) work transparently with zero duplicate protocol code.
-    - **Implementation:** Add `asHidDevice()` method to `KnexEsp32Client` in `js/esp32-client.js` returning an object with `{ opened: true, vendorId: 0x2A3A, productId: 0x03E8, productName: "K'NEX Control Box (ESP32 Bridge)", open(), close(), sendReport(reportId, data), addEventListener('inputreport', fn), removeEventListener('inputreport', fn), oninputreport }` that forwards `sendReport` to `client.sendReport(data)` and emits `{ device, reportId: 0x00, data: new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength) }` on incoming `RX` reports. Run `python tools/sync_web_assets.py`.
-    - **Verify:** `node --test tests/esp32-client.test.js`
-  - [x] **Task 79.5 — On-Chip Hosting Detection & Auto-WebSocket Attach (`js/platform-bridge.js`, `js/app.js`, `tests/platform-bridge.test.js`):**
-    - **Complication Avoided:** Browsers on iPad/Chromebook connected to `http://192.168.4.1/` lack WebHID and Web Serial, and should not wait 2,500 ms for UART boot holdoff when connecting over WebSocket to an already-running ESP32 HTTP server.
-    - **Implementation:**
-      1. Add `isEsp32SoftApHost(win)` in `js/platform-bridge.js` (returns `true` when `location.hostname === '192.168.4.1'` or `window.__KNEX_ESP32_ONCHIP__ === true`) and include `hasWebBluetooth: Boolean(n && 'bluetooth' in n)` in `detectBrowserCapabilities()`.
-      2. Add a helper `connectEsp32Bridge({ mode, url })` in `js/app.js` (and auto-probe `/api/esp32/status` on startup when `isEsp32SoftApHost` is true) that connects `KnexEsp32Client` via WebSocket (`ws://${location.hostname}:81` with `bootHoldoffMs: 0`) and attaches `esp32Client.asHidDevice()` to `hidEngine.attachDevice()`. Run `python tools/sync_web_assets.py`.
-    - **Verify:** `node --test tests/platform-bridge.test.js tests/esp32-client.test.js`
-  - [x] **Task 79.6 — CLI LittleFS Image Builder & Flasher (`python/knexflow_library/esp32.py`, `python/knexflow_library/__main__.py`, `tests/python/test_esp32.py`):**
-    - Add `build_littlefs_partition()` / `knexflow esp32 --build-fs` (and optional `--flash-fs --port COMx`) in `esp32.py` and `__main__.py` that invokes `tools/build_esp32_web_fs.py` and locates `mklittlefs` / `esptool` from the Arduino ESP32 tools directory when available.
-    - **Verify:** `python -m unittest tests/python/test_esp32.py -v`
-- [x] **Milestone 80 — BLE GATT Bridge (`Web Bluetooth` & `bleak` Classroom Mode):**
-  - [x] **Task 80.1 — BLE GATT NUS Service in ESP32 Firmware (`firmware/esp32_knex_bridge/esp32_knex_bridge.ino`):**
-    - **Complication Avoided:** Standard BLE 4.0 default ATT MTU is 23 bytes (20-byte payload), whereas `RX <128-hex>\n` is 132 bytes. Using newline-terminated ASCII framing chunked into `<= (mtu - 3)` slices works at any negotiated MTU (from 20 bytes up to 244 bytes) and reuses `_consumeChunk()` without binary packet-boundary ambiguity.
-    - **Implementation:**
-      1. Define GATT UUIDs: Service `6e400001-b5a3-f393-e0a9-e50e24dcca9e`, TX Characteristic (Write / WriteNR, Host -> ESP32) `6e400002-b5a3-f393-e0a9-e50e24dcca9e`, RX Characteristic (Notify, ESP32 -> Host) `6e400003-b5a3-f393-e0a9-e50e24dcca9e`.
-      2. Initialize `BLEDevice::init("KNEXFlow-Bridge")`, `BLEDevice::setMTU(247)`, start advertising on boot, and auto-restart advertising on client disconnect.
-      3. Feed incoming TX characteristic writes into a line buffer (`g_ble_buf`) calling `handle_command_line()`, and in `emit_line()` send newline-terminated notifications over the RX characteristic in slices of `min(len, negotiated_mtu - 3)`.
-    - **Verify:** `arduino-cli compile --fqbn esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M firmware/esp32_knex_bridge`
-  - [x] **Task 80.2 — Web Bluetooth Transport in `KnexEsp32Client` (`js/esp32-client.js`, `tests/esp32-client.test.js`):**
-    - **Complication Avoided:** Web Bluetooth `writeValueWithoutResponse` / `writeValue` fails if a single write exceeds the browser's negotiated GATT payload limit (especially on ChromeOS/Windows if MTU fallback occurs).
-    - **Implementation:**
-      1. Export constants `KNEX_BLE_SERVICE_UUID`, `KNEX_BLE_CHAR_TX_UUID`, `KNEX_BLE_CHAR_RX_UUID`, and `DEFAULT_BLE_CHUNK_SIZE = 180`.
-      2. Add `KnexEsp32Client.isWebBluetoothSupported(nav)` and `async connectBle({ device = null, chunkSize = DEFAULT_BLE_CHUNK_SIZE } = {})` to `js/esp32-client.js`.
-      3. Request device with `{ filters: [{ services: [KNEX_BLE_SERVICE_UUID] }, { namePrefix: 'KNEXFlow' }], optionalServices: [KNEX_BLE_SERVICE_UUID] }`, subscribe to `RX` characteristic notifications (`startNotifications()` + `'characteristicvaluechanged'` -> `_consumeChunk()`), slice outgoing `_writeLine()` payloads into `chunkSize` byte chunks, and handle `'gattserverdisconnected'`.
-      4. Add mock Web Bluetooth unit tests in `tests/esp32-client.test.js` covering multi-chunk TX/RX reassembly, `asHidDevice()` integration, and disconnect cleanup. Run `python tools/sync_web_assets.py`.
-    - **Verify:** `node --test tests/esp32-client.test.js`
-  - [x] **Task 80.3 — Python `Esp32BleTransport` & `bleak` Discovery (`python/knexflow_library/esp32.py`, `python/knexflow_library/__main__.py`, `tests/python/test_esp32.py`):**
-    - **Complication Avoided:** Python `bleak` is async (`asyncio`), whereas `knexflow_library` transports (`ReportTransport`) are synchronous (`send_report`, `receive_report`, `ping`, `get_status`). Calling `asyncio.run()` per packet breaks persistent GATT notification subscriptions.
-    - **Implementation:**
-      1. Add `discover_esp32_ble_devices(timeout_sec=4.0, scanner_cls=None)` and `Esp32BleTransport(_LineBridgeBase)` in `python/knexflow_library/esp32.py`.
-      2. Run a dedicated background daemon `asyncio.AbstractEventLoop` thread inside `Esp32BleTransport` (or accept an injectable synchronous/fake `ble_adapter` for testing) so GATT notifications stream continuously into `self._handle_incoming_line()` while `_write_raw()` dispatches chunked GATT writes via `asyncio.run_coroutine_threadsafe()`.
-      3. Add `--ble-scan` and `--ble <address-or-name>` flags to `knexflow esp32` in `python/knexflow_library/__main__.py`.
-      4. Add offline unit tests in `tests/python/test_esp32.py` using a mock BLE adapter (no physical Bluetooth hardware or `bleak` package required for test pass).
-    - **Verify:** `python -m unittest tests/python/test_esp32.py -v`
-  - [x] **Task 80.4 — Web Studio Wireless Bridge UI Controls (`index.html`, `js/app.js`, `tests/webpage-integration.test.js`):**
-    - Add wireless connection actions (ESP32 Web Serial, ESP32 Web Bluetooth BLE, and ESP32 WebSocket URL) to the Studio connection toolbar/menu so Chromebook, Android, and desktop users can pair in 1 click, routing the connected `KnexEsp32Client.asHidDevice()` directly into `KnexHidEngine`. Run `python tools/sync_web_assets.py`.
-    - **Verify:** `python tools/test_all.py`
-  - [x] **Task 80.5 — Post-Merge BLE, Wi-Fi Provisioning & Upload UX Enhancements (`618874d`..`795799c`):**
-    - Added Android native BLE GATT bridge (`KnexBleManager.kt` / `window.KnexAndroidBle`) and ESP32 Wi-Fi STA setup from Web Studio (`configureWifi()`, `#esp32WifiApplyBtn` -> `WIFI <ssid> <pass>`).
-    - Stabilized Header Flash button layout (`#headerFlashProgressFill` + floating `#headerFlashStatus`) and wired live `0%–100%` `onProgress` bars into Slot `0–9` and Slot `255` (`stageDevelopmentProgram` / `runDevelopmentProgram`, `#programUploadProgressContainer`).
-    - Pipelined 256-byte BLE chunks via compact `TXN` framing (`sendReportNowait` microtask coalescing) and switched `knex_play_melody` to `5333 Hz` (`fast` quality), reducing melody payload size by ~33%.
-    - **Verify:** `python tools/test_all.py` (**935 / 935 passing**: 446 Node.js + 489 Python)
-
-### Phase 30 — ESP32-S3 On-Device Melody Synthesis, ISD2130 Encoding Offload & PlatformIO Toolchain *(Completed)*
-- [x] **Milestone 81 — ESP32-S3 On-Device Audio Offload & PlatformIO `ESP32-S3-N16R8` Build System (`firmware/esp32_knex_bridge/`, `js/bytecode-compiler.js`, `js/firmware-ui.js`, `js/esp32-client.js`, `js/hid-uploader.js`, `python/knexflow_library/`, `index.html`, `js/app.js`):**
-  - [x] **Task 81.1 — On-Device PSRAM Synthesizer, Fast ISD2130 ADPCM Encoder & USB-OTG HID Streamer (`firmware/esp32_knex_bridge/esp32_audio_offload.h`, `esp32_knex_bridge.ino`):**
-    - Implemented `AUDIO_STAGE <slot> <sampleRate> <specs>` command synthesizing all 17 `MELODY_PRESETS` (`M:<preset>`), single notes (`N:<freq_x100>:<dur_ms>`), retro synth sweeps (`S:<sf_x100>:<ef_x100>:<dur_ms>:<wf>` across square/sine/sawtooth/triangle/noise), and custom `(freq, dur)` pairs (`P:...`) into 16-bit mono PCM in 8 MB Octal PSRAM.
-    - Ported the `fast` 128-candidate Nuvoton ISD2130 4-bit Enhanced ADPCM encoder to C++ on ESP32-S3 (`240 MHz`), packing the 131,072-byte `soundArea` with exact pre-trailer 24-bit `soundChecksum`, streaming `'ME'` (Slot `255`) or `'MD'` Area 2 (Slots `0–9`) HID reports locally over 12 Mbps USB-OTG with semaphore-synchronized `0x4F` ACK / `0x4E` NAK handshaking (`g_hid_ack_sem`) and 50 Hz telemetry isolation (`g_waiting_hid_ack`), and replying `OK <soundLength> <soundChecksum>`. Exposed `"audio_offload":true` in `STATUS` and `/api/esp32/status`. **Physical Hardware Verified (2026-11-16 on `COM5`):** Flashed via PlatformIO (`pio run -t upload --upload-port COM5`), verified direct `stage_audio_offload(255, ...)` across all 4 spec types (`M:`, `N:`, `S:`, `P:`; `13,405 B`, checksum `1579454` in `1.19s`) and end-to-end `ProgramUploader.upload_dev()` (`1.34s` uncached offload + `'CA'` playback; `0.48s` cached reload with `sound_skipped=True`).
-  - [x] **Task 81.2 — PlatformIO Migration & `ESP32-S3-N16R8` Hardware Configuration (`firmware/esp32_knex_bridge/platformio.ini`, `README.md`, `python/knexflow_library/esp32.py`, `__main__.py`):**
-    - Migrated firmware & filesystem builds from `arduino-cli` to **PlatformIO** (`[env:esp32-s3-n16r8]`), pinning `platformio/espressif32@^8.0.0` (Arduino-ESP32 `3.3.12`), `tanakamasayuki/EspUsbHost@^2.10.2`, `tool-mklittlefs`, and `tool-esptool`.
-    - Configured full **ESP32-S3-DevKitC-1 N16R8** hardware profile: `240 MHz` CPU, `16 MB` QIO Flash @ `80 MHz`, `8 MB` Octal (`qio_opi`) PSRAM (`-DBOARD_HAS_PSRAM`), custom `partitions.csv` (`3 MB` `app0`, `3 MB` `app1`, `~9.9 MB` `littlefs`), and dual USB-C port isolation (`-DARDUINO_USB_MODE=1`, `-DARDUINO_USB_CDC_ON_BOOT=0`).
-    - Added `find_platformio_cli()`, `build_firmware_platformio()`, PlatformIO tool discovery in `find_arduino_esp32_tool()`, and `knexflow esp32 --build-fw / --flash-fw` CLI flags.
-    - **Verify:** `pio run -d firmware/esp32_knex_bridge` (`RAM: 20.0% [65,464 B]`, `Flash: 41.4% [1,302,030 / 3,145,728 B]`), `pio run -d firmware/esp32_knex_bridge -t buildfs`, and `knexflow esp32 --build-fw` / `--build-fs`.
-  - [x] **Task 81.3 — Cross-Compiler `soundDescriptors`, Uploader Offload & `#esp32AudioOffloadToggle` UI (`js/bytecode-compiler.js`, `js/firmware-ui.js`, `js/esp32-client.js`, `js/hid-uploader.js`, `python/knexflow_library/audio_pipeline.py`, `index.html`, `js/app.js`):**
-    - Emitted compact `soundDescriptors` and `soundSampleRate` from both offline JS (`js/bytecode-compiler.js`) and Python (`audio_pipeline.py`) compilers and forwarded them through `prepareCompiledProgramPackage()` (`js/firmware-ui.js`).
-    - Added `formatAudioOffloadSpec()`, `canOffloadAudioDescriptors()`, and `stageAudioOffload()` to `KnexEsp32Client` (`js/esp32-client.js`) and wired `KnexHidUploader` (`js/hid-uploader.js`) to offload Slot `255` (with `stagedOffloadKey` session deduplication) and Slots `0–9` (feeding ESP32's `soundLength`/`soundChecksum` into `'MD'` phase-3 finalize), falling back seamlessly to standard host `'ME'`/`'MD'` streaming when disabled or when non-offloadable `cue`/`voice` prompts are present.
-    - Added `#esp32AudioOffloadToggle` in Serial & Protocol Settings (`index.html`, `js/app.js`), automatically enabled when connected via an ESP32-S3 bridge and disabled/greyed out when disconnected or on direct wired WebHID.
-  - [x] **Task 81.4 — Asset Sync & Automated Regression Verification (`tests/esp32-client.test.js`, `tests/webpage-integration.test.js`, `tests/python/test_esp32.py`):**
-    - Added unit and integration tests covering `AUDIO_STAGE` framing, `firmware-ui.js` descriptor forwarding, Slot `255` & Slot `0` offload/caching/fallback, `#esp32AudioOffloadToggle` UI transitions, Python `soundDescriptors` emission, and PlatformIO build helpers; synchronized Web/Android/LittleFS assets (`tools/sync_web_assets.py`, `tools/build_esp32_web_fs.py`).
-    - **Verify:** `python tools/test_all.py` (**938 / 938 passing**: 448 Node.js + 490 Python)
-
-### Phase 31 — Python SDK Completeness, Native Python ESP32 Audio Offload, PEP 561 Typing & AI-Agent Reference Documentation *(Completed)*
 > [!IMPORTANT]
-> **Mandatory Git & Repository Practices (Enforced Across All Tasks in Phase 31):**
-> 1. **Feature Branch Workflow:** Always work on a dedicated feature branch (e.g., `feat/esp32-audio-offload` or `git checkout -b feat/python-sdk-completeness`). Never commit untested or partial changes directly to `main`.
+> **Mandatory Git & Repository Practices (Enforced Across All Active Tasks):**
+> 1. **Feature Branch Workflow:** Always work on a dedicated feature branch (e.g., `git checkout -b feat/triled-beacon` or `git checkout -b fix/tauri-zero-python`). Never commit untested or partial changes directly to `main`.
 > 2. **Asset Synchronization Before Every Commit:** Whenever any file under `docs/`, `js/`, `css/`, `vendor/`, or `index.html` is added or modified, run `python tools/sync_web_assets.py` (syncing `python/knexflow_library/web/` and `android/app/src/main/assets/web/`) and `python tools/build_esp32_web_fs.py --check` (re-running `python tools/build_esp32_web_fs.py` if any web asset changed).
 > 3. **Full Unified Test Gate:** Every task must run its targeted unit tests first and then pass `python tools/test_all.py` with **0 failures** (`100% synchronized` + all Node.js and Python tests passing) before committing.
-> 4. **Clean Working Tree & Atomic Commits:** Run `git status --short` and `git diff --stat` before each commit to verify zero untracked build caches (`build/`, `dist/`, `*.egg-info/`, `.pio/`, `*.ino.cpp`). Use clear conventional commit messages (`feat(python): ...`, `docs(sdk): ...`, `test(esp32): ...`).
+> 4. **Clean Working Tree & Atomic Commits:** Run `git status --short` and `git diff --stat` before each commit to verify zero untracked build caches (`build/`, `dist/`, `*.egg-info/`, `.pio/`, `*.ino.cpp`, `src-tauri/target/`). Use clear conventional commit messages (`feat(beacon): ...`, `fix(tauri): ...`, `docs(todo): ...`).
 
-- [x] **Milestone 82 — Native Python `AUDIO_STAGE` Offload in `Esp32*Transport` & `ProgramUploader` (`python/knexflow_library/packages.py`, `esp32.py`, `transport.py`, `tests/python/test_esp32.py`):**
-  - [x] **Task 82.1 — Preserve `sound_descriptors` & `sound_sample_rate` on `CompiledProgram` (`python/knexflow_library/packages.py`, `box.py`, `parser.py`):**
-    - **Goal:** Allow Python `CompiledProgram` objects (returned by `KnexBox.compile()`, `compile_text()`, and `CompiledProgram.from_manifest()`) to carry the compact ESP32 audio offload metadata already emitted in compiler manifest dicts.
-    - **Implementation:**
-      1. Add optional fields `sound_descriptors: tuple[dict[str, Any], ...] = ()` and `sound_sample_rate: int = 8000` to `CompiledProgram` in `python/knexflow_library/packages.py`.
-      2. In `CompiledProgram.from_manifest(manifest)`, parse `manifest.get("soundDescriptors")` into `tuple(dict(d) for d in ...)` and `int(manifest.get("soundSampleRate", 8000))`.
-      3. In `CompiledProgram.to_manifest()`, include `"soundDescriptors": list(self.sound_descriptors)` and `"soundSampleRate": self.sound_sample_rate` when `self.sound_descriptors` is non-empty.
-    - **Verify:** `python -m unittest tests/python/test_esp32.py -v`
-  - [x] **Task 82.2 — Add `format_audio_offload_spec()`, `can_offload_audio_descriptors()`, and `stage_audio_offload()` to `_LineBridgeBase` (`python/knexflow_library/esp32.py`):**
-    - **Goal:** Give `Esp32SerialTransport`, `Esp32TcpTransport`, and `Esp32BleTransport` native Python parity with `KnexEsp32Client.stageAudioOffload()` in `js/esp32-client.js`.
-    - **Implementation:**
-      1. Implement `format_audio_offload_spec(desc: dict[str, Any]) -> str | None` in `python/knexflow_library/esp32.py`:
-         - `type == "melody"` -> `f"M:{desc['preset'].strip().lower()}"`
-         - `type == "note"` -> `f"N:{round(float(desc['freq']) * 100)}:{max(1, round(float(desc['durationSec']) * 1000))}"`
-         - `type == "synth"` -> `f"S:{round(float(desc['startFreq']) * 100)}:{round(float(desc['endFreq']) * 100)}:{max(1, round(float(desc['durationSec']) * 1000))}:{wf_code}"` (mapping `square->q`, `sine->s`, `sawtooth->w`, `triangle->t`, `noise->n`)
-         - `type == "pairs"` -> `"P:" + ";".join(f"{round(float(f))},{max(1, round(float(d) * 1000))}" for f, d in desc["pairs"])`
-         - Return `None` if `desc.get("offloadable") is False` or for unsupported types (`cue`, `voice`).
-      2. Implement `can_offload_audio_descriptors(descriptors: Sequence[dict[str, Any]] | None) -> bool` returning `True` iff `descriptors` is non-empty and every entry produces a valid spec string.
-      3. Add `stage_audio_offload(self, slot: int, descriptors: Sequence[dict[str, Any]], sample_rate: int = 8000, timeout_sec: float = 45.0) -> dict[str, int]` on `_LineBridgeBase` that sends `AUDIO_STAGE <slot> <sample_rate> <spec0|spec1|...>` via `self._send_control_command(..., timeout_sec=timeout_sec)` and parses `OK <soundLength> <soundChecksum>` into `{"slot": int(slot), "sound_length": int(length), "sound_checksum": int(checksum)}`. Export the new helper functions in `esp32.py` and `__init__.py`.
-    - **Verify:** `python -m unittest tests/python/test_esp32.py -v`
-  - [x] **Task 82.3 — Integrate ESP32 Audio Offload into Python `ProgramUploader` (`python/knexflow_library/transport.py`, `tests/python/test_esp32.py`):**
-    - **Goal:** Automatically offload audio synthesis and ISD2130 encoding to the ESP32-S3 when uploading from Python (`ProgramUploader.upload_dev()` and `ProgramUploader.upload_to_slot()`, `box.run()`, `box.upload()`, or `knexflow run`/`upload`) over an ESP32 Serial, Wi-Fi TCP, or BLE transport.
-    - **Implementation:**
-      1. Add `_get_esp32_offload_transport(self)` on `ProgramUploader` (`transport.py`) that unwraps `DemuxedTransport` (if wrapped) and returns the underlying transport if `hasattr(t, "stage_audio_offload")` is true.
-      2. Add `audio_offload: bool = True` parameter to `upload_to_slot()` and `upload_dev()`.
-      3. In `upload_dev()` (Slot `255`): when `audio_offload` is true, `esp32_transport` is present, and `can_offload_audio_descriptors(compiled.sound_descriptors)` is true, compute a session cache key `(compiled.sound_sample_rate, specs_joined)`. If cached in `_DEV_SOUND_SESSION_CACHE` (and not `force_sound_reload`), skip `stage_audio_offload` (`sound_skipped = True`); otherwise invoke `esp32_transport.stage_audio_offload(255, compiled.sound_descriptors, compiled.sound_sample_rate)` and cache the returned `(sound_length, sound_checksum)`.
-      4. In `upload_to_slot()` (Slots `0–9`): after transferring Area `0` (Control) and Area `1` (Image), if offloadable on `esp32_transport`, call `stage_audio_offload(slot, ...)` instead of streaming Area `2` (`'MD'` 128 KB sound area) from host Python, and pass the ESP32's returned `sound_length` and `sound_checksum` into `_finalize_download()` (`'MD'` phase `3`).
-      5. Fall back cleanly to standard host `'ME'`/`'MD'` sound transfer when `audio_offload=False` or when non-offloadable `cue`/`voice` descriptors are present.
-      6. Add unit tests in `tests/python/test_esp32.py` covering Python `ProgramUploader` Slot `255` offload + session caching, Slot `0` offload + phase-3 finalize checksum, and automatic fallback on `cue`/`voice` descriptors.
-    - **Verify:** `python -m unittest tests/python/test_esp32.py -v && python tools/test_all.py`
+### Phase 33 — High-Visibility TriLED Status Beacon (`beacon <status|color>`) (Milestone 87)
+*Standalone line-of-sight state visibility for rovers operating 10–20 feet away across a classroom, driving both TriLED outputs synchronously via single-instruction Opcode `0x08` (`SET_OUTPUTS [ch0_val] [ch1_val]`) with zero register pressure.*
 
-- [x] **Milestone 83 — PEP 561 `py.typed` Marker, Package Hygiene & Runnable ESP32 Bridge Example (`python/knexflow_library/py.typed`, `python/pyproject.toml`, `examples/esp32_wireless_bridge.py`):**
-  - [x] **Task 83.1 — Add PEP 561 `py.typed` Marker & Package Data Rules (`python/knexflow_library/py.typed`, `python/pyproject.toml`, `python/MANIFEST.in`):**
-    - **Goal:** Enable static type checkers (Pylance, Mypy, Pyright, Cursor) and AI coding agents inspecting an installed `knexflow` wheel to automatically use `knexflow_library`'s inline type hints.
+- [ ] **Milestone 87 — High-Visibility TriLED Status Beacon (`js/blocks.js`, `js/generators.js`, `js/programming.js`, `js/sfc-model.js`, `js/text-parser-commands.js`, `js/text-xml-compiler.js`, `js/text-runtime.js`, `js/bytecode-compiler.js`, `python/knexflow_library/`, `tests/`):**
+  - [ ] **Task 87.1a — Blockly `knex_beacon` Block & JS Runtime Generator (`js/blocks.js`, `js/generators.js`, `tests/blocks-and-generators.test.js`):**
+    - **Goal:** Register `Blockly.Blocks['knex_beacon']` and `Blockly.JavaScript.forBlock['knex_beacon']` reusing existing `knexRobot.setOutputValue(0|1, color)` (touch only these 3 files).
     - **Implementation:**
-      1. Create an empty `python/knexflow_library/py.typed` marker file.
-      2. Update `[tool.setuptools.package-data]` in `python/pyproject.toml` to `"*" = ["py.typed", "web/**/*", "web/*"]` and add `include knexflow_library/py.typed` to `python/MANIFEST.in`.
-      3. Align version strings if needed and verify no untracked build artifacts exist under `python/`.
-    - **Verify:** `python tools/test_all.py`
-  - [x] **Task 83.2 — Create Runnable ESP32-S3 Wireless Bridge Example Script (`examples/esp32_wireless_bridge.py`, `tests/python/test_esp32.py`):**
-    - **Goal:** Provide a clear, copy-pasteable reference script in `examples/` showing how to discover and use the ESP32-S3 bridge over Serial, Standalone SoftAP Wi-Fi TCP (`192.168.4.1:3333`), and BLE GATT (`KNEXFlow-Bridge`) with on-device audio offload.
+      1. In `js/blocks.js` (lines 471–473, right after `Blockly.Blocks['knex_output_value']`): add:
+         ```js
+         Blockly.Blocks['knex_beacon'] = {
+           init() {
+             this.appendDummyInput()
+               .appendField('set robot beacon to')
+               .appendField(new Blockly.FieldDropdown([
+                 ['OK / GREEN', 'green'], ['CAUTION / YELLOW', 'yellow'], ['ALERT / RED', 'red'], ['OFF', 'off']
+               ]), 'VALUE');
+             this.setPreviousStatement(true);
+             this.setNextStatement(true);
+             this.setColour(210);
+             this.setTooltip('Set both TriLED outputs (1 and 2) simultaneously as a high-visibility status beacon.');
+           }
+         };
+         ```
+      2. In `js/generators.js` (lines 172–174, right after `Blockly.JavaScript.forBlock['knex_output_value']`): add:
+         ```js
+         Blockly.JavaScript.forBlock['knex_beacon'] = (block) => {
+           const raw = String(block.getFieldValue('VALUE') || block.getFieldValue('COLOR') || 'green').toLowerCase();
+           const map = { ok: 'green', caution: 'yellow', alert: 'red', off: 'off' };
+           const value = map[raw] || raw;
+           return `await knexRobot.setOutputValue(0, '${value}');\nawait knexRobot.setOutputValue(1, '${value}');\n`;
+         };
+         ```
+      3. In `tests/blocks-and-generators.test.js`:
+         - Update line 25 `assert.equal(blockKeys.length, 53);` to `assert.equal(blockKeys.length, 54);` and add `assert.ok(mockBlockly.Blocks['knex_beacon']);`.
+         - Update line 58 `assert.equal(generatorKeys.length, 53);` to `assert.equal(generatorKeys.length, 54);` and assert `mockBlockly.JavaScript.forBlock['knex_beacon']({ getFieldValue: () => 'ok' })` equals `"await knexRobot.setOutputValue(0, 'green');\nawait knexRobot.setOutputValue(1, 'green');\n"`.
+    - **Verify:** `node --test tests/blocks-and-generators.test.js`
+  - [ ] **Task 87.1b — Toolbox Entry & SFC Flowchart Step Model (`js/programming.js`, `js/sfc-model.js`, `tests/sfc-stepper.test.js`):**
+    - **Goal:** Add `knex_beacon` to the Blockly toolbox and SFC flowchart step model (touch only these 3 files).
     - **Implementation:**
-      1. Create `examples/esp32_wireless_bridge.py` with CLI flags `--port COMx`, `--host 192.168.4.1`, `--ble KNEXFlow-Bridge`, `--slot 255`, and `--dry-run`.
-      2. In the script, build a `KnexBox("ESP32 Wireless Rover")` program that displays status text on the 128×64 LCD, plays a melody (`box.play_rtttl("tetris")`) and retro synth effect, runs Motors A & B, and stages/starts on Slot `255` via `ProgramUploader(transport).upload_dev(compiled, start_after_upload=True)`.
-      3. In `--dry-run` mode, use an in-memory mock ESP32 bridge transport so users and CI tests can execute `python examples/esp32_wireless_bridge.py --dry-run` without physical hardware connected.
-      4. Add a unit test in `tests/python/test_esp32.py` invoking `esp32_wireless_bridge.main(["--dry-run"])` and asserting exit code `0`.
-    - **Verify:** `python examples/esp32_wireless_bridge.py --dry-run && python -m unittest tests/python/test_esp32.py -v`
+      1. In `js/programming.js` (line 460, right under `<block type="knex_output_value"></block>`): add `<block type="knex_beacon"></block>`.
+      2. In `js/sfc-model.js` (line 240, right after `case 'knex_output_value':` block): add:
+         ```js
+         case 'knex_beacon':
+           return {
+             title: 'Set robot beacon',
+             detail: value(block, 'VALUE', value(block, 'COLOR', 'green')),
+             category: 'hardware',
+             icon: '🚨'
+           };
+         ```
+      3. Run `node --test tests/sfc-stepper.test.js` to verify SFC rendering passes.
+    - **Verify:** `node --test tests/sfc-stepper.test.js`
+  - [ ] **Task 87.2 — KinexBasic `beacon` DSL, XML Roundtrip & Autocomplete (`js/text-parser-commands.js`, `js/text-xml-compiler.js`, `js/text-runtime.js`, `tests/text-programming.test.js`):**
+    - **Goal:** Support `beacon <green|yellow|red|off|ok|caution|alert>` and `beacon status <ok|caution|alert|off>` in KinexBasic with lossless Text ↔ Blockly XML roundtripping.
+    - **Implementation:**
+      1. In `js/text-parser-commands.js` (around line 346, right after the `output` command rule): match `/^(?:set\s+)?(?:robot\s+)?beacon(?:\s+status)?(?:\s+to|\s*=)?\s+(.+)$/i`, map `{ ok: 'green', caution: 'yellow', alert: 'red', off: 'off' }`, validate against `['green', 'yellow', 'red', 'off']` (throwing a syntax error on invalid values), and return `{ type: 'beacon', value: normalizedColor }`.
+      2. In `js/text-xml-compiler.js`:
+         - Line 60 (`nodeToXml` switch): add `case 'beacon': fields = `<field name="VALUE">${xmlEscape(node.value)}</field>`; break;`.
+         - Line 188 (`blockTypes` map): add `beacon: 'knex_beacon',`.
+         - Line 341 (`blockChainToText` switch): add `case 'knex_beacon': result.push(`${pad}beacon ${field(current, 'VALUE', field(current, 'COLOR', 'green')).toLowerCase()}`); break;`.
+      3. In `js/text-runtime.js` (line 148): push `'beacon green'`, `'beacon yellow'`, `'beacon red'`, `'beacon off'`, `'beacon status ok'`, `'beacon status caution'`, `'beacon status alert'` to `completions`.
+      4. Add parser and round-trip (`compileTextToXml` ↔ `workspaceToText`) tests in `tests/text-programming.test.js`.
+    - **Verify:** `node --test tests/text-programming.test.js tests/text-xml-compiler.test.js`
+  - [ ] **Task 87.3 — Offline JS Bytecode Compiler (`0x08 SET_OUTPUTS`) (`js/bytecode-compiler.js`, `tests/bytecode-compiler.test.js`):**
+    - **Goal:** Compile `knex_beacon` directly to a single `SET_OUTPUTS` (`0x08`) instruction with operands `[val, val]` and `outputChannels: [0, 1]` (touch only these 2 files).
+    - **Implementation:**
+      1. In `js/bytecode-compiler.js` (line 438): add `'knex_beacon',` right after `'knex_output_value',` in `SUPPORTED_BLOCKS`.
+      2. In `js/bytecode-compiler.js` (line 763, right after `if (btype === 'knex_output_value') { ... }`): add:
+         ```js
+         } else if (btype === 'knex_beacon') {
+           const raw = fieldValue(block, 'VALUE', fieldValue(block, 'COLOR', 'green')).toLowerCase();
+           const norm = ({ ok: 'green', caution: 'yellow', alert: 'red', off: 'off' })[raw] || raw;
+           const val = OUTPUT_COLORS[norm];
+           if (val === undefined || norm === 'notset') throw new Error('Invalid beacon color.');
+           ir.requiredOutputs.add(0);
+           ir.requiredOutputs.add(1);
+           ir.addInstruction(new Instruction(Opcode.SET_OUTPUTS, ctx.nextId(), [val, val], gotoTarget));
+         ```
+      3. Add a unit test in `tests/bytecode-compiler.test.js` verifying `<block type="knex_beacon"><field name="VALUE">green</field></block>` compiles to Opcode `0x08` with `[4, 4]` operands and `outputChannels: [0, 1]`.
+    - **Verify:** `node --test tests/bytecode-compiler.test.js`
+  - [ ] **Task 87.4a — Python Helper & Linear/Chart Compiler Lowering (`python/knexflow_library/compiler_blocks.py`, `compiler.py`, `compiler_charts.py`):**
+    - **Goal:** Add `knex_beacon` support to `_compile_output_value()` and the linear (`compiler.py`) and procedure/multithread chart (`compiler_charts.py`) passes (touch only these 3 files).
+    - **Pitfall Warning:** Do **NOT** add `"knex_beacon"` to `SUPPORTED_BLOCKS` in `python/knexflow_library/compiler_blocks.py` (lines 17–33); that tuple is the frozen 15-block official vendor metadata list asserted by `tests/python/test_portable_packages.py:761`.
+    - **Implementation:**
+      1. In `python/knexflow_library/compiler_blocks.py` (lines 157–169, `_compile_output_value`): if `block.get("type") == "knex_beacon"`, read `raw = _field(block, "VALUE", _field(block, "COLOR", "green")).strip().lower()`, map `{"ok": "green", "caution": "yellow", "alert": "red", "off": "off"}`, validate `val_name in ("off", "red", "green", "yellow")`, and return `(2, OUTPUT_COLORS[val_name])` (using `ch == 2` as the dual-channel sentinel).
+      2. In `python/knexflow_library/compiler.py`:
+         - Line 400: change `elif block_type == "knex_output_value":` to `elif block_type in ("knex_output_value", "knex_beacon"):`, and update `required_outputs.update((0, 1)) if ch == 2 else required_outputs.add(ch)`.
+         - Line 511: change `elif block_type == "knex_output_value":` to `elif block_type in ("knex_output_value", "knex_beacon"):`, and emit `bytes((val, val))` when `ch == 2` (else `bytes((val, 128)) if ch == 0 else bytes((128, val))`).
+      3. In `python/knexflow_library/compiler_charts.py`:
+         - Lines 166 and 602: change `elif btype == "knex_output_value":` to `elif btype in ("knex_output_value", "knex_beacon"):` and `required_outputs.update((0, 1)) if ch == 2 else required_outputs.add(ch)`.
+         - Lines 349 and 914: change `elif btype == "knex_output_value":` to `elif btype in ("knex_output_value", "knex_beacon"):` and emit `bytes((val, val))` when `ch == 2`.
+    - **Verify:** `python -m unittest tests/python/test_portable_packages.py -v`
+  - [ ] **Task 87.4b — Python Conditional/While Flow Compiler Lowering & Unit Tests (`python/knexflow_library/compiler_flow.py`, `tests/python/test_portable_packages.py`):**
+    - **Goal:** Add `knex_beacon` support to `compiler_flow.py` (conditional and while-loop flowcharts) and add Python bytecode compiler unit tests (touch only these 2 files).
+    - **Implementation:**
+      1. In `python/knexflow_library/compiler_flow.py`:
+         - Lines 61 and 272: add `"knex_beacon",` right after `"knex_output_value",` in both allowed-block tuples.
+         - Lines 313, 469, and 905: match `in ("knex_output_value", "knex_beacon")` and update `required_outputs.update((0, 1)) if ch == 2 else required_outputs.add(ch)`.
+         - Line 724 (`elif kind == "output":`): emit `operands.append(bytes((val, val)))` when `ch == 2`.
+         - Line 1094: change `elif btype == "knex_output_value":` to `elif btype in ("knex_output_value", "knex_beacon"):`, update `required_outputs`, and emit `bytes((val, val))` when `ch == 2`.
+      2. In `tests/python/test_portable_packages.py`: add a test method verifying `compile_workspace` on `<block type="knex_beacon"><field name="VALUE">green</field></block>` in both a linear program and a `knex_while` loop emits `0x08` + `[4, 4]` and `outputChannels == [0, 1]`.
+    - **Verify:** `python -m unittest tests/python/test_portable_packages.py -v`
+  - [ ] **Task 87.5a — Python SDK `box.beacon()` & KinexBasic `parser.py` (`python/knexflow_library/box.py`, `parser.py`, `tests/python/test_portable_packages.py`):**
+    - **Goal:** Add `box.beacon(value="green")` to `KnexBox` and `beacon` command parsing to `parser.py` (touch only these 3 files).
+    - **Implementation:**
+      1. In `python/knexflow_library/box.py` (right after `led_output = output` at line 550): add `def beacon(self, value: str = "green") -> KnexBox:` mapping `{"ok": "green", "caution": "yellow", "alert": "red", "off": "off"}`, validating `clean_val in ("green", "yellow", "red", "off")`, and appending `_BlockNode("knex_beacon", fields={"VALUE": clean_val})`.
+      2. In `python/knexflow_library/parser.py`:
+         - Line 536: add `"beacon"` to the reserved keyword tuple.
+         - Line 741 (right after `m_out` handling): match `m_beacon = re.match(r"^(?:set\s+)?(?:robot\s+)?beacon(?:\s+status)?(?:\s+to|\s*=)?\s+(.+)$", text, re.IGNORECASE)` and call `target_box.beacon(m_beacon.group(1))` (calling `fail(str(e), line_no)` on `ValueError`).
+      3. Add a unit test in `tests/python/test_portable_packages.py` verifying `box.beacon("ok")` and `compile_text("beacon status caution\nbeacon red")`.
+    - **Verify:** `python -m unittest tests/python/test_portable_packages.py -v`
+  - [ ] **Task 87.5b — Python Tethered Session & Hardware Visualizers (`python/knexflow_library/session.py`, `visual/state.py`, `visual/timeline.py`, `tests/python/test_hardware_visual.py`):**
+    - **Goal:** Support `knex_beacon` in USB tethered session execution and hardware state/timeline visualizers (touch only these 4 files).
+    - **Implementation:**
+      1. In `python/knexflow_library/session.py` (line 219, right after `elif btype == "knex_output_value":`): add `elif btype == "knex_beacon":` normalizing `VALUE` (`ok -> green`, `caution -> yellow`, `alert -> red`, `off -> off`) and sending `make_triled_report(0, color_name)` and `make_triled_report(1, color_name)`.
+      2. In `python/knexflow_library/visual/state.py` (line 191, right after `elif btype == "knex_output_value":`): add `elif btype == "knex_beacon":` setting both `state.outputs[0]` and `state.outputs[1]` to `OutputState(channel=ch, color=val)`.
+      3. In `python/knexflow_library/visual/timeline.py` (line 639, right after `elif b_type == "knex_output_value":`): add `elif b_type == "knex_beacon":` updating `state.outputs[0]` and `state.outputs[1]` and appending a `TimelineStep` with `action=f"Beacon (TriLED 0 & 1) -> {val}"`.
+      4. Add a unit test in `tests/python/test_hardware_visual.py` verifying `knex_beacon` updates both Output 0 and Output 1 in `state.py` and `timeline.py`.
+    - **Verify:** `python -m unittest tests/python/test_hardware_visual.py -v`
+  - [ ] **Task 87.6 — Phase 33 Web/ESP32 Asset Sync & Full Unified Regression Gate (`tools/sync_web_assets.py`, `tools/build_esp32_web_fs.py`, `tools/test_all.py`):**
+    - **Goal:** Synchronize all modified JS/docs assets into the Python wheel, Android assets, and ESP32 LittleFS partition and verify 100% test pass rate.
+    - **Implementation:**
+      1. Run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py`.
+      2. Run `python tools/test_all.py` and `git status -sb` to confirm 0 failures and a clean working tree.
+    - **Verify:** `python tools/sync_web_assets.py --check && python tools/build_esp32_web_fs.py --check && python tools/test_all.py`
 
-- [x] **Milestone 84 — Comprehensive Python SDK & AI-Agent Reference Documentation (`docs/PYTHON_SDK_REFERENCE.md`, `docs/PYTHON_SUBSYSTEM_ANALYSIS.md`, `python/README.md`):**
-  - [x] **Task 84.1 — Author Complete Single-File Python SDK & AI-Agent Reference (`docs/PYTHON_SDK_REFERENCE.md`):**
-    - **Goal:** Give human developers and LLM/AI agents a single, authoritative markdown reference covering 100% of the Python SDK surface area (automatically synced into `python/knexflow_library/web/docs/PYTHON_SDK_REFERENCE.md` so it ships inside the PyPI wheel).
-    - **Implementation:**
-      1. Create `docs/PYTHON_SDK_REFERENCE.md` covering:
-         - **Package Overview & Safety Rules:** `import knexflow` vs `import knexflow_library`, extras (`[hid]`, `[esp32]`, `[desktop]`), Stored Slots `0–9` (manual keypad start; never auto-send `'CA'`) vs Volatile Dev Slot `255` (`upload_dev` + `'CA'`).
-         - **`KnexBox` Fluent API (`box.py`):** Complete method table + runnable examples for Motors, Drivetrain, Control Flow, Parameterized Procedures (`def`/`call`/`return`), 16-Thread Concurrency & Joins (`thread`/`join_thread`), Variables & Bounded Dynamic Arrays ($N \le 8$), Smart-Lowered Math (`abs`, `min`, `max`, `clamp`, `%`, `sqrt`, `pow`, `log2`, `sin`, `cos`), Audio (`tone`, `play_note`, `play_melody`, `play_rtttl`, `cue`, `say`, `sound`), 128×64 LCD Graphics (`clear_lcd`, `display_text`, `display_image`, `load_gif`, `show_lion_mascot`), and Execution (`compile`, `upload`, `upload_dev`, `run`, `play_on_hardware`, `run_tethered`).
-         - **VEX-Style Classroom API (`knexflow_library.devices`):** `Brain`, `Motor`, `Drivetrain`, `Bumper`, `DistanceSensor`, `OpticalSensor`, `TouchLED`.
-         - **KinexBasic Text Compiler, Formatter & Linter (`parser.py`, `formatter.py`):** `parse_text`, `compile_text`, `format_kinexbasic`, `lint_kinexbasic`.
-         - **Hardware Transports & ESP32-S3 Bridge (`transport.py`, `esp32.py`):** `HidApiTransport`, `PyWinUsbTransport`, `DemuxedTransport`, `Esp32SerialTransport`, `Esp32TcpTransport`, `Esp32BleTransport`, `ProgramUploader`, `stage_audio_offload`, `build_firmware_platformio`, `build_littlefs_partition`.
-         - **Portable `.knexproj` Bundler, Debugger, Navigation, CAD & ROS 2:** `KnexProject` (`project.py`), `ControllerDebugger` (`debugger.py`), `PathNavigator` (`navigation/`), `parse_cad_file` (`cad/`), and `KnexRosBridge` (`ros/`).
-      2. Run `python tools/sync_web_assets.py` so `docs/PYTHON_SDK_REFERENCE.md` is copied into `python/knexflow_library/web/docs/` and `android/app/src/main/assets/web/docs/`.
-    - **Verify:** `python tools/sync_web_assets.py --check && python tools/test_all.py`
-  - [x] **Task 84.2 — Refresh `docs/PYTHON_SUBSYSTEM_ANALYSIS.md`, Link from `python/README.md` & Run Final Phase 31 Gate:**
-    - **Goal:** Bring `docs/PYTHON_SUBSYSTEM_ANALYSIS.md` up to date with Phases 5–31 and link all reference docs from `python/README.md`.
-    - **Implementation:**
-      1. Update the architecture diagram and module breakdown in `docs/PYTHON_SUBSYSTEM_ANALYSIS.md` to include the 5-module compiler split (`compiler*.py`), Symbolic IR (`ir.py`, `codegen.py`), pure-software ISD2130 codec & vocal tract cues (`isd2130.py`, `audio_cues.py`), ESP32-S3 Serial/TCP/BLE bridge & audio offload (`esp32.py`), `.knexproj` bundler (`project.py`), and in-flight hardware debugger (`debugger.py`).
-      2. Add a "Documentation & Examples Index" section in `python/README.md` linking to `docs/PYTHON_SDK_REFERENCE.md`, `docs/PYTHON_SUBSYSTEM_ANALYSIS.md`, `docs/KNEXFLOW_TECHNICAL_SPECIFICATION.md`, `docs/grammar_text_dsl.ebnf`, and `examples/esp32_wireless_bridge.py`.
-      3. Run `python tools/sync_web_assets.py`, `python tools/build_esp32_web_fs.py --check`, and `python tools/test_all.py`, then commit cleanly following the Phase 31 Git rules.
-    - **Verify:** `python tools/sync_web_assets.py --check && python tools/build_esp32_web_fs.py --check && python tools/test_all.py` (**943 / 943 passing**: 448 Node.js + 495 Python)
+### Phase 34 — Zero-Python Standalone Windows Desktop App (Tauri v2 Offline Compiler Cutover) (Milestone 88) *(Completed)*
+*Eliminate Windows Store `python.exe` stub prompts and missing `knexflow_library` errors in installed NSIS/MSI desktop builds by compiling 100% in-process with `KnexBytecodeCompiler` (54/54 Blockly blocks + ISD2130 audio parity) and guarding `src-tauri` against missing local Python directories.*
 
-### Phase 32 — Cross-Language 100% Parity & Offline Compiler Completeness (Milestones 85–86)
-- [x] **Milestone 85 — Offline JS Bytecode Compiler (`js/bytecode-compiler.js`) Field-Name Alignment & 12-Block Lowering Parity (`js/bytecode-compiler.js`, `tests/bytecode-compiler.test.js`):**
-  - [x] **Task 85.1 — Align 4 Blockly XML Field Names in `js/bytecode-compiler.js` with `js/blocks.js` & Python Compiler (`js/bytecode-compiler.js`, `js/firmware-ui.js`, `js/app.js`, `js/esp32-client.js`, `firmware/esp32_knex_bridge/esp32_knex_bridge.ino`):**
-    - **Goal:** Ensure Blockly XML exported from the visual workspace or compiled from KinexBasic (`compileTextToXml`) compiles cleanly in standalone browser / Android / Tauri / ESP32 SoftAP mode without requiring the Python `studio.py` backend, and ensure 50 Hz WebSocket telemetry and slot flashing (`0–9` and `255`) operate reliably on `http://192.168.4.1/`.
+- [x] **Milestone 88 — Zero-Python Tauri Desktop Compiler Cutover (`js/firmware-ui.js`, `js/studio-client.js`, `src-tauri/src/lib.rs`, `tests/firmware-ui.test.js`):**
+  - [x] **Task 88.1 — Cut Over `js/firmware-ui.js` to In-Process `KnexBytecodeCompiler` in Standalone Tauri Mode (`js/firmware-ui.js`, `tests/firmware-ui.test.js`):**
+    - **Goal:** Make `KnexFirmwareUi.prototype.compileBlocklyWorkspace()` use `compileOfflineWithJs()` immediately when `isStandalone` is true so Tauri desktop never calls `tauriInvoke('compile_program')` (touch only these 2 files).
     - **Implementation:**
-      1. `knex_variable_set`: Read `_field(b, 'NAME', _field(b, 'VAR', 'count'))` so both canonical `NAME` (`blocks.js`, `text-xml-compiler.js`, `compiler_blocks.py`) and legacy `VAR` field names resolve identically.
-      2. `knex_if_variable`: Read `left = _field(b, 'LEFT', _field(b, 'VAR', 'count'))`, `op = _field(b, 'OPERATOR', _field(b, 'OP', '<'))`, and `right = _field(b, 'RIGHT', _field(b, 'VALUE', '3'))`.
-      3. `knex_if_sensor_distance`: Read `op = _field(b, 'OPERATOR', _field(b, 'OP', '<'))` and `threshold = _field(b, 'THRESHOLD', _field(b, 'VALUE', '150'))`.
-      4. `knex_if_boolean`: Parse canonical `CONDITION` field (`button(1..6) == 1`, `button(1..6) != 0`, etc., matching `compiler_blocks.py`) while retaining fallback support for `PORT`/`OP`/`VALUE`.
-      5. Fixed cross-core LwIP socket race in `esp32_knex_bridge.ino` by queuing 50 Hz USB Host HID reports (`g_hid_rx_queue`) from Core 0 (`usb_client_task`) to Core 1 (`loopTask`) and writing single-buffer WebSocket frames with `TCP_NODELAY`; updated `js/firmware-ui.js` to compile directly with `KnexBytecodeCompiler` on ESP32 SoftAP / bridge connections (and on HTTP 404 static servers); defaulted `state.transportMode` to `'esp32-ws'` on `192.168.4.1` and prevented duplicate `inputreport` dispatch in `js/esp32-client.js`.
-    - **Verify:** `node --test tests/bytecode-compiler.test.js` & flashed firmware + `2 MB` LittleFS image (`0x610000`) to physical `ESP32-S3-N16R8` (`COM5`).
-  - [x] **Task 85.2 — Implement Smart Lowering for 12 Remaining Advanced Blocks in Offline JS Compiler (`js/bytecode-compiler.js`, `tests/bytecode-compiler.test.js`):**
-    - **Goal:** Bring `js/bytecode-compiler.js` from 41/53 blocks to **53/53 (100%)** Blockly block coverage, matching Python's `compiler.py` / `compiler_blocks.py` / `compiler_flow.py` smart lowering in pure offline JavaScript.
+      1. In `js/firmware-ui.js` (lines 344–365):
+         - Change `if ((isAndroidWebView || isEsp32SoftAp || isEsp32BridgeOnly) && jsCompiler)` to `if ((isStandalone || isAndroidWebView || isEsp32SoftAp || isEsp32BridgeOnly) && jsCompiler)`.
+         - Inside the `catch (ipcErr)` block of `if (typeof tauriInvoke === 'function')` (line 361), add `if (jsCompiler) { return compileOfflineWithJs(); }` before throwing `new Error(...)`.
+      2. In `tests/firmware-ui.test.js`: add a unit test setting `global.window = { __TAURI__: { core: { invoke: async () => { throw new Error('Should not be called'); } } }, KnexBytecodeCompiler: require('../js/bytecode-compiler.js') }` and verifying `fwUi.compileBlocklyWorkspace('<xml><block type="knex_start"><statement name="DO"><block type="knex_wait"><field name="SECONDS">1</field></block></statement></block></xml>', 'TauriOfflineTest')` succeeds in-process without calling `__TAURI__.core.invoke`.
+    - **Verify:** `node --test tests/firmware-ui.test.js`
+  - [x] **Task 88.2 — Cut Over `js/studio-client.js` to In-Process `KnexBytecodeCompiler` in Standalone Tauri Mode (`js/studio-client.js`, `tests/firmware-ui.test.js`):**
+    - **Goal:** Make `KnexStudioClient.prototype.compile()` use `compileOffline()` first in Tauri standalone mode while keeping `fetch('${this.baseUrl}/api/compile')` when connected to an HTTP Studio server (touch only these 2 files).
+    - **Pitfall Warning:** In `tests/studio-teleop.test.js`, `KnexStudioClient` runs inside a VM context where `window` is `{}` and `this.baseUrl` is `'http://localhost:8080'`. Only treat `isStandalone` as true when `bridge?.isStandalone()` is true or `window.__TAURI__` / `window.__TAURI_INTERNALS__` / `window.location?.protocol === 'tauri:'` / `window.location?.hostname === 'tauri.localhost'` / `window.location?.protocol === 'file:'` is present.
     - **Implementation:**
-      1. **Sensor Conditionals (`knex_if_sensor_color`, `knex_if_sensor_light`):** Emit `0x0E DECISION` with optical color (`0x30 + port - 1` / `0x40 + port - 1` or `0x38 + port - 1` range) and light (`0x10 + port - 1` / `0x20 + port - 1` / `0x50 + port - 1` diff) RPN tokens, plus sensor ID `2` (`offset 31 + port`) and LED/gain configuration (`offset 56 + port - 1`).
-      2. **Multi-Branch & Loop Control (`knex_switch_case`, `knex_loop_break`, `knex_loop_continue`, `knex_procedure_return`):** Lower `knex_switch_case` (`CASES` JSON) into chained `0x0E DECISION` branches; thread loop exit/head labels through `knex_while` / `knex_forever` for `knex_loop_break` and `knex_loop_continue` (`0x89` unconditional jump); emit `0x06 RETURN_FROM_SUB` for `knex_procedure_return`.
-      3. **Procedure Call Repeat & Parameter Passing (`knex_procedure_call`):** Support the `TIMES` repeat expression and `ARGS` parameter register assignments (`var5`..`var15`) before `0x05 GOSUB`.
-      4. **Thread Control & Synchronization (`knex_stop_thread`, `knex_stop_all_threads`, `knex_thread_join`):** Emit `0x04 END_THREAD` for `knex_stop_thread`, `0x03 END_PROGRAM` for `knex_stop_all_threads`, and synthesize the `_tdone_<thread>` completion variable polling loop for `knex_thread_join`.
-      5. **Waypoints & Bounded Dynamic Arrays (`knex_navigate_waypoint`, `knex_array_decl`, `knex_array_set`):** Lower `knex_navigate_waypoint(X, Y, SPEED)` into two-phase differential turn + forward distance rotation instructions using drivetrain geometry; lower `knex_array_decl` and `knex_array_set` ($N \le 8$) into static element registers (`_arr_<name>_0..7`) and nested `0x0E DECISION` dispatch trees for runtime index expressions (`arr[i]`).
-      6. Run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py`.
-    - **Verify:** `node --test tests/bytecode-compiler.test.js && python tools/test_all.py`
+      1. In `js/studio-client.js` (lines 199–250):
+         - Define `compileOffline` before `if (typeof tauriInvoke === 'function')`.
+         - Compute `isStandalone` using `bridge && typeof bridge.isStandalone === 'function' ? bridge.isStandalone() : Boolean(typeof window !== 'undefined' && (window.__TAURI__ || window.__TAURI_INTERNALS__ || (window.location && (window.location.protocol === 'tauri:' || window.location.hostname === 'tauri.localhost' || window.location.protocol === 'file:'))))`.
+         - If `isStandalone || isAndroidWebView || !this.baseUrl`, call `const offlineResult = compileOffline(); if (offlineResult) return offlineResult;` **before** `if (typeof tauriInvoke === 'function')`.
+         - Inside the `catch (err)` block of `tauriInvoke('compile_program')`, also check `const offlineResult = compileOffline(); if (offlineResult) return offlineResult;` before throwing.
+      2. In `tests/firmware-ui.test.js`: add a unit test verifying `new KnexStudioClient().compile({ workspaceXml: '...', programName: 'ClientOfflineTest' })` with `window.__TAURI__` and `window.KnexBytecodeCompiler` compiles offline without calling `__TAURI__.core.invoke`.
+    - **Verify:** `node --test tests/firmware-ui.test.js tests/studio-teleop.test.js tests/run-dev.test.js`
+  - [x] **Task 88.3 — Guard `src-tauri/src/lib.rs` Against Windows Store `python.exe` Stub & Missing `knexflow_library` (`src-tauri/src/lib.rs`):**
+    - **Goal:** Prevent the Rust `compile_program` command from ever spawning Windows 10/11's `WindowsApps\python.exe` Microsoft Store stub when no local `python/knexflow_library` directory is bundled (touch only `src-tauri/src/lib.rs`).
+    - **Implementation:**
+      1. In `src-tauri/src/lib.rs` (right after `python_path_candidates` resolution around line 104): add:
+         ```rust
+         if python_path_candidates.is_empty() {
+             return Err("Local python/knexflow_library directory not found; use in-process KnexBytecodeCompiler.".to_string());
+         }
+         ```
+      2. Around line 118 (`cmd.args(...)`): change to `cmd.args(["-B", "-m", "knexflow_library", "compile", "--stdin"]);` and add `cmd.env("PYTHONDONTWRITEBYTECODE", "1");` after line 126 so dev runs never leave `__pycache__` files.
+    - **Verify:** `node --test tests/tauri-shell.test.js tests/platform-bridge.test.js`
+  - [x] **Task 88.4 — Phase 34 Web/ESP32 Asset Sync & Full Unified Test Gate (`tools/sync_web_assets.py`, `tools/build_esp32_web_fs.py`, `tools/test_all.py`):**
+    - **Goal:** Sync updated JS modules into `python/knexflow_library/web/` (which serves as `frontendDist` for `src-tauri/tauri.conf.json`), Android assets, and ESP32 LittleFS, and verify 0 test failures.
+    - **Implementation:**
+      1. Run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py`.
+      2. Run `python tools/test_all.py` and `git status -sb`.
+    - **Verify:** `python tools/sync_web_assets.py --check && python tools/build_esp32_web_fs.py --check && python tools/test_all.py`
 
-- [x] **Milestone 86 — Blockly-to-Text Decompiler (`js/text-xml-compiler.js`) & Synth Preset Alias Parity (`js/text-xml-compiler.js`, `python/knexflow_library/synth.py`, `js/audio-synth.js`, `firmware/esp32_knex_bridge/esp32_audio_offload.h`):**
-  - [x] **Task 86.1 — Add 5 Missing Block Types to `blockChainToText` Decompiler (`js/text-xml-compiler.js`, `tests/text-programming.test.js`):**
-    - **Goal:** Achieve 100% lossless round-trip decompilation (`Text -> XML -> Text`) across all 53 Blockly blocks when switching between the Visual Blocks and KinexBasic Code editors in Web Studio.
-    - **Implementation:**
-      1. Add decompilation cases in `blockChainToText()` (`js/text-xml-compiler.js`) for:
-         - `knex_wait_until`: emit `wait until <CONDITION> timeout <TIMEOUT>` (and `else:` block if `ELSE` statement input is present).
-         - `knex_switch_case`: parse `EXPRESSION`, `CASES` JSON, and `CASE0..N` / `DEFAULT` statement inputs into `switch <expr>:` / `case <val>:` / `default:`.
-         - `knex_array_decl`: emit `array <NAME>[<SIZE>] = [<VALUES>]`.
-         - `knex_array_set`: emit `set <NAME>[<INDEX>] = <VALUE>`.
-         - `knex_synth_custom`: emit `synth <WAVEFORM> from <START_FREQ> to <END_FREQ> for <DURATION>s` (with optional `at <VOLUME>%`).
-      2. Add round-trip unit tests (`compileTextToXml` -> `workspaceToText` -> `compileTextToXml`) for all 5 constructs in `tests/text-programming.test.js`.
-      3. Run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py`.
-    - **Verify:** `node --test tests/text-programming.test.js`
-  - [x] **Task 86.2 — Unify Retro Synth Effect Presets Across Python, Web Audio & ESP32-S3 Offload (`python/knexflow_library/synth.py`, `js/audio-synth.js`, `js/bytecode-compiler.js`, `firmware/esp32_knex_bridge/esp32_audio_offload.h`):**
-    - **Goal:** Ensure every named synth effect preset works identically in Web Audio preview (`js/audio-synth.js`), Offline JS compilation (`js/bytecode-compiler.js`), Python compilation (`python/knexflow_library/synth.py`), and ESP32-S3 `AUDIO_STAGE` offload (`esp32_audio_offload.h`).
-    - **Implementation:**
-      1. Add the 4 shorthand synth aliases (`beep`, `chirp`, `alert`, `click`) from `js/bytecode-compiler.js` (`SYNTH_PRESETS`) into `RETRO_PRESETS` in `python/knexflow_library/synth.py` and `js/audio-synth.js`.
-      2. Ensure `js/bytecode-compiler.js` `SYNTH_PRESETS` includes all 8 canonical `RETRO_PRESETS` (`laser`, `jump`, `powerup`, `coin`, `explosion`, `hit`, `alarm`, `siren`) alongside the 4 shorthand aliases (`12` total presets across all runtimes).
-      3. Run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py`.
-    - **Verify:** `python tools/test_all.py`
-
-*All earlier phases through **Phase 31 (Milestones 1–84)** are complete; Phases 0–28 are archived in Section 7.*
+*All earlier phases through **Phase 32 (Milestones 0–86)** are complete and archived in Section 7.*
 
 ---
 
@@ -300,12 +262,6 @@ Status updated: 2026-11-16 20:00
   - **Proposed Architecture:**
     - Provide prebuilt KinexBasic and Blockly macros for automatic differential sensing via native `lightdiff(port)` token (`0x08 0x50..0x55`), which naturally cancels out common-mode ambient lighting drift across dual phototransistors.
     - Standardize a 100 ms dynamic baseline tare routine (`set baseline = light(port)`) at program start to establish relative thresholds without hardcoded constants.
-
-- **`[INVESTIGATION — Standalone Enhancement]` High-Visibility TriLED Status Beacon (`beacon <status|color>`):**
-  - **Context:** Standalone rovers operating 10–20 feet away across a classroom cannot be diagnosed via small LCD text; dual high-output TriLEDs provide instant line-of-sight state visibility.
-  - **Proposed Architecture:**
-    - Introduce high-level KinexBasic command `beacon <color>` / `beacon status <ok|caution|alert|off>` and Blockly block `[set robot beacon to (OK / Green | Caution / Yellow | Alert / Red | Off)]`.
-    - Compiles directly to single-instruction Opcode `0x08` (`SET_OUTPUTS [ch0_val] [ch1_val]`) driving both outputs synchronously (e.g., Green = nominal path tracking, Yellow = obstacle avoidance / calibration, Red = stall / E-stop). Zero register pressure, 3-byte bytecode footprint.
 
 - **`[INVESTIGATION — Studio / Teleop Enhancement]` Host-Tethered Natural Voice Control ("Go", "Stop", "Turn") via Web Speech API & Python:**
   - **Context:** True natural language voice recognition of spoken commands offloaded to the host PC/laptop microphone, bypassing microcontroller DSP and memory constraints completely.
@@ -849,3 +805,215 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
   - [x] **Task 77.3 — Python Wheel Build & Offline Static Asset Audit:** Verified `python -m build` and clean venv `pip install` bundle 100% of `python/knexflow_library/web/` assets (`vendor/`, `js/`, `css/`, `index.html`) with zero external CDN requests.
   - [x] **Task 77.4 (Task 77.4a–77.4c) — Cross-Browser Compatibility Matrix:** Added `detectBrowserCapabilities()` in `js/platform-bridge.js` and `KnexStudioClient.isWebHidSupported(nav)` fallback, verified non-WebHID SSE/REST fallback in `tests/studio-teleop.test.js`, and added WebKit `webkitAudioContext`, `'interrupted'`/`'suspended'` `ensureAudioUnlocked()`, and `bindUserGestureUnlock()` in `js/web-audio-runtime.js`.
   - [x] **Task 77.5 (Task 77.5a–77.5b) — Cross-OS Transport Matrix & High-DPI Canvas Scaling:** Added `format_hid_open_error()` and cross-OS HID tests (`tests/python/test_os_transport_matrix.py`), plus `syncCanvasDpi()` (`js/arena-controller.js`) and `syncScopeCanvasDpi()` (`js/telemetry-ui.js`) for Retina/High-DPI displays, achieving **914 / 914 passing tests (435 Node.js + 479 Python)**.
+
+---
+
+### 7.3 Wireless ESP32-S3 Bridge, Audio Offload, Python SDK & Offline Compiler Parity (Phases 29–32 / Milestones 78–86)
+
+#### Phase 29 — Wireless ESP32-S3 Studio, WebSocket & BLE Bridge *(Completed & Merged to `main` — `c1823a3`)* [COMPLETED]
+- **Physical Hardware Verified (2026-11-15 on `COM5`):** Flashed firmware (`arduino-cli upload`) + LittleFS Web Studio partition (`0x610000`, 76 gzipped assets); verified `Esp32SerialTransport("COM5")` + `probe_controller()` against live K'NEX Control Box (`8.75V`, Port 7 sound sensor, `hid_ready: true`); verified Web Bluetooth (`KNEXFlow-Bridge`) pairing in Web Studio. *(Note: `WIFI <ssid> <pass>` STA-mode TCP `:3333` / WS `:81` live test with Control Box remains optional whenever router credentials are configured.)*
+- [x] **Milestone 78 — Wi-Fi TCP (`:3333`) & WebSocket Bridge (`firmware/esp32_knex_bridge/`, `js/esp32-client.js`, `python/knexflow_library/esp32.py`):**
+  - [x] **Task 78.1 — Fix `Esp32TcpTransport` Init & Add Socket Unit Tests (`python/knexflow_library/esp32.py`, `tests/python/test_esp32.py`):**
+    - Remove the stray `if hasattr(self._serial, "reset_input_buffer"):` block in `Esp32TcpTransport.__init__` (`esp32.py`) that raises `AttributeError`.
+    - Add a mock-socket unit test in `tests/python/test_esp32.py` verifying `Esp32TcpTransport` connect, `ping()`, `get_status()`, `send_report()`, and `receive_report()`.
+    - **Verify:** `python -m unittest tests/python/test_esp32.py -v`
+  - [x] **Task 78.2 — Add WebSocket Server (`:81`) to ESP32 Firmware (`firmware/esp32_knex_bridge/esp32_knex_bridge.ino`):**
+    - Add a lightweight RFC 6455 WebSocket server on port `81` (or `WebSocketsServer` / built-in handshake helper) that accepts text frames (`PING`, `STATUS`, `TX <128-hex>`) and broadcasts `emit_line()` (`RX <128-hex>`, `HID READY`, `HID DISCONNECTED`) to connected WebSocket clients alongside UART and TCP `:3333`.
+    - Verify `WIFI <ssid> <pass>` STA mode and `Esp32TcpTransport` (`:3333`) + `KnexEsp32Client.connectWebSocket()` (`:81`) end-to-end with a live Control Box.
+    - **Verify:** `arduino-cli compile --fqbn esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M firmware/esp32_knex_bridge`
+- [x] **Milestone 79 — Standalone On-Chip Web Studio (`SoftAP` + `LittleFS`):**
+  - [x] **Task 79.1 — Gzipped LittleFS Asset Packager & Short-Path Route Table (`tools/build_esp32_web_fs.py`, `tests/python/test_esp32_web_fs.py`):**
+    - **Complication Avoided:** Raw Web Studio assets are ~3.17 MB across 76 files, and filenames like `vendor/fonts/jetbrains-mono-latin-400-normal.woff2` (37 chars, 50 chars with path) exceed the Arduino-ESP32 `LittleFS` 31-character object name limit (`CONFIG_LITTLEFS_OBJ_NAME_LEN = 32`), causing silent truncation if copied directly.
+    - **Implementation:** Create `tools/build_esp32_web_fs.py` that reads the canonical synced web assets (`index.html`, `favicon.ico`, `css/`, `js/`, `vendor/`), compresses each file deterministically (`gzip.compress(data, compresslevel=9, mtime=0)`, ~829 KB total), writes short indexed files `/w/000.gz` .. `/w/075.gz` (all $\le 10$ chars) into `firmware/esp32_knex_bridge/data/w/`, and generates `firmware/esp32_knex_bridge/web_fs_routes.h` mapping exact URL paths (e.g. `"/vendor/fonts/jetbrains-mono-latin-400-normal.woff2"`) to `{ fs_path, mime_type, gz_size }` plus `manifest.json`. Support `--check` and `--output-dir` CLI flags.
+    - **Verify:** `python tools/build_esp32_web_fs.py && python -m unittest tests/python/test_esp32_web_fs.py -v`
+  - [x] **Task 79.2 — Custom 16 MB Partition Table (`firmware/esp32_knex_bridge/partitions.csv`):**
+    - **Complication Avoided:** Default ESP32 partition scheme only allocates ~1.2 MB to `app0` and ~1.5 MB to `spiffs`, which gets tight when combining `EspUsbHost` + `WiFi` + `WebServer` + `BLE` + `LittleFS`.
+    - **Implementation:** Add `firmware/esp32_knex_bridge/partitions.csv` configured for the 16 MB Flash on ESP32-S3-N16R8 (`app0` = 3 MB, `app1` = 3 MB, `spiffs`/`littlefs` = 9.9 MB) so `arduino-cli` automatically picks up the 16 MB layout during compilation.
+    - **Verify:** `arduino-cli compile --fqbn esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M firmware/esp32_knex_bridge`
+  - [x] **Task 79.3 — Firmware SoftAP (`WIFI_AP_STA`) + HTTP Gzipped LittleFS Server (`firmware/esp32_knex_bridge/esp32_knex_bridge.ino`):**
+    - **Complication Avoided:** Using `WIFI_AP` alone drops any existing classroom `WIFI_STA` connection; browser requests also include cache-busting query strings (`?v=20261109a`) that must be stripped before route lookup.
+    - **Implementation:**
+      1. Configure `WiFi.mode(WIFI_AP_STA)` on boot and start a default SoftAP (`KNEXFlow-Bridge-XXXX`, default IP `192.168.4.1`) plus serial commands `AP <ssid> [password]` and `AP OFF`. Include `"ap_ip"` and `"ap_ssid"` in `STATUS` JSON.
+      2. Mount `LittleFS.begin(false)` and start `WebServer` on port `80`.
+      3. Serve `GET /api/esp32/status` returning JSON `{"mode":"esp32-onchip","board":"ESP32-S3-N16R8","hid_ready":...,"ws_port":81,"ap_ip":"192.168.4.1","sta_ip":"..."}`.
+      4. For static requests, strip `?query`, map `"/"` to `"/index.html"`, look up the route in `web_fs_routes.h`, add headers `Content-Encoding: gzip` and `Cache-Control: public, max-age=3600`, and stream the `.gz` file from `LittleFS`. If `LittleFS` is unmounted or missing the file, serve a clean fallback HTML status banner on `"/"` or `404` otherwise.
+    - **Verify:** `arduino-cli compile --fqbn esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M firmware/esp32_knex_bridge`
+  - [x] **Task 79.4 — WebHID `HIDDevice` Adapter on `KnexEsp32Client` (`js/esp32-client.js`, `tests/esp32-client.test.js`):**
+    - **Complication Avoided:** When Web Studio is served directly from the ESP32-S3 (`http://192.168.4.1/`), there is no Python `studio.py` server (`/api/compile`, `/api/upload-slot`, `/api/run-dev`). Wrapping `KnexEsp32Client` in a WebHID-compatible `HIDDevice` adapter lets `KnexHidEngine.attachDevice()`, `KnexHidUploader`, and `KnexBytecodeCompiler` (offline JS compiler) work transparently with zero duplicate protocol code.
+    - **Implementation:** Add `asHidDevice()` method to `KnexEsp32Client` in `js/esp32-client.js` returning an object with `{ opened: true, vendorId: 0x2A3A, productId: 0x03E8, productName: "K'NEX Control Box (ESP32 Bridge)", open(), close(), sendReport(reportId, data), addEventListener('inputreport', fn), removeEventListener('inputreport', fn), oninputreport }` that forwards `sendReport` to `client.sendReport(data)` and emits `{ device, reportId: 0x00, data: new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength) }` on incoming `RX` reports. Run `python tools/sync_web_assets.py`.
+    - **Verify:** `node --test tests/esp32-client.test.js`
+  - [x] **Task 79.5 — On-Chip Hosting Detection & Auto-WebSocket Attach (`js/platform-bridge.js`, `js/app.js`, `tests/platform-bridge.test.js`):**
+    - **Complication Avoided:** Browsers on iPad/Chromebook connected to `http://192.168.4.1/` lack WebHID and Web Serial, and should not wait 2,500 ms for UART boot holdoff when connecting over WebSocket to an already-running ESP32 HTTP server.
+    - **Implementation:**
+      1. Add `isEsp32SoftApHost(win)` in `js/platform-bridge.js` (returns `true` when `location.hostname === '192.168.4.1'` or `window.__KNEX_ESP32_ONCHIP__ === true`) and include `hasWebBluetooth: Boolean(n && 'bluetooth' in n)` in `detectBrowserCapabilities()`.
+      2. Add a helper `connectEsp32Bridge({ mode, url })` in `js/app.js` (and auto-probe `/api/esp32/status` on startup when `isEsp32SoftApHost` is true) that connects `KnexEsp32Client` via WebSocket (`ws://${location.hostname}:81` with `bootHoldoffMs: 0`) and attaches `esp32Client.asHidDevice()` to `hidEngine.attachDevice()`. Run `python tools/sync_web_assets.py`.
+    - **Verify:** `node --test tests/platform-bridge.test.js tests/esp32-client.test.js`
+  - [x] **Task 79.6 — CLI LittleFS Image Builder & Flasher (`python/knexflow_library/esp32.py`, `python/knexflow_library/__main__.py`, `tests/python/test_esp32.py`):**
+    - Add `build_littlefs_partition()` / `knexflow esp32 --build-fs` (and optional `--flash-fs --port COMx`) in `esp32.py` and `__main__.py` that invokes `tools/build_esp32_web_fs.py` and locates `mklittlefs` / `esptool` from the Arduino ESP32 tools directory when available.
+    - **Verify:** `python -m unittest tests/python/test_esp32.py -v`
+- [x] **Milestone 80 — BLE GATT Bridge (`Web Bluetooth` & `bleak` Classroom Mode):**
+  - [x] **Task 80.1 — BLE GATT NUS Service in ESP32 Firmware (`firmware/esp32_knex_bridge/esp32_knex_bridge.ino`):**
+    - **Complication Avoided:** Standard BLE 4.0 default ATT MTU is 23 bytes (20-byte payload), whereas `RX <128-hex>\n` is 132 bytes. Using newline-terminated ASCII framing chunked into `<= (mtu - 3)` slices works at any negotiated MTU (from 20 bytes up to 244 bytes) and reuses `_consumeChunk()` without binary packet-boundary ambiguity.
+    - **Implementation:**
+      1. Define GATT UUIDs: Service `6e400001-b5a3-f393-e0a9-e50e24dcca9e`, TX Characteristic (Write / WriteNR, Host -> ESP32) `6e400002-b5a3-f393-e0a9-e50e24dcca9e`, RX Characteristic (Notify, ESP32 -> Host) `6e400003-b5a3-f393-e0a9-e50e24dcca9e`.
+      2. Initialize `BLEDevice::init("KNEXFlow-Bridge")`, `BLEDevice::setMTU(247)`, start advertising on boot, and auto-restart advertising on client disconnect.
+      3. Feed incoming TX characteristic writes into a line buffer (`g_ble_buf`) calling `handle_command_line()`, and in `emit_line()` send newline-terminated notifications over the RX characteristic in slices of `min(len, negotiated_mtu - 3)`.
+    - **Verify:** `arduino-cli compile --fqbn esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M firmware/esp32_knex_bridge`
+  - [x] **Task 80.2 — Web Bluetooth Transport in `KnexEsp32Client` (`js/esp32-client.js`, `tests/esp32-client.test.js`):**
+    - **Complication Avoided:** Web Bluetooth `writeValueWithoutResponse` / `writeValue` fails if a single write exceeds the browser's negotiated GATT payload limit (especially on ChromeOS/Windows if MTU fallback occurs).
+    - **Implementation:**
+      1. Export constants `KNEX_BLE_SERVICE_UUID`, `KNEX_BLE_CHAR_TX_UUID`, `KNEX_BLE_CHAR_RX_UUID`, and `DEFAULT_BLE_CHUNK_SIZE = 180`.
+      2. Add `KnexEsp32Client.isWebBluetoothSupported(nav)` and `async connectBle({ device = null, chunkSize = DEFAULT_BLE_CHUNK_SIZE } = {})` to `js/esp32-client.js`.
+      3. Request device with `{ filters: [{ services: [KNEX_BLE_SERVICE_UUID] }, { namePrefix: 'KNEXFlow' }], optionalServices: [KNEX_BLE_SERVICE_UUID] }`, subscribe to `RX` characteristic notifications (`startNotifications()` + `'characteristicvaluechanged'` -> `_consumeChunk()`), slice outgoing `_writeLine()` payloads into `chunkSize` byte chunks, and handle `'gattserverdisconnected'`.
+      4. Add mock Web Bluetooth unit tests in `tests/esp32-client.test.js` covering multi-chunk TX/RX reassembly, `asHidDevice()` integration, and disconnect cleanup. Run `python tools/sync_web_assets.py`.
+    - **Verify:** `node --test tests/esp32-client.test.js`
+  - [x] **Task 80.3 — Python `Esp32BleTransport` & `bleak` Discovery (`python/knexflow_library/esp32.py`, `python/knexflow_library/__main__.py`, `tests/python/test_esp32.py`):**
+    - **Complication Avoided:** Python `bleak` is async (`asyncio`), whereas `knexflow_library` transports (`ReportTransport`) are synchronous (`send_report`, `receive_report`, `ping`, `get_status`). Calling `asyncio.run()` per packet breaks persistent GATT notification subscriptions.
+    - **Implementation:**
+      1. Add `discover_esp32_ble_devices(timeout_sec=4.0, scanner_cls=None)` and `Esp32BleTransport(_LineBridgeBase)` in `python/knexflow_library/esp32.py`.
+      2. Run a dedicated background daemon `asyncio.AbstractEventLoop` thread inside `Esp32BleTransport` (or accept an injectable synchronous/fake `ble_adapter` for testing) so GATT notifications stream continuously into `self._handle_incoming_line()` while `_write_raw()` dispatches chunked GATT writes via `asyncio.run_coroutine_threadsafe()`.
+      3. Add `--ble-scan` and `--ble <address-or-name>` flags to `knexflow esp32` in `python/knexflow_library/__main__.py`.
+      4. Add offline unit tests in `tests/python/test_esp32.py` using a mock BLE adapter (no physical Bluetooth hardware or `bleak` package required for test pass).
+    - **Verify:** `python -m unittest tests/python/test_esp32.py -v`
+  - [x] **Task 80.4 — Web Studio Wireless Bridge UI Controls (`index.html`, `js/app.js`, `tests/webpage-integration.test.js`):**
+    - Add wireless connection actions (ESP32 Web Serial, ESP32 Web Bluetooth BLE, and ESP32 WebSocket URL) to the Studio connection toolbar/menu so Chromebook, Android, and desktop users can pair in 1 click, routing the connected `KnexEsp32Client.asHidDevice()` directly into `KnexHidEngine`. Run `python tools/sync_web_assets.py`.
+    - **Verify:** `python tools/test_all.py`
+  - [x] **Task 80.5 — Post-Merge BLE, Wi-Fi Provisioning & Upload UX Enhancements (`618874d`..`795799c`):**
+    - Added Android native BLE GATT bridge (`KnexBleManager.kt` / `window.KnexAndroidBle`) and ESP32 Wi-Fi STA setup from Web Studio (`configureWifi()`, `#esp32WifiApplyBtn` -> `WIFI <ssid> <pass>`).
+    - Stabilized Header Flash button layout (`#headerFlashProgressFill` + floating `#headerFlashStatus`) and wired live `0%–100%` `onProgress` bars into Slot `0–9` and Slot `255` (`stageDevelopmentProgram` / `runDevelopmentProgram`, `#programUploadProgressContainer`).
+    - Pipelined 256-byte BLE chunks via compact `TXN` framing (`sendReportNowait` microtask coalescing) and switched `knex_play_melody` to `5333 Hz` (`fast` quality), reducing melody payload size by ~33%.
+    - **Verify:** `python tools/test_all.py` (**935 / 935 passing**: 446 Node.js + 489 Python)
+
+---
+
+#### Phase 30 — ESP32-S3 On-Device Melody Synthesis, ISD2130 Encoding Offload & PlatformIO Toolchain [COMPLETED]
+- [x] **Milestone 81 — ESP32-S3 On-Device Audio Offload & PlatformIO `ESP32-S3-N16R8` Build System (`firmware/esp32_knex_bridge/`, `js/bytecode-compiler.js`, `js/firmware-ui.js`, `js/esp32-client.js`, `js/hid-uploader.js`, `python/knexflow_library/`, `index.html`, `js/app.js`):**
+  - [x] **Task 81.1 — On-Device PSRAM Synthesizer, Fast ISD2130 ADPCM Encoder & USB-OTG HID Streamer (`firmware/esp32_knex_bridge/esp32_audio_offload.h`, `esp32_knex_bridge.ino`):**
+    - Implemented `AUDIO_STAGE <slot> <sampleRate> <specs>` command synthesizing all 17 `MELODY_PRESETS` (`M:<preset>`), single notes (`N:<freq_x100>:<dur_ms>`), retro synth sweeps (`S:<sf_x100>:<ef_x100>:<dur_ms>:<wf>` across square/sine/sawtooth/triangle/noise), and custom `(freq, dur)` pairs (`P:...`) into 16-bit mono PCM in 8 MB Octal PSRAM.
+    - Ported the `fast` 128-candidate Nuvoton ISD2130 4-bit Enhanced ADPCM encoder to C++ on ESP32-S3 (`240 MHz`), packing the 131,072-byte `soundArea` with exact pre-trailer 24-bit `soundChecksum`, streaming `'ME'` (Slot `255`) or `'MD'` Area 2 (Slots `0–9`) HID reports locally over 12 Mbps USB-OTG with semaphore-synchronized `0x4F` ACK / `0x4E` NAK handshaking (`g_hid_ack_sem`) and 50 Hz telemetry isolation (`g_waiting_hid_ack`), and replying `OK <soundLength> <soundChecksum>`. Exposed `"audio_offload":true` in `STATUS` and `/api/esp32/status`. **Physical Hardware Verified (2026-11-16 on `COM5`):** Flashed via PlatformIO (`pio run -t upload --upload-port COM5`), verified direct `stage_audio_offload(255, ...)` across all 4 spec types (`M:`, `N:`, `S:`, `P:`; `13,405 B`, checksum `1579454` in `1.19s`) and end-to-end `ProgramUploader.upload_dev()` (`1.34s` uncached offload + `'CA'` playback; `0.48s` cached reload with `sound_skipped=True`).
+  - [x] **Task 81.2 — PlatformIO Migration & `ESP32-S3-N16R8` Hardware Configuration (`firmware/esp32_knex_bridge/platformio.ini`, `README.md`, `python/knexflow_library/esp32.py`, `__main__.py`):**
+    - Migrated firmware & filesystem builds from `arduino-cli` to **PlatformIO** (`[env:esp32-s3-n16r8]`), pinning `platformio/espressif32@^8.0.0` (Arduino-ESP32 `3.3.12`), `tanakamasayuki/EspUsbHost@^2.10.2`, `tool-mklittlefs`, and `tool-esptool`.
+    - Configured full **ESP32-S3-DevKitC-1 N16R8** hardware profile: `240 MHz` CPU, `16 MB` QIO Flash @ `80 MHz`, `8 MB` Octal (`qio_opi`) PSRAM (`-DBOARD_HAS_PSRAM`), custom `partitions.csv` (`3 MB` `app0`, `3 MB` `app1`, `~9.9 MB` `littlefs`), and dual USB-C port isolation (`-DARDUINO_USB_MODE=1`, `-DARDUINO_USB_CDC_ON_BOOT=0`).
+    - Added `find_platformio_cli()`, `build_firmware_platformio()`, PlatformIO tool discovery in `find_arduino_esp32_tool()`, and `knexflow esp32 --build-fw / --flash-fw` CLI flags.
+    - **Verify:** `pio run -d firmware/esp32_knex_bridge` (`RAM: 20.0% [65,464 B]`, `Flash: 41.4% [1,302,030 / 3,145,728 B]`), `pio run -d firmware/esp32_knex_bridge -t buildfs`, and `knexflow esp32 --build-fw` / `--build-fs`.
+  - [x] **Task 81.3 — Cross-Compiler `soundDescriptors`, Uploader Offload & `#esp32AudioOffloadToggle` UI (`js/bytecode-compiler.js`, `js/firmware-ui.js`, `js/esp32-client.js`, `js/hid-uploader.js`, `python/knexflow_library/audio_pipeline.py`, `index.html`, `js/app.js`):**
+    - Emitted compact `soundDescriptors` and `soundSampleRate` from both offline JS (`js/bytecode-compiler.js`) and Python (`audio_pipeline.py`) compilers and forwarded them through `prepareCompiledProgramPackage()` (`js/firmware-ui.js`).
+    - Added `formatAudioOffloadSpec()`, `canOffloadAudioDescriptors()`, and `stageAudioOffload()` to `KnexEsp32Client` (`js/esp32-client.js`) and wired `KnexHidUploader` (`js/hid-uploader.js`) to offload Slot `255` (with `stagedOffloadKey` session deduplication) and Slots `0–9` (feeding ESP32's `soundLength`/`soundChecksum` into `'MD'` phase-3 finalize), falling back seamlessly to standard host `'ME'`/`'MD'` streaming when disabled or when non-offloadable `cue`/`voice` prompts are present.
+    - Added `#esp32AudioOffloadToggle` in Serial & Protocol Settings (`index.html`, `js/app.js`), automatically enabled when connected via an ESP32-S3 bridge and disabled/greyed out when disconnected or on direct wired WebHID.
+  - [x] **Task 81.4 — Asset Sync & Automated Regression Verification (`tests/esp32-client.test.js`, `tests/webpage-integration.test.js`, `tests/python/test_esp32.py`):**
+    - Added unit and integration tests covering `AUDIO_STAGE` framing, `firmware-ui.js` descriptor forwarding, Slot `255` & Slot `0` offload/caching/fallback, `#esp32AudioOffloadToggle` UI transitions, Python `soundDescriptors` emission, and PlatformIO build helpers; synchronized Web/Android/LittleFS assets (`tools/sync_web_assets.py`, `tools/build_esp32_web_fs.py`).
+    - **Verify:** `python tools/test_all.py` (**938 / 938 passing**: 448 Node.js + 490 Python)
+
+---
+
+#### Phase 31 — Python SDK Completeness, Native Python ESP32 Audio Offload, PEP 561 Typing & AI-Agent Reference Documentation [COMPLETED]
+- [x] **Milestone 82 — Native Python `AUDIO_STAGE` Offload in `Esp32*Transport` & `ProgramUploader` (`python/knexflow_library/packages.py`, `esp32.py`, `transport.py`, `tests/python/test_esp32.py`):**
+  - [x] **Task 82.1 — Preserve `sound_descriptors` & `sound_sample_rate` on `CompiledProgram` (`python/knexflow_library/packages.py`, `box.py`, `parser.py`):**
+    - **Goal:** Allow Python `CompiledProgram` objects (returned by `KnexBox.compile()`, `compile_text()`, and `CompiledProgram.from_manifest()`) to carry the compact ESP32 audio offload metadata already emitted in compiler manifest dicts.
+    - **Implementation:**
+      1. Add optional fields `sound_descriptors: tuple[dict[str, Any], ...] = ()` and `sound_sample_rate: int = 8000` to `CompiledProgram` in `python/knexflow_library/packages.py`.
+      2. In `CompiledProgram.from_manifest(manifest)`, parse `manifest.get("soundDescriptors")` into `tuple(dict(d) for d in ...)` and `int(manifest.get("soundSampleRate", 8000))`.
+      3. In `CompiledProgram.to_manifest()`, include `"soundDescriptors": list(self.sound_descriptors)` and `"soundSampleRate": self.sound_sample_rate` when `self.sound_descriptors` is non-empty.
+    - **Verify:** `python -m unittest tests/python/test_esp32.py -v`
+  - [x] **Task 82.2 — Add `format_audio_offload_spec()`, `can_offload_audio_descriptors()`, and `stage_audio_offload()` to `_LineBridgeBase` (`python/knexflow_library/esp32.py`):**
+    - **Goal:** Give `Esp32SerialTransport`, `Esp32TcpTransport`, and `Esp32BleTransport` native Python parity with `KnexEsp32Client.stageAudioOffload()` in `js/esp32-client.js`.
+    - **Implementation:**
+      1. Implement `format_audio_offload_spec(desc: dict[str, Any]) -> str | None` in `python/knexflow_library/esp32.py`:
+         - `type == "melody"` -> `f"M:{desc['preset'].strip().lower()}"`
+         - `type == "note"` -> `f"N:{round(float(desc['freq']) * 100)}:{max(1, round(float(desc['durationSec']) * 1000))}"`
+         - `type == "synth"` -> `f"S:{round(float(desc['startFreq']) * 100)}:{round(float(desc['endFreq']) * 100)}:{max(1, round(float(desc['durationSec']) * 1000))}:{wf_code}"` (mapping `square->q`, `sine->s`, `sawtooth->w`, `triangle->t`, `noise->n`)
+         - `type == "pairs"` -> `"P:" + ";".join(f"{round(float(f))},{max(1, round(float(d) * 1000))}" for f, d in desc["pairs"])`
+         - Return `None` if `desc.get("offloadable") is False` or for unsupported types (`cue`, `voice`).
+      2. Implement `can_offload_audio_descriptors(descriptors: Sequence[dict[str, Any]] | None) -> bool` returning `True` iff `descriptors` is non-empty and every entry produces a valid spec string.
+      3. Add `stage_audio_offload(self, slot: int, descriptors: Sequence[dict[str, Any]], sample_rate: int = 8000, timeout_sec: float = 45.0) -> dict[str, int]` on `_LineBridgeBase` that sends `AUDIO_STAGE <slot> <sample_rate> <spec0|spec1|...>` via `self._send_control_command(..., timeout_sec=timeout_sec)` and parses `OK <soundLength> <soundChecksum>` into `{"slot": int(slot), "sound_length": int(length), "sound_checksum": int(checksum)}`. Export the new helper functions in `esp32.py` and `__init__.py`.
+    - **Verify:** `python -m unittest tests/python/test_esp32.py -v`
+  - [x] **Task 82.3 — Integrate ESP32 Audio Offload into Python `ProgramUploader` (`python/knexflow_library/transport.py`, `tests/python/test_esp32.py`):**
+    - **Goal:** Automatically offload audio synthesis and ISD2130 encoding to the ESP32-S3 when uploading from Python (`ProgramUploader.upload_dev()` and `ProgramUploader.upload_to_slot()`, `box.run()`, `box.upload()`, or `knexflow run`/`upload`) over an ESP32 Serial, Wi-Fi TCP, or BLE transport.
+    - **Implementation:**
+      1. Add `_get_esp32_offload_transport(self)` on `ProgramUploader` (`transport.py`) that unwraps `DemuxedTransport` (if wrapped) and returns the underlying transport if `hasattr(t, "stage_audio_offload")` is true.
+      2. Add `audio_offload: bool = True` parameter to `upload_to_slot()` and `upload_dev()`.
+      3. In `upload_dev()` (Slot `255`): when `audio_offload` is true, `esp32_transport` is present, and `can_offload_audio_descriptors(compiled.sound_descriptors)` is true, compute a session cache key `(compiled.sound_sample_rate, specs_joined)`. If cached in `_DEV_SOUND_SESSION_CACHE` (and not `force_sound_reload`), skip `stage_audio_offload` (`sound_skipped = True`); otherwise invoke `esp32_transport.stage_audio_offload(255, compiled.sound_descriptors, compiled.sound_sample_rate)` and cache the returned `(sound_length, sound_checksum)`.
+      4. In `upload_to_slot()` (Slots `0–9`): after transferring Area `0` (Control) and Area `1` (Image), if offloadable on `esp32_transport`, call `stage_audio_offload(slot, ...)` instead of streaming Area `2` (`'MD'` 128 KB sound area) from host Python, and pass the ESP32's returned `sound_length` and `sound_checksum` into `_finalize_download()` (`'MD'` phase `3`).
+      5. Fall back cleanly to standard host `'ME'`/`'MD'` sound transfer when `audio_offload=False` or when non-offloadable `cue`/`voice` descriptors are present.
+      6. Add unit tests in `tests/python/test_esp32.py` covering Python `ProgramUploader` Slot `255` offload + session caching, Slot `0` offload + phase-3 finalize checksum, and automatic fallback on `cue`/`voice` descriptors.
+    - **Verify:** `python -m unittest tests/python/test_esp32.py -v && python tools/test_all.py`
+- [x] **Milestone 83 — PEP 561 `py.typed` Marker, Package Hygiene & Runnable ESP32 Bridge Example (`python/knexflow_library/py.typed`, `python/pyproject.toml`, `examples/esp32_wireless_bridge.py`):**
+  - [x] **Task 83.1 — Add PEP 561 `py.typed` Marker & Package Data Rules (`python/knexflow_library/py.typed`, `python/pyproject.toml`, `python/MANIFEST.in`):**
+    - **Goal:** Enable static type checkers (Pylance, Mypy, Pyright, Cursor) and AI coding agents inspecting an installed `knexflow` wheel to automatically use `knexflow_library`'s inline type hints.
+    - **Implementation:**
+      1. Create an empty `python/knexflow_library/py.typed` marker file.
+      2. Update `[tool.setuptools.package-data]` in `python/pyproject.toml` to `"*" = ["py.typed", "web/**/*", "web/*"]` and add `include knexflow_library/py.typed` to `python/MANIFEST.in`.
+      3. Align version strings if needed and verify no untracked build artifacts exist under `python/`.
+    - **Verify:** `python tools/test_all.py`
+  - [x] **Task 83.2 — Create Runnable ESP32-S3 Wireless Bridge Example Script (`examples/esp32_wireless_bridge.py`, `tests/python/test_esp32.py`):**
+    - **Goal:** Provide a clear, copy-pasteable reference script in `examples/` showing how to discover and use the ESP32-S3 bridge over Serial, Standalone SoftAP Wi-Fi TCP (`192.168.4.1:3333`), and BLE GATT (`KNEXFlow-Bridge`) with on-device audio offload.
+    - **Implementation:**
+      1. Create `examples/esp32_wireless_bridge.py` with CLI flags `--port COMx`, `--host 192.168.4.1`, `--ble KNEXFlow-Bridge`, `--slot 255`, and `--dry-run`.
+      2. In the script, build a `KnexBox("ESP32 Wireless Rover")` program that displays status text on the 128×64 LCD, plays a melody (`box.play_rtttl("tetris")`) and retro synth effect, runs Motors A & B, and stages/starts on Slot `255` via `ProgramUploader(transport).upload_dev(compiled, start_after_upload=True)`.
+      3. In `--dry-run` mode, use an in-memory mock ESP32 bridge transport so users and CI tests can execute `python examples/esp32_wireless_bridge.py --dry-run` without physical hardware connected.
+      4. Add a unit test in `tests/python/test_esp32.py` invoking `esp32_wireless_bridge.main(["--dry-run"])` and asserting exit code `0`.
+    - **Verify:** `python examples/esp32_wireless_bridge.py --dry-run && python -m unittest tests/python/test_esp32.py -v`
+- [x] **Milestone 84 — Comprehensive Python SDK & AI-Agent Reference Documentation (`docs/PYTHON_SDK_REFERENCE.md`, `docs/PYTHON_SUBSYSTEM_ANALYSIS.md`, `python/README.md`):**
+  - [x] **Task 84.1 — Author Complete Single-File Python SDK & AI-Agent Reference (`docs/PYTHON_SDK_REFERENCE.md`):**
+    - **Goal:** Give human developers and LLM/AI agents a single, authoritative markdown reference covering 100% of the Python SDK surface area (automatically synced into `python/knexflow_library/web/docs/PYTHON_SDK_REFERENCE.md` so it ships inside the PyPI wheel).
+    - **Implementation:**
+      1. Create `docs/PYTHON_SDK_REFERENCE.md` covering:
+         - **Package Overview & Safety Rules:** `import knexflow` vs `import knexflow_library`, extras (`[hid]`, `[esp32]`, `[desktop]`), Stored Slots `0–9` (manual keypad start; never auto-send `'CA'`) vs Volatile Dev Slot `255` (`upload_dev` + `'CA'`).
+         - **`KnexBox` Fluent API (`box.py`):** Complete method table + runnable examples for Motors, Drivetrain, Control Flow, Parameterized Procedures (`def`/`call`/`return`), 16-Thread Concurrency & Joins (`thread`/`join_thread`), Variables & Bounded Dynamic Arrays ($N \le 8$), Smart-Lowered Math (`abs`, `min`, `max`, `clamp`, `%`, `sqrt`, `pow`, `log2`, `sin`, `cos`), Audio (`tone`, `play_note`, `play_melody`, `play_rtttl`, `cue`, `say`, `sound`), 128×64 LCD Graphics (`clear_lcd`, `display_text`, `display_image`, `load_gif`, `show_lion_mascot`), and Execution (`compile`, `upload`, `upload_dev`, `run`, `play_on_hardware`, `run_tethered`).
+         - **VEX-Style Classroom API (`knexflow_library.devices`):** `Brain`, `Motor`, `Drivetrain`, `Bumper`, `DistanceSensor`, `OpticalSensor`, `TouchLED`.
+         - **KinexBasic Text Compiler, Formatter & Linter (`parser.py`, `formatter.py`):** `parse_text`, `compile_text`, `format_kinexbasic`, `lint_kinexbasic`.
+         - **Hardware Transports & ESP32-S3 Bridge (`transport.py`, `esp32.py`):** `HidApiTransport`, `PyWinUsbTransport`, `DemuxedTransport`, `Esp32SerialTransport`, `Esp32TcpTransport`, `Esp32BleTransport`, `ProgramUploader`, `stage_audio_offload`, `build_firmware_platformio`, `build_littlefs_partition`.
+         - **Portable `.knexproj` Bundler, Debugger, Navigation, CAD & ROS 2:** `KnexProject` (`project.py`), `ControllerDebugger` (`debugger.py`), `PathNavigator` (`navigation/`), `parse_cad_file` (`cad/`), and `KnexRosBridge` (`ros/`).
+      2. Run `python tools/sync_web_assets.py` so `docs/PYTHON_SDK_REFERENCE.md` is copied into `python/knexflow_library/web/docs/` and `android/app/src/main/assets/web/docs/`.
+    - **Verify:** `python tools/sync_web_assets.py --check && python tools/test_all.py`
+  - [x] **Task 84.2 — Refresh `docs/PYTHON_SUBSYSTEM_ANALYSIS.md`, Link from `python/README.md` & Run Final Phase 31 Gate:**
+    - **Goal:** Bring `docs/PYTHON_SUBSYSTEM_ANALYSIS.md` up to date with Phases 5–31 and link all reference docs from `python/README.md`.
+    - **Implementation:**
+      1. Update the architecture diagram and module breakdown in `docs/PYTHON_SUBSYSTEM_ANALYSIS.md` to include the 5-module compiler split (`compiler*.py`), Symbolic IR (`ir.py`, `codegen.py`), pure-software ISD2130 codec & vocal tract cues (`isd2130.py`, `audio_cues.py`), ESP32-S3 Serial/TCP/BLE bridge & audio offload (`esp32.py`), `.knexproj` bundler (`project.py`), and in-flight hardware debugger (`debugger.py`).
+      2. Add a "Documentation & Examples Index" section in `python/README.md` linking to `docs/PYTHON_SDK_REFERENCE.md`, `docs/PYTHON_SUBSYSTEM_ANALYSIS.md`, `docs/KNEXFLOW_TECHNICAL_SPECIFICATION.md`, `docs/grammar_text_dsl.ebnf`, and `examples/esp32_wireless_bridge.py`.
+      3. Run `python tools/sync_web_assets.py`, `python tools/build_esp32_web_fs.py --check`, and `python tools/test_all.py`, then commit cleanly following the Phase 31 Git rules.
+    - **Verify:** `python tools/sync_web_assets.py --check && python tools/build_esp32_web_fs.py --check && python tools/test_all.py` (**943 / 943 passing**: 448 Node.js + 495 Python)
+
+---
+
+#### Phase 32 — Cross-Language 100% Parity & Offline Compiler Completeness (Milestones 85–86) [COMPLETED]
+- [x] **Milestone 85 — Offline JS Bytecode Compiler (`js/bytecode-compiler.js`) Field-Name Alignment & 12-Block Lowering Parity (`js/bytecode-compiler.js`, `tests/bytecode-compiler.test.js`):**
+  - [x] **Task 85.1 — Align 4 Blockly XML Field Names in `js/bytecode-compiler.js` with `js/blocks.js` & Python Compiler (`js/bytecode-compiler.js`, `js/firmware-ui.js`, `js/app.js`, `js/esp32-client.js`, `firmware/esp32_knex_bridge/esp32_knex_bridge.ino`):**
+    - **Goal:** Ensure Blockly XML exported from the visual workspace or compiled from KinexBasic (`compileTextToXml`) compiles cleanly in standalone browser / Android / Tauri / ESP32 SoftAP mode without requiring the Python `studio.py` backend, and ensure 50 Hz WebSocket telemetry and slot flashing (`0–9` and `255`) operate reliably on `http://192.168.4.1/`.
+    - **Implementation:**
+      1. `knex_variable_set`: Read `_field(b, 'NAME', _field(b, 'VAR', 'count'))` so both canonical `NAME` (`blocks.js`, `text-xml-compiler.js`, `compiler_blocks.py`) and legacy `VAR` field names resolve identically.
+      2. `knex_if_variable`: Read `left = _field(b, 'LEFT', _field(b, 'VAR', 'count'))`, `op = _field(b, 'OPERATOR', _field(b, 'OP', '<'))`, and `right = _field(b, 'RIGHT', _field(b, 'VALUE', '3'))`.
+      3. `knex_if_sensor_distance`: Read `op = _field(b, 'OPERATOR', _field(b, 'OP', '<'))` and `threshold = _field(b, 'THRESHOLD', _field(b, 'VALUE', '150'))`.
+      4. `knex_if_boolean`: Parse canonical `CONDITION` field (`button(1..6) == 1`, `button(1..6) != 0`, etc., matching `compiler_blocks.py`) while retaining fallback support for `PORT`/`OP`/`VALUE`.
+      5. Fixed cross-core LwIP socket race in `esp32_knex_bridge.ino` by queuing 50 Hz USB Host HID reports (`g_hid_rx_queue`) from Core 0 (`usb_client_task`) to Core 1 (`loopTask`) and writing single-buffer WebSocket frames with `TCP_NODELAY`; updated `js/firmware-ui.js` to compile directly with `KnexBytecodeCompiler` on ESP32 SoftAP / bridge connections (and on HTTP 404 static servers); defaulted `state.transportMode` to `'esp32-ws'` on `192.168.4.1` and prevented duplicate `inputreport` dispatch in `js/esp32-client.js`.
+    - **Verify:** `node --test tests/bytecode-compiler.test.js` & flashed firmware + `2 MB` LittleFS image (`0x610000`) to physical `ESP32-S3-N16R8` (`COM5`).
+  - [x] **Task 85.2 — Implement Smart Lowering for 12 Remaining Advanced Blocks in Offline JS Compiler (`js/bytecode-compiler.js`, `tests/bytecode-compiler.test.js`):**
+    - **Goal:** Bring `js/bytecode-compiler.js` from 41/53 blocks to **53/53 (100%)** Blockly block coverage, matching Python's `compiler.py` / `compiler_blocks.py` / `compiler_flow.py` smart lowering in pure offline JavaScript.
+    - **Implementation:**
+      1. **Sensor Conditionals (`knex_if_sensor_color`, `knex_if_sensor_light`):** Emit `0x0E DECISION` with optical color (`0x30 + port - 1` / `0x40 + port - 1` or `0x38 + port - 1` range) and light (`0x10 + port - 1` / `0x20 + port - 1` / `0x50 + port - 1` diff) RPN tokens, plus sensor ID `2` (`offset 31 + port`) and LED/gain configuration (`offset 56 + port - 1`).
+      2. **Multi-Branch & Loop Control (`knex_switch_case`, `knex_loop_break`, `knex_loop_continue`, `knex_procedure_return`):** Lower `knex_switch_case` (`CASES` JSON) into chained `0x0E DECISION` branches; thread loop exit/head labels through `knex_while` / `knex_forever` for `knex_loop_break` and `knex_loop_continue` (`0x89` unconditional jump); emit `0x06 RETURN_FROM_SUB` for `knex_procedure_return`.
+      3. **Procedure Call Repeat & Parameter Passing (`knex_procedure_call`):** Support the `TIMES` repeat expression and `ARGS` parameter register assignments (`var5`..`var15`) before `0x05 GOSUB`.
+      4. **Thread Control & Synchronization (`knex_stop_thread`, `knex_stop_all_threads`, `knex_thread_join`):** Emit `0x04 END_THREAD` for `knex_stop_thread`, `0x03 END_PROGRAM` for `knex_stop_all_threads`, and synthesize the `_tdone_<thread>` completion variable polling loop for `knex_thread_join`.
+      5. **Waypoints & Bounded Dynamic Arrays (`knex_navigate_waypoint`, `knex_array_decl`, `knex_array_set`):** Lower `knex_navigate_waypoint(X, Y, SPEED)` into two-phase differential turn + forward distance rotation instructions using drivetrain geometry; lower `knex_array_decl` and `knex_array_set` ($N \le 8$) into static element registers (`_arr_<name>_0..7`) and nested `0x0E DECISION` dispatch trees for runtime index expressions (`arr[i]`).
+      6. Run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py`.
+    - **Verify:** `node --test tests/bytecode-compiler.test.js && python tools/test_all.py`
+- [x] **Milestone 86 — Blockly-to-Text Decompiler (`js/text-xml-compiler.js`) & Synth Preset Alias Parity (`js/text-xml-compiler.js`, `python/knexflow_library/synth.py`, `js/audio-synth.js`, `firmware/esp32_knex_bridge/esp32_audio_offload.h`):**
+  - [x] **Task 86.1 — Add 5 Missing Block Types to `blockChainToText` Decompiler (`js/text-xml-compiler.js`, `tests/text-programming.test.js`):**
+    - **Goal:** Achieve 100% lossless round-trip decompilation (`Text -> XML -> Text`) across all 53 Blockly blocks when switching between the Visual Blocks and KinexBasic Code editors in Web Studio.
+    - **Implementation:**
+      1. Add decompilation cases in `blockChainToText()` (`js/text-xml-compiler.js`) for:
+         - `knex_wait_until`: emit `wait until <CONDITION> timeout <TIMEOUT>` (and `else:` block if `ELSE` statement input is present).
+         - `knex_switch_case`: parse `EXPRESSION`, `CASES` JSON, and `CASE0..N` / `DEFAULT` statement inputs into `switch <expr>:` / `case <val>:` / `default:`.
+         - `knex_array_decl`: emit `array <NAME>[<SIZE>] = [<VALUES>]`.
+         - `knex_array_set`: emit `set <NAME>[<INDEX>] = <VALUE>`.
+         - `knex_synth_custom`: emit `synth <WAVEFORM> from <START_FREQ> to <END_FREQ> for <DURATION>s` (with optional `at <VOLUME>%`).
+      2. Add round-trip unit tests (`compileTextToXml` -> `workspaceToText` -> `compileTextToXml`) for all 5 constructs in `tests/text-programming.test.js`.
+      3. Run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py`.
+    - **Verify:** `node --test tests/text-programming.test.js`
+  - [x] **Task 86.2 — Unify Retro Synth Effect Presets Across Python, Web Audio & ESP32-S3 Offload (`python/knexflow_library/synth.py`, `js/audio-synth.js`, `js/bytecode-compiler.js`, `firmware/esp32_knex_bridge/esp32_audio_offload.h`):**
+    - **Goal:** Ensure every named synth effect preset works identically in Web Audio preview (`js/audio-synth.js`), Offline JS compilation (`js/bytecode-compiler.js`), Python compilation (`python/knexflow_library/synth.py`), and ESP32-S3 `AUDIO_STAGE` offload (`esp32_audio_offload.h`).
+    - **Implementation:**
+      1. Add the 4 shorthand synth aliases (`beep`, `chirp`, `alert`, `click`) from `js/bytecode-compiler.js` (`SYNTH_PRESETS`) into `RETRO_PRESETS` in `python/knexflow_library/synth.py` and `js/audio-synth.js`.
+      2. Ensure `js/bytecode-compiler.js` `SYNTH_PRESETS` includes all 8 canonical `RETRO_PRESETS` (`laser`, `jump`, `powerup`, `coin`, `explosion`, `hit`, `alarm`, `siren`) alongside the 4 shorthand aliases (`12` total presets across all runtimes).
+      3. Run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py`.
+    - **Verify:** `python tools/test_all.py`

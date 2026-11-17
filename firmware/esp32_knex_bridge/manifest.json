@@ -1,7 +1,7 @@
 {
   "file_count": 76,
-  "total_raw_bytes": 3318478,
-  "total_gz_bytes": 863278,
+  "total_raw_bytes": 3319327,
+  "total_gz_bytes": 863398,
   "routes": [
     {
       "url_path": "/css/custom.css",
@@ -169,10 +169,10 @@
       "url_path": "/js/firmware-ui.js",
       "fs_path": "/w/018.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 34478,
-      "gz_size": 7457,
-      "raw_sha256": "63f36176b83855e5e3c9849ebdd52c43bfb67669605aeecc9400449e6cbe80a9",
-      "gz_sha256": "c702955c73846b7be69a0d58ba14b0c1bf042a8873c825ff732223e57e306072"
+      "raw_size": 34687,
+      "gz_size": 7516,
+      "raw_sha256": "b53299b297d0ed38fbb3fee9aae8a7beb209efac72f3206d3e973296e73fb524",
+      "gz_sha256": "c6fde34227d0523007961ab6f1361f44426ea1bfd1436e6731d93adc968c3bb3"
     },
     {
       "url_path": "/js/generators.js",
@@ -403,10 +403,10 @@
       "url_path": "/js/studio-client.js",
       "fs_path": "/w/044.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 16012,
-      "gz_size": 4448,
-      "raw_sha256": "0945bdcd619a7259c8cd237da07325bfbf56468d789389817e69910a0ea9fa50",
-      "gz_sha256": "14c01dd4fa10712c3136135ddf2ffa5ce0b339609d280e5c473e0360934b8c88"
+      "raw_size": 16652,
+      "gz_size": 4509,
+      "raw_sha256": "5b03a7b07791aaeaea13e88bb348827a4fa60c632fe25abca563ef50527962e8",
+      "gz_sha256": "983e27c23d5707d4b65236a9e3e8e0723d40aa29ad5450eb55bbbd9cb9560486"
     },
     {
       "url_path": "/js/synth-studio-ui.js",

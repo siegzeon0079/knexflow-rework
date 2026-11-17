@@ -203,15 +203,6 @@ class KnexStudioClient {
         ? (window.__TAURI__?.core?.invoke || window.__TAURI__?.invoke || window.__TAURI_INTERNALS__?.invoke)
         : null);
 
-    if (typeof tauriInvoke === 'function') {
-      try {
-        return await tauriInvoke('compile_program', { payload });
-      } catch (err) {
-        const message = (err && typeof err === 'object') ? (err.message || JSON.stringify(err)) : String(err);
-        throw new Error(`Compiler error: ${message}`);
-      }
-    }
-
     const compileOffline = () => {
       const compiler = (typeof window !== 'undefined') ? window.KnexBytecodeCompiler : null;
       if (!compiler || typeof compiler.compileWorkspace !== 'function') {
@@ -236,16 +227,44 @@ class KnexStudioClient {
       );
     };
 
+    const isStandalone = bridge && typeof bridge.isStandalone === 'function'
+      ? bridge.isStandalone()
+      : Boolean(typeof window !== 'undefined' && (
+        window.__TAURI__ ||
+        window.__TAURI_INTERNALS__ ||
+        (window.location && (
+          window.location.protocol === 'tauri:' ||
+          window.location.hostname === 'tauri.localhost' ||
+          window.location.protocol === 'file:'
+        ))
+      ));
+
     const isAndroidWebView = bridge && typeof bridge.isAndroidWebView === 'function'
       ? bridge.isAndroidWebView()
       : ((typeof document !== 'undefined')
         && document.documentElement?.getAttribute('data-env') === 'android-webview');
 
-    if (isAndroidWebView || !this.baseUrl) {
+    if (isStandalone || isAndroidWebView || !this.baseUrl) {
       const offlineResult = compileOffline();
       if (offlineResult) {
         return offlineResult;
       }
+    }
+
+    if (typeof tauriInvoke === 'function') {
+      try {
+        return await tauriInvoke('compile_program', { payload });
+      } catch (err) {
+        const offlineResult = compileOffline();
+        if (offlineResult) {
+          return offlineResult;
+        }
+        const message = (err && typeof err === 'object') ? (err.message || JSON.stringify(err)) : String(err);
+        throw new Error(`Compiler error: ${message}`);
+      }
+    }
+
+    if (isAndroidWebView || !this.baseUrl) {
       throw new Error("Compiler service unreachable: no backend URL configured and native desktop compiler is unavailable.");
     }
 

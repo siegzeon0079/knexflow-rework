@@ -305,3 +305,70 @@ test('KnexHidEngine.uploadCompiledProgram emits incremental onProgress callbacks
   assert.equal(devProgressEvents[devProgressEvents.length - 1].phase, 'complete');
   assert.equal(devProgressEvents[devProgressEvents.length - 1].percent, 100);
 });
+
+test('KnexFirmwareUi.compileBlocklyWorkspace compiles in-process via KnexBytecodeCompiler in standalone Tauri mode without calling tauriInvoke', async () => {
+  const prevWindow = global.window;
+  let ipcCalled = false;
+
+  global.window = {
+    __TAURI__: {
+      core: {
+        invoke: async () => {
+          ipcCalled = true;
+          throw new Error('tauriInvoke should not be called when KnexBytecodeCompiler is loaded');
+        }
+      }
+    },
+    KnexBytecodeCompiler: require('../js/bytecode-compiler.js')
+  };
+
+  try {
+    const fwUi = new KnexFirmwareUi({});
+    const xml = '<xml><block type="knex_start"><statement name="DO"><block type="knex_wait"><field name="SECONDS">1</field></block></statement></block></xml>';
+    const result = await fwUi.compileBlocklyWorkspace(xml, 'TauriOfflineTest');
+    assert.equal(ipcCalled, false);
+    assert.equal(result.name, 'TauriOfflineTest');
+    assert.ok(result.controlProgramLength >= 136);
+    assert.equal(typeof result.controlProgram, 'string');
+  } finally {
+    if (prevWindow === undefined) {
+      delete global.window;
+    } else {
+      global.window = prevWindow;
+    }
+  }
+});
+
+test('KnexStudioClient.compile compiles in-process via KnexBytecodeCompiler in standalone Tauri mode without calling tauriInvoke', async () => {
+  const prevWindow = global.window;
+  let ipcCalled = false;
+
+  global.window = {
+    __TAURI__: {
+      core: {
+        invoke: async () => {
+          ipcCalled = true;
+          throw new Error('tauriInvoke should not be called when KnexBytecodeCompiler is loaded');
+        }
+      }
+    },
+    KnexBytecodeCompiler: require('../js/bytecode-compiler.js')
+  };
+
+  try {
+    const KnexStudioClient = require('../js/studio-client.js');
+    const client = new KnexStudioClient();
+    const xml = '<xml><block type="knex_start"><statement name="DO"><block type="knex_wait"><field name="SECONDS">1</field></block></statement></block></xml>';
+    const result = await client.compile({ workspaceXml: xml, programName: 'ClientOfflineTest' });
+    assert.equal(ipcCalled, false);
+    assert.equal(result.name, 'ClientOfflineTest');
+    assert.ok(result.controlProgramLength >= 136);
+    assert.equal(typeof result.controlProgram, 'string');
+  } finally {
+    if (prevWindow === undefined) {
+      delete global.window;
+    } else {
+      global.window = prevWindow;
+    }
+  }
+});

@@ -102,6 +102,10 @@ fn compile_program(app: tauri::AppHandle, payload: serde_json::Value) -> Result<
         }
     }
 
+    if python_path_candidates.is_empty() {
+        return Err("Local python/knexflow_library directory not found; use in-process KnexBytecodeCompiler.".to_string());
+    }
+
     // Clean Windows UNC prefix \\?\ if present
     let python_path_env = python_path_candidates.first().and_then(|p| {
         p.canonicalize().ok().map(|can| {
@@ -115,7 +119,7 @@ fn compile_program(app: tauri::AppHandle, payload: serde_json::Value) -> Result<
 
     for py in python_candidates {
         let mut cmd = std::process::Command::new(py);
-        cmd.args(["-m", "knexflow_library", "compile", "--stdin"]);
+        cmd.args(["-B", "-m", "knexflow_library", "compile", "--stdin"]);
         cmd.stdin(std::process::Stdio::piped());
         cmd.stdout(std::process::Stdio::piped());
         cmd.stderr(std::process::Stdio::piped());
@@ -124,6 +128,7 @@ fn compile_program(app: tauri::AppHandle, payload: serde_json::Value) -> Result<
             cmd.env("PYTHONPATH", p_env);
         }
         cmd.env("PYTHONUTF8", "1");
+        cmd.env("PYTHONDONTWRITEBYTECODE", "1");
 
         #[cfg(windows)]
         {

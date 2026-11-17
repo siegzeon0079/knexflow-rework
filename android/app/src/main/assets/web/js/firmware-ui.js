@@ -341,12 +341,13 @@
         return result;
       };
 
-      // On Android WebView or ESP32-S3 On-Chip Web Studio / Bridge, compile 100% offline via pure-JS bytecode compiler
-      if ((isAndroidWebView || isEsp32SoftAp || isEsp32BridgeOnly) && jsCompiler) {
+      // On Standalone Desktop (Tauri), Android WebView, or ESP32-S3 On-Chip Web Studio / Bridge,
+      // compile 100% in-process via pure-JS bytecode compiler with zero Python dependency
+      if ((isStandalone || isAndroidWebView || isEsp32SoftAp || isEsp32BridgeOnly) && jsCompiler) {
         return compileOfflineWithJs();
       }
 
-      // In standalone desktop mode, always use native Tauri IPC
+      // In standalone desktop mode, fall back to native Tauri IPC only if JS compiler is unavailable
       if (typeof tauriInvoke === 'function') {
         try {
           const result = await tauriInvoke('compile_program', { payload: requestPayload });
@@ -359,6 +360,9 @@
           }
           return result;
         } catch (ipcErr) {
+          if (jsCompiler) {
+            return compileOfflineWithJs();
+          }
           const message = (ipcErr && typeof ipcErr === 'object') ? (ipcErr.message || JSON.stringify(ipcErr)) : String(ipcErr);
           throw new Error(`Compiler error: ${message}`);
         }
