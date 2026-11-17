@@ -21,11 +21,12 @@ document.addEventListener('DOMContentLoaded', () => {
   let teleop = null;
 
   // Application State
+  const isOnChipEsp32Host = typeof KnexPlatformBridge !== 'undefined' && KnexPlatformBridge.isEsp32SoftApHost(window);
   const state = {
     connected: false,
     simulated: false,
     tetheredMode: false,
-    transportMode: KnexHidEngine.isSupported() ? 'hid' : 'studio', // 'hid' | 'studio' | 'serial'
+    transportMode: isOnChipEsp32Host ? 'esp32-ws' : (KnexHidEngine.isSupported() ? 'hid' : 'studio'), // 'hid' | 'studio' | 'serial' | 'esp32-ws' | 'esp32-ble' | 'esp32-serial'
     syncMotors: false,
     hexView: false,
     autoScroll: true,
@@ -365,7 +366,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (transportSelect) {
     transportSelect.value = state.transportMode;
-    if (!KnexHidEngine.isSupported()) {
+    if (isOnChipEsp32Host) {
+      const hint = document.getElementById('transportModeHint');
+      if (hint) {
+        hint.textContent = 'ESP32-S3 On-Chip WebSocket Bridge active (ws://192.168.4.1:81)';
+        hint.className = 'text-[10px] text-cyan-400 block font-bold';
+      }
+    } else if (!KnexHidEngine.isSupported()) {
       const hint = document.getElementById('transportModeHint');
       if (hint) {
         hint.textContent = 'WebHID unavailable in this browser — auto-configured to Local Python Studio Proxy';
@@ -692,9 +699,14 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
       if (state.transportMode === 'hid') {
         if (!KnexHidEngine.isSupported()) {
-          appendLog('warn', 'WebHID API is not available in this browser. Falling back to Local Python Studio Proxy...');
-          state.transportMode = 'studio';
-          if (transportSelect) transportSelect.value = 'studio';
+          if (isOnChipEsp32Host) {
+            state.transportMode = 'esp32-ws';
+            if (transportSelect) transportSelect.value = 'esp32-ws';
+          } else {
+            appendLog('warn', 'WebHID API is not available in this browser. Falling back to Local Python Studio Proxy...');
+            state.transportMode = 'studio';
+            if (transportSelect) transportSelect.value = 'studio';
+          }
         } else {
           try {
             appendLog('sys', `Requesting USB HID connection for K'NEX Education Controller (VID: 0x2A3A, PID: 0x03E8)...`);
@@ -1838,6 +1850,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     await hid.attachDevice(esp32Client.asHidDevice());
+    state.transportMode = mode === 'serial' ? 'esp32-serial' : mode === 'ble' ? 'esp32-ble' : 'esp32-ws';
+    if (transportSelect) transportSelect.value = state.transportMode;
     const labelMap = {
       serial: "K'NEX BOX (ESP32 SERIAL)",
       ble: "K'NEX BOX (ESP32 BLE)",
@@ -1932,16 +1946,31 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof KnexPlatformBridge === 'undefined' || !KnexPlatformBridge.isEsp32SoftApHost(window)) {
       return;
     }
+    const host = (typeof location !== 'undefined' && location.hostname) ? location.hostname : '192.168.4.1';
+    let wsPort = 81;
+    let boardName = 'ESP32-S3';
     try {
       const res = await fetch('/api/esp32/status', { cache: 'no-store' });
-      if (!res.ok) return;
-      const status = await res.json();
-      const wsPort = Number(status && status.ws_port) || 81;
-      const host = (typeof location !== 'undefined' && location.hostname) ? location.hostname : '192.168.4.1';
-      appendLog('sys', `On-chip ESP32-S3 studio detected (${status.board || 'ESP32-S3'}). Connecting WebSocket bridge...`);
-      await connectEsp32Bridge({ mode: 'websocket', url: `ws://${host}:${wsPort}` });
+      if (res.ok) {
+        const status = await res.json();
+        wsPort = Number(status && status.ws_port) || 81;
+        boardName = (status && status.board) || 'ESP32-S3';
+      }
+    } catch (_) {}
+
+    const wsUrl = `ws://${host}:${wsPort}`;
+    appendLog('sys', `On-chip ESP32-S3 studio detected (${boardName}). Connecting WebSocket bridge...`);
+    try {
+      await connectEsp32Bridge({ mode: 'websocket', url: wsUrl });
     } catch (err) {
-      appendLog('warn', `ESP32-S3 auto-attach skipped: ${err && err.message ? err.message : err}`);
+      setTimeout(async () => {
+        if (state.connected) return;
+        try {
+          await connectEsp32Bridge({ mode: 'websocket', url: wsUrl });
+        } catch (retryErr) {
+          appendLog('warn', `ESP32-S3 auto-attach skipped: ${retryErr && retryErr.message ? retryErr.message : retryErr}`);
+        }
+      }, 800);
     }
   }
 

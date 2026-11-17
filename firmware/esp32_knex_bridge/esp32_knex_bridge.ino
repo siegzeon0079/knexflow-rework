@@ -53,7 +53,11 @@ static volatile uint16_t g_last_pid = 0;
 
 static SemaphoreHandle_t g_io_mutex = nullptr;
 static SemaphoreHandle_t g_hid_ack_sem = nullptr;
+static QueueHandle_t g_hid_rx_queue = nullptr;
 static volatile bool g_waiting_hid_ack = false;
+static volatile bool g_hid_ack_nak = false;
+static volatile bool g_pending_connect_event = false;
+static volatile bool g_pending_disconnect_event = false;
 
 // Optional Wi-Fi TCP bridge & On-Chip Web Studio HTTP Server
 static WiFiServer g_tcp_server(TCP_BRIDGE_PORT);
@@ -171,7 +175,7 @@ static bool ws_read_exact(WiFiClient &c, uint8_t *buf, size_t len, uint32_t time
 }
 
 static void ws_send_frame(WiFiClient &c, uint8_t opcode, const uint8_t *data, size_t len) {
-  if (!c || !c.connected()) return;
+  if (!c) return;
   uint8_t header[4];
   size_t hlen = 0;
   header[0] = static_cast<uint8_t>(0x80 | (opcode & 0x0F));
@@ -186,9 +190,18 @@ static void ws_send_frame(WiFiClient &c, uint8_t opcode, const uint8_t *data, si
   } else {
     return;
   }
-  c.write(header, hlen);
-  if (len > 0 && data != nullptr) {
-    c.write(data, len);
+  if (len <= 512) {
+    uint8_t frame[4 + 512];
+    memcpy(frame, header, hlen);
+    if (len > 0 && data != nullptr) {
+      memcpy(frame + hlen, data, len);
+    }
+    c.write(frame, hlen + len);
+  } else {
+    c.write(header, hlen);
+    if (len > 0 && data != nullptr) {
+      c.write(data, len);
+    }
   }
 }
 
@@ -196,7 +209,7 @@ static void ws_broadcast_text(const char *line) {
   if (!g_ws_started || line == nullptr) return;
   size_t len = strlen(line);
   for (size_t i = 0; i < MAX_WS_CLIENTS; ++i) {
-    if (g_ws_clients[i].handshake_done && g_ws_clients[i].client && g_ws_clients[i].client.connected()) {
+    if (g_ws_clients[i].handshake_done && g_ws_clients[i].client) {
       ws_send_frame(g_ws_clients[i].client, 0x01, reinterpret_cast<const uint8_t *>(line), len);
     }
   }
@@ -309,8 +322,19 @@ static void handle_http_static() {
     if (route && LittleFS.exists(route->fs_path)) {
       File f = LittleFS.open(route->fs_path, "r");
       if (f) {
-        g_http_server.sendHeader("Content-Encoding", "gzip");
-        g_http_server.sendHeader("Cache-Control", "public, max-age=3600");
+        // WebServer::streamFile() automatically adds "Content-Encoding: gzip"
+        // when f.name() ends with ".gz" (unless contentType is application/x-gzip
+        // or application/octet-stream). Avoid duplicate Content-Encoding headers
+        // which cause ERR_CONTENT_DECODING_FAILED in browsers.
+        if (strcmp(route->mime_type, "application/octet-stream") == 0 ||
+            strcmp(route->mime_type, "application/x-gzip") == 0) {
+          g_http_server.sendHeader("Content-Encoding", "gzip");
+        }
+        if (uri == "/index.html") {
+          g_http_server.sendHeader("Cache-Control", "no-cache");
+        } else {
+          g_http_server.sendHeader("Cache-Control", "public, max-age=3600");
+        }
         g_http_server.streamFile(f, route->mime_type);
         f.close();
         return;
@@ -379,7 +403,7 @@ static void on_usb_device_connected(const EspUsbHostDeviceInfo &info) {
   if (info.vid == KNEX_VID && info.pid == KNEX_PID) {
     g_knex_addr = info.address;
     g_hid_ready = true;
-    emit_line("HID READY 2A3A:03E8");
+    g_pending_connect_event = true;
   }
 }
 
@@ -387,7 +411,7 @@ static void on_usb_device_disconnected(const EspUsbHostDeviceInfo &info) {
   if (g_hid_ready && info.address == g_knex_addr) {
     g_hid_ready = false;
     g_knex_addr = 0;
-    emit_line("HID DISCONNECTED");
+    g_pending_disconnect_event = true;
   }
 }
 
@@ -408,15 +432,21 @@ static void on_hid_input(const EspUsbHostHIDInput &input) {
   }
   memcpy(report, src, copy_len);
 
-  if (g_waiting_hid_ack && report[0] != 0xFF && report[1] == 0x4F && g_hid_ack_sem != nullptr) {
-    xSemaphoreGive(g_hid_ack_sem);
+  if (g_waiting_hid_ack) {
+    if ((report[1] == 0x4F || report[1] == 0x4E) && g_hid_ack_sem != nullptr) {
+      g_hid_ack_nak = (report[1] == 0x4E);
+      xSemaphoreGive(g_hid_ack_sem);
+    }
     return;
   }
 
-  char line[4 + KNEX_REPORT_SIZE * 2 + 2];
-  memcpy(line, "RX ", 3);
-  bytes_to_hex(report, KNEX_REPORT_SIZE, line + 3);
-  emit_line(line);
+  if (g_hid_rx_queue != nullptr) {
+    if (xQueueSend(g_hid_rx_queue, report, 0) != pdTRUE) {
+      uint8_t dropped[KNEX_REPORT_SIZE];
+      xQueueReceive(g_hid_rx_queue, dropped, 0);
+      xQueueSend(g_hid_rx_queue, report, 0);
+    }
+  }
 }
 
 static bool send_hid_out_report(const uint8_t *report64) {
@@ -428,7 +458,10 @@ static bool send_hid_out_report(const uint8_t *report64) {
 
 static bool wait_hid_ack(uint32_t timeout_ms) {
   if (g_hid_ack_sem == nullptr) return false;
-  return xSemaphoreTake(g_hid_ack_sem, pdMS_TO_TICKS(timeout_ms)) == pdTRUE;
+  if (xSemaphoreTake(g_hid_ack_sem, pdMS_TO_TICKS(timeout_ms)) != pdTRUE) {
+    return false;
+  }
+  return !g_hid_ack_nak;
 }
 
 static void handle_command_line(String line) {
@@ -443,14 +476,17 @@ static void handle_command_line(String line) {
   if (line.equalsIgnoreCase("STATUS")) {
     String ip = WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : "";
     String ap_ip = g_ap_enabled ? WiFi.softAPIP().toString() : "";
-    char buf[360];
+    bool fs_index = g_littlefs_mounted && LittleFS.exists("/w/003.gz");
+    char buf[416];
     snprintf(
       buf,
       sizeof(buf),
-      "STATUS {\"board\":\"ESP32-S3-N16R8\",\"hid_ready\":%s,\"host_ok\":%s,\"client_ok\":%s,\"audio_offload\":true,\"vid\":%u,\"pid\":%u,\"usb_devs\":%lu,\"last_vid\":%u,\"last_pid\":%u,\"uptime_ms\":%lu,\"ip\":\"%s\",\"ap_ip\":\"%s\",\"ap_ssid\":\"%s\"}",
+      "STATUS {\"board\":\"ESP32-S3-N16R8\",\"hid_ready\":%s,\"host_ok\":%s,\"client_ok\":%s,\"audio_offload\":true,\"littlefs\":%s,\"fs_index\":%s,\"vid\":%u,\"pid\":%u,\"usb_devs\":%lu,\"last_vid\":%u,\"last_pid\":%u,\"uptime_ms\":%lu,\"ip\":\"%s\",\"ap_ip\":\"%s\",\"ap_ssid\":\"%s\"}",
       g_hid_ready ? "true" : "false",
       g_host_ok ? "true" : "false",
       g_client_ok ? "true" : "false",
+      g_littlefs_mounted ? "true" : "false",
+      fs_index ? "true" : "false",
       static_cast<unsigned>(KNEX_VID),
       static_cast<unsigned>(KNEX_PID),
       static_cast<unsigned long>(g_usb_new_dev_count),
@@ -515,6 +551,7 @@ static void handle_command_line(String line) {
     if (g_hid_ack_sem != nullptr) {
       xSemaphoreTake(g_hid_ack_sem, 0);
     }
+    g_hid_ack_nak = false;
     g_waiting_hid_ack = true;
     uint32_t sound_len = 0;
     uint32_t sound_sum = 0;
@@ -606,6 +643,7 @@ void setup() {
   Serial.begin(SERIAL_BAUD);
   g_io_mutex = xSemaphoreCreateMutex();
   g_hid_ack_sem = xSemaphoreCreateBinary();
+  g_hid_rx_queue = xQueueCreate(32, KNEX_REPORT_SIZE);
 
   g_usb.onDeviceConnected(on_usb_device_connected);
   g_usb.onDeviceDisconnected(on_usb_device_disconnected);
@@ -657,6 +695,7 @@ static void ws_poll_server() {
 
   WiFiClient incoming = g_ws_server.accept();
   if (incoming) {
+    incoming.setNoDelay(true);
     bool placed = false;
     for (size_t i = 0; i < MAX_WS_CLIENTS; ++i) {
       if (!g_ws_clients[i].client || !g_ws_clients[i].client.connected()) {
@@ -759,6 +798,26 @@ static String g_serial_buf;
 static String g_tcp_buf;
 
 void loop() {
+  if (g_pending_connect_event) {
+    g_pending_connect_event = false;
+    emit_line("HID READY 2A3A:03E8");
+  }
+  if (g_pending_disconnect_event) {
+    g_pending_disconnect_event = false;
+    emit_line("HID DISCONNECTED");
+  }
+  if (g_hid_rx_queue != nullptr) {
+    uint8_t report[KNEX_REPORT_SIZE];
+    char line[4 + KNEX_REPORT_SIZE * 2 + 2];
+    memcpy(line, "RX ", 3);
+    size_t drained = 0;
+    while (drained < 16 && xQueueReceive(g_hid_rx_queue, report, 0) == pdTRUE) {
+      bytes_to_hex(report, KNEX_REPORT_SIZE, line + 3);
+      emit_line(line);
+      drained++;
+    }
+  }
+
   while (Serial.available() > 0) {
     char c = static_cast<char>(Serial.read());
     if (c == '\n') {
@@ -773,6 +832,7 @@ void loop() {
     if (!g_tcp_client || !g_tcp_client.connected()) {
       WiFiClient next = g_tcp_server.accept();
       if (next) {
+        next.setNoDelay(true);
         g_tcp_client = next;
       }
     }

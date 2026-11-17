@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-16 16:20
+Status updated: 2026-11-16 20:00
 
 ---
 
@@ -155,7 +155,7 @@ Status updated: 2026-11-16 16:20
 - [x] **Milestone 81 — ESP32-S3 On-Device Audio Offload & PlatformIO `ESP32-S3-N16R8` Build System (`firmware/esp32_knex_bridge/`, `js/bytecode-compiler.js`, `js/firmware-ui.js`, `js/esp32-client.js`, `js/hid-uploader.js`, `python/knexflow_library/`, `index.html`, `js/app.js`):**
   - [x] **Task 81.1 — On-Device PSRAM Synthesizer, Fast ISD2130 ADPCM Encoder & USB-OTG HID Streamer (`firmware/esp32_knex_bridge/esp32_audio_offload.h`, `esp32_knex_bridge.ino`):**
     - Implemented `AUDIO_STAGE <slot> <sampleRate> <specs>` command synthesizing all 17 `MELODY_PRESETS` (`M:<preset>`), single notes (`N:<freq_x100>:<dur_ms>`), retro synth sweeps (`S:<sf_x100>:<ef_x100>:<dur_ms>:<wf>` across square/sine/sawtooth/triangle/noise), and custom `(freq, dur)` pairs (`P:...`) into 16-bit mono PCM in 8 MB Octal PSRAM.
-    - Ported the `fast` 128-candidate Nuvoton ISD2130 4-bit Enhanced ADPCM encoder to C++ on ESP32-S3 (`240 MHz`), packing the 131,072-byte `soundArea` with exact pre-trailer 24-bit `soundChecksum`, streaming `'ME'` (Slot `255`) or `'MD'` Area 2 (Slots `0–9`) HID reports locally over 12 Mbps USB-OTG with semaphore-synchronized `0x4F` ACK handshaking (`g_hid_ack_sem`), and replying `OK <soundLength> <soundChecksum>`. Exposed `"audio_offload":true` in `STATUS` and `/api/esp32/status`. *(Physical hardware verification with live Control Box ready on next firmware flash.)*
+    - Ported the `fast` 128-candidate Nuvoton ISD2130 4-bit Enhanced ADPCM encoder to C++ on ESP32-S3 (`240 MHz`), packing the 131,072-byte `soundArea` with exact pre-trailer 24-bit `soundChecksum`, streaming `'ME'` (Slot `255`) or `'MD'` Area 2 (Slots `0–9`) HID reports locally over 12 Mbps USB-OTG with semaphore-synchronized `0x4F` ACK / `0x4E` NAK handshaking (`g_hid_ack_sem`) and 50 Hz telemetry isolation (`g_waiting_hid_ack`), and replying `OK <soundLength> <soundChecksum>`. Exposed `"audio_offload":true` in `STATUS` and `/api/esp32/status`. **Physical Hardware Verified (2026-11-16 on `COM5`):** Flashed via PlatformIO (`pio run -t upload --upload-port COM5`), verified direct `stage_audio_offload(255, ...)` across all 4 spec types (`M:`, `N:`, `S:`, `P:`; `13,405 B`, checksum `1579454` in `1.19s`) and end-to-end `ProgramUploader.upload_dev()` (`1.34s` uncached offload + `'CA'` playback; `0.48s` cached reload with `sound_skipped=True`).
   - [x] **Task 81.2 — PlatformIO Migration & `ESP32-S3-N16R8` Hardware Configuration (`firmware/esp32_knex_bridge/platformio.ini`, `README.md`, `python/knexflow_library/esp32.py`, `__main__.py`):**
     - Migrated firmware & filesystem builds from `arduino-cli` to **PlatformIO** (`[env:esp32-s3-n16r8]`), pinning `platformio/espressif32@^8.0.0` (Arduino-ESP32 `3.3.12`), `tanakamasayuki/EspUsbHost@^2.10.2`, `tool-mklittlefs`, and `tool-esptool`.
     - Configured full **ESP32-S3-DevKitC-1 N16R8** hardware profile: `240 MHz` CPU, `16 MB` QIO Flash @ `80 MHz`, `8 MB` Octal (`qio_opi`) PSRAM (`-DBOARD_HAS_PSRAM`), custom `partitions.csv` (`3 MB` `app0`, `3 MB` `app1`, `~9.9 MB` `littlefs`), and dual USB-C port isolation (`-DARDUINO_USB_MODE=1`, `-DARDUINO_USB_CDC_ON_BOOT=0`).
@@ -244,9 +244,52 @@ Status updated: 2026-11-16 16:20
       1. Update the architecture diagram and module breakdown in `docs/PYTHON_SUBSYSTEM_ANALYSIS.md` to include the 5-module compiler split (`compiler*.py`), Symbolic IR (`ir.py`, `codegen.py`), pure-software ISD2130 codec & vocal tract cues (`isd2130.py`, `audio_cues.py`), ESP32-S3 Serial/TCP/BLE bridge & audio offload (`esp32.py`), `.knexproj` bundler (`project.py`), and in-flight hardware debugger (`debugger.py`).
       2. Add a "Documentation & Examples Index" section in `python/README.md` linking to `docs/PYTHON_SDK_REFERENCE.md`, `docs/PYTHON_SUBSYSTEM_ANALYSIS.md`, `docs/KNEXFLOW_TECHNICAL_SPECIFICATION.md`, `docs/grammar_text_dsl.ebnf`, and `examples/esp32_wireless_bridge.py`.
       3. Run `python tools/sync_web_assets.py`, `python tools/build_esp32_web_fs.py --check`, and `python tools/test_all.py`, then commit cleanly following the Phase 31 Git rules.
-    - **Verify:** `python tools/sync_web_assets.py --check && python tools/build_esp32_web_fs.py --check && python tools/test_all.py` (**942 / 942 passing**: 448 Node.js + 494 Python)
+    - **Verify:** `python tools/sync_web_assets.py --check && python tools/build_esp32_web_fs.py --check && python tools/test_all.py` (**943 / 943 passing**: 448 Node.js + 495 Python)
 
-*All earlier phases through **Phase 28 (Milestones 1–77)** are complete and archived in Section 7.*
+### Phase 32 — Cross-Language 100% Parity & Offline Compiler Completeness (Milestones 85–86)
+- [ ] **Milestone 85 — Offline JS Bytecode Compiler (`js/bytecode-compiler.js`) Field-Name Alignment & 12-Block Lowering Parity (`js/bytecode-compiler.js`, `tests/bytecode-compiler.test.js`):**
+  - [x] **Task 85.1 — Align 4 Blockly XML Field Names in `js/bytecode-compiler.js` with `js/blocks.js` & Python Compiler (`js/bytecode-compiler.js`, `js/firmware-ui.js`, `js/app.js`, `js/esp32-client.js`, `firmware/esp32_knex_bridge/esp32_knex_bridge.ino`):**
+    - **Goal:** Ensure Blockly XML exported from the visual workspace or compiled from KinexBasic (`compileTextToXml`) compiles cleanly in standalone browser / Android / Tauri / ESP32 SoftAP mode without requiring the Python `studio.py` backend, and ensure 50 Hz WebSocket telemetry and slot flashing (`0–9` and `255`) operate reliably on `http://192.168.4.1/`.
+    - **Implementation:**
+      1. `knex_variable_set`: Read `_field(b, 'NAME', _field(b, 'VAR', 'count'))` so both canonical `NAME` (`blocks.js`, `text-xml-compiler.js`, `compiler_blocks.py`) and legacy `VAR` field names resolve identically.
+      2. `knex_if_variable`: Read `left = _field(b, 'LEFT', _field(b, 'VAR', 'count'))`, `op = _field(b, 'OPERATOR', _field(b, 'OP', '<'))`, and `right = _field(b, 'RIGHT', _field(b, 'VALUE', '3'))`.
+      3. `knex_if_sensor_distance`: Read `op = _field(b, 'OPERATOR', _field(b, 'OP', '<'))` and `threshold = _field(b, 'THRESHOLD', _field(b, 'VALUE', '150'))`.
+      4. `knex_if_boolean`: Parse canonical `CONDITION` field (`button(1..6) == 1`, `button(1..6) != 0`, etc., matching `compiler_blocks.py`) while retaining fallback support for `PORT`/`OP`/`VALUE`.
+      5. Fixed cross-core LwIP socket race in `esp32_knex_bridge.ino` by queuing 50 Hz USB Host HID reports (`g_hid_rx_queue`) from Core 0 (`usb_client_task`) to Core 1 (`loopTask`) and writing single-buffer WebSocket frames with `TCP_NODELAY`; updated `js/firmware-ui.js` to compile directly with `KnexBytecodeCompiler` on ESP32 SoftAP / bridge connections (and on HTTP 404 static servers); defaulted `state.transportMode` to `'esp32-ws'` on `192.168.4.1` and prevented duplicate `inputreport` dispatch in `js/esp32-client.js`.
+    - **Verify:** `node --test tests/bytecode-compiler.test.js` & flashed firmware + `2 MB` LittleFS image (`0x610000`) to physical `ESP32-S3-N16R8` (`COM5`).
+  - [ ] **Task 85.2 — Implement Smart Lowering for 12 Remaining Advanced Blocks in Offline JS Compiler (`js/bytecode-compiler.js`, `tests/bytecode-compiler.test.js`):**
+    - **Goal:** Bring `js/bytecode-compiler.js` from 41/53 blocks to **53/53 (100%)** Blockly block coverage, matching Python's `compiler.py` / `compiler_blocks.py` / `compiler_flow.py` smart lowering in pure offline JavaScript.
+    - **Implementation:**
+      1. **Sensor Conditionals (`knex_if_sensor_color`, `knex_if_sensor_light`):** Emit `0x0E DECISION` with optical color (`0x30 + port - 1` / `0x40 + port - 1` or `0x38 + port - 1` range) and light (`0x10 + port - 1` / `0x20 + port - 1` / `0x50 + port - 1` diff) RPN tokens, plus sensor ID `2` (`offset 31 + port`) and LED/gain configuration (`offset 56 + port - 1`).
+      2. **Multi-Branch & Loop Control (`knex_switch_case`, `knex_loop_break`, `knex_loop_continue`, `knex_procedure_return`):** Lower `knex_switch_case` (`CASES` JSON) into chained `0x0E DECISION` branches; thread loop exit/head labels through `knex_while` / `knex_forever` for `knex_loop_break` and `knex_loop_continue` (`0x89` unconditional jump); emit `0x06 RETURN_FROM_SUB` for `knex_procedure_return`.
+      3. **Procedure Call Repeat & Parameter Passing (`knex_procedure_call`):** Support the `TIMES` repeat expression and `ARGS` parameter register assignments (`var5`..`var15`) before `0x05 GOSUB`.
+      4. **Thread Control & Synchronization (`knex_stop_thread`, `knex_stop_all_threads`, `knex_thread_join`):** Emit `0x04 END_THREAD` for `knex_stop_thread`, `0x03 END_PROGRAM` for `knex_stop_all_threads`, and synthesize the `_tdone_<thread>` completion variable polling loop for `knex_thread_join`.
+      5. **Waypoints & Bounded Dynamic Arrays (`knex_navigate_waypoint`, `knex_array_decl`, `knex_array_set`):** Lower `knex_navigate_waypoint(X, Y, SPEED)` into two-phase differential turn + forward distance rotation instructions using drivetrain geometry; lower `knex_array_decl` and `knex_array_set` ($N \le 8$) into static element registers (`_arr_<name>_0..7`) and nested `0x0E DECISION` dispatch trees for runtime index expressions (`arr[i]`).
+      6. Run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py`.
+    - **Verify:** `node --test tests/bytecode-compiler.test.js && python tools/test_all.py`
+
+- [ ] **Milestone 86 — Blockly-to-Text Decompiler (`js/text-xml-compiler.js`) & Synth Preset Alias Parity (`js/text-xml-compiler.js`, `python/knexflow_library/synth.py`, `js/audio-synth.js`, `firmware/esp32_knex_bridge/esp32_audio_offload.h`):**
+  - [ ] **Task 86.1 — Add 5 Missing Block Types to `blockChainToText` Decompiler (`js/text-xml-compiler.js`, `tests/text-programming.test.js`):**
+    - **Goal:** Achieve 100% lossless round-trip decompilation (`Text -> XML -> Text`) across all 53 Blockly blocks when switching between the Visual Blocks and KinexBasic Code editors in Web Studio.
+    - **Implementation:**
+      1. Add decompilation cases in `blockChainToText()` (`js/text-xml-compiler.js`) for:
+         - `knex_wait_until`: emit `wait until <CONDITION> timeout <TIMEOUT>` (and `else:` block if `ELSE` statement input is present).
+         - `knex_switch_case`: parse `EXPRESSION`, `CASES` JSON, and `CASE0..N` / `DEFAULT` statement inputs into `switch <expr>:` / `case <val>:` / `default:`.
+         - `knex_array_decl`: emit `array <NAME>[<SIZE>] = [<VALUES>]`.
+         - `knex_array_set`: emit `set <NAME>[<INDEX>] = <VALUE>`.
+         - `knex_synth_custom`: emit `synth <WAVEFORM> from <START_FREQ> to <END_FREQ> for <DURATION>s` (with optional `at <VOLUME>%`).
+      2. Add round-trip unit tests (`compileTextToXml` -> `workspaceToText` -> `compileTextToXml`) for all 5 constructs in `tests/text-programming.test.js`.
+      3. Run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py`.
+    - **Verify:** `node --test tests/text-programming.test.js`
+  - [ ] **Task 86.2 — Unify Retro Synth Effect Presets Across Python, Web Audio & ESP32-S3 Offload (`python/knexflow_library/synth.py`, `js/audio-synth.js`, `js/bytecode-compiler.js`, `firmware/esp32_knex_bridge/esp32_audio_offload.h`):**
+    - **Goal:** Ensure every named synth effect preset works identically in Web Audio preview (`js/audio-synth.js`), Offline JS compilation (`js/bytecode-compiler.js`), Python compilation (`python/knexflow_library/synth.py`), and ESP32-S3 `AUDIO_STAGE` offload (`esp32_audio_offload.h`).
+    - **Implementation:**
+      1. Add the 4 shorthand synth aliases (`beep`, `chirp`, `alert`, `click`) from `js/bytecode-compiler.js` (`SYNTH_PRESETS`) into `RETRO_PRESETS` in `python/knexflow_library/synth.py` and `js/audio-synth.js`.
+      2. Ensure `js/bytecode-compiler.js` `SYNTH_PRESETS` includes all 8 canonical `RETRO_PRESETS` (`laser`, `jump`, `powerup`, `coin`, `explosion`, `hit`, `alarm`, `siren`) alongside the 4 shorthand aliases (`12` total presets across all runtimes).
+      3. Run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py`.
+    - **Verify:** `python tools/test_all.py`
+
+*All earlier phases through **Phase 31 (Milestones 1–84)** are complete; Phases 0–28 are archived in Section 7.*
 
 ---
 
@@ -317,9 +360,9 @@ Status updated: 2026-11-16 16:20
 
 ## 5. Validation & Test Health
 
-- **Unified Automated Test Suite (`python tools/test_all.py`):** **938 / 938 tests passing (100% pass rate)**
+- **Unified Automated Test Suite (`python tools/test_all.py`):** **943 / 943 tests passing (100% pass rate)**
   - **Node.js Test Suite (`node --test`):** **448 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, offline JS bytecode compiler & symbolic IR, platform/Android/Tauri bridges, ESP32 Web Serial/WebSocket/Web Bluetooth client & on-device audio offload, workspace perspectives & split layout, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control/firmware UIs, LCD pixel editor & studio UI, project bundler, audio telemetry / formant voice synthesis, GPU 3D compositor lifecycle optimization, webpage integration, High-DPI canvas scaling, and cross-language DSL conformance.
-  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **490 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, procedural audio cues / voice synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, 3D CAD viewer & 79100 robotics models, ROS 2 bridge, LD core/transpiler, standalone desktop & PyInstaller build tooling, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, session service, ESP32-S3 Serial/TCP/BLE bridge, LittleFS packager & PlatformIO build toolchain, cross-OS HID transport matrix, formatter/linter CLI, acoustic cadence detection, and math lowering.
+  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **495 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, procedural audio cues / voice synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, 3D CAD viewer & 79100 robotics models, ROS 2 bridge, LD core/transpiler, standalone desktop & PyInstaller build tooling, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, session service, ESP32-S3 Serial/TCP/BLE bridge & native C++ `esp32_audio_offload.h` synthesis/ADPCM verification, LittleFS packager & PlatformIO build toolchain, cross-OS HID transport matrix, formatter/linter CLI, acoustic cadence detection, and math lowering.
 - **Official Vendor Fixture Parity:** **57 / 57 official `.knexpackage` fixtures** matched byte-for-byte (`tests/fixtures/compiler/`).
 - **Physical Hardware Verification Matrix (`VID: 0x2A3A, PID: 0x03E8`):**
   - **Stored Slot 0:** Verified `motor_ab_test`, `closed_loop_button_test`, `obstacle_avoidance_test`, `sound_motion_test`, `sound_obstacle_avoidance`, `lion_mascot`, `WaypointPath`, and `PatrolHoming` (Motor Action 4 origin tare + multi-loop ultrasonic waypoint patrol).
@@ -328,7 +371,7 @@ Status updated: 2026-11-16 16:20
   - **Stored Slot 3:** Verified `OiiaOiiaCat` (16-frame 3D LCD animation + 150 BPM audio + Motor A turntable + TriLED beat pulse).
   - **Stored Slot 4:** Verified `LcdDashboard` (4-screen diagnostic telemetry dashboard with single-button cyclic navigation).
   - **Stored Slot 5:** Verified `ReactionBench` (hardware timer `0x06 0xFA` + PRNG `0x06 0xFB` reaction stopwatch with false-start detection).
-  - **Volatile Dev Slot 255 (`0xFF`):** Verified 1-click staging and `'CA'` remote start, ISD2130 speaker playback, procedural audio telemetry & robotic voice cues (`examples/standalone_audio_telemetry.kbas`), hardware breakpoint trapping (`'CF'`/`'CH'`) into `Paused` state (`state=2`), Packet 3 thread PC reporting, single-stepping (`'CC'`), live RAM variable injection (`'CG'`), resume (`'CE'`), halt (`'CB'`), and multi-level playback volume control with zero-flash ISD2130 ADPCM sound asset deduplication.
+  - **Volatile Dev Slot 255 (`0xFF`):** Verified 1-click staging and `'CA'` remote start, ISD2130 speaker playback, ESP32-S3 `AUDIO_STAGE` on-device PSRAM audio synthesis & ISD2130 ADPCM offload (`COM5`, `13,405 B` staged in `1.19s`, `upload_dev` `1.34s` uncached / `0.48s` cached), procedural audio telemetry & robotic voice cues (`examples/standalone_audio_telemetry.kbas`), hardware breakpoint trapping (`'CF'`/`'CH'`) into `Paused` state (`state=2`), Packet 3 thread PC reporting, single-stepping (`'CC'`), live RAM variable injection (`'CG'`), resume (`'CE'`), halt (`'CB'`), and multi-level playback volume control with zero-flash ISD2130 ADPCM sound asset deduplication.
   - **Passive & Factory Probes:** Verified 50 Hz Port 7 microphone (`data[50..51]`), 4-button membrane keypad (`data[54] ^ 0x0F`), `'XC'` serial query, `'XD'`/`'XE'` self-tests, and `'XH'` Port 2 ultrasonic EEPROM calibration table extraction.
 
 ---

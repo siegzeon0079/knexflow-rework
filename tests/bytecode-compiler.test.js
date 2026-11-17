@@ -161,11 +161,39 @@ test('compiles knex_play_melody (lion_fanfare) into ISD2130 soundArea and OUTPUT
   assert.equal(soundBytes.length, 131072);
   assert.ok(manifest.soundLength > 0);
   assert.equal(manifest.sounds.length, 1);
+  assert.equal(manifest.soundSampleRate, 16000);
 
   const raw = Buffer.from(manifest.controlProgram, 'base64');
   const startOffset = raw.readUInt16BE(0);
   const bytecode = raw.subarray(startOffset);
   assert.ok(bytecode.includes(0x0A), 'expected OUTPUT_SOUND (0x0A) opcode in compiled bytecode');
+});
+
+test('falls back to 8000 Hz when 16000 Hz audio exceeds 131072-byte soundArea capacity', () => {
+  const tones = [220, 330, 440, 550];
+  let chain = '';
+  for (let i = tones.length - 1; i >= 0; i--) {
+    const nextXml = chain ? `<next>${chain}</next>` : '';
+    chain = `
+      <block type="knex_tone">
+        <field name="FREQ">${tones[i]}</field>
+        <field name="DURATION">5.0</field>
+        ${nextXml}
+      </block>
+    `;
+  }
+  const xml = `
+    <xml xmlns="https://developers.google.com/blockly/xml">
+      <block type="knex_start">
+        <statement name="DO">${chain}</statement>
+      </block>
+    </xml>
+  `;
+
+  const manifest = compiler.compileWorkspace(xml, 'Overflow Fallback Test');
+  assert.equal(manifest.soundSampleRate, 8000);
+  assert.equal(manifest.sounds.length, 4);
+  assert.ok(manifest.soundLength > 0 && manifest.soundLength <= 131072);
 });
 
 test('compiles knex_audio_cue and knex_voice_say into ISD2130 soundArea via KnexAudioCues', () => {
@@ -200,4 +228,31 @@ test('compiles knex_audio_cue and knex_voice_say into ISD2130 soundArea via Knex
   const startOffset = raw.readUInt16BE(0);
   const bytecode = raw.subarray(startOffset);
   assert.ok(bytecode.includes(0x0A), 'expected OUTPUT_SOUND (0x0A) opcode in compiled bytecode');
+});
+
+test('falls back to 8000 Hz when 16000 Hz audio exceeds 131072-byte soundArea capacity', () => {
+  const tones = [220, 330, 440, 550];
+  let chain = '';
+  for (let i = tones.length - 1; i >= 0; i--) {
+    const nextXml = chain ? `<next>${chain}</next>` : '';
+    chain = `
+      <block type="knex_tone">
+        <field name="FREQ">${tones[i]}</field>
+        <field name="DURATION">5.0</field>
+        ${nextXml}
+      </block>
+    `;
+  }
+  const xml = `
+    <xml xmlns="https://developers.google.com/blockly/xml">
+      <block type="knex_start">
+        <statement name="DO">${chain}</statement>
+      </block>
+    </xml>
+  `;
+
+  const manifest = compiler.compileWorkspace(xml, 'Overflow Fallback Test');
+  assert.equal(manifest.soundSampleRate, 8000);
+  assert.equal(manifest.sounds.length, 4);
+  assert.ok(manifest.soundLength > 0 && manifest.soundLength <= 131072);
 });

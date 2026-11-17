@@ -132,25 +132,33 @@ def format_audio_offload_spec(desc: dict[str, Any]) -> str | None:
         clean = re.sub(r"[^a-zA-Z0-9_]", "", str(raw_name)).lower()
         return f"M:{clean}" if clean else None
     if dtype in ("note", "tone"):
-        freq = desc.get("freq")
+        freq = desc.get("freq") if desc.get("freq") is not None else desc.get("freq_hz")
         if freq is None:
             return None
         if desc.get("durationMs") is not None:
             dur_ms = max(1, round(float(desc["durationMs"])))
+        elif desc.get("duration_ms") is not None:
+            dur_ms = max(1, round(float(desc["duration_ms"])))
         elif desc.get("durationSec") is not None:
             dur_ms = max(1, round(float(desc["durationSec"]) * 1000))
+        elif desc.get("duration_sec") is not None:
+            dur_ms = max(1, round(float(desc["duration_sec"]) * 1000))
         else:
             dur_ms = 500
         return f"N:{max(0, round(float(freq) * 100))}:{dur_ms}"
-    if dtype == "synth":
-        sf = desc.get("startFreq")
-        ef = desc.get("endFreq")
+    if dtype in ("synth", "sweep"):
+        sf = desc.get("startFreq") if desc.get("startFreq") is not None else desc.get("start_hz")
+        ef = desc.get("endFreq") if desc.get("endFreq") is not None else desc.get("end_hz")
         if sf is None or ef is None:
             return None
         if desc.get("durationMs") is not None:
             dur_ms = max(1, round(float(desc["durationMs"])))
+        elif desc.get("duration_ms") is not None:
+            dur_ms = max(1, round(float(desc["duration_ms"])))
         elif desc.get("durationSec") is not None:
             dur_ms = max(1, round(float(desc["durationSec"]) * 1000))
+        elif desc.get("duration_sec") is not None:
+            dur_ms = max(1, round(float(desc["duration_sec"]) * 1000))
         else:
             dur_ms = 250
         wf_code = _OFFLOAD_WAVEFORM_CODES.get(str(desc.get("waveform", "square")).strip().lower(), "q")
@@ -363,6 +371,12 @@ class _LineBridgeBase:
             self._close_raw()
         except Exception:
             pass
+
+    def __enter__(self) -> _LineBridgeBase:
+        return self
+
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+        self.close()
 
 
 class Esp32SerialTransport(_LineBridgeBase):
@@ -866,7 +880,7 @@ def build_littlefs_partition(
     *,
     repo_root: str | object | None = None,
     output_bin: str | object | None = None,
-    partition_size: int = 0x9E0000,
+    partition_size: int = 0x200000,
     block_size: int = 4096,
     page_size: int = 256,
     flash_offset: int = 0x610000,

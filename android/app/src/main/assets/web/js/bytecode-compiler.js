@@ -46,6 +46,7 @@
   // ---------------------------------------------------------------------------
 
   const AUDIO_SAMPLE_RATE = 8000;
+  const HIGH_QUALITY_AUDIO_SAMPLE_RATE = 16000;
   const NOTE_FREQS = Object.freeze({
     C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00, B3: 246.94,
     C4: 261.63, 'C#4': 277.18, DB4: 277.18, D4: 293.66, 'D#4': 311.13, EB4: 311.13,
@@ -132,8 +133,9 @@
     return null;
   }
 
-  function synthesizeSegmentPcm(startFreq, endFreq, durationSec, waveform = 'square') {
-    const numSamples = Math.max(64, Math.min(AUDIO_SAMPLE_RATE * 6, Math.round(durationSec * AUDIO_SAMPLE_RATE)));
+  function synthesizeSegmentPcm(startFreq, endFreq, durationSec, waveform = 'square', sampleRate = AUDIO_SAMPLE_RATE) {
+    const rate = Number(sampleRate) || AUDIO_SAMPLE_RATE;
+    const numSamples = Math.max(64, Math.min(rate * 6, Math.round(durationSec * rate)));
     const samples = new Int16Array(numSamples);
     const fadeSamples = Math.min(80, Math.floor(numSamples / 6));
     let phase = 0;
@@ -145,7 +147,7 @@
         samples[i] = 0;
         continue;
       }
-      phase += (2 * Math.PI * freq) / AUDIO_SAMPLE_RATE;
+      phase += (2 * Math.PI * freq) / rate;
       let raw;
       if (waveform === 'sine') {
         raw = Math.sin(phase);
@@ -172,12 +174,12 @@
     return samples;
   }
 
-  function synthesizeMelodyPcm(notes) {
+  function synthesizeMelodyPcm(notes, sampleRate = AUDIO_SAMPLE_RATE) {
     const chunks = notes.map(([noteOrFreq, dur]) => {
       const freq = typeof noteOrFreq === 'number'
         ? noteOrFreq
         : (NOTE_FREQS[String(noteOrFreq).trim().toUpperCase()] ?? 440);
-      return synthesizeSegmentPcm(freq, freq, Math.max(0.05, Number(dur) || 0.2), 'square');
+      return synthesizeSegmentPcm(freq, freq, Math.max(0.05, Number(dur) || 0.2), 'square', sampleRate);
     });
     const total = chunks.reduce((acc, c) => acc + c.length, 0);
     const merged = new Int16Array(total);
@@ -212,12 +214,9 @@
     ];
   }
 
-  function preprocessAudioBlocks(xmlRoot) {
+  function preprocessAudioBlocks(xmlRoot, preferredSampleRate = HIGH_QUALITY_AUDIO_SAMPLE_RATE) {
     const encoder = getIsd2130Encoder();
     const audioCues = getAudioCues();
-    const keyToIndex = new Map();
-    const payloads = [];
-    const descriptors = [];
     const AUDIO_BLOCK_TYPES = [
       'knex_play_melody',
       'knex_play_note',
@@ -229,124 +228,152 @@
       'knex_voice_say',
     ];
 
+    const audioBlocks = [];
     for (const block of iterBlocks(xmlRoot)) {
       const btype = block.attrs.type || '';
-      if (!AUDIO_BLOCK_TYPES.includes(btype)) {
-        continue;
+      if (AUDIO_BLOCK_TYPES.includes(btype)) {
+        audioBlocks.push(block);
       }
-      if (!encoder) {
-        throw new Error('ISD2130 audio encoder (isd2130-encoder.js) is required to compile audio blocks offline.');
-      }
-
-      const vol = Math.max(0, Math.min(100, parseInt(fieldValue(block, 'VOLUME', '100'), 10) || 100));
-      let action = 1;
-      let key;
-      let pcm;
-      let descriptor = null;
-
-      if (btype === 'knex_play_melody') {
-        const melody = fieldValue(block, 'MELODY', 'lion_fanfare').toLowerCase();
-        key = `melody:${melody}`;
-        if (!keyToIndex.has(key)) {
-          const notes = MELODY_PRESETS[melody] || MELODY_PRESETS.lion_fanfare;
-          pcm = synthesizeMelodyPcm(notes);
-          descriptor = MELODY_PRESETS[melody]
-            ? { type: 'melody', name: melody, offloadable: true }
-            : { type: 'melody', name: 'lion_fanfare', offloadable: true };
-        }
-      } else if (btype === 'knex_play_note') {
-        const note = fieldValue(block, 'NOTE', 'C4').toUpperCase();
-        const dur = Math.max(0.05, Math.min(5.0, parseFloat(fieldValue(block, 'DURATION', '0.5')) || 0.5));
-        key = `note:${note}:${dur.toFixed(3)}`;
-        if (!keyToIndex.has(key)) {
-          const freq = NOTE_FREQS[note] ?? 261.63;
-          pcm = synthesizeSegmentPcm(freq, freq, dur, 'square');
-          descriptor = { type: 'note', freq, durationMs: Math.round(dur * 1000), offloadable: true };
-        }
-      } else if (btype === 'knex_tone') {
-        const freq = Math.max(50, Math.min(4000, parseFloat(fieldValue(block, 'FREQ', '440')) || 440));
-        const dur = Math.max(0.05, Math.min(5.0, parseFloat(fieldValue(block, 'DURATION', '0.5')) || 0.5));
-        key = `tone:${freq.toFixed(1)}:${dur.toFixed(3)}`;
-        if (!keyToIndex.has(key)) {
-          pcm = synthesizeSegmentPcm(freq, freq, dur, 'square');
-          descriptor = { type: 'tone', freq, durationMs: Math.round(dur * 1000), offloadable: true };
-        }
-      } else if (btype === 'knex_play_synth' || btype === 'knex_synth_effect') {
-        const presetName = fieldValue(block, 'EFFECT', fieldValue(block, 'PRESET', 'beep')).toLowerCase();
-        key = `synth:${presetName}`;
-        if (!keyToIndex.has(key)) {
-          const p = SYNTH_PRESETS[presetName] || SYNTH_PRESETS.beep;
-          pcm = synthesizeSegmentPcm(p.startFreq, p.endFreq, p.duration, p.waveform);
-          descriptor = {
-            type: 'synth',
-            startFreq: p.startFreq,
-            endFreq: p.endFreq,
-            durationMs: Math.round(p.duration * 1000),
-            waveform: p.waveform,
-            offloadable: true,
-          };
-        }
-      } else if (btype === 'knex_audio_cue' || btype === 'knex_voice_say') {
-        if (!audioCues) {
-          throw new Error('KnexAudioCues (audio-cues.js) is required to compile cue/say blocks offline.');
-        }
-        const w = fieldValue(block, 'WAIT', 'TRUE').toUpperCase();
-        action = ['FALSE', '0', 'NOWAIT', 'ONCE'].includes(w) ? 0 : 1;
-        if (btype === 'knex_audio_cue') {
-          const cueName = audioCues.canonicalCueName(fieldValue(block, 'CUE', 'ready'));
-          key = `cue:${cueName}`;
-          if (!keyToIndex.has(key)) {
-            pcm = Int16Array.from(audioCues.synthesizeCuePcm(cueName, AUDIO_SAMPLE_RATE));
-            descriptor = { type: 'cue', name: cueName, offloadable: false };
-          }
-        } else {
-          const prompt = audioCues.canonicalVoicePrompt(fieldValue(block, 'PROMPT', 'ready'));
-          key = `voice:${prompt}`;
-          if (!keyToIndex.has(key)) {
-            pcm = Int16Array.from(audioCues.synthesizeVoicePcm(prompt, AUDIO_SAMPLE_RATE));
-            descriptor = { type: 'voice', name: prompt, offloadable: false };
-          }
-        }
-      } else {
-        const wf = fieldValue(block, 'WAVEFORM', 'square').toLowerCase();
-        const sf = Math.max(20, Math.min(4000, parseFloat(fieldValue(block, 'START_FREQ', '150')) || 150));
-        const ef = Math.max(20, Math.min(4000, parseFloat(fieldValue(block, 'END_FREQ', '600')) || 600));
-        const dur = Math.max(0.05, Math.min(5.0, parseFloat(fieldValue(block, 'DURATION', '0.25')) || 0.25));
-        key = `custom:${wf}:${sf.toFixed(1)}:${ef.toFixed(1)}:${dur.toFixed(3)}`;
-        if (!keyToIndex.has(key)) {
-          pcm = synthesizeSegmentPcm(sf, ef, dur, wf);
-          descriptor = {
-            type: 'synth',
-            startFreq: sf,
-            endFreq: ef,
-            durationMs: Math.round(dur * 1000),
-            waveform: wf,
-            offloadable: true,
-          };
-        }
-      }
-
-      if (!keyToIndex.has(key)) {
-        keyToIndex.set(key, payloads.length);
-        const compressed = encoder.isd2130Encode(pcm, AUDIO_SAMPLE_RATE, 'high');
-        payloads.push(compressed instanceof Uint8Array ? compressed : new Uint8Array(compressed));
-        descriptors.push(descriptor || { type: 'unknown', offloadable: false });
-      }
-      rewriteToSoundOutput(block, keyToIndex.get(key), vol, action);
     }
-
-    if (payloads.length === 0) {
+    if (audioBlocks.length === 0) {
       return null;
     }
+    if (!encoder) {
+      throw new Error('ISD2130 audio encoder (isd2130-encoder.js) is required to compile audio blocks offline.');
+    }
 
-    const { area, usableLength, checksum } = buildSoundArea(payloads);
+    const encodeAtRate = (sampleRate) => {
+      const keyToIndex = new Map();
+      const payloads = [];
+      const descriptors = [];
+      const rewrites = [];
+
+      for (const block of audioBlocks) {
+        const btype = block.attrs.type || '';
+        const vol = Math.max(0, Math.min(100, parseInt(fieldValue(block, 'VOLUME', '100'), 10) || 100));
+        let action = 1;
+        let key;
+        let pcm;
+        let descriptor = null;
+
+        if (btype === 'knex_play_melody') {
+          const melody = fieldValue(block, 'MELODY', 'lion_fanfare').toLowerCase();
+          key = `melody:${melody}`;
+          if (!keyToIndex.has(key)) {
+            const notes = MELODY_PRESETS[melody] || MELODY_PRESETS.lion_fanfare;
+            pcm = synthesizeMelodyPcm(notes, sampleRate);
+            descriptor = MELODY_PRESETS[melody]
+              ? { type: 'melody', name: melody, offloadable: true }
+              : { type: 'melody', name: 'lion_fanfare', offloadable: true };
+          }
+        } else if (btype === 'knex_play_note') {
+          const note = fieldValue(block, 'NOTE', 'C4').toUpperCase();
+          const dur = Math.max(0.05, Math.min(5.0, parseFloat(fieldValue(block, 'DURATION', '0.5')) || 0.5));
+          key = `note:${note}:${dur.toFixed(3)}`;
+          if (!keyToIndex.has(key)) {
+            const freq = NOTE_FREQS[note] ?? 261.63;
+            pcm = synthesizeSegmentPcm(freq, freq, dur, 'square', sampleRate);
+            descriptor = { type: 'note', freq, durationMs: Math.round(dur * 1000), offloadable: true };
+          }
+        } else if (btype === 'knex_tone') {
+          const freq = Math.max(50, Math.min(4000, parseFloat(fieldValue(block, 'FREQ', '440')) || 440));
+          const dur = Math.max(0.05, Math.min(5.0, parseFloat(fieldValue(block, 'DURATION', '0.5')) || 0.5));
+          key = `tone:${freq.toFixed(1)}:${dur.toFixed(3)}`;
+          if (!keyToIndex.has(key)) {
+            pcm = synthesizeSegmentPcm(freq, freq, dur, 'square', sampleRate);
+            descriptor = { type: 'tone', freq, durationMs: Math.round(dur * 1000), offloadable: true };
+          }
+        } else if (btype === 'knex_play_synth' || btype === 'knex_synth_effect') {
+          const presetName = fieldValue(block, 'EFFECT', fieldValue(block, 'PRESET', 'beep')).toLowerCase();
+          key = `synth:${presetName}`;
+          if (!keyToIndex.has(key)) {
+            const p = SYNTH_PRESETS[presetName] || SYNTH_PRESETS.beep;
+            pcm = synthesizeSegmentPcm(p.startFreq, p.endFreq, p.duration, p.waveform, sampleRate);
+            descriptor = {
+              type: 'synth',
+              startFreq: p.startFreq,
+              endFreq: p.endFreq,
+              durationMs: Math.round(p.duration * 1000),
+              waveform: p.waveform,
+              offloadable: true,
+            };
+          }
+        } else if (btype === 'knex_audio_cue' || btype === 'knex_voice_say') {
+          if (!audioCues) {
+            throw new Error('KnexAudioCues (audio-cues.js) is required to compile cue/say blocks offline.');
+          }
+          const w = fieldValue(block, 'WAIT', 'TRUE').toUpperCase();
+          action = ['FALSE', '0', 'NOWAIT', 'ONCE'].includes(w) ? 0 : 1;
+          if (btype === 'knex_audio_cue') {
+            const cueName = audioCues.canonicalCueName(fieldValue(block, 'CUE', 'ready'));
+            key = `cue:${cueName}`;
+            if (!keyToIndex.has(key)) {
+              pcm = Int16Array.from(audioCues.synthesizeCuePcm(cueName, sampleRate));
+              descriptor = { type: 'cue', name: cueName, offloadable: false };
+            }
+          } else {
+            const prompt = audioCues.canonicalVoicePrompt(fieldValue(block, 'PROMPT', 'ready'));
+            key = `voice:${prompt}`;
+            if (!keyToIndex.has(key)) {
+              pcm = Int16Array.from(audioCues.synthesizeVoicePcm(prompt, sampleRate));
+              descriptor = { type: 'voice', name: prompt, offloadable: false };
+            }
+          }
+        } else {
+          const wf = fieldValue(block, 'WAVEFORM', 'square').toLowerCase();
+          const sf = Math.max(20, Math.min(4000, parseFloat(fieldValue(block, 'START_FREQ', '150')) || 150));
+          const ef = Math.max(20, Math.min(4000, parseFloat(fieldValue(block, 'END_FREQ', '600')) || 600));
+          const dur = Math.max(0.05, Math.min(5.0, parseFloat(fieldValue(block, 'DURATION', '0.25')) || 0.25));
+          key = `custom:${wf}:${sf.toFixed(1)}:${ef.toFixed(1)}:${dur.toFixed(3)}`;
+          if (!keyToIndex.has(key)) {
+            pcm = synthesizeSegmentPcm(sf, ef, dur, wf, sampleRate);
+            descriptor = {
+              type: 'synth',
+              startFreq: sf,
+              endFreq: ef,
+              durationMs: Math.round(dur * 1000),
+              waveform: wf,
+              offloadable: true,
+            };
+          }
+        }
+
+        if (!keyToIndex.has(key)) {
+          keyToIndex.set(key, payloads.length);
+          const compressed = encoder.isd2130Encode(pcm, sampleRate, 'high');
+          payloads.push(compressed instanceof Uint8Array ? compressed : new Uint8Array(compressed));
+          descriptors.push(descriptor || { type: 'unknown', offloadable: false });
+        }
+        rewrites.push({ block, soundIndex: keyToIndex.get(key), vol, action });
+      }
+
+      const { area, usableLength, checksum } = buildSoundArea(payloads);
+      return { area, usableLength, checksum, payloads, descriptors, rewrites, sampleRate };
+    };
+
+    const requestedRate = Number(preferredSampleRate) || HIGH_QUALITY_AUDIO_SAMPLE_RATE;
+    let encoded;
+    try {
+      encoded = encodeAtRate(requestedRate);
+    } catch (err) {
+      if (err instanceof RangeError && requestedRate > AUDIO_SAMPLE_RATE) {
+        encoded = encodeAtRate(AUDIO_SAMPLE_RATE);
+      } else {
+        throw err;
+      }
+    }
+
+    for (const rw of encoded.rewrites) {
+      rewriteToSoundOutput(rw.block, rw.soundIndex, rw.vol, rw.action);
+    }
+
     return {
-      soundArea: bytesToBase64(area),
-      soundLength: usableLength,
-      soundChecksum: checksum,
-      sounds: payloads.map((p) => bytesToBase64(p)),
-      soundDescriptors: descriptors,
-      soundSampleRate: AUDIO_SAMPLE_RATE,
+      soundArea: bytesToBase64(encoded.area),
+      soundLength: encoded.usableLength,
+      soundChecksum: encoded.checksum,
+      sounds: encoded.payloads.map((p) => bytesToBase64(p)),
+      soundDescriptors: encoded.descriptors,
+      soundSampleRate: encoded.sampleRate,
     };
   }
 
@@ -732,7 +759,7 @@
         }
         ir.addInstruction(new Instruction(Opcode.SET_MOTORS, ctx.nextId(), ops, gotoTarget));
       } else if (btype === 'knex_variable_set') {
-        const varName = fieldValue(block, 'VAR', 'x').toLowerCase();
+        const varName = fieldValue(block, 'NAME', fieldValue(block, 'VAR', 'count')).toLowerCase();
         const varId = ctx.allocVar(varName);
         const valExpr = fieldValue(block, 'VALUE', '0');
         const rpn = compileExpression(valExpr, 'Variable expression', null, null, ctx.variables, ir.requiredSensors);
@@ -784,11 +811,22 @@
       } else if (['knex_if_condition', 'knex_if_variable', 'knex_if_sensor_distance', 'knex_if_boolean'].includes(btype)) {
         let condText;
         if (btype === 'knex_if_variable') {
-          condText = `${fieldValue(block, 'VAR', 'x')} ${fieldValue(block, 'OP', '==')} ${fieldValue(block, 'VALUE', '0')}`;
+          const left = fieldValue(block, 'LEFT', fieldValue(block, 'VAR', 'count'));
+          const op = fieldValue(block, 'OPERATOR', fieldValue(block, 'OP', '<'));
+          const right = fieldValue(block, 'RIGHT', fieldValue(block, 'VALUE', '3'));
+          condText = `${left} ${op} ${right}`;
         } else if (btype === 'knex_if_sensor_distance') {
-          condText = `distance(${fieldValue(block, 'PORT', '1')}) ${fieldValue(block, 'OP', '<')} ${fieldValue(block, 'VALUE', '150')}`;
+          const port = fieldValue(block, 'PORT', '1');
+          const op = fieldValue(block, 'OPERATOR', fieldValue(block, 'OP', '<'));
+          const thresh = fieldValue(block, 'THRESHOLD', fieldValue(block, 'VALUE', '150'));
+          condText = `distance(${port}) ${op} ${thresh}`;
         } else if (btype === 'knex_if_boolean') {
-          condText = `button(${fieldValue(block, 'PORT', '1')}) ${fieldValue(block, 'OP', '==')} ${fieldValue(block, 'VALUE', '1')}`;
+          const explicitCond = fieldValue(block, 'CONDITION', '');
+          if (explicitCond) {
+            condText = explicitCond;
+          } else {
+            condText = `button(${fieldValue(block, 'PORT', '1')}) ${fieldValue(block, 'OP', '==')} ${fieldValue(block, 'VALUE', '1')}`;
+          }
         } else {
           condText = fieldValue(block, 'CONDITION', '1 == 1');
         }
@@ -872,7 +910,7 @@
     }
 
     const xmlRoot = parseXmlTree(workspaceXml);
-    const audioData = preprocessAudioBlocks(xmlRoot);
+    const audioData = preprocessAudioBlocks(xmlRoot, options && options.soundSampleRate);
     const topBlocks = (xmlRoot.children || []).filter((c) => c.tag === 'block');
     const starts = topBlocks.filter((b) => b.attrs.type === 'knex_start');
     if (starts.length !== 1) {

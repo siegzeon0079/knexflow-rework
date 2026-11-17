@@ -467,7 +467,7 @@
           };
           const next = (this._bleWriteChain || Promise.resolve()).then(flushTask, flushTask);
           this._bleFlushPromise = next;
-          this._bleWriteChain = next.catch(() => {});
+          this._bleWriteChain = next.catch(() => { });
         }
         await this._bleFlushPromise;
         return;
@@ -501,7 +501,7 @@
           };
           const next = this._bleWriteChain.then(flushTask, flushTask);
           this._bleFlushPromise = next;
-          this._bleWriteChain = next.catch(() => {});
+          this._bleWriteChain = next.catch(() => { });
         }
         await this._bleFlushPromise;
         return;
@@ -509,7 +509,7 @@
       throw new Error('ESP32 bridge is not connected.');
     }
 
-    async _sendCommand(line, timeoutMs = 1500) {
+    async _sendCommand(line, timeoutMs = 4000) {
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
           const pos = this._pendingCtrlResolvers.indexOf(onReply);
@@ -651,10 +651,11 @@
           data: new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength),
         };
         if (typeof entry.device.oninputreport === 'function') {
-          try { entry.device.oninputreport(event); } catch (_) {}
+          try { entry.device.oninputreport(event); } catch (_) { }
         }
         for (const fn of entry.listeners) {
-          try { fn(event); } catch (_) {}
+          if (fn === entry.device.oninputreport) continue;
+          try { fn(event); } catch (_) { }
         }
       }
     }
@@ -730,28 +731,28 @@
       this.mode = null;
 
       if (this.reader) {
-        try { await this.reader.cancel(); } catch (_) {}
-        try { this.reader.releaseLock(); } catch (_) {}
+        try { await this.reader.cancel(); } catch (_) { }
+        try { this.reader.releaseLock(); } catch (_) { }
         this.reader = null;
       }
       if (this.writer) {
-        try { this.writer.releaseLock(); } catch (_) {}
+        try { this.writer.releaseLock(); } catch (_) { }
         this.writer = null;
       }
       if (this.port) {
-        try { await this.port.close(); } catch (_) {}
+        try { await this.port.close(); } catch (_) { }
         this.port = null;
       }
       if (this.ws) {
-        try { this.ws.close(); } catch (_) {}
+        try { this.ws.close(); } catch (_) { }
         this.ws = null;
       }
       if (this.bleRxChar) {
         if (this._onBleRxNotify && typeof this.bleRxChar.removeEventListener === 'function') {
-          try { this.bleRxChar.removeEventListener('characteristicvaluechanged', this._onBleRxNotify); } catch (_) {}
+          try { this.bleRxChar.removeEventListener('characteristicvaluechanged', this._onBleRxNotify); } catch (_) { }
         }
         if (typeof this.bleRxChar.stopNotifications === 'function') {
-          try { await this.bleRxChar.stopNotifications(); } catch (_) {}
+          try { await this.bleRxChar.stopNotifications(); } catch (_) { }
         }
         this.bleRxChar = null;
       }
@@ -759,17 +760,17 @@
       this.bleTxChar = null;
       if (this.bleDevice) {
         if (this._onBleDisconnected && typeof this.bleDevice.removeEventListener === 'function') {
-          try { this.bleDevice.removeEventListener('gattserverdisconnected', this._onBleDisconnected); } catch (_) {}
+          try { this.bleDevice.removeEventListener('gattserverdisconnected', this._onBleDisconnected); } catch (_) { }
         }
         if (this.bleDevice.gatt && this.bleDevice.gatt.connected && typeof this.bleDevice.gatt.disconnect === 'function') {
-          try { this.bleDevice.gatt.disconnect(); } catch (_) {}
+          try { this.bleDevice.gatt.disconnect(); } catch (_) { }
         }
         this.bleDevice = null;
       }
       this._onBleDisconnected = null;
       this.bleServer = null;
       if (this._androidBle) {
-        try { this._androidBle.disconnect(); } catch (_) {}
+        try { this._androidBle.disconnect(); } catch (_) { }
         this._androidBle = null;
       }
       if (typeof this.onStateChange === 'function') {

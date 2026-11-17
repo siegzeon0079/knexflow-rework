@@ -73,7 +73,7 @@ def preprocess_audio_synth_blocks(root: ET.Element, *, quality: str = "high") ->
     if not is_audio_compiler_available():
         return []
 
-    from .audio import generate_melody_wav, parse_note_frequency, parse_rtttl
+    from .audio import RTTTL_PRESETS, generate_melody_wav, parse_note_frequency, parse_rtttl
     from .audio_cues import synthesize_cue_wav, synthesize_voice_wav
     from .synth import RETRO_PRESETS, SynthParams, synthesize_wav
 
@@ -249,11 +249,18 @@ def preprocess_audio_synth_blocks(root: ET.Element, *, quality: str = "high") ->
                             quality=melody_quality,
                         )
                     )
-                    descriptors.append({
-                        "type": "pairs",
-                        "notes": [[round(f), max(50, round(d * 1000))] for f, d in notes],
-                        "offloadable": True,
-                    })
+                    if melody in RTTTL_PRESETS:
+                        descriptors.append({
+                            "type": "melody",
+                            "name": melody,
+                            "offloadable": True,
+                        })
+                    else:
+                        descriptors.append({
+                            "type": "pairs",
+                            "notes": [[round(f), max(50, round(d * 1000))] for f, d in notes],
+                            "offloadable": True,
+                        })
             s_idx = key_to_index[key]
             _set_block_fields(
                 el,

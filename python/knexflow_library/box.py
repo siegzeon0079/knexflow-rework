@@ -567,6 +567,9 @@ class KnexBox:
         self._current_scope.append(node)
         return self
 
+    clear_lcd = display_clear
+    clear_display = display_clear
+
     def animate_text(
         self,
         line: int,
@@ -665,6 +668,8 @@ class KnexBox:
     def show_mascot(self, animated: bool = False, frame_duration: float = 0.12, sound: bool = True) -> KnexBox:
         """Display the official K'NEX Flow Lion feline mascot on the LCD."""
         return _media.sequence_mascot(self, animated=animated, frame_duration=frame_duration, sound=sound)
+
+    show_lion_mascot = show_mascot
 
     def roar(self, sound: bool = True) -> KnexBox:
         """Display the roaring lion mascot frame with open jaws and canine fangs and play realistic roar audio."""

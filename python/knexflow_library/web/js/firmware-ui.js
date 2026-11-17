@@ -321,9 +321,15 @@
           document.documentElement?.getAttribute('data-env') === 'android-webview' ||
           (typeof window !== 'undefined' && Boolean(window.KnexAndroidNative))
         ));
+      const isEsp32SoftAp = Boolean(
+        bridge && typeof bridge.isEsp32SoftApHost === 'function' && bridge.isEsp32SoftApHost()
+      );
+      const isEsp32BridgeOnly = Boolean(
+        this.hid && this.hid.isConnected && this.hid.device && this.hid.device._esp32Client &&
+        !(this.studio && this.studio.isConnected)
+      );
 
-      // On Android WebView, compile 100% offline on-device via pure-JS bytecode compiler
-      if (isAndroidWebView && jsCompiler) {
+      const compileOfflineWithJs = () => {
         const result = jsCompiler.compileWorkspace(workspaceXml, programName);
         if (imageArea && (!result.imageArea || result.imageLength === 0)) {
           result.imageArea = imageArea;
@@ -333,6 +339,11 @@
           this.renderResourceProfileBar(result.resourceProfile);
         }
         return result;
+      };
+
+      // On Android WebView or ESP32-S3 On-Chip Web Studio / Bridge, compile 100% offline via pure-JS bytecode compiler
+      if ((isAndroidWebView || isEsp32SoftAp || isEsp32BridgeOnly) && jsCompiler) {
+        return compileOfflineWithJs();
       }
 
       // In standalone desktop mode, always use native Tauri IPC
@@ -358,7 +369,7 @@
       }
 
       // Web mode: use configured studio baseUrl or standard API endpoint,
-      // falling back to offline JS compiler if backend is unreachable.
+      // falling back to offline JS compiler if backend is unreachable or static-hosted (e.g. HTTP 404).
       const targetUrl = (this.studio && this.studio.baseUrl)
         ? `${this.studio.baseUrl}/api/compile`
         : '/api/compile';
@@ -372,21 +383,16 @@
         });
       } catch (err) {
         if (jsCompiler) {
-          const result = jsCompiler.compileWorkspace(workspaceXml, programName);
-          if (imageArea && (!result.imageArea || result.imageLength === 0)) {
-            result.imageArea = imageArea;
-            result.imageLength = imageLength || 32768;
-          }
-          if (result && result.resourceProfile) {
-            this.renderResourceProfileBar(result.resourceProfile);
-          }
-          return result;
+          return compileOfflineWithJs();
         }
         throw new Error(`Compiler service unreachable (${err.message}). Ensure K'NEX Studio backend is active.`);
       }
 
       const contentType = response.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
+        if (jsCompiler && (response.status === 404 || response.status === 405 || response.status === 501)) {
+          return compileOfflineWithJs();
+        }
         throw new Error(`Compiler service returned an invalid response (HTTP ${response.status}). Expected JSON.`);
       }
 

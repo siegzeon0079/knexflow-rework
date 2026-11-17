@@ -730,6 +730,166 @@ class Esp32BridgeTests(unittest.TestCase):
         self.assertEqual(dry_t.staged_audio[0]["slot"], 255)
         self.assertFalse(dry_t.closed)
 
+    def test_cpp_esp32_audio_offload_header_end_to_end_synthesis_and_framing(self) -> None:
+        import shutil
+        import subprocess
+        import tempfile
+        from knexflow_library.isd2130 import isd2130_decode
+        from knexflow_library.packages import parse_sound_area
+
+        gpp = shutil.which("g++")
+        if not gpp:
+            self.skipTest("g++ not available on PATH")
+
+        hdr = (ROOT / "firmware" / "esp32_knex_bridge" / "esp32_audio_offload.h").resolve()
+        cpp_stub = """
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
+#include <string.h>
+#include <string>
+#include <vector>
+#include <algorithm>
+using std::min;
+using std::max;
+#define MALLOC_CAP_SPIRAM 1
+#define MALLOC_CAP_8BIT 2
+static inline void* heap_caps_malloc(size_t s, int) { return malloc(s); }
+#ifdef _WIN32
+#define strcasecmp _stricmp
+#endif
+class String {
+public:
+    std::string s;
+    String() {}
+    String(const char* c) : s(c ? c : "") {}
+    String(const std::string& st) : s(st) {}
+    int length() const { return (int)s.size(); }
+    const char* c_str() const { return s.c_str(); }
+    int indexOf(char ch, int from = 0) const {
+        if (from < 0 || from >= (int)s.size()) return -1;
+        size_t p = s.find(ch, (size_t)from);
+        return p == std::string::npos ? -1 : (int)p;
+    }
+    String substring(int a) const {
+        if (a < 0) a = 0;
+        if (a >= (int)s.size()) return String("");
+        return String(s.substr((size_t)a));
+    }
+    String substring(int a, int b) const {
+        if (a < 0) a = 0;
+        if (b <= a || a >= (int)s.size()) return String("");
+        return String(s.substr((size_t)a, (size_t)(b - a)));
+    }
+    void trim() {
+        while (!s.empty() && (s.front() == ' ' || s.front() == '\\t' || s.front() == '\\r' || s.front() == '\\n')) s.erase(s.begin());
+        while (!s.empty() && (s.back() == ' ' || s.back() == '\\t' || s.back() == '\\r' || s.back() == '\\n')) s.pop_back();
+    }
+    bool startsWith(const char* pfx) const {
+        size_t n = strlen(pfx);
+        return s.size() >= n && s.compare(0, n, pfx) == 0;
+    }
+    float toFloat() const { return strtof(s.c_str(), nullptr); }
+    char charAt(int i) const { return (i >= 0 && i < (int)s.size()) ? s[(size_t)i] : 0; }
+};
+"""
+        cpp_main = """
+static std::vector<std::vector<uint8_t>> g_reports;
+static bool cap_send(const uint8_t* r64) {
+    g_reports.emplace_back(r64, r64 + 64);
+    return true;
+}
+static bool cap_ack(uint32_t) { return true; }
+int main(int argc, char** argv) {
+    int slot = atoi(argv[1]);
+    uint32_t len = 0, sum = 0;
+    String err;
+    bool ok = esp32_stage_audio_offload(
+        slot,
+        5333,
+        String("M:star_wars|N:44000:250|S:15000:60000:200:t|P:262,150;0,80;330,150"),
+        cap_send,
+        cap_ack,
+        &len,
+        &sum,
+        err
+    );
+    if (!ok) {
+        fprintf(stderr, "ERR %s\\n", err.c_str());
+        return 1;
+    }
+    FILE* f = fopen(argv[2], "wb");
+    for (auto& r : g_reports) fwrite(r.data(), 1, 64, f);
+    fclose(f);
+    printf("%u %u %zu\\n", (unsigned)len, (unsigned)sum, g_reports.size());
+    return 0;
+}
+"""
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td)
+            (td_p / "Arduino.h").write_text("// stub\n", encoding="utf-8")
+            (td_p / "esp_heap_caps.h").write_text("// stub\n", encoding="utf-8")
+            main_cpp = td_p / "test_offload.cpp"
+            main_cpp.write_text(
+                cpp_stub + f'\n#include "{hdr.as_posix()}"\n' + cpp_main,
+                encoding="utf-8",
+            )
+            exe = td_p / "test_offload.exe"
+            subprocess.run([gpp, "-O2", "-I", str(td_p), str(main_cpp), "-o", str(exe)], check=True)
+
+            # 1. Verify Slot 255 ('ME') framing & ADPCM soundArea integrity
+            out255 = td_p / "reports255.bin"
+            res255 = subprocess.run([str(exe), "255", str(out255)], capture_output=True, text=True, check=True)
+            slen, ssum, _ = map(int, res255.stdout.strip().split())
+            raw255 = out255.read_bytes()
+            reports255 = [raw255[i : i + 64] for i in range(0, len(raw255), 64)]
+            self.assertEqual(reports255[0][:3], b"\x4d\x45\x00")
+            self.assertEqual(reports255[-1][:3], b"\x4d\x45\x02")
+            area255 = bytearray(0x20000)
+            idx = 1
+            while idx < len(reports255) - 1:
+                hdr_pkt = reports255[idx]
+                self.assertEqual(hdr_pkt[:3], b"\x4d\x45\x01")
+                off = int.from_bytes(hdr_pkt[3:6], "big")
+                for s in range(4):
+                    area255[off + s * 64 : off + (s + 1) * 64] = reports255[idx + 1 + s]
+                idx += 5
+
+            fin_len = int.from_bytes(reports255[-1][3:6], "big")
+            fin_sum = int.from_bytes(reports255[-1][6:10], "big")
+            self.assertEqual(fin_len, slen)
+            self.assertEqual(fin_sum, sum(area255[:slen]) & 0xFFFFFFFF)
+
+            entries = parse_sound_area(bytes(area255), slen, ssum)
+            self.assertEqual(len(entries), 4)
+            for entry in entries:
+                self.assertEqual((entry.payload[0] >> 5) & 0x07, 1)  # 5333 Hz code = 1
+                pcm = isd2130_decode(entry.payload)
+                self.assertGreater(len(pcm), 100)
+
+            # 2. Verify Slot 0 ('MD' Area 2) framing matches identical soundArea
+            out0 = td_p / "reports0.bin"
+            res0 = subprocess.run([str(exe), "0", str(out0)], capture_output=True, text=True, check=True)
+            slen0, ssum0, _ = map(int, res0.stdout.strip().split())
+            self.assertEqual(slen0, slen)
+            self.assertEqual(ssum0, ssum)
+            raw0 = out0.read_bytes()
+            reports0 = [raw0[i : i + 64] for i in range(0, len(raw0), 64)]
+            area0 = bytearray(0x20000)
+            idx = 0
+            while idx < len(reports0):
+                pkt = reports0[idx]
+                if pkt[:3] == b"\x4d\x44\x00":
+                    self.assertEqual(pkt[3:5], b"\x00\x02")
+                    idx += 1
+                    continue
+                self.assertEqual(pkt[:5], b"\x4d\x44\x02\x00\x02")
+                off = int.from_bytes(pkt[5:8], "big")
+                for s in range(4):
+                    area0[off + s * 64 : off + (s + 1) * 64] = reports0[idx + 1 + s]
+                idx += 5
+            self.assertEqual(bytes(area0), bytes(area255))
+
 
 if __name__ == "__main__":
     unittest.main()
