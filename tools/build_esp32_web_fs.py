@@ -50,6 +50,20 @@ MIME_TYPES = {
     ".txt": "text/plain; charset=utf-8",
 }
 
+TEXT_EXTENSIONS = {
+    ".html",
+    ".htm",
+    ".css",
+    ".js",
+    ".mjs",
+    ".json",
+    ".svg",
+    ".txt",
+    ".xml",
+    ".md",
+    ".map",
+}
+
 
 @dataclass(frozen=True)
 class PackagedAsset:
@@ -88,14 +102,40 @@ def collect_web_assets(src_root: Path = ROOT) -> list[Path]:
     return rels
 
 
-def build_packaged_assets(src_root: Path = ROOT) -> list[PackagedAsset]:
+def _raw_asset_matches(path: Path, a: bytes, b: bytes) -> bool:
+    """Compare raw asset payloads, ignoring CRLF vs LF differences on text assets."""
+    if a == b:
+        return True
+    if path.suffix.lower() in TEXT_EXTENSIONS:
+        return a.replace(b"\r\n", b"\n") == b.replace(b"\r\n", b"\n")
+    return False
+
+
+def build_packaged_assets(
+    src_root: Path = ROOT,
+    output_dir: Path | None = None,
+) -> list[PackagedAsset]:
     """Read and deterministically gzip all canonical Web Studio assets."""
     rels = collect_web_assets(src_root)
     assets: list[PackagedAsset] = []
     for idx, rel in enumerate(rels):
         src_file = src_root / rel
         raw_bytes = src_file.read_bytes()
-        gz_bytes = gzip.compress(raw_bytes, compresslevel=9, mtime=0)
+        gz_bytes: bytes | None = None
+        if output_dir is not None:
+            existing_gz_path = output_dir / "data" / "w" / f"{idx:03d}.gz"
+            if existing_gz_path.is_file():
+                try:
+                    existing_gz = existing_gz_path.read_bytes()
+                    if len(existing_gz) >= 10 and existing_gz[4:8] == b"\x00\x00\x00\x00":
+                        existing_raw = gzip.decompress(existing_gz)
+                        if _raw_asset_matches(src_file, existing_raw, raw_bytes):
+                            raw_bytes = existing_raw
+                            gz_bytes = existing_gz
+                except Exception:
+                    gz_bytes = None
+        if gz_bytes is None:
+            gz_bytes = gzip.compress(raw_bytes, compresslevel=9, mtime=0)
         url_path = "/" + rel.as_posix()
         fs_path = f"/w/{idx:03d}.gz"
         assets.append(
@@ -191,7 +231,7 @@ def check_esp32_web_fs(
     output_dir: Path = DEFAULT_OUTPUT_DIR,
 ) -> tuple[bool, list[str]]:
     """Verify generated LittleFS assets, header, and manifest match src_root."""
-    assets = build_packaged_assets(src_root)
+    assets = build_packaged_assets(src_root, output_dir=output_dir)
     errors: list[str] = []
 
     data_w_dir = output_dir / "data" / "w"
@@ -208,8 +248,16 @@ def check_esp32_web_fs(
     for path, expected_bytes in expected_files.items():
         if not path.is_file():
             errors.append(f"Missing generated file: {path}")
-        elif path.read_bytes() != expected_bytes:
-            errors.append(f"Stale generated file: {path}")
+        else:
+            actual_bytes = path.read_bytes()
+            if path.suffix.lower() in {".h", ".json"}:
+                actual_cmp = actual_bytes.replace(b"\r\n", b"\n")
+                expected_cmp = expected_bytes.replace(b"\r\n", b"\n")
+            else:
+                actual_cmp = actual_bytes
+                expected_cmp = expected_bytes
+            if actual_cmp != expected_cmp:
+                errors.append(f"Stale generated file: {path}")
 
     if data_w_dir.is_dir():
         for existing in sorted(data_w_dir.iterdir()):
@@ -224,7 +272,7 @@ def build_esp32_web_fs(
     output_dir: Path = DEFAULT_OUTPUT_DIR,
 ) -> dict[str, int]:
     """Write gzipped LittleFS assets, C++ route header, and manifest.json."""
-    assets = build_packaged_assets(src_root)
+    assets = build_packaged_assets(src_root, output_dir=output_dir)
     data_w_dir = output_dir / "data" / "w"
     data_w_dir.mkdir(parents=True, exist_ok=True)
 

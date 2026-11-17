@@ -211,7 +211,17 @@ class Esp32BridgeTests(unittest.TestCase):
             types.SimpleNamespace(device="COM3", description="USB-Enhanced-SERIAL CH343 (COM3)", hwid="USB\\VID_1A86&PID_55D3", vid=0x1A86, pid=0x55D3),
             types.SimpleNamespace(device="COM1", description="Standard Serial Port", hwid="ACPI\\PNP0501", vid=None, pid=None),
         ]
-        with mock.patch("serial.tools.list_ports.comports", return_value=fake_ports):
+        fake_list_ports = types.SimpleNamespace(comports=mock.Mock(return_value=fake_ports))
+        fake_tools = types.SimpleNamespace(list_ports=fake_list_ports)
+        fake_serial_pkg = types.SimpleNamespace(tools=fake_tools)
+        with mock.patch.dict(
+            sys.modules,
+            {
+                "serial": fake_serial_pkg,
+                "serial.tools": fake_tools,
+                "serial.tools.list_ports": fake_list_ports,
+            },
+        ):
             found = discover_esp32_ports()
         self.assertEqual(len(found), 1)
         self.assertEqual(found[0].device, "COM3")

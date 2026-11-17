@@ -56,6 +56,19 @@ class TestEsp32WebFs(unittest.TestCase):
             self.assertIn(font_url, header_text)
             self.assertIn("find_web_fs_route", header_text)
 
+            # Verify CRLF vs LF line-ending checkout equivalence (Windows vs Linux CI)
+            (src_root / "css" / "custom.css").write_bytes(b"body {\r\n  color: #fff;\r\n}\r\n")
+            web_fs.build_esp32_web_fs(src_root=src_root, output_dir=out_dir)
+            (src_root / "css" / "custom.css").write_bytes(b"body {\n  color: #fff;\n}\n")
+            ok_lf, errors_lf = web_fs.check_esp32_web_fs(src_root=src_root, output_dir=out_dir)
+            self.assertTrue(ok_lf, f"Expected LF checkout to match CRLF build, got: {errors_lf}")
+
+            # Actual content modification must still fail check
+            (src_root / "css" / "custom.css").write_bytes(b"body {\n  color: #000;\n}\n")
+            ok_modified, _ = web_fs.check_esp32_web_fs(src_root=src_root, output_dir=out_dir)
+            self.assertFalse(ok_modified)
+            web_fs.build_esp32_web_fs(src_root=src_root, output_dir=out_dir)
+
             # Orphan file triggers check failure, and rebuild prunes it
             orphan = out_dir / "data" / "w" / "999.gz"
             orphan.write_bytes(b"stale")
