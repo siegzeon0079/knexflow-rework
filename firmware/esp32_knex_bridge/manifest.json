@@ -1,7 +1,7 @@
 {
   "file_count": 76,
-  "total_raw_bytes": 3319327,
-  "total_gz_bytes": 863398,
+  "total_raw_bytes": 3322228,
+  "total_gz_bytes": 863946,
   "routes": [
     {
       "url_path": "/css/custom.css",
@@ -88,10 +88,10 @@
       "url_path": "/js/blocks.js",
       "fs_path": "/w/009.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 34749,
-      "gz_size": 5613,
-      "raw_sha256": "c36b2f9cd58a7d344d595096660791456b928fac01b2b5556b8175d1c6188bfd",
-      "gz_sha256": "c8935532a8417952733051b15763cbd1d90f0f3c87c005819d70bd6aa92c6f37"
+      "raw_size": 35287,
+      "gz_size": 5708,
+      "raw_sha256": "3818519c24136439d17df99fd89f4768d505a234038ea3be63605f89be6e0de2",
+      "gz_sha256": "6a009cfcebea88cfae4f12457264dcf1d85c33eb65373ac4a8f28207a0aa56bc"
     },
     {
       "url_path": "/js/browser-tone.js",
@@ -106,10 +106,10 @@
       "url_path": "/js/bytecode-compiler.js",
       "fs_path": "/w/011.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 62905,
-      "gz_size": 14284,
-      "raw_sha256": "e72888481d350d9b1587a0a2f72973d5408d385e002beef6a6e87a589c287758",
-      "gz_sha256": "7af1287893ef34ac63aa405ea4b9143a7fd8b9e72dc51cbaa4a235ca06cfb493"
+      "raw_size": 63480,
+      "gz_size": 14393,
+      "raw_sha256": "1e9c93301c135e884be06b5dd00d019917a30a455cd11c9f24c882da8b2b593d",
+      "gz_sha256": "36d4e2f2377ce796aa766f2fdc947c47bcda1baff78bfb46b9ae2c0b9650f1be"
     },
     {
       "url_path": "/js/bytecode-ir.js",
@@ -178,10 +178,10 @@
       "url_path": "/js/generators.js",
       "fs_path": "/w/019.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 21389,
-      "gz_size": 3789,
-      "raw_sha256": "40fa06e2b78fd6843969d27ce79e97e457e95929b63c6d6a8946b87e53a44b04",
-      "gz_sha256": "867ccbce624a0b8c8260806907437142918af4e79b15f33606ee6a5436d9567b"
+      "raw_size": 21795,
+      "gz_size": 3878,
+      "raw_sha256": "ce52ba8f2527519c976d85c4f1e9bd96457594e7d20d735ac23be2b3a92398c2",
+      "gz_sha256": "3dbd359f0cfd938ae8b1d7c1709933f57f7a54ab82124ee1f3cc597f60489f1d"
     },
     {
       "url_path": "/js/hid-engine.js",
@@ -331,10 +331,10 @@
       "url_path": "/js/programming.js",
       "fs_path": "/w/036.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 78560,
-      "gz_size": 15434,
-      "raw_sha256": "8ea33d0fbd80fd96d368a13a2c1e5fac7c478a6a6337d0230d4fbe667c7df131",
-      "gz_sha256": "1a9c89a9af25f7043cbe1c0307417d70b7058423377ae8d718fbd0ad1698f422"
+      "raw_size": 78604,
+      "gz_size": 15440,
+      "raw_sha256": "5eac43074c0c0ab03f92d6c1b5021c12827defcbe34142d4237781a8ca1e94a6",
+      "gz_sha256": "3a3559155ef1bc232193a903f17f26bee8ab945c609e3470cf31b82a98ed73ab"
     },
     {
       "url_path": "/js/project-bundler.js",
@@ -367,10 +367,10 @@
       "url_path": "/js/sfc-model.js",
       "fs_path": "/w/040.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 31876,
-      "gz_size": 7294,
-      "raw_sha256": "36203e60a7145a368ff0d11edce027e6f9697380151a5fd8235dd3ec5c22ef8f",
-      "gz_sha256": "1d61522b1bed68b98720d7616771463806716b516ed593efda2ef66b3947cc68"
+      "raw_size": 32102,
+      "gz_size": 7327,
+      "raw_sha256": "ca82661705d0dc7ddff757630f9a2b814df1e2c349733082e81f3681b6b2af80",
+      "gz_sha256": "2aa3888a79f09a8ccbcc99eb80a78b6601703dc6e3f07cac763bb3fe1f16c9ca"
     },
     {
       "url_path": "/js/sfc-view.js",
@@ -493,10 +493,10 @@
       "url_path": "/js/text-parser-commands.js",
       "fs_path": "/w/054.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 20925,
-      "gz_size": 4457,
-      "raw_sha256": "f1f43539ac13ad8f50dab8ca40720e2eb554e109aeb8b914765b5dc57fdb8abe",
-      "gz_sha256": "1d002b922021a1769f8f053a96431d93ebf12153900aae29deeb3a718acb4941"
+      "raw_size": 21528,
+      "gz_size": 4589,
+      "raw_sha256": "971b57561eee4973cf107222c1e7028439ebde439d2434740ffb8a5b894f74eb",
+      "gz_sha256": "a80f598b29e1e11d5e261b0c5993bb252f07968b06e94caec5d10215bdf38987"
     },
     {
       "url_path": "/js/text-programming.js",
@@ -511,19 +511,19 @@
       "url_path": "/js/text-runtime.js",
       "fs_path": "/w/056.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 9359,
-      "gz_size": 2816,
-      "raw_sha256": "26046f2b91270c91beafdbca30803b0d2a806229a15cb36ed33436d4ff7a7bfd",
-      "gz_sha256": "e3c19507d3f3f6788b8e5f1ad9a30d364ed2aed04747c11033a29e3a2a4cbb26"
+      "raw_size": 9564,
+      "gz_size": 2855,
+      "raw_sha256": "684abfdf50bef80715c18dacb20859b6f9802ff3bb328636574ce2b78e62692a",
+      "gz_sha256": "a5e75ddcae57b8cb54087d10a2ceea693dfc4eab0a02e730622d41b08ad57e07"
     },
     {
       "url_path": "/js/text-xml-compiler.js",
       "fs_path": "/w/057.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 39481,
-      "gz_size": 6461,
-      "raw_sha256": "7922caff97c0d07524e79fb800318934c315785bbcbed3fedcb3d98eaaa97656",
-      "gz_sha256": "9b4ef4ee71ad579b6d32e781e0dff9b55f5f2442add979f8fcdca218e407b9a0"
+      "raw_size": 39785,
+      "gz_size": 6506,
+      "raw_sha256": "52aac13e6b2ce75e604e6924be6e93f6f8260770b73174df95d38ca801408e88",
+      "gz_sha256": "8b1d7922a1b5f319f672f460bf954cc36998bae42d44d5d000be3491693f19f6"
     },
     {
       "url_path": "/js/virtual-arena.js",

@@ -471,6 +471,20 @@
     }
   };
 
+  Blockly.Blocks['knex_beacon'] = {
+    init() {
+      this.appendDummyInput()
+        .appendField('set robot beacon to')
+        .appendField(new Blockly.FieldDropdown([
+          ['OK / GREEN', 'green'], ['CAUTION / YELLOW', 'yellow'], ['ALERT / RED', 'red'], ['OFF', 'off']
+        ]), 'VALUE');
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setColour(210);
+      this.setTooltip('Set both TriLED outputs (1 and 2) simultaneously as a high-visibility status beacon.');
+    }
+  };
+
   Blockly.Blocks['knex_sensor_gain'] = {
     init() {
       this.appendDummyInput()

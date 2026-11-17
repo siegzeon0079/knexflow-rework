@@ -1751,3 +1751,52 @@ test('decompiles knex_wait_until, knex_switch_case, knex_array_decl, knex_array_
   assert.match(recompiledSwitchXml, /<block type="knex_if_variable">|<block type="knex_if_boolean">/);
 });
 
+test('KinexBasic compiles and round-trips beacon status/color commands', () => {
+  const { parseXmlTree } = require('../js/bytecode-ir.js');
+  const TextXmlCompiler = require('../js/text-xml-compiler.js');
+
+  function toDomElement(node) {
+    const children = (node.children || []).map(toDomElement);
+    return {
+      tagName: node.tag,
+      nodeType: 1,
+      textContent: node.text || '',
+      children,
+      getAttribute: (k) => (node.attrs && Object.prototype.hasOwnProperty.call(node.attrs, k) ? node.attrs[k] : null),
+      getElementsByTagName: (tag) => {
+        const out = [];
+        const walk = (el) => {
+          for (const c of el.children) {
+            if (c.tagName.toLowerCase() === tag.toLowerCase()) out.push(c);
+            walk(c);
+          }
+        };
+        walk({ children });
+        return out;
+      },
+    };
+  }
+
+  const src = [
+    'beacon status ok',
+    'beacon caution',
+    'beacon red',
+    'beacon off'
+  ].join('\n');
+  const xml = TextProgramming.compileToXml(src);
+  assert.match(xml, /<block type="knex_beacon">\s*<field name="VALUE">green<\/field>/);
+  assert.match(xml, /<block type="knex_beacon">\s*<field name="VALUE">yellow<\/field>/);
+  assert.match(xml, /<block type="knex_beacon">\s*<field name="VALUE">red<\/field>/);
+  assert.match(xml, /<block type="knex_beacon">\s*<field name="VALUE">off<\/field>/);
+
+  const decompiled = TextXmlCompiler.workspaceToText(toDomElement(parseXmlTree(xml)));
+  assert.match(decompiled, /beacon green/);
+  assert.match(decompiled, /beacon yellow/);
+  assert.match(decompiled, /beacon red/);
+  assert.match(decompiled, /beacon off/);
+
+  const roundtripXml = TextProgramming.compileToXml(decompiled);
+  assert.match(roundtripXml, /<block type="knex_beacon">\s*<field name="VALUE">green<\/field>/);
+  assert.match(roundtripXml, /<block type="knex_beacon">\s*<field name="VALUE">off<\/field>/);
+});
+

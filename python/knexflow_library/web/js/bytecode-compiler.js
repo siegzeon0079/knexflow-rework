@@ -436,6 +436,7 @@
     'knex_array_decl',
     'knex_array_set',
     'knex_output_value',
+    'knex_beacon',
     'knex_sensor_led',
     'knex_sensor_gain',
     'knex_display_text',
@@ -761,6 +762,14 @@
         ir.requiredOutputs.add(ch);
         const ops = ch === 0 ? [val, 128] : [128, val];
         ir.addInstruction(new Instruction(Opcode.SET_OUTPUTS, ctx.nextId(), ops, gotoTarget));
+      } else if (btype === 'knex_beacon') {
+        const raw = fieldValue(block, 'VALUE', fieldValue(block, 'COLOR', 'green')).toLowerCase();
+        const norm = ({ ok: 'green', caution: 'yellow', alert: 'red', off: 'off' })[raw] || raw;
+        const val = OUTPUT_COLORS[norm];
+        if (val === undefined || norm === 'notset') throw new Error('Invalid beacon color.');
+        ir.requiredOutputs.add(0);
+        ir.requiredOutputs.add(1);
+        ir.addInstruction(new Instruction(Opcode.SET_OUTPUTS, ctx.nextId(), [val, val], gotoTarget));
       } else if (btype === 'knex_display_clear') {
         ir.addInstruction(new Instruction(Opcode.OUTPUT_TEXT, ctx.nextId(), [0x00], gotoTarget));
       } else if (btype === 'knex_display_text') {

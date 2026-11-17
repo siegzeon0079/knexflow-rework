@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-17 17:24
+Status updated: 2026-11-17 17:41
 
 ---
 
@@ -84,11 +84,11 @@ Status updated: 2026-11-17 17:24
 > 3. **Full Unified Test Gate:** Every task must run its targeted unit tests first and then pass `python tools/test_all.py` with **0 failures** (`100% synchronized` + all Node.js and Python tests passing) before committing.
 > 4. **Clean Working Tree & Atomic Commits:** Run `git status --short` and `git diff --stat` before each commit to verify zero untracked build caches (`build/`, `dist/`, `*.egg-info/`, `.pio/`, `*.ino.cpp`, `src-tauri/target/`). Use clear conventional commit messages (`feat(beacon): ...`, `fix(tauri): ...`, `docs(todo): ...`).
 
-### Phase 33 — High-Visibility TriLED Status Beacon (`beacon <status|color>`) (Milestone 87)
+### Phase 33 — High-Visibility TriLED Status Beacon (`beacon <status|color>`) (Milestone 87) *(Completed)*
 *Standalone line-of-sight state visibility for rovers operating 10–20 feet away across a classroom, driving both TriLED outputs synchronously via single-instruction Opcode `0x08` (`SET_OUTPUTS [ch0_val] [ch1_val]`) with zero register pressure.*
 
-- [ ] **Milestone 87 — High-Visibility TriLED Status Beacon (`js/blocks.js`, `js/generators.js`, `js/programming.js`, `js/sfc-model.js`, `js/text-parser-commands.js`, `js/text-xml-compiler.js`, `js/text-runtime.js`, `js/bytecode-compiler.js`, `python/knexflow_library/`, `tests/`):**
-  - [ ] **Task 87.1a — Blockly `knex_beacon` Block & JS Runtime Generator (`js/blocks.js`, `js/generators.js`, `tests/blocks-and-generators.test.js`):**
+- [x] **Milestone 87 — High-Visibility TriLED Status Beacon (`js/blocks.js`, `js/generators.js`, `js/programming.js`, `js/sfc-model.js`, `js/text-parser-commands.js`, `js/text-xml-compiler.js`, `js/text-runtime.js`, `js/bytecode-compiler.js`, `python/knexflow_library/`, `tests/`):**
+  - [x] **Task 87.1a — Blockly `knex_beacon` Block & JS Runtime Generator (`js/blocks.js`, `js/generators.js`, `tests/blocks-and-generators.test.js`):**
     - **Goal:** Register `Blockly.Blocks['knex_beacon']` and `Blockly.JavaScript.forBlock['knex_beacon']` reusing existing `knexRobot.setOutputValue(0|1, color)` (touch only these 3 files).
     - **Implementation:**
       1. In `js/blocks.js` (lines 471–473, right after `Blockly.Blocks['knex_output_value']`): add:
@@ -120,7 +120,7 @@ Status updated: 2026-11-17 17:24
          - Update line 25 `assert.equal(blockKeys.length, 53);` to `assert.equal(blockKeys.length, 54);` and add `assert.ok(mockBlockly.Blocks['knex_beacon']);`.
          - Update line 58 `assert.equal(generatorKeys.length, 53);` to `assert.equal(generatorKeys.length, 54);` and assert `mockBlockly.JavaScript.forBlock['knex_beacon']({ getFieldValue: () => 'ok' })` equals `"await knexRobot.setOutputValue(0, 'green');\nawait knexRobot.setOutputValue(1, 'green');\n"`.
     - **Verify:** `node --test tests/blocks-and-generators.test.js`
-  - [ ] **Task 87.1b — Toolbox Entry & SFC Flowchart Step Model (`js/programming.js`, `js/sfc-model.js`, `tests/sfc-stepper.test.js`):**
+  - [x] **Task 87.1b — Toolbox Entry & SFC Flowchart Step Model (`js/programming.js`, `js/sfc-model.js`, `tests/sfc-stepper.test.js`):**
     - **Goal:** Add `knex_beacon` to the Blockly toolbox and SFC flowchart step model (touch only these 3 files).
     - **Implementation:**
       1. In `js/programming.js` (line 460, right under `<block type="knex_output_value"></block>`): add `<block type="knex_beacon"></block>`.
@@ -136,7 +136,7 @@ Status updated: 2026-11-17 17:24
          ```
       3. Run `node --test tests/sfc-stepper.test.js` to verify SFC rendering passes.
     - **Verify:** `node --test tests/sfc-stepper.test.js`
-  - [ ] **Task 87.2 — KinexBasic `beacon` DSL, XML Roundtrip & Autocomplete (`js/text-parser-commands.js`, `js/text-xml-compiler.js`, `js/text-runtime.js`, `tests/text-programming.test.js`):**
+  - [x] **Task 87.2 — KinexBasic `beacon` DSL, XML Roundtrip & Autocomplete (`js/text-parser-commands.js`, `js/text-xml-compiler.js`, `js/text-runtime.js`, `tests/text-programming.test.js`):**
     - **Goal:** Support `beacon <green|yellow|red|off|ok|caution|alert>` and `beacon status <ok|caution|alert|off>` in KinexBasic with lossless Text ↔ Blockly XML roundtripping.
     - **Implementation:**
       1. In `js/text-parser-commands.js` (around line 346, right after the `output` command rule): match `/^(?:set\s+)?(?:robot\s+)?beacon(?:\s+status)?(?:\s+to|\s*=)?\s+(.+)$/i`, map `{ ok: 'green', caution: 'yellow', alert: 'red', off: 'off' }`, validate against `['green', 'yellow', 'red', 'off']` (throwing a syntax error on invalid values), and return `{ type: 'beacon', value: normalizedColor }`.
@@ -147,7 +147,7 @@ Status updated: 2026-11-17 17:24
       3. In `js/text-runtime.js` (line 148): push `'beacon green'`, `'beacon yellow'`, `'beacon red'`, `'beacon off'`, `'beacon status ok'`, `'beacon status caution'`, `'beacon status alert'` to `completions`.
       4. Add parser and round-trip (`compileTextToXml` ↔ `workspaceToText`) tests in `tests/text-programming.test.js`.
     - **Verify:** `node --test tests/text-programming.test.js tests/text-xml-compiler.test.js`
-  - [ ] **Task 87.3 — Offline JS Bytecode Compiler (`0x08 SET_OUTPUTS`) (`js/bytecode-compiler.js`, `tests/bytecode-compiler.test.js`):**
+  - [x] **Task 87.3 — Offline JS Bytecode Compiler (`0x08 SET_OUTPUTS`) (`js/bytecode-compiler.js`, `tests/bytecode-compiler.test.js`):**
     - **Goal:** Compile `knex_beacon` directly to a single `SET_OUTPUTS` (`0x08`) instruction with operands `[val, val]` and `outputChannels: [0, 1]` (touch only these 2 files).
     - **Implementation:**
       1. In `js/bytecode-compiler.js` (line 438): add `'knex_beacon',` right after `'knex_output_value',` in `SUPPORTED_BLOCKS`.
@@ -164,7 +164,7 @@ Status updated: 2026-11-17 17:24
          ```
       3. Add a unit test in `tests/bytecode-compiler.test.js` verifying `<block type="knex_beacon"><field name="VALUE">green</field></block>` compiles to Opcode `0x08` with `[4, 4]` operands and `outputChannels: [0, 1]`.
     - **Verify:** `node --test tests/bytecode-compiler.test.js`
-  - [ ] **Task 87.4a — Python Helper & Linear/Chart Compiler Lowering (`python/knexflow_library/compiler_blocks.py`, `compiler.py`, `compiler_charts.py`):**
+  - [x] **Task 87.4a — Python Helper & Linear/Chart Compiler Lowering (`python/knexflow_library/compiler_blocks.py`, `compiler.py`, `compiler_charts.py`):**
     - **Goal:** Add `knex_beacon` support to `_compile_output_value()` and the linear (`compiler.py`) and procedure/multithread chart (`compiler_charts.py`) passes (touch only these 3 files).
     - **Pitfall Warning:** Do **NOT** add `"knex_beacon"` to `SUPPORTED_BLOCKS` in `python/knexflow_library/compiler_blocks.py` (lines 17–33); that tuple is the frozen 15-block official vendor metadata list asserted by `tests/python/test_portable_packages.py:761`.
     - **Implementation:**
@@ -176,7 +176,7 @@ Status updated: 2026-11-17 17:24
          - Lines 166 and 602: change `elif btype == "knex_output_value":` to `elif btype in ("knex_output_value", "knex_beacon"):` and `required_outputs.update((0, 1)) if ch == 2 else required_outputs.add(ch)`.
          - Lines 349 and 914: change `elif btype == "knex_output_value":` to `elif btype in ("knex_output_value", "knex_beacon"):` and emit `bytes((val, val))` when `ch == 2`.
     - **Verify:** `python -m unittest tests/python/test_portable_packages.py -v`
-  - [ ] **Task 87.4b — Python Conditional/While Flow Compiler Lowering & Unit Tests (`python/knexflow_library/compiler_flow.py`, `tests/python/test_portable_packages.py`):**
+  - [x] **Task 87.4b — Python Conditional/While Flow Compiler Lowering & Unit Tests (`python/knexflow_library/compiler_flow.py`, `tests/python/test_portable_packages.py`):**
     - **Goal:** Add `knex_beacon` support to `compiler_flow.py` (conditional and while-loop flowcharts) and add Python bytecode compiler unit tests (touch only these 2 files).
     - **Implementation:**
       1. In `python/knexflow_library/compiler_flow.py`:
@@ -186,7 +186,7 @@ Status updated: 2026-11-17 17:24
          - Line 1094: change `elif btype == "knex_output_value":` to `elif btype in ("knex_output_value", "knex_beacon"):`, update `required_outputs`, and emit `bytes((val, val))` when `ch == 2`.
       2. In `tests/python/test_portable_packages.py`: add a test method verifying `compile_workspace` on `<block type="knex_beacon"><field name="VALUE">green</field></block>` in both a linear program and a `knex_while` loop emits `0x08` + `[4, 4]` and `outputChannels == [0, 1]`.
     - **Verify:** `python -m unittest tests/python/test_portable_packages.py -v`
-  - [ ] **Task 87.5a — Python SDK `box.beacon()` & KinexBasic `parser.py` (`python/knexflow_library/box.py`, `parser.py`, `tests/python/test_portable_packages.py`):**
+  - [x] **Task 87.5a — Python SDK `box.beacon()` & KinexBasic `parser.py` (`python/knexflow_library/box.py`, `parser.py`, `tests/python/test_portable_packages.py`):**
     - **Goal:** Add `box.beacon(value="green")` to `KnexBox` and `beacon` command parsing to `parser.py` (touch only these 3 files).
     - **Implementation:**
       1. In `python/knexflow_library/box.py` (right after `led_output = output` at line 550): add `def beacon(self, value: str = "green") -> KnexBox:` mapping `{"ok": "green", "caution": "yellow", "alert": "red", "off": "off"}`, validating `clean_val in ("green", "yellow", "red", "off")`, and appending `_BlockNode("knex_beacon", fields={"VALUE": clean_val})`.
@@ -195,7 +195,7 @@ Status updated: 2026-11-17 17:24
          - Line 741 (right after `m_out` handling): match `m_beacon = re.match(r"^(?:set\s+)?(?:robot\s+)?beacon(?:\s+status)?(?:\s+to|\s*=)?\s+(.+)$", text, re.IGNORECASE)` and call `target_box.beacon(m_beacon.group(1))` (calling `fail(str(e), line_no)` on `ValueError`).
       3. Add a unit test in `tests/python/test_portable_packages.py` verifying `box.beacon("ok")` and `compile_text("beacon status caution\nbeacon red")`.
     - **Verify:** `python -m unittest tests/python/test_portable_packages.py -v`
-  - [ ] **Task 87.5b — Python Tethered Session & Hardware Visualizers (`python/knexflow_library/session.py`, `visual/state.py`, `visual/timeline.py`, `tests/python/test_hardware_visual.py`):**
+  - [x] **Task 87.5b — Python Tethered Session & Hardware Visualizers (`python/knexflow_library/session.py`, `visual/state.py`, `visual/timeline.py`, `tests/python/test_hardware_visual.py`):**
     - **Goal:** Support `knex_beacon` in USB tethered session execution and hardware state/timeline visualizers (touch only these 4 files).
     - **Implementation:**
       1. In `python/knexflow_library/session.py` (line 219, right after `elif btype == "knex_output_value":`): add `elif btype == "knex_beacon":` normalizing `VALUE` (`ok -> green`, `caution -> yellow`, `alert -> red`, `off -> off`) and sending `make_triled_report(0, color_name)` and `make_triled_report(1, color_name)`.
@@ -203,7 +203,7 @@ Status updated: 2026-11-17 17:24
       3. In `python/knexflow_library/visual/timeline.py` (line 639, right after `elif b_type == "knex_output_value":`): add `elif b_type == "knex_beacon":` updating `state.outputs[0]` and `state.outputs[1]` and appending a `TimelineStep` with `action=f"Beacon (TriLED 0 & 1) -> {val}"`.
       4. Add a unit test in `tests/python/test_hardware_visual.py` verifying `knex_beacon` updates both Output 0 and Output 1 in `state.py` and `timeline.py`.
     - **Verify:** `python -m unittest tests/python/test_hardware_visual.py -v`
-  - [ ] **Task 87.6 — Phase 33 Web/ESP32 Asset Sync & Full Unified Regression Gate (`tools/sync_web_assets.py`, `tools/build_esp32_web_fs.py`, `tools/test_all.py`):**
+  - [x] **Task 87.6 — Phase 33 Web/ESP32 Asset Sync & Full Unified Regression Gate (`tools/sync_web_assets.py`, `tools/build_esp32_web_fs.py`, `tools/test_all.py`):**
     - **Goal:** Synchronize all modified JS/docs assets into the Python wheel, Android assets, and ESP32 LittleFS partition and verify 100% test pass rate.
     - **Implementation:**
       1. Run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py`.
@@ -316,9 +316,9 @@ Status updated: 2026-11-17 17:24
 
 ## 5. Validation & Test Health
 
-- **Unified Automated Test Suite (`python tools/test_all.py`):** **943 / 943 tests passing (100% pass rate)**
-  - **Node.js Test Suite (`node --test`):** **448 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, offline JS bytecode compiler & symbolic IR, platform/Android/Tauri bridges, ESP32 Web Serial/WebSocket/Web Bluetooth client & on-device audio offload, workspace perspectives & split layout, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control/firmware UIs, LCD pixel editor & studio UI, project bundler, audio telemetry / formant voice synthesis, GPU 3D compositor lifecycle optimization, webpage integration, High-DPI canvas scaling, and cross-language DSL conformance.
-  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **495 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, procedural audio cues / voice synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, 3D CAD viewer & 79100 robotics models, ROS 2 bridge, LD core/transpiler, standalone desktop & PyInstaller build tooling, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, session service, ESP32-S3 Serial/TCP/BLE bridge & native C++ `esp32_audio_offload.h` synthesis/ADPCM verification, LittleFS packager & PlatformIO build toolchain, cross-OS HID transport matrix, formatter/linter CLI, acoustic cadence detection, and math lowering.
+- **Unified Automated Test Suite (`python tools/test_all.py`):** **957 / 957 tests passing (100% pass rate)**
+  - **Node.js Test Suite (`node --test`):** **459 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, offline JS bytecode compiler & symbolic IR, platform/Android/Tauri bridges, ESP32 Web Serial/WebSocket/Web Bluetooth client & on-device audio offload, workspace perspectives & split layout, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control/firmware UIs, LCD pixel editor & studio UI, project bundler, audio telemetry / formant voice synthesis, GPU 3D compositor lifecycle optimization, webpage integration, High-DPI canvas scaling, and cross-language DSL conformance.
+  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **498 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, procedural audio cues / voice synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, 3D CAD viewer & 79100 robotics models, ROS 2 bridge, LD core/transpiler, standalone desktop & PyInstaller build tooling, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, session service, ESP32-S3 Serial/TCP/BLE bridge & native C++ `esp32_audio_offload.h` synthesis/ADPCM verification, LittleFS packager & PlatformIO build toolchain, cross-OS HID transport matrix, formatter/linter CLI, acoustic cadence detection, and math lowering.
 - **Official Vendor Fixture Parity:** **57 / 57 official `.knexpackage` fixtures** matched byte-for-byte (`tests/fixtures/compiler/`).
 - **Physical Hardware Verification Matrix (`VID: 0x2A3A, PID: 0x03E8`):**
   - **Stored Slot 0:** Verified `motor_ab_test`, `closed_loop_button_test`, `obstacle_avoidance_test`, `sound_motion_test`, `sound_obstacle_avoidance`, `lion_mascot`, `WaypointPath`, and `PatrolHoming` (Motor Action 4 origin tare + multi-loop ultrasonic waypoint patrol).

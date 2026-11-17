@@ -217,6 +217,17 @@ def run_tethered(
                 color_name = col_map.get(val_str.lower(), "off")
                 active_transport.send_report(make_triled_report(ch, color_name))
 
+            elif btype == "knex_beacon":
+                val_str = block.fields.get("VALUE", block.fields.get("COLOR", "green")).strip().lower()
+                col_map = {
+                    "0": "off", "1": "green", "2": "red", "4": "yellow",
+                    "off": "off", "red": "red", "green": "green", "yellow": "yellow",
+                    "ok": "green", "caution": "yellow", "alert": "red",
+                }
+                color_name = col_map.get(val_str, "off")
+                active_transport.send_report(make_triled_report(0, color_name))
+                active_transport.send_report(make_triled_report(1, color_name))
+
             elif btype == "knex_wait":
                 wait_sec = float(block.fields.get("SECONDS", "1"))
                 end_wait = time.monotonic() + wait_sec

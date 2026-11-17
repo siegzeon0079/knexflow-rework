@@ -638,6 +638,21 @@ def simulate_timeline(box_or_blocks: Any, default_step_time: float = 0.5) -> Tim
                     )
                 )
 
+            elif b_type == "knex_beacon":
+                raw_val = fields.get("VALUE", fields.get("COLOR", "green")).lower()
+                val = {"ok": "green", "caution": "yellow", "alert": "red"}.get(raw_val, raw_val)
+                for ch in (0, 1):
+                    if ch in state.outputs:
+                        state.outputs[ch] = OutputState(channel=ch, color=val)
+                steps.append(
+                    TimelineStep(
+                        step_index=len(steps),
+                        time_seconds=current_time,
+                        action=f"Beacon (TriLED 0 & 1) -> {val}",
+                        state=copy.deepcopy(state),
+                    )
+                )
+
             elif b_type == "knex_sensor_led":
                 port = int(fields.get("PORT", "1"))
                 val = fields.get("STATE", fields.get("VALUE", "OFF"))

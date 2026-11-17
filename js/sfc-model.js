@@ -238,6 +238,13 @@
           category: 'hardware',
           icon: '💡'
         };
+      case 'knex_beacon':
+        return {
+          title: 'Set robot beacon',
+          detail: value(block, 'VALUE', value(block, 'COLOR', 'green')),
+          category: 'hardware',
+          icon: '🚨'
+        };
       case 'knex_sensor_gain':
         return {
           title: `Set colour sensor gain on port ${value(block, 'PORT', '1')}`,

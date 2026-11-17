@@ -533,7 +533,7 @@ def parse_text(source: str, name: str = "Text Program") -> KnexBox:
             if not m_call:
                 m_call = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\s*\((.*?)\)(?:\s+times\s+(.+))?$", text, re.IGNORECASE)
                 if m_call and m_call.group(1).lower() in (
-                    "if", "while", "for", "repeat", "wait", "switch", "case", "output", "motor", "motors",
+                    "if", "while", "for", "repeat", "wait", "switch", "case", "output", "beacon", "motor", "motors",
                     "stop", "sensor", "button", "light", "color", "display", "image", "images", "sound", "note", "tone", "synth", "melody", "cue", "say", "speak",
                     "abs", "min", "max", "clamp", "sin", "cos", "sqrt", "log2", "pow"
                 ):
@@ -739,6 +739,19 @@ def parse_text(source: str, name: str = "Text Program") -> KnexBox:
                 if color_raw not in ("off", "red", "green", "yellow", "notset"):
                     fail(f"Invalid output color '{m_out.group(2)}'. Expected off, red, green, yellow, or not set", line_no)
                 target_box.output(ch, color_raw)
+                i += 1
+                continue
+
+            m_beacon = re.match(
+                r"^(?:set\s+)?(?:robot\s+)?beacon(?:\s+status)?(?:\s+to|\s*=)?\s+(.+)$",
+                text,
+                re.IGNORECASE,
+            )
+            if m_beacon:
+                try:
+                    target_box.beacon(m_beacon.group(1))
+                except ValueError as e:
+                    fail(str(e), line_no)
                 i += 1
                 continue
 

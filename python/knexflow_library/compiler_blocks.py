@@ -155,6 +155,12 @@ def _compile_sound_block(block: ET.Element) -> tuple[int, int, int]:
 
 
 def _compile_output_value(block: ET.Element) -> tuple[int, int]:
+    if block.get("type") == "knex_beacon":
+        raw = _field(block, "VALUE", _field(block, "COLOR", "green")).strip().lower()
+        val_name = {"ok": "green", "caution": "yellow", "alert": "red", "off": "off"}.get(raw, raw)
+        if val_name not in ("off", "red", "green", "yellow"):
+            raise ValueError("Beacon value must be off, red, green, yellow, ok, caution, or alert.")
+        return 2, OUTPUT_COLORS[val_name]
     output_text = _field(block, "OUTPUT", "0")
     try:
         output_channel = int(output_text)
@@ -166,6 +172,21 @@ def _compile_output_value(block: ET.Element) -> tuple[int, int]:
     if value_text not in OUTPUT_COLORS:
         raise ValueError("Output value must be off, red, green, yellow, or notset.")
     return output_channel, OUTPUT_COLORS[value_text]
+
+
+def _register_required_output(required_outputs: set[int], channel: int) -> None:
+    """Record required TriLED output channels (channel 2 indicates dual-channel beacon)."""
+    if channel == 2:
+        required_outputs.update((0, 1))
+    else:
+        required_outputs.add(channel)
+
+
+def _encode_output_bytes(channel: int, val: int) -> bytes:
+    """Encode 2-byte SET_OUTPUTS (0x08) payload for single-channel or dual-channel beacon."""
+    if channel == 2:
+        return bytes((val, val))
+    return bytes((val, 128)) if channel == 0 else bytes((128, val))
 
 
 def _local_name(tag: str) -> str:

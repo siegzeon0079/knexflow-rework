@@ -59,6 +59,9 @@
       case 'output':
         fields = `<field name="OUTPUT">${node.output}</field><field name="VALUE">${xmlEscape(node.value)}</field>`;
         break;
+      case 'beacon':
+        fields = `<field name="VALUE">${xmlEscape(node.value)}</field>`;
+        break;
       case 'sensor-led':
         fields = `<field name="PORT">${node.port}</field><field name="STATE">${node.state}</field>`;
         break;
@@ -186,6 +189,7 @@
       'procedure-return': 'knex_procedure_return',
       stop: 'knex_stop_motors',
       output: 'knex_output_value',
+      beacon: 'knex_beacon',
       'sensor-led': 'knex_sensor_led',
       'sensor-gain': 'knex_sensor_gain',
       'display-text': 'knex_display_text',
@@ -339,6 +343,9 @@
         }
         case 'knex_output_value':
           result.push(`${pad}output ${field(current, 'OUTPUT', '1')} ${field(current, 'VALUE', 'off')}`);
+          break;
+        case 'knex_beacon':
+          result.push(`${pad}beacon ${field(current, 'VALUE', field(current, 'COLOR', 'green')).toLowerCase()}`);
           break;
         case 'knex_sensor_led':
           result.push(`${pad}sensor-led ${field(current, 'PORT', '1')} ${field(current, 'STATE', 'on')}`);

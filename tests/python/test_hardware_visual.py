@@ -352,6 +352,21 @@ class HardwareVisualTests(unittest.TestCase):
         self.assertEqual(hw.sensors[7].display_name, "Onboard Microphone")
         self.assertEqual(hw.sensors[7].display_value, "25%")
 
+    def test_beacon_updates_both_triled_outputs_in_state_and_timeline(self):
+        box = library.KnexBox("Beacon Visual Test")
+        box.beacon("ok").wait(0.2).beacon("alert")
+
+        state = extract_hardware_state(box)
+        self.assertEqual(state.outputs[0].color, "red")
+        self.assertEqual(state.outputs[1].color, "red")
+
+        timeline = box.simulate_timeline()
+        self.assertEqual(timeline.steps[1].state.outputs[0].color, "green")
+        self.assertEqual(timeline.steps[1].state.outputs[1].color, "green")
+        self.assertIn("Beacon (TriLED 0 & 1) -> green", timeline.steps[1].action)
+        self.assertEqual(timeline.steps[-1].state.outputs[0].color, "red")
+        self.assertEqual(timeline.steps[-1].state.outputs[1].color, "red")
+
 
 if __name__ == "__main__":
     unittest.main()

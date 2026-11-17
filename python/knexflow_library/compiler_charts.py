@@ -21,11 +21,13 @@ from .compiler_blocks import (
     _compile_sensor_gain,
     _compile_sensor_led,
     _compile_sound_block,
+    _encode_output_bytes,
     _expand_navigation_block,
     _field,
     _first_statement_block,
     _local_name,
     _normalize_stop_target,
+    _register_required_output,
     _straight_chain,
 )
 from .compiler_expressions import (
@@ -163,9 +165,9 @@ def _compile_procedure_workspace(
             target = _normalize_stop_target(_field(b, "MOTOR", "all"))
             if target in ("A", "B", "C", "D"):
                 required_motors.add(("A", "B", "C", "D").index(target))
-        elif btype == "knex_output_value":
+        elif btype in ("knex_output_value", "knex_beacon"):
             ch, _ = _compile_output_value(b)
-            required_outputs.add(ch)
+            _register_required_output(required_outputs, ch)
         elif btype == "knex_sensor_led":
             port, state = _compile_sensor_led(b)
             required_sensors[port] = 2
@@ -346,11 +348,11 @@ def _compile_procedure_workspace(
                     pcode.extend(bytes((m_idx, 0)))
                     pcode.extend(_compile_simple_number("0", "Motor power", 0, 0))
                 cur_item.pcode = pcode
-            elif btype == "knex_output_value":
+            elif btype in ("knex_output_value", "knex_beacon"):
                 ch, val = _compile_output_value(block)
                 pcode = bytearray(b"\x08")
                 pcode.extend(cur_item.id.to_bytes(2, "big"))
-                pcode.extend(bytes((val, 128)) if ch == 0 else bytes((128, val)))
+                pcode.extend(_encode_output_bytes(ch, val))
                 cur_item.pcode = pcode
             elif btype == "knex_display_clear":
                 pcode = bytearray(b"\x0f")
@@ -599,9 +601,9 @@ def _compile_multithread_workspace(
             target = _normalize_stop_target(_field(b, "MOTOR", "all"))
             if target in ("A", "B", "C", "D"):
                 required_motors.add(("A", "B", "C", "D").index(target))
-        elif btype == "knex_output_value":
+        elif btype in ("knex_output_value", "knex_beacon"):
             ch, _ = _compile_output_value(b)
-            required_outputs.add(ch)
+            _register_required_output(required_outputs, ch)
         elif btype == "knex_sensor_led":
             p, s = _compile_sensor_led(b)
             required_sensors[p] = 2
@@ -911,13 +913,13 @@ def _compile_multithread_workspace(
                 then_entry = build_chain(then_blocks, cont=entry, depth=depth + 1, loop_ctx=loop_ctx) if then_blocks else entry
                 else_entry = build_chain(else_blocks, cont=entry, depth=depth + 1, loop_ctx=loop_ctx) if else_blocks else entry
                 entry = compile_condition_tree(cond_tree, true_entry=then_entry, false_entry=else_entry)
-            elif btype == "knex_output_value":
+            elif btype in ("knex_output_value", "knex_beacon"):
                 ch, val = _compile_output_value(b)
                 item = _WhileFlowItem("output", current_id)
                 current_id += 1
                 pcode = bytearray(b"\x08")
                 pcode.extend(item.id.to_bytes(2, "big"))
-                pcode.extend(bytes((val, 128)) if ch == 0 else bytes((128, val)))
+                pcode.extend(_encode_output_bytes(ch, val))
                 item.pcode = pcode
                 item.next1 = entry
                 items_list.append(item)

@@ -171,6 +171,12 @@
     const value = block.getFieldValue('VALUE');
     return `await knexRobot.setOutputValue(${output}, '${value}');\n`;
   };
+  Blockly.JavaScript.forBlock['knex_beacon'] = (block) => {
+    const raw = String(block.getFieldValue('VALUE') || block.getFieldValue('COLOR') || 'green').toLowerCase();
+    const map = { ok: 'green', caution: 'yellow', alert: 'red', off: 'off' };
+    const value = map[raw] || raw;
+    return `await knexRobot.setOutputValue(0, '${value}');\nawait knexRobot.setOutputValue(1, '${value}');\n`;
+  };
   Blockly.JavaScript.forBlock['knex_sensor_gain'] = (block) => {
     const port = Math.max(1, Math.min(6, Number(block.getFieldValue('PORT')) || 1)) - 1;
     const gain = Number(block.getFieldValue('GAIN'));

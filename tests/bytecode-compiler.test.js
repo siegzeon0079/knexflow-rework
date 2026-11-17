@@ -453,3 +453,29 @@ test('compiles navigate_waypoint and bounded dynamic arrays (constant & runtime 
   assert.ok(bytecode.includes(0x09), 'expected SET_MOTORS (0x09) from waypoint expansion');
   assert.ok(bytecode.includes(0x8E), 'expected DECISION (0x8E) for dynamic array dispatch');
 });
+
+test('compiles knex_beacon to single SET_OUTPUTS (0x08) with [val, val] and outputChannels [0, 1]', () => {
+  const xml = `
+    <xml xmlns="https://developers.google.com/blockly/xml">
+      <block type="knex_start">
+        <statement name="DO">
+          <block type="knex_beacon">
+            <field name="VALUE">green</field>
+          </block>
+        </statement>
+      </block>
+    </xml>
+  `;
+
+  const manifest = compiler.compileWorkspace(xml, 'Beacon Test');
+  assert.deepEqual(manifest.outputChannels, [0, 1]);
+  assert.ok(manifest.supportedBlocks.includes('knex_beacon'));
+  const raw = Buffer.from(manifest.controlProgram, 'base64');
+  assert.equal(raw[48], 32);
+  assert.equal(raw[49], 32);
+  const entry = raw.readUInt16BE(0);
+  assert.equal(raw[entry], 0x01);
+  assert.equal(raw[entry + 3], 0x08);
+  assert.equal(raw[entry + 6], 4);
+  assert.equal(raw[entry + 7], 4);
+});

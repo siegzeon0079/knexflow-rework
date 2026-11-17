@@ -548,6 +548,33 @@ class KnexBox:
     triled = output
     led_output = output
 
+    def beacon(self, value: str = "green") -> KnexBox:
+        """Set both TriLED outputs (0 and 1) simultaneously as a high-visibility status beacon.
+
+        Values: 'green'/'ok', 'yellow'/'caution', 'red'/'alert', 'off'.
+        """
+        clean_raw = value.strip().lower().replace(" ", "").replace("-", "")
+        beacon_map = {
+            "ok": "green",
+            "caution": "yellow",
+            "alert": "red",
+            "off": "off",
+            "green": "green",
+            "yellow": "yellow",
+            "red": "red",
+        }
+        clean_val = beacon_map.get(clean_raw)
+        if clean_val is None:
+            raise ValueError(
+                f"Beacon value must be green, yellow, red, off, ok, caution, or alert, got {value!r}."
+            )
+        node = _BlockNode(
+            "knex_beacon",
+            fields={"VALUE": clean_val},
+        )
+        self._current_scope.append(node)
+        return self
+
     def display_text(self, line: int = 0, text: str = "") -> KnexBox:
         """Display text on LCD line 0, 1, 2, or 3 (up to 120 characters)."""
         if line not in (0, 1, 2, 3):

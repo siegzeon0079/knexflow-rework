@@ -458,6 +458,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <block type="knex_sensor_led"></block>
         <block type="knex_sensor_gain"></block>
         <block type="knex_output_value"></block>
+        <block type="knex_beacon"></block>
       </category>
       <category name="Display &amp; LCD" colour="#9966ff">
         <block type="knex_display_text"></block>

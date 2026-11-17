@@ -146,6 +146,12 @@
       completions.push(`set LED output ${output} to ${color}`);
     }
   }
+  for (const b of ['green', 'yellow', 'red', 'off']) {
+    completions.push(`beacon ${b}`);
+  }
+  for (const s of ['ok', 'caution', 'alert', 'off']) {
+    completions.push(`beacon status ${s}`);
+  }
   for (let port = 1; port <= 6; port++) {
     for (const state of ['on', 'off']) completions.push(`sensor-led ${port} ${state}`);
     for (const gain of ['S0', 'S1', 'S2']) completions.push(`sensor-gain ${port} ${gain}`);

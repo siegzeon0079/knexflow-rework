@@ -189,6 +189,11 @@ def extract_hardware_state(source: Any) -> HardwareState:
                     ch = int(fields.get("OUTPUT", "0"))
                     val = fields.get("VALUE", "off").lower()
                     state.outputs[ch] = OutputState(channel=ch, color=val)
+                elif btype == "knex_beacon":
+                    raw_val = fields.get("VALUE", fields.get("COLOR", "green")).lower()
+                    val = {"ok": "green", "caution": "yellow", "alert": "red"}.get(raw_val, raw_val)
+                    state.outputs[0] = OutputState(channel=0, color=val)
+                    state.outputs[1] = OutputState(channel=1, color=val)
                 elif btype == "knex_sensor_led":
                     port = int(fields.get("PORT", "1"))
                     led_st = fields.get("STATE", "OFF").upper() == "ON"

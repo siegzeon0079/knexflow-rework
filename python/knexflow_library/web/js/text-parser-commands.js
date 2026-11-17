@@ -345,6 +345,16 @@
       return { type: 'output', output: outIdx, value: colorClean };
     }
 
+    if ((match = /^(?:set\s+)?(?:robot\s+)?beacon(?:\s+status)?(?:\s+to|\s*=)?\s+(.+)$/i.exec(text))) {
+      const rawBeacon = match[1].trim().toLowerCase().replace(/\s+/g, '');
+      const beaconMap = { ok: 'green', caution: 'yellow', alert: 'red', off: 'off', green: 'green', yellow: 'yellow', red: 'red' };
+      const normalizedColor = beaconMap[rawBeacon];
+      if (!normalizedColor) {
+        fail('Beacon color/status must be green, yellow, red, off, ok, caution, or alert', lineNum, raw.indexOf(match[1]) + 1);
+      }
+      return { type: 'beacon', value: normalizedColor };
+    }
+
     if ((match = /^(?:set\s+)?sensor[-_\s]led\s+(?:port\s+)?([1-6])(?:\s+to|\s*=)?\s+(on|off)$/i.exec(text))) {
       return { type: 'sensor-led', port: Number(match[1]), state: match[2].toUpperCase() };
     }

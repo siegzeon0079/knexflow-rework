@@ -27,11 +27,13 @@ from .compiler_blocks import (
     _compile_sensor_led,
     _compile_sensor_port,
     _compile_sound_block,
+    _encode_output_bytes,
     _expand_navigation_block,
     _field,
     _first_statement_block,
     _local_name,
     _normalize_stop_target,
+    _register_required_output,
     _straight_chain,
 )
 from .compiler_charts import (
@@ -397,9 +399,9 @@ def compile_workspace(
             display_commands[id(block)] = _compile_display_text_bytes(line, text)
         elif block_type == "knex_display_image":
             image_commands[id(block)] = _compile_display_image(block)
-        elif block_type == "knex_output_value":
+        elif block_type in ("knex_output_value", "knex_beacon"):
             ch, val = _compile_output_value(block)
-            required_outputs.add(ch)
+            _register_required_output(required_outputs, ch)
             output_commands[id(block)] = (ch, val)
         elif block_type in ("knex_sound_output", "knex_play_sound", "knex_stop_sound", "knex_audio_cue", "knex_voice_say"):
             sound_index, action, volume = _compile_sound_block(block)
@@ -508,14 +510,11 @@ def compile_workspace(
         block_type = block.get("type", "")
         if block_type in ("knex_sensor_led", "knex_sensor_gain"):
             continue
-        elif block_type == "knex_output_value":
+        elif block_type in ("knex_output_value", "knex_beacon"):
             ch, val = output_commands[id(block)]
             code.extend(b"\x08")
             code.extend(item_ids[exec_index].to_bytes(2, "big"))
-            if ch == 0:
-                code.extend(bytes((val, 128)))
-            else:
-                code.extend(bytes((128, val)))
+            code.extend(_encode_output_bytes(ch, val))
         elif block_type in ("knex_sound_output", "knex_play_sound", "knex_stop_sound", "knex_audio_cue", "knex_voice_say"):
             s_idx, s_act, s_vol = sound_commands[id(block)]
             code.extend(b"\x0a")

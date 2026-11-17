@@ -22,11 +22,13 @@ from .compiler_blocks import (
     _compile_sensor_gain,
     _compile_sensor_led,
     _compile_sound_block,
+    _encode_output_bytes,
     _expand_navigation_block,
     _field,
     _first_statement_block,
     _local_name,
     _normalize_stop_target,
+    _register_required_output,
     _straight_chain,
 )
 from .compiler_expressions import (
@@ -58,7 +60,7 @@ def _compile_numeric_if_chart(
     if any(block.get("type") not in (
         "knex_wait", "knex_if_variable", "knex_if_sensor_distance",
         "knex_if_boolean", "knex_stop_motors", "knex_variable_set",
-        "knex_output_value",
+        "knex_output_value", "knex_beacon",
         "knex_sound_output", "knex_play_sound", "knex_stop_sound", "knex_audio_cue", "knex_voice_say", "knex_sensor_led", "knex_sensor_gain",
         "knex_display_text", "knex_display_clear", "knex_display_image",
     ) for block in blocks):
@@ -269,7 +271,7 @@ def _compile_numeric_if_chart(
                     "knex_motor_rotations",
                     "knex_motor_pair",
                     "knex_stop_motors",
-                    "knex_output_value",
+                    "knex_output_value", "knex_beacon",
                     "knex_sound_output",
                     "knex_play_sound",
                     "knex_stop_sound",
@@ -310,9 +312,9 @@ def _compile_numeric_if_chart(
                     _field(current, "SECONDS", "1"), "Wait duration", 0, 60
                 )
                 branch.append(current)
-            elif current.get("type") == "knex_output_value":
+            elif current.get("type") in ("knex_output_value", "knex_beacon"):
                 ch, _ = _compile_output_value(current)
-                required_outputs.add(ch)
+                _register_required_output(required_outputs, ch)
                 branch.append(current)
             elif current.get("type") in ("knex_sound_output", "knex_play_sound", "knex_stop_sound", "knex_audio_cue", "knex_voice_say"):
                 branch.append(current)
@@ -466,9 +468,9 @@ def _compile_numeric_if_chart(
                 nodes.append(node)
                 entry = node
                 continue
-            if block_type == "knex_output_value":
+            if block_type in ("knex_output_value", "knex_beacon"):
                 ch, val = _compile_output_value(block)
-                required_outputs.add(ch)
+                _register_required_output(required_outputs, ch)
                 node = {
                     "kind": "output",
                     "id": next_id,
@@ -722,10 +724,7 @@ def _compile_numeric_if_chart(
                 opcode = Opcode.SET_OUTPUTS
                 compile_id = current["id"]
                 ch, val = current["output_command"]
-                if ch == 0:
-                    operands.append(bytes((val, 128)))
-                else:
-                    operands.append(bytes((128, val)))
+                operands.append(_encode_output_bytes(ch, val))
             elif kind == "display":
                 opcode = Opcode.OUTPUT_TEXT
                 compile_id = current["id"]
@@ -902,9 +901,9 @@ def _compile_while_chart(
             target = _normalize_stop_target(_field(b, "MOTOR", "all"))
             if target in ("A", "B", "C", "D"):
                 required_motors.add(("A", "B", "C", "D").index(target))
-        elif btype == "knex_output_value":
+        elif btype in ("knex_output_value", "knex_beacon"):
             ch, _ = _compile_output_value(b)
-            required_outputs.add(ch)
+            _register_required_output(required_outputs, ch)
         elif btype == "knex_sensor_led":
             p, s = _compile_sensor_led(b)
             required_sensors[p] = 2
@@ -1091,14 +1090,14 @@ def _compile_while_chart(
                 item.next1 = entry
                 items_list.append(item)
                 entry = item
-            elif btype == "knex_output_value":
+            elif btype in ("knex_output_value", "knex_beacon"):
                 ch, val = _compile_output_value(b)
-                required_outputs.add(ch)
+                _register_required_output(required_outputs, ch)
                 item = _WhileFlowItem("output", current_id)
                 current_id += 1
                 pcode = bytearray(b"\x08")
                 pcode.extend(item.id.to_bytes(2, "big"))
-                pcode.extend(bytes((val, 128)) if ch == 0 else bytes((128, val)))
+                pcode.extend(_encode_output_bytes(ch, val))
                 item.pcode = pcode
                 item.next1 = entry
                 items_list.append(item)

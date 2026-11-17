@@ -1778,6 +1778,42 @@ class PortablePackageTests(unittest.TestCase):
                 "Invalid Stop Target",
             )
 
+    def test_python_compiler_lowers_knex_beacon_linear_and_while(self):
+        linear_xml = (
+            '<xml><block type="knex_start"><statement name="DO">'
+            '<block type="knex_beacon"><field name="VALUE">green</field></block>'
+            '</statement></block></xml>'
+        )
+        manifest = library.compile_workspace(linear_xml, "Beacon Linear")
+        self.assertEqual(manifest["outputChannels"], [0, 1])
+        pkg = library.CompiledProgram.from_manifest(manifest)
+        self.assertEqual(pkg.control_program[48], 32)
+        self.assertEqual(pkg.control_program[49], 32)
+        self.assertIn(bytes([0x08, 0x00, 0x02, 4, 4]), pkg.control_program[136:manifest["controlProgramLength"]])
+
+        while_xml = (
+            '<xml><block type="knex_start"><statement name="DO">'
+            '<block type="knex_while"><field name="CONDITION">distance(1) &lt; 200</field>'
+            '<field name="MAX_ITERATIONS">2</field><statement name="DO">'
+            '<block type="knex_beacon"><field name="VALUE">red</field></block>'
+            '</statement></block></statement></block></xml>'
+        )
+        while_manifest = library.compile_workspace(while_xml, "Beacon Loop")
+        self.assertEqual(while_manifest["outputChannels"], [0, 1])
+        while_pkg = library.CompiledProgram.from_manifest(while_manifest)
+        self.assertIn(bytes([1, 1]), while_pkg.control_program[136:while_manifest["controlProgramLength"]])
+
+    def test_knex_box_beacon_and_text_parser(self):
+        box = library.KnexBox("SDK Beacon Test")
+        box.beacon("ok").wait(0.2).beacon("caution").beacon("off")
+        compiled = box.compile()
+        self.assertEqual(compiled.metadata["outputChannels"], [0, 1])
+
+        text_compiled = library.compile_text("beacon status ok\nwait 0.2\nbeacon red\n", name="Text Beacon")
+        self.assertEqual(text_compiled.metadata["outputChannels"], [0, 1])
+        self.assertIn(bytes([4, 4]), text_compiled.control_program[136:text_compiled.control_program_length])
+        self.assertIn(bytes([1, 1]), text_compiled.control_program[136:text_compiled.control_program_length])
+
 
 if __name__ == "__main__":
     unittest.main()

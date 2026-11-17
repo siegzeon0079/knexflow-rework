@@ -22,8 +22,9 @@ test('KnexBlocks registers all 48 custom Blockly blocks', () => {
 
   KnexBlocks.registerBlocks(mockBlockly);
   const blockKeys = Object.keys(mockBlockly.Blocks);
-  assert.equal(blockKeys.length, 53);
+  assert.equal(blockKeys.length, 54);
   assert.ok(mockBlockly.Blocks['knex_start']);
+  assert.ok(mockBlockly.Blocks['knex_beacon']);
   assert.ok(mockBlockly.Blocks['knex_audio_cue']);
   assert.ok(mockBlockly.Blocks['knex_voice_say']);
   assert.ok(mockBlockly.Blocks['knex_if_sensor_color']);
@@ -55,7 +56,11 @@ test('KnexGenerators registers all 46 code generators and emits expected runtime
 
   KnexGenerators.registerGenerators(mockBlockly);
   const generatorKeys = Object.keys(mockBlockly.JavaScript.forBlock);
-  assert.equal(generatorKeys.length, 53);
+  assert.equal(generatorKeys.length, 54);
+
+  const beaconBlock = { getFieldValue: (f) => f === 'VALUE' ? 'ok' : '' };
+  const beaconCode = mockBlockly.JavaScript.forBlock['knex_beacon'](beaconBlock);
+  assert.equal(beaconCode, "await knexRobot.setOutputValue(0, 'green');\nawait knexRobot.setOutputValue(1, 'green');\n");
 
   // Test knex_audio_cue and knex_voice_say generators
   const cueBlock = {
