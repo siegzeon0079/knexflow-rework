@@ -256,3 +256,200 @@ test('falls back to 8000 Hz when 16000 Hz audio exceeds 131072-byte soundArea ca
   assert.equal(manifest.sounds.length, 4);
   assert.ok(manifest.soundLength > 0 && manifest.soundLength <= 131072);
 });
+
+test('compiles knex_if_sensor_color and knex_if_sensor_light with sensor ID 2 and DECISION opcode', () => {
+  const xml = `
+    <xml xmlns="https://developers.google.com/blockly/xml">
+      <block type="knex_start">
+        <statement name="DO">
+          <block type="knex_if_sensor_color">
+            <field name="PORT">2</field>
+            <field name="OPERATOR">==</field>
+            <field name="COLOR">blue</field>
+            <statement name="DO">
+              <block type="knex_if_sensor_light">
+                <field name="CHANNEL">lightdiff</field>
+                <field name="PORT">3</field>
+                <field name="OPERATOR">&gt;</field>
+                <field name="THRESHOLD">40</field>
+                <statement name="DO">
+                  <block type="knex_output_value">
+                    <field name="OUTPUT">0</field>
+                    <field name="VALUE">green</field>
+                  </block>
+                </statement>
+              </block>
+            </statement>
+          </block>
+        </statement>
+      </block>
+    </xml>
+  `;
+
+  const manifest = compiler.compileWorkspace(xml, 'Color Light Test');
+  const raw = Buffer.from(manifest.controlProgram, 'base64');
+  assert.equal(raw[31 + 2], 2);
+  assert.equal(raw[31 + 3], 2);
+  assert.deepEqual(manifest.sensorPorts, [2, 3]);
+  const bytecode = raw.subarray(raw.readUInt16BE(0));
+  assert.ok(bytecode.includes(0x8E), 'expected DECISION opcode');
+  assert.ok(bytecode.includes(0x08), 'expected SET_OUTPUTS opcode');
+});
+
+test('compiles switch_case, loop break/continue, and procedure call with ARGS/TIMES/return', () => {
+  const xml = `
+    <xml xmlns="https://developers.google.com/blockly/xml">
+      <block type="knex_start">
+        <statement name="DO">
+          <block type="knex_variable_set">
+            <field name="NAME">state</field>
+            <field name="VALUE">1</field>
+            <next>
+              <block type="knex_loop_forever">
+                <statement name="DO">
+                  <block type="knex_switch_case">
+                    <field name="EXPRESSION">state</field>
+                    <field name="CASE1">1</field>
+                    <statement name="DO1">
+                      <block type="knex_procedure_call">
+                        <field name="NAME">blink</field>
+                        <field name="TIMES">2</field>
+                        <field name="ARGS">{"speed": 50}</field>
+                        <next>
+                          <block type="knex_loop_break"></block>
+                        </next>
+                      </block>
+                    </statement>
+                    <field name="CASE2">2</field>
+                    <statement name="DO2">
+                      <block type="knex_loop_continue"></block>
+                    </statement>
+                    <statement name="DEFAULT">
+                      <block type="knex_wait">
+                        <field name="SECONDS">0.1</field>
+                      </block>
+                    </statement>
+                  </block>
+                </statement>
+              </block>
+            </next>
+          </block>
+        </statement>
+      </block>
+      <block type="knex_procedure_def">
+        <field name="NAME">blink</field>
+        <field name="PARAMS">speed</field>
+        <statement name="DO">
+          <block type="knex_output_value">
+            <field name="OUTPUT">0</field>
+            <field name="VALUE">red</field>
+            <next>
+              <block type="knex_procedure_return"></block>
+            </next>
+          </block>
+        </statement>
+      </block>
+    </xml>
+  `;
+
+  const manifest = compiler.compileWorkspace(xml, 'Control & Proc Test');
+  const raw = Buffer.from(manifest.controlProgram, 'base64');
+  const bytecode = raw.subarray(raw.readUInt16BE(0));
+  assert.ok(bytecode.includes(0x05), 'expected GOSUB (0x05)');
+  assert.ok(bytecode.includes(0x06), 'expected RETURN (0x06)');
+  assert.ok(bytecode.includes(0x8E), 'expected DECISION (0x8E)');
+  assert.ok(Object.prototype.hasOwnProperty.call(manifest.variables, 'speed'));
+});
+
+test('compiles stop_thread, stop_all_threads, and thread_join synchronization', () => {
+  const xml = `
+    <xml xmlns="https://developers.google.com/blockly/xml">
+      <block type="knex_start">
+        <statement name="DO">
+          <block type="knex_thread_join">
+            <field name="NAME">worker</field>
+            <next>
+              <block type="knex_stop_all_threads"></block>
+            </next>
+          </block>
+        </statement>
+      </block>
+      <block type="knex_thread_def">
+        <field name="NAME">worker</field>
+        <statement name="DO">
+          <block type="knex_wait">
+            <field name="SECONDS">0.2</field>
+            <next>
+              <block type="knex_stop_thread"></block>
+            </next>
+          </block>
+        </statement>
+      </block>
+    </xml>
+  `;
+
+  const manifest = compiler.compileWorkspace(xml, 'Thread Sync Test');
+  assert.ok(Object.prototype.hasOwnProperty.call(manifest.variables, '__th_worker_done'));
+  const raw = Buffer.from(manifest.controlProgram, 'base64');
+  const bytecode = raw.subarray(raw.readUInt16BE(0));
+  assert.ok(bytecode.includes(0x03), 'expected STOP_THREAD (0x03)');
+  assert.ok(bytecode.includes(0x04), 'expected STOP_ALL_THREADS (0x04)');
+});
+
+test('compiles navigate_waypoint and bounded dynamic arrays (constant & runtime index)', () => {
+  const xml = `
+    <xml xmlns="https://developers.google.com/blockly/xml">
+      <block type="knex_start">
+        <statement name="DO">
+          <block type="knex_array_decl">
+            <field name="NAME">scores</field>
+            <field name="SIZE">3</field>
+            <next>
+              <block type="knex_variable_set">
+                <field name="NAME">i</field>
+                <field name="VALUE">1</field>
+                <next>
+                  <block type="knex_array_set">
+                    <field name="NAME">scores</field>
+                    <field name="INDEX">0</field>
+                    <field name="VALUE">10</field>
+                    <next>
+                      <block type="knex_array_set">
+                        <field name="NAME">scores</field>
+                        <field name="INDEX">i</field>
+                        <field name="VALUE">25</field>
+                        <next>
+                          <block type="knex_variable_set">
+                            <field name="NAME">picked</field>
+                            <field name="VALUE">scores[i]</field>
+                            <next>
+                              <block type="knex_navigate_waypoint">
+                                <field name="X">40</field>
+                                <field name="Y">30</field>
+                                <field name="SPEED">45</field>
+                              </block>
+                            </next>
+                          </block>
+                        </next>
+                      </block>
+                    </next>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </statement>
+      </block>
+    </xml>
+  `;
+
+  const manifest = compiler.compileWorkspace(xml, 'Waypoint & Array Test');
+  assert.ok(Object.prototype.hasOwnProperty.call(manifest.variables, '_arr_scores_0'));
+  assert.ok(Object.prototype.hasOwnProperty.call(manifest.variables, '_arr_scores_1'));
+  assert.ok(Object.prototype.hasOwnProperty.call(manifest.variables, '_arr_scores_2'));
+  assert.ok(Object.prototype.hasOwnProperty.call(manifest.variables, 'picked'));
+  const raw = Buffer.from(manifest.controlProgram, 'base64');
+  const bytecode = raw.subarray(raw.readUInt16BE(0));
+  assert.ok(bytecode.includes(0x09), 'expected SET_MOTORS (0x09) from waypoint expansion');
+  assert.ok(bytecode.includes(0x8E), 'expected DECISION (0x8E) for dynamic array dispatch');
+});

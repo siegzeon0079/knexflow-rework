@@ -95,6 +95,11 @@
         fields = `<field name="EFFECT">${node.effect}</field><field name="VOLUME">${vol}</field>`;
         break;
       }
+      case 'synth-custom': {
+        const vol = node.volume !== undefined ? node.volume : 100;
+        fields = `<field name="WAVEFORM">${xmlEscape(node.waveform || 'square')}</field><field name="START_FREQ">${node.startFreq}</field><field name="END_FREQ">${node.endFreq}</field><field name="DURATION">${node.duration}</field><field name="VOLUME">${vol}</field>`;
+        break;
+      }
       case 'tone': {
         const vol = node.volume !== undefined ? node.volume : 100;
         fields = `<field name="FREQ">${node.frequency}</field><field name="DURATION">${node.duration}</field><field name="VOLUME">${vol}</field>`;
@@ -193,6 +198,7 @@
       'navigate-waypoint': 'knex_navigate_waypoint',
       'play-note': 'knex_play_note',
       'play-synth': 'knex_play_synth',
+      'synth-custom': 'knex_synth_custom',
       tone: 'knex_tone',
       'play-melody': 'knex_play_melody',
       'audio-cue': 'knex_audio_cue',
@@ -381,6 +387,16 @@
           result.push(`${pad}play synth ${field(current, 'EFFECT', 'laser')}${volSuffix}`);
           break;
         }
+        case 'knex_synth_custom': {
+          const wf = field(current, 'WAVEFORM', 'square');
+          const sf = field(current, 'START_FREQ', '150');
+          const ef = field(current, 'END_FREQ', '600');
+          const dur = field(current, 'DURATION', '0.25');
+          const vol = field(current, 'VOLUME', '100');
+          const volSuffix = (vol && vol !== '100') ? ` at ${vol}%` : '';
+          result.push(`${pad}synth ${wf} from ${sf} to ${ef} for ${dur}s${volSuffix}`);
+          break;
+        }
         case 'knex_tone': {
           const vol = field(current, 'VOLUME', '100');
           const volSuffix = (vol && vol !== '100') ? ` at ${vol}%` : '';
@@ -424,6 +440,16 @@
         }
         case 'knex_variable_set':
           result.push(`${pad}set ${field(current, 'NAME', 'variable')} = ${field(current, 'VALUE', '0')}`);
+          break;
+        case 'knex_array_decl': {
+          const name = field(current, 'NAME', 'scores');
+          const size = field(current, 'SIZE', '3');
+          const vals = field(current, 'VALUES', '').trim();
+          result.push(vals ? `${pad}array ${name}[${size}] = [${vals}]` : `${pad}array ${name}[${size}]`);
+          break;
+        }
+        case 'knex_array_set':
+          result.push(`${pad}set ${field(current, 'NAME', 'scores')}[${field(current, 'INDEX', '0')}] = ${field(current, 'VALUE', '0')}`);
           break;
         case 'knex_procedure_call': {
           const times = field(current, 'TIMES', '1');
@@ -476,6 +502,59 @@
           const bodyFirst = body && Array.from(body.children).find(element => element.tagName.toLowerCase() === 'block');
           if (!bodyFirst) throw new Error('While blocks need at least one command.');
           result.push(...blockChainToText(bodyFirst, indent + 4));
+          break;
+        }
+        case 'knex_wait_until': {
+          const cond = field(current, 'CONDITION', 'button(1) == 1');
+          const timeout = field(current, 'TIMEOUT', '').trim();
+          const timeoutSuffix = timeout ? ` timeout ${timeout}` : '';
+          result.push(`${pad}wait until ${cond}${timeoutSuffix}:`);
+          const elseInput = Array.from(current.children).find(element =>
+            element.tagName.toLowerCase() === 'statement' && element.getAttribute('name') === 'ELSE'
+          );
+          const elseFirst = elseInput && Array.from(elseInput.children).find(element => element.tagName.toLowerCase() === 'block');
+          if (elseFirst) {
+            result.push(`${pad}else:`);
+            result.push(...blockChainToText(elseFirst, indent + 4));
+          }
+          break;
+        }
+        case 'knex_switch_case': {
+          const expr = field(current, 'EXPRESSION', field(current, 'VARIABLE', 'state'));
+          result.push(`${pad}Switch ${expr}`);
+          const stmtFirst = (stmtName) => {
+            const st = Array.from(current.children).find(element =>
+              element.tagName.toLowerCase() === 'statement' && element.getAttribute('name') === stmtName
+            );
+            return st && Array.from(st.children).find(element => element.tagName.toLowerCase() === 'block');
+          };
+          const casesRaw = field(current, 'CASES', '').trim();
+          if (casesRaw) {
+            const parsed = JSON.parse(casesRaw);
+            if (Array.isArray(parsed)) {
+              parsed.forEach((entry, idx) => {
+                const val = (entry && typeof entry === 'object') ? (entry.value ?? entry.case ?? idx) : entry;
+                result.push(`${pad}    Case ${val}`);
+                const firstBlk = stmtFirst((entry && typeof entry === 'object' && entry.input) || `CASE${idx}`) || stmtFirst(`DO${idx + 1}`);
+                if (firstBlk) result.push(...blockChainToText(firstBlk, indent + 8));
+              });
+            }
+          } else {
+            for (let cIdx = 1; cIdx <= 10; cIdx++) {
+              const cVal = field(current, `CASE${cIdx}`, '').trim();
+              const firstBlk = stmtFirst(`DO${cIdx}`);
+              if (cVal || firstBlk) {
+                result.push(`${pad}    Case ${cVal || cIdx}`);
+                if (firstBlk) result.push(...blockChainToText(firstBlk, indent + 8));
+              }
+            }
+          }
+          const defFirst = stmtFirst('DEFAULT');
+          if (defFirst) {
+            result.push(`${pad}    Default`);
+            result.push(...blockChainToText(defFirst, indent + 8));
+          }
+          result.push(`${pad}EndSwitch`);
           break;
         }
         case 'knex_if_sensor_distance': {

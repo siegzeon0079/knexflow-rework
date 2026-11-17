@@ -1641,3 +1641,113 @@ test('parses autonomous audio cues and robotic voice prompts with Blockly XML pa
   assert.match(xml, /<block type="knex_voice_say">[\s\S]*?<field name="PROMPT">go<\/field>[\s\S]*?<field name="WAIT">FALSE<\/field>[\s\S]*?<field name="VOLUME">90<\/field>/);
 });
 
+test('decompiles knex_wait_until, knex_switch_case, knex_array_decl, knex_array_set, and knex_synth_custom round-trip', () => {
+  const { parseXmlTree } = require('../js/bytecode-ir.js');
+  const TextXmlCompiler = require('../js/text-xml-compiler.js');
+
+  function toDomElement(node) {
+    const children = (node.children || []).map(toDomElement);
+    return {
+      tagName: node.tag,
+      nodeType: 1,
+      textContent: node.text || '',
+      children,
+      getAttribute: (k) => (node.attrs && Object.prototype.hasOwnProperty.call(node.attrs, k) ? node.attrs[k] : null),
+      getElementsByTagName: (tag) => {
+        const out = [];
+        const walk = (el) => {
+          for (const c of el.children) {
+            if (c.tagName.toLowerCase() === tag.toLowerCase()) out.push(c);
+            walk(c);
+          }
+        };
+        walk({ children });
+        return out;
+      },
+    };
+  }
+
+  const xml = `
+    <xml xmlns="https://developers.google.com/blockly/xml">
+      <block type="knex_start">
+        <statement name="DO">
+          <block type="knex_array_decl">
+            <field name="NAME">scores</field>
+            <field name="SIZE">3</field>
+            <next>
+              <block type="knex_array_set">
+                <field name="NAME">scores</field>
+                <field name="INDEX">0</field>
+                <field name="VALUE">42</field>
+                <next>
+                  <block type="knex_wait_until">
+                    <field name="CONDITION">button(1) == 1</field>
+                    <field name="TIMEOUT">2</field>
+                    <next>
+                      <block type="knex_synth_custom">
+                        <field name="WAVEFORM">sawtooth</field>
+                        <field name="START_FREQ">200</field>
+                        <field name="END_FREQ">800</field>
+                        <field name="DURATION">0.3</field>
+                        <field name="VOLUME">85</field>
+                      </block>
+                    </next>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </statement>
+      </block>
+    </xml>
+  `;
+
+  const dom = toDomElement(parseXmlTree(xml));
+  const text = TextXmlCompiler.workspaceToText(dom);
+  assert.match(text, /array scores\[3\]/);
+  assert.match(text, /set scores\[0\] = 42/);
+  assert.match(text, /wait until button\(1\) == 1 timeout 2:/);
+  assert.match(text, /synth sawtooth from 200 to 800 for 0\.3s at 85%/);
+
+  const recompiledXml = TextProgramming.compileToXml(text);
+  assert.match(recompiledXml, /<block type="knex_synth_custom">/);
+  assert.match(recompiledXml, /<field name="WAVEFORM">sawtooth<\/field>/);
+
+  const switchXml = `
+    <xml xmlns="https://developers.google.com/blockly/xml">
+      <block type="knex_start">
+        <statement name="DO">
+          <block type="knex_variable_set">
+            <field name="NAME">state</field>
+            <field name="VALUE">distance(1)</field>
+            <next>
+              <block type="knex_switch_case">
+                <field name="EXPRESSION">state</field>
+                <field name="CASE1">1</field>
+                <statement name="DO1">
+                  <block type="knex_wait">
+                    <field name="SECONDS">0.5</field>
+                  </block>
+                </statement>
+                <statement name="DEFAULT">
+                  <block type="knex_wait">
+                    <field name="SECONDS">0.1</field>
+                  </block>
+                </statement>
+              </block>
+            </next>
+          </block>
+        </statement>
+      </block>
+    </xml>
+  `;
+
+  const switchText = TextXmlCompiler.workspaceToText(toDomElement(parseXmlTree(switchXml)));
+  assert.match(switchText, /Switch state/);
+  assert.match(switchText, /Case 1/);
+  assert.match(switchText, /Default/);
+  assert.match(switchText, /EndSwitch/);
+  const recompiledSwitchXml = TextProgramming.compileToXml(switchText);
+  assert.match(recompiledSwitchXml, /<block type="knex_if_variable">|<block type="knex_if_boolean">/);
+});
+

@@ -501,6 +501,22 @@
           return { code: [0x06, 0xFB], constants: [] };
         }
 
+        if (peek() === '[') {
+          consume();
+          let idxStr = '';
+          while (peek() && peek() !== ']') idxStr += consume();
+          if (consume() !== ']') throw new Error(`Expected ']' after array index in ${name} expression.`);
+          const cleanIdx = idxStr.trim();
+          if (!/^\d+$/.test(cleanIdx)) {
+            throw new Error(`Dynamic array index '${cleanIdx}' in '${lower}[${cleanIdx}]' must be assigned via 'set var = ${lower}[...]'.`);
+          }
+          const slotName = `_arr_${lower}_${parseInt(cleanIdx, 10)}`;
+          if (variables && Object.prototype.hasOwnProperty.call(variables, slotName)) {
+            return { code: [0x06, variables[slotName]], constants: [] };
+          }
+          throw new Error(`Undefined array element '${lower}[${cleanIdx}]' in ${name} expression.`);
+        }
+
         if (variables && Object.prototype.hasOwnProperty.call(variables, lower)) {
           return { code: [0x06, variables[lower]], constants: [] };
         }

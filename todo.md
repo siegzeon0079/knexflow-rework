@@ -247,7 +247,7 @@ Status updated: 2026-11-16 20:00
     - **Verify:** `python tools/sync_web_assets.py --check && python tools/build_esp32_web_fs.py --check && python tools/test_all.py` (**943 / 943 passing**: 448 Node.js + 495 Python)
 
 ### Phase 32 — Cross-Language 100% Parity & Offline Compiler Completeness (Milestones 85–86)
-- [ ] **Milestone 85 — Offline JS Bytecode Compiler (`js/bytecode-compiler.js`) Field-Name Alignment & 12-Block Lowering Parity (`js/bytecode-compiler.js`, `tests/bytecode-compiler.test.js`):**
+- [x] **Milestone 85 — Offline JS Bytecode Compiler (`js/bytecode-compiler.js`) Field-Name Alignment & 12-Block Lowering Parity (`js/bytecode-compiler.js`, `tests/bytecode-compiler.test.js`):**
   - [x] **Task 85.1 — Align 4 Blockly XML Field Names in `js/bytecode-compiler.js` with `js/blocks.js` & Python Compiler (`js/bytecode-compiler.js`, `js/firmware-ui.js`, `js/app.js`, `js/esp32-client.js`, `firmware/esp32_knex_bridge/esp32_knex_bridge.ino`):**
     - **Goal:** Ensure Blockly XML exported from the visual workspace or compiled from KinexBasic (`compileTextToXml`) compiles cleanly in standalone browser / Android / Tauri / ESP32 SoftAP mode without requiring the Python `studio.py` backend, and ensure 50 Hz WebSocket telemetry and slot flashing (`0–9` and `255`) operate reliably on `http://192.168.4.1/`.
     - **Implementation:**
@@ -257,7 +257,7 @@ Status updated: 2026-11-16 20:00
       4. `knex_if_boolean`: Parse canonical `CONDITION` field (`button(1..6) == 1`, `button(1..6) != 0`, etc., matching `compiler_blocks.py`) while retaining fallback support for `PORT`/`OP`/`VALUE`.
       5. Fixed cross-core LwIP socket race in `esp32_knex_bridge.ino` by queuing 50 Hz USB Host HID reports (`g_hid_rx_queue`) from Core 0 (`usb_client_task`) to Core 1 (`loopTask`) and writing single-buffer WebSocket frames with `TCP_NODELAY`; updated `js/firmware-ui.js` to compile directly with `KnexBytecodeCompiler` on ESP32 SoftAP / bridge connections (and on HTTP 404 static servers); defaulted `state.transportMode` to `'esp32-ws'` on `192.168.4.1` and prevented duplicate `inputreport` dispatch in `js/esp32-client.js`.
     - **Verify:** `node --test tests/bytecode-compiler.test.js` & flashed firmware + `2 MB` LittleFS image (`0x610000`) to physical `ESP32-S3-N16R8` (`COM5`).
-  - [ ] **Task 85.2 — Implement Smart Lowering for 12 Remaining Advanced Blocks in Offline JS Compiler (`js/bytecode-compiler.js`, `tests/bytecode-compiler.test.js`):**
+  - [x] **Task 85.2 — Implement Smart Lowering for 12 Remaining Advanced Blocks in Offline JS Compiler (`js/bytecode-compiler.js`, `tests/bytecode-compiler.test.js`):**
     - **Goal:** Bring `js/bytecode-compiler.js` from 41/53 blocks to **53/53 (100%)** Blockly block coverage, matching Python's `compiler.py` / `compiler_blocks.py` / `compiler_flow.py` smart lowering in pure offline JavaScript.
     - **Implementation:**
       1. **Sensor Conditionals (`knex_if_sensor_color`, `knex_if_sensor_light`):** Emit `0x0E DECISION` with optical color (`0x30 + port - 1` / `0x40 + port - 1` or `0x38 + port - 1` range) and light (`0x10 + port - 1` / `0x20 + port - 1` / `0x50 + port - 1` diff) RPN tokens, plus sensor ID `2` (`offset 31 + port`) and LED/gain configuration (`offset 56 + port - 1`).
@@ -268,8 +268,8 @@ Status updated: 2026-11-16 20:00
       6. Run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py`.
     - **Verify:** `node --test tests/bytecode-compiler.test.js && python tools/test_all.py`
 
-- [ ] **Milestone 86 — Blockly-to-Text Decompiler (`js/text-xml-compiler.js`) & Synth Preset Alias Parity (`js/text-xml-compiler.js`, `python/knexflow_library/synth.py`, `js/audio-synth.js`, `firmware/esp32_knex_bridge/esp32_audio_offload.h`):**
-  - [ ] **Task 86.1 — Add 5 Missing Block Types to `blockChainToText` Decompiler (`js/text-xml-compiler.js`, `tests/text-programming.test.js`):**
+- [x] **Milestone 86 — Blockly-to-Text Decompiler (`js/text-xml-compiler.js`) & Synth Preset Alias Parity (`js/text-xml-compiler.js`, `python/knexflow_library/synth.py`, `js/audio-synth.js`, `firmware/esp32_knex_bridge/esp32_audio_offload.h`):**
+  - [x] **Task 86.1 — Add 5 Missing Block Types to `blockChainToText` Decompiler (`js/text-xml-compiler.js`, `tests/text-programming.test.js`):**
     - **Goal:** Achieve 100% lossless round-trip decompilation (`Text -> XML -> Text`) across all 53 Blockly blocks when switching between the Visual Blocks and KinexBasic Code editors in Web Studio.
     - **Implementation:**
       1. Add decompilation cases in `blockChainToText()` (`js/text-xml-compiler.js`) for:
@@ -281,7 +281,7 @@ Status updated: 2026-11-16 20:00
       2. Add round-trip unit tests (`compileTextToXml` -> `workspaceToText` -> `compileTextToXml`) for all 5 constructs in `tests/text-programming.test.js`.
       3. Run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py`.
     - **Verify:** `node --test tests/text-programming.test.js`
-  - [ ] **Task 86.2 — Unify Retro Synth Effect Presets Across Python, Web Audio & ESP32-S3 Offload (`python/knexflow_library/synth.py`, `js/audio-synth.js`, `js/bytecode-compiler.js`, `firmware/esp32_knex_bridge/esp32_audio_offload.h`):**
+  - [x] **Task 86.2 — Unify Retro Synth Effect Presets Across Python, Web Audio & ESP32-S3 Offload (`python/knexflow_library/synth.py`, `js/audio-synth.js`, `js/bytecode-compiler.js`, `firmware/esp32_knex_bridge/esp32_audio_offload.h`):**
     - **Goal:** Ensure every named synth effect preset works identically in Web Audio preview (`js/audio-synth.js`), Offline JS compilation (`js/bytecode-compiler.js`), Python compilation (`python/knexflow_library/synth.py`), and ESP32-S3 `AUDIO_STAGE` offload (`esp32_audio_offload.h`).
     - **Implementation:**
       1. Add the 4 shorthand synth aliases (`beep`, `chirp`, `alert`, `click`) from `js/bytecode-compiler.js` (`SYNTH_PRESETS`) into `RETRO_PRESETS` in `python/knexflow_library/synth.py` and `js/audio-synth.js`.

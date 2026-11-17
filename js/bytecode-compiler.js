@@ -91,6 +91,7 @@
     alert: { startFreq: 950, endFreq: 480, duration: 0.28, waveform: 'square' },
     siren: { startFreq: 520, endFreq: 1040, duration: 0.45, waveform: 'sine' },
     explosion: { startFreq: 320, endFreq: 65, duration: 0.45, waveform: 'noise' },
+    hit: { startFreq: 260, endFreq: 70, duration: 0.14, waveform: 'noise' },
     lion_roar: { startFreq: 196, endFreq: 110, duration: 0.65, waveform: 'sawtooth' },
     click: { startFreq: 1200, endFreq: 400, duration: 0.06, waveform: 'triangle' },
   });
@@ -394,22 +395,64 @@
     sleep: 5,
   });
 
+  const COLOR_IDS = Object.freeze({
+    red: 1,
+    orange: 2,
+    yellow: 3,
+    green: 4,
+    blue: 5,
+    violet: 6,
+  });
+
   const SUPPORTED_BLOCKS = Object.freeze([
+    'knex_start',
+    'knex_thread_def',
+    'knex_procedure_def',
+    'knex_procedure_call',
+    'knex_procedure_return',
     'knex_motor_run',
     'knex_motor_rotations',
     'knex_motor_pair',
-    'knex_wait',
-    'knex_repeat',
     'knex_stop_motors',
+    'knex_drivetrain_config',
+    'knex_drive_distance',
+    'knex_turn_degrees',
+    'knex_navigate_waypoint',
+    'knex_wait',
+    'knex_wait_until',
+    'knex_repeat',
+    'knex_while',
+    'knex_loop_forever',
+    'knex_loop_break',
+    'knex_loop_continue',
+    'knex_if_condition',
+    'knex_if_variable',
+    'knex_if_sensor_distance',
+    'knex_if_sensor_light',
+    'knex_if_sensor_color',
+    'knex_if_boolean',
+    'knex_switch_case',
+    'knex_variable_set',
+    'knex_array_decl',
+    'knex_array_set',
     'knex_output_value',
     'knex_sensor_led',
     'knex_sensor_gain',
     'knex_display_text',
     'knex_display_clear',
     'knex_display_image',
-    'knex_while',
-    'knex_procedure_call',
-    'knex_procedure_def',
+    'knex_image_bank',
+    'knex_sound_output',
+    'knex_play_sound',
+    'knex_stop_sound',
+    'knex_play_melody',
+    'knex_synth_effect',
+    'knex_synth_custom',
+    'knex_audio_cue',
+    'knex_voice_say',
+    'knex_stop_thread',
+    'knex_stop_all_threads',
+    'knex_thread_join',
   ]);
 
   // ---------------------------------------------------------------------------
@@ -452,6 +495,41 @@
           MOTOR2: context.right, DIRECTION2: isRight ? 'rev' : 'fwd', SPEED2: speed,
           ACTION: 'rotations', ROTATIONS: rots.toFixed(3),
         }));
+      } else if (btype === 'knex_navigate_waypoint') {
+        const xVal = parseFloat(fieldValue(cur, 'X', '50'));
+        const yVal = parseFloat(fieldValue(cur, 'Y', '30'));
+        const xCm = Number.isFinite(xVal) ? xVal : 50.0;
+        const yCm = Number.isFinite(yVal) ? yVal : 30.0;
+        const speed = fieldValue(cur, 'SPEED', '40');
+        const distCm = Math.hypot(xCm, yCm);
+        if (distCm >= 0.5) {
+          const desiredDeg = Math.atan2(yCm, xCm) * (180.0 / Math.PI);
+          let turnDeg = ((desiredDeg + 180.0) % 360.0 + 360.0) % 360.0 - 180.0;
+          turnDeg = Math.round(turnDeg * 10) / 10;
+          if (Math.abs(turnDeg) >= 1.0) {
+            const isRight = turnDeg >= 0;
+            const turnRots = Math.max(0.01, (Math.abs(turnDeg) / 360.0) * (context.trackWidth / context.wheelDiameter));
+            out.push(makeBlockNode('knex_motor_pair', {
+              MOTOR1: context.left, DIRECTION1: isRight ? 'fwd' : 'rev', SPEED1: '35',
+              MOTOR2: context.right, DIRECTION2: isRight ? 'rev' : 'fwd', SPEED2: '35',
+              ACTION: 'rotations', ROTATIONS: turnRots.toFixed(3),
+            }));
+          }
+          const driveRots = Math.max(0.01, (Math.round(distCm * 10) / 10) / (Math.PI * (context.wheelDiameter / 10.0)));
+          out.push(makeBlockNode('knex_motor_pair', {
+            MOTOR1: context.left, DIRECTION1: 'fwd', SPEED1: speed,
+            MOTOR2: context.right, DIRECTION2: 'fwd', SPEED2: speed,
+            ACTION: 'rotations', ROTATIONS: driveRots.toFixed(3),
+          }));
+        }
+      } else if (btype === 'knex_thread_join') {
+        const tName = fieldValue(cur, 'NAME', '').trim();
+        if (!tName) throw new Error('Thread join block requires a thread NAME.');
+        const flagVar = `__th_${tName}_done`;
+        const waitNode = makeBlockNode('knex_wait', { SECONDS: '0.05' });
+        const whileNode = makeBlockNode('knex_while', { CONDITION: `${flagVar} != 1` });
+        whileNode.children.push({ tag: 'statement', attrs: { name: 'DO' }, children: [waitNode], text: '' });
+        out.push(whileNode);
       } else if (btype === 'knex_repeat') {
         const times = parseInt(fieldValue(cur, 'TIMES', '1'), 10);
         if (!Number.isFinite(times) || times < 1 || times > 100) {
@@ -636,7 +714,20 @@
     };
   }
 
-  function compileBlockSequence(ir, blocks, ctx, nextLabel, onDoneGoto) {
+  function compileArrayDispatch(ir, ctx, slots, idxExpr, onMatch, afterLbl) {
+    for (let k = 0; k < slots.length; k++) {
+      const matchLbl = ctx.newLabel('arr_match');
+      const isLastIdx = k === slots.length - 1;
+      const nextChkLbl = isLastIdx ? afterLbl : ctx.newLabel('arr_next');
+      const condAst = parseCondition(`${idxExpr} == ${k}`);
+      emitConditionJump(ir, condAst, ctx, matchLbl, nextChkLbl);
+      ir.addLabel(matchLbl);
+      onMatch(slots[k], afterLbl);
+      if (!isLastIdx) ir.addLabel(nextChkLbl);
+    }
+  }
+
+  function compileBlockSequence(ir, blocks, ctx, nextLabel, onDoneGoto, loopCtx = null) {
     let i = 0;
     while (i < blocks.length) {
       const block = blocks[i];
@@ -761,14 +852,133 @@
       } else if (btype === 'knex_variable_set') {
         const varName = fieldValue(block, 'NAME', fieldValue(block, 'VAR', 'count')).toLowerCase();
         const varId = ctx.allocVar(varName);
-        const valExpr = fieldValue(block, 'VALUE', '0');
+        const valExpr = fieldValue(block, 'VALUE', '0').trim();
+        const dynArrMatch = /^([A-Za-z_]\w*)\s*\[(.+)\]$/.exec(valExpr);
+        if (dynArrMatch && !/^\d+$/.test(dynArrMatch[2].trim())) {
+          const arrName = dynArrMatch[1].toLowerCase();
+          const idxExpr = dynArrMatch[2].trim();
+          const slots = ctx.arrays.get(arrName);
+          if (!slots) throw new Error(`Array "${arrName}" must be declared before runtime indexing.`);
+          compileArrayDispatch(ir, ctx, slots, idxExpr, (slot, doneLbl) => {
+            const elemId = ctx.allocVar(slot);
+            ir.addInstruction(new Instruction(Opcode.MAKE, ctx.nextId(), [0x01, varId, [0x06, elemId]], doneLbl));
+          }, fallthroughLabel);
+          if (!isLast) ir.addLabel(fallthroughLabel);
+          i++;
+          continue;
+        }
         const rpn = compileExpression(valExpr, 'Variable expression', null, null, ctx.variables, ir.requiredSensors);
         ir.addInstruction(new Instruction(Opcode.MAKE, ctx.nextId(), [0x01, varId, rpn], gotoTarget));
+      } else if (btype === 'knex_array_decl') {
+        const arrName = fieldValue(block, 'NAME', 'scores').trim().toLowerCase();
+        const size = parseInt(fieldValue(block, 'SIZE', '3'), 10);
+        if (!Number.isFinite(size) || size < 1 || size > 8) {
+          throw new Error(`Array "${arrName}" size must be an integer from 1 to 8.`);
+        }
+        const slots = [];
+        for (let el = 0; el < size; el++) {
+          const slot = `_arr_${arrName}_${el}`;
+          ctx.allocVar(slot);
+          slots.push(slot);
+        }
+        ctx.arrays.set(arrName, slots);
+        const initRaw = fieldValue(block, 'VALUES', '').trim();
+        if (initRaw) {
+          const initVals = initRaw.split(',').map((s) => s.trim()).filter(Boolean);
+          for (let el = 0; el < Math.min(size, initVals.length); el++) {
+            const varId = ctx.allocVar(slots[el]);
+            const rpn = compileExpression(initVals[el], 'Array initializer', null, null, ctx.variables, ir.requiredSensors);
+            const isLastInit = el === Math.min(size, initVals.length) - 1;
+            ir.addInstruction(new Instruction(Opcode.MAKE, ctx.nextId(), [0x01, varId, rpn], isLastInit ? gotoTarget : null));
+          }
+        } else {
+          i++;
+          continue;
+        }
+      } else if (btype === 'knex_array_set') {
+        const arrName = fieldValue(block, 'NAME', 'scores').trim().toLowerCase();
+        const idxExpr = fieldValue(block, 'INDEX', '0').trim();
+        const valExpr = fieldValue(block, 'VALUE', '0').trim();
+        const slots = ctx.arrays.get(arrName);
+        if (/^\d+$/.test(idxExpr)) {
+          const idx = parseInt(idxExpr, 10);
+          if (slots && (idx < 0 || idx >= slots.length)) {
+            throw new Error(`Array "${arrName}" index ${idx} out of bounds (0..${slots.length - 1}).`);
+          }
+          const slot = slots ? slots[idx] : `_arr_${arrName}_${idx}`;
+          const varId = ctx.allocVar(slot);
+          const rpn = compileExpression(valExpr, 'Array element value', null, null, ctx.variables, ir.requiredSensors);
+          ir.addInstruction(new Instruction(Opcode.MAKE, ctx.nextId(), [0x01, varId, rpn], gotoTarget));
+        } else {
+          if (!slots) throw new Error(`Array "${arrName}" must be declared before runtime indexing.`);
+          const rpn = compileExpression(valExpr, 'Array element value', null, null, ctx.variables, ir.requiredSensors);
+          compileArrayDispatch(ir, ctx, slots, idxExpr, (slot, doneLbl) => {
+            const varId = ctx.allocVar(slot);
+            ir.addInstruction(new Instruction(Opcode.MAKE, ctx.nextId(), [0x01, varId, rpn], doneLbl));
+          }, fallthroughLabel);
+          if (!isLast) ir.addLabel(fallthroughLabel);
+          i++;
+          continue;
+        }
       } else if (btype === 'knex_procedure_call') {
         const procName = fieldValue(block, 'NAME', '').trim();
         const procLbl = ctx.procLabels.get(procName);
         if (!procLbl) throw new Error(`Undefined procedure: ${procName}`);
-        ir.addInstruction(new Instruction(Opcode.GOSUB, ctx.nextId(), [procLbl], gotoTarget));
+        const argsRaw = fieldValue(block, 'ARGS', '').trim();
+        if (argsRaw) {
+          let argEntries = [];
+          if (argsRaw.startsWith('{') || argsRaw.startsWith('[')) {
+            const parsed = JSON.parse(argsRaw);
+            if (Array.isArray(parsed)) {
+              const pNames = ctx.procParams.get(procName) || [];
+              argEntries = parsed.map((v, idx) => [pNames[idx] || `arg${idx}`, String(v)]);
+            } else if (parsed && typeof parsed === 'object') {
+              argEntries = Object.entries(parsed).map(([k, v]) => [k, String(v)]);
+            }
+          } else {
+            const pNames = ctx.procParams.get(procName) || [];
+            argEntries = argsRaw.split(',').map((part, idx) => {
+              const eq = part.indexOf('=');
+              if (eq >= 0) return [part.slice(0, eq).trim(), part.slice(eq + 1).trim()];
+              return [pNames[idx] || `arg${idx}`, part.trim()];
+            }).filter(([, v]) => v !== '');
+          }
+          for (const [pName, pExpr] of argEntries) {
+            const varId = ctx.allocVar(pName.toLowerCase());
+            const argRpn = compileExpression(pExpr, `Procedure arg ${pName}`, null, null, ctx.variables, ir.requiredSensors);
+            ir.addInstruction(new Instruction(Opcode.MAKE, ctx.nextId(), [0x01, varId, argRpn], null));
+          }
+        }
+        const timesExpr = fieldValue(block, 'TIMES', '1').trim() || '1';
+        const timesRpn = compileExpression(timesExpr, 'Procedure call count', 1, 100, ctx.variables, ir.requiredSensors);
+        ir.addInstruction(new Instruction(Opcode.GOSUB, ctx.nextId(), [procLbl, timesRpn], gotoTarget));
+      } else if (btype === 'knex_procedure_return') {
+        ir.addInstruction(new Instruction(Opcode.RETURN, ctx.nextId(), []));
+        if (!isLast) ir.addLabel(fallthroughLabel);
+        i++;
+        continue;
+      } else if (btype === 'knex_stop_thread') {
+        ir.addInstruction(new Instruction(Opcode.STOP_THREAD, ctx.nextId(), []));
+        if (!isLast) ir.addLabel(fallthroughLabel);
+        i++;
+        continue;
+      } else if (btype === 'knex_stop_all_threads') {
+        ir.addInstruction(new Instruction(Opcode.STOP_ALL_THREADS, ctx.nextId(), []));
+        if (!isLast) ir.addLabel(fallthroughLabel);
+        i++;
+        continue;
+      } else if (btype === 'knex_loop_break') {
+        if (!loopCtx) throw new Error('knex_loop_break cannot be used outside a loop.');
+        ir.addInstruction(new Instruction(Opcode.WAIT, ctx.nextId(), [compileSimpleNumber('0', 'Loop break', 0, 0)], loopCtx.exit));
+        if (!isLast) ir.addLabel(fallthroughLabel);
+        i++;
+        continue;
+      } else if (btype === 'knex_loop_continue') {
+        if (!loopCtx) throw new Error('knex_loop_continue cannot be used outside a loop.');
+        ir.addInstruction(new Instruction(Opcode.WAIT, ctx.nextId(), [compileSimpleNumber('0', 'Loop continue', 0, 0)], loopCtx.header));
+        if (!isLast) ir.addLabel(fallthroughLabel);
+        i++;
+        continue;
       } else if (btype === 'knex_loop_forever') {
         const loopLbl = ctx.newLabel('forever');
         ir.addLabel(loopLbl);
@@ -776,10 +986,9 @@
         if (body.length === 0) {
           ir.addInstruction(new Instruction(Opcode.WAIT, ctx.nextId(), [compileSimpleNumber('0.05', 'Loop tick', 0, 60)], loopLbl));
         } else {
-          compileBlockSequence(ir, body, ctx, loopLbl, true);
+          compileBlockSequence(ir, body, ctx, loopLbl, true, { header: loopLbl, exit: fallthroughLabel });
         }
         if (!isLast) {
-          // unreachable after forever loop, emit next label cleanly
           ir.addLabel(fallthroughLabel);
         }
         i++;
@@ -802,13 +1011,77 @@
           if (body.length === 0) {
             ir.addInstruction(new Instruction(Opcode.WAIT, ctx.nextId(), [compileSimpleNumber('0.05', 'Loop tick', 0, 60)], loopCheckLbl));
           } else {
-            compileBlockSequence(ir, body, ctx, loopCheckLbl, true);
+            compileBlockSequence(ir, body, ctx, loopCheckLbl, true, { header: loopCheckLbl, exit: afterLbl });
           }
         }
         if (!isLast) ir.addLabel(afterLbl);
         i++;
         continue;
-      } else if (['knex_if_condition', 'knex_if_variable', 'knex_if_sensor_distance', 'knex_if_boolean'].includes(btype)) {
+      } else if (btype === 'knex_switch_case') {
+        const expr = fieldValue(block, 'EXPRESSION', fieldValue(block, 'VARIABLE', 'state')).trim();
+        const cases = [];
+        const casesJsonRaw = fieldValue(block, 'CASES', '').trim();
+        if (casesJsonRaw) {
+          const parsedCases = JSON.parse(casesJsonRaw);
+          if (Array.isArray(parsedCases)) {
+            parsedCases.forEach((entry, idx) => {
+              const val = (entry && typeof entry === 'object') ? String(entry.value ?? entry.case ?? idx) : String(entry);
+              const stmtName = (entry && typeof entry === 'object' && entry.input)
+                ? entry.input
+                : (firstStatementBlock(block, `CASE${idx}`) ? `CASE${idx}` : `DO${idx + 1}`);
+              cases.push({ val, blocks: expandChain(firstStatementBlock(block, stmtName), ctx.navContext) });
+            });
+          }
+        } else {
+          for (let cIdx = 1; cIdx <= 10; cIdx++) {
+            const cVal = fieldValue(block, `CASE${cIdx}`, '').trim();
+            const cStmt = firstStatementBlock(block, `DO${cIdx}`);
+            if (cVal || cStmt) {
+              cases.push({ val: cVal || String(cIdx), blocks: expandChain(cStmt, ctx.navContext) });
+            }
+          }
+        }
+        const defaultBlocks = expandChain(firstStatementBlock(block, 'DEFAULT'), ctx.navContext);
+        const afterLbl = fallthroughLabel;
+        if (cases.length === 0) {
+          if (defaultBlocks.length > 0) {
+            compileBlockSequence(ir, defaultBlocks, ctx, afterLbl, true, loopCtx);
+          } else if (isLast && onDoneGoto) {
+            ir.addInstruction(new Instruction(Opcode.NOP, ctx.nextId(), [], afterLbl));
+          }
+        } else {
+          for (let cIdx = 0; cIdx < cases.length; cIdx++) {
+            const c = cases[cIdx];
+            const isLastCase = cIdx === cases.length - 1;
+            const thenLbl = ctx.newLabel('case_then');
+            const nextCaseLbl = isLastCase ? (defaultBlocks.length > 0 ? ctx.newLabel('case_default') : afterLbl) : ctx.newLabel('case_next');
+            const condAst = parseCondition(`${expr} == ${c.val}`);
+            emitConditionJump(ir, condAst, ctx, thenLbl, nextCaseLbl);
+            ir.addLabel(thenLbl);
+            if (c.blocks.length === 0) {
+              ir.addInstruction(new Instruction(Opcode.NOP, ctx.nextId(), [], afterLbl));
+            } else {
+              compileBlockSequence(ir, c.blocks, ctx, afterLbl, true, loopCtx);
+            }
+            if (!isLastCase || defaultBlocks.length > 0) {
+              ir.addLabel(nextCaseLbl);
+            }
+          }
+          if (defaultBlocks.length > 0) {
+            compileBlockSequence(ir, defaultBlocks, ctx, afterLbl, true, loopCtx);
+          }
+        }
+        if (!isLast) ir.addLabel(afterLbl);
+        i++;
+        continue;
+      } else if ([
+        'knex_if_condition',
+        'knex_if_variable',
+        'knex_if_sensor_distance',
+        'knex_if_sensor_light',
+        'knex_if_sensor_color',
+        'knex_if_boolean',
+      ].includes(btype)) {
         let condText;
         if (btype === 'knex_if_variable') {
           const left = fieldValue(block, 'LEFT', fieldValue(block, 'VAR', 'count'));
@@ -820,6 +1093,18 @@
           const op = fieldValue(block, 'OPERATOR', fieldValue(block, 'OP', '<'));
           const thresh = fieldValue(block, 'THRESHOLD', fieldValue(block, 'VALUE', '150'));
           condText = `distance(${port}) ${op} ${thresh}`;
+        } else if (btype === 'knex_if_sensor_light') {
+          const channel = fieldValue(block, 'CHANNEL', 'light').trim().toLowerCase();
+          const port = fieldValue(block, 'PORT', '1');
+          const op = fieldValue(block, 'OPERATOR', fieldValue(block, 'OP', '>'));
+          const thresh = fieldValue(block, 'THRESHOLD', fieldValue(block, 'VALUE', '50'));
+          condText = `${channel}(${port}) ${op} ${thresh}`;
+        } else if (btype === 'knex_if_sensor_color') {
+          const port = fieldValue(block, 'PORT', '1');
+          const op = fieldValue(block, 'OPERATOR', fieldValue(block, 'OP', '=='));
+          const rawColor = fieldValue(block, 'COLOR', 'red').trim().toLowerCase();
+          const colorVal = COLOR_IDS[rawColor] !== undefined ? COLOR_IDS[rawColor] : rawColor;
+          condText = `color(${port}) ${op} ${colorVal}`;
         } else if (btype === 'knex_if_boolean') {
           const explicitCond = fieldValue(block, 'CONDITION', '');
           if (explicitCond) {
@@ -839,16 +1124,17 @@
         emitConditionJump(ir, condAst, ctx, thenLbl, hasElse ? elseLbl : afterLbl);
 
         ir.addLabel(thenLbl);
-        const thenBlocks = expandChain(firstStatementBlock(block, 'DO'), ctx.navContext);
+        const thenHead = firstStatementBlock(block, 'THEN') || firstStatementBlock(block, 'DO');
+        const thenBlocks = expandChain(thenHead, ctx.navContext);
         if (thenBlocks.length === 0) {
           ir.addInstruction(new Instruction(Opcode.NOP, ctx.nextId(), [], afterLbl));
         } else {
-          compileBlockSequence(ir, thenBlocks, ctx, afterLbl, true);
+          compileBlockSequence(ir, thenBlocks, ctx, afterLbl, true, loopCtx);
         }
 
         if (hasElse) {
           ir.addLabel(elseLbl);
-          compileBlockSequence(ir, elseBlocks, ctx, afterLbl, true);
+          compileBlockSequence(ir, elseBlocks, ctx, afterLbl, true, loopCtx);
         }
         if (!isLast) ir.addLabel(afterLbl);
         i++;
@@ -937,6 +1223,8 @@
     const ctx = {
       variables,
       procLabels: new Map(),
+      procParams: new Map(),
+      arrays: new Map(),
       navContext: { left: 'A', right: 'B', wheelDiameter: 54.0, trackWidth: 135.0 },
       nextId: () => idCounter++,
       newLabel: (prefix) => new Label(`${prefix}_${labelCounter++}`),
@@ -953,6 +1241,35 @@
       const pName = fieldValue(pDef, 'NAME', '').trim();
       if (!pName) throw new Error('Procedure definition must have a name.');
       ctx.procLabels.set(pName, ctx.newLabel(`proc_${pName.replace(/\W+/g, '_')}`));
+      const paramsRaw = fieldValue(pDef, 'PARAMS', '').trim();
+      if (paramsRaw) {
+        let pList = [];
+        if (paramsRaw.startsWith('[')) {
+          const parsed = JSON.parse(paramsRaw);
+          if (Array.isArray(parsed)) pList = parsed.map((x) => String(x).trim()).filter(Boolean);
+        } else {
+          pList = paramsRaw.split(',').map((s) => s.trim()).filter(Boolean);
+        }
+        ctx.procParams.set(pName, pList);
+      }
+    }
+
+    const joinedThreads = new Set();
+    for (const blk of iterBlocks(xmlRoot)) {
+      if (blk.attrs && blk.attrs.type === 'knex_thread_join') {
+        const jt = fieldValue(blk, 'NAME', '').trim();
+        if (jt) joinedThreads.add(jt);
+      }
+    }
+    const threadNames = threadDefs.map((tDef, idx) => fieldValue(tDef, 'NAME', `thread_${idx + 1}`).trim());
+    if (joinedThreads.size > 0) {
+      const known = new Set(threadNames);
+      for (const jt of joinedThreads) {
+        if (!known.has(jt)) {
+          throw new Error(`Thread '${jt}' not found for join.`);
+        }
+        ctx.allocVar(`__th_${jt}_done`);
+      }
     }
 
     // Main thread
@@ -979,13 +1296,18 @@
     ir.addInstruction(new Instruction(Opcode.STOP_THREAD, 1));
 
     // Background threads
-    for (const tDef of threadDefs) {
+    for (let tIdx = 0; tIdx < threadDefs.length; tIdx++) {
+      const tDef = threadDefs[tIdx];
+      const tName = threadNames[tIdx];
       const tLbl = ctx.newLabel('thread_start');
       const tEndLbl = ctx.newLabel('thread_end');
       ir.threadEntries.push(tLbl);
       ir.addLabel(tLbl);
       ir.addInstruction(new Instruction(Opcode.THREAD_START, 0));
       const tBlocks = expandChain(firstStatementBlock(tDef, 'DO'), ctx.navContext);
+      if (joinedThreads.has(tName)) {
+        tBlocks.push(makeBlockNode('knex_variable_set', { NAME: `__th_${tName}_done`, VALUE: '1' }));
+      }
       if (tBlocks.length > 0) {
         compileBlockSequence(ir, tBlocks, ctx, tEndLbl, false);
       }

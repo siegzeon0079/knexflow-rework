@@ -236,6 +236,27 @@
       };
     }
 
+    if ((match = /^(?:play\s+)?synth\s+(square|sawtooth|triangle|sine|noise)\s+from\s+(\d+(?:\.\d+)?)\s+to\s+(\d+(?:\.\d+)?)(?:\s*Hz)?\s+for\s+(\d+(?:\.\d+)?)(?:\s*(?:s|sec|seconds?))?(?:\s+(?:at\s+)?(\d+)\s*%)?$/i.exec(text))) {
+      const waveform = match[1].toLowerCase();
+      const startFreq = Number(match[2]);
+      const endFreq = Number(match[3]);
+      const duration = Number(match[4]);
+      const volume = match[5] !== undefined ? Number(match[5]) : 100;
+      if (startFreq < 20 || startFreq > 10000 || endFreq < 20 || endFreq > 10000) {
+        fail('Synth frequencies must be from 20 to 10000 Hz', lineNum);
+      }
+      if (duration < 0.05 || duration > 5) fail('Synth duration must be from 0.05 to 5 seconds', lineNum);
+      if (volume < 0 || volume > 100) fail('Synth volume must be from 0 to 100 percent', lineNum);
+      return {
+        type: 'synth-custom',
+        waveform,
+        startFreq,
+        endFreq,
+        duration,
+        volume
+      };
+    }
+
     if ((match = /^(?:play\s+)?(?:synth|effect)\s+([A-Za-z0-9_]+)(?:\s+(?:at\s+)?(\d+)\s*%)?$/i.exec(text))) {
       const effect = match[1].toLowerCase();
       const volume = match[2] !== undefined ? Number(match[2]) : 100;
