@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-17 22:33
+Status updated: 2026-11-17 23:25
 
 ---
 
@@ -296,7 +296,7 @@ Status updated: 2026-11-17 22:33
       1. In `tests/text-runtime.test.js` (after line 40): add assertions verifying `getCompletions('drivetrain')`, `getCompletions('play cue')`, `getCompletions('say')`, `getCompletions('wait for thread')`, `getCompletions('when sound')`, `getCompletions('Repeat Until')`, `getCompletions('return')`, and `getCompletions('images')` (including `images cat` and `images timer`).
     - **Verify:** `node --test tests/text-runtime.test.js`
 
-- [ ] **Milestone 91 — Studio Language Reference Refresh & 1-Click Runnable Examples (`index.html`, `js/programming.js`, `tests/webpage-integration.test.js`):**
+- [x] **Milestone 91 — Studio Language Reference Refresh & 1-Click Runnable Examples (`index.html`, `js/programming.js`, `tests/webpage-integration.test.js`):**
   - [x] **Task 91.1 — Expand `.text-language-reference` with Categorized KinexBasic Reference (`index.html`)** — *Suggested Model: **Gemini Hydrogen***
     - **Goal:** Update `<details class="text-language-reference">` in `index.html` (lines 1212–1223) so it documents all current KinexBasic commands while preserving existing hardware/compiler safety notes (touch only `index.html`).
     - **Pitfall Warning:** Keep `id="textProgramHelp"` on the first `<p>` inside `<details class="text-language-reference">` so `aria-describedby` and existing DOM queries remain intact.
@@ -308,7 +308,7 @@ Status updated: 2026-11-17 22:33
          - **Sensors, TriLED Outputs & Beacon:** `output 1 red`, `beacon <green|yellow|red|off|ok|caution|alert>`, `sensor-led 1 on`, `sensor-gain 1 S1`, and sensor predicates (`distance`, `button`, `light`, `light2`, `lightdiff`, `color`).
          - **Math, Arrays, Procedures, Threads & Events:** `abs`, `min`, `max`, `clamp`, `sin`, `cos`, `sqrt`, `log2`, `pow`, `array`, `Const`, `procedure` / `call` / `return`, `loop:` / `break` / `continue`, `thread <name>:` / `wait for thread <name>` / `stop thread` / `stop all threads`, and `when started:` / `when button(1) pressed:` / `when distance(2) < 150:` / `when sound > 60:` / `every 1.0 seconds:`.
     - **Verify:** `node --test tests/webpage-integration.test.js`
-  - [ ] **Task 91.2 — Add 1-Click Runnable KinexBasic Examples to Studio UI (`index.html`, `js/programming.js`, `tests/webpage-integration.test.js`)** — *Suggested Model: **Switch to Gemini Carbon (Code-Heavy UI & State Wiring)***
+  - [x] **Task 91.2 — Add 1-Click Runnable KinexBasic Examples to Studio UI (`index.html`, `js/programming.js`, `tests/webpage-integration.test.js`)** — *Suggested Model: **Switch to Gemini Carbon (Code-Heavy UI & State Wiring)***
     - **Goal:** Add 4 self-contained, 1-click loadable KinexBasic example programs inside `<details class="text-language-reference">` (and/or the Library menu) that load directly into the KinexBasic editor and sync with Blockly/SFC (touch only these 3 files).
     - **Implementation:**
       1. In `index.html` (inside `<details class="text-language-reference">` right after line 1222): add a compact **"Load Runnable Example:"** button bar with `data-kbas-example="<id>"` buttons for:
@@ -410,8 +410,8 @@ Status updated: 2026-11-17 22:33
 
 ## 5. Validation & Test Health
 
-- **Unified Automated Test Suite (`python tools/test_all.py`):** **958 / 958 tests passing (100% pass rate)**
-  - **Node.js Test Suite (`node --test`):** **460 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, offline JS bytecode compiler & symbolic IR, platform/Android/Tauri bridges, ESP32 Web Serial/WebSocket/Web Bluetooth client & on-device audio offload, workspace perspectives & split layout, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control/firmware UIs, LCD pixel editor & studio UI, project bundler, audio telemetry / formant voice synthesis, GPU 3D compositor lifecycle optimization, webpage integration, High-DPI canvas scaling, and cross-language DSL conformance.
+- **Unified Automated Test Suite (`python tools/test_all.py`):** **959 / 959 tests passing (100% pass rate)**
+  - **Node.js Test Suite (`node --test`):** **461 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, offline JS bytecode compiler & symbolic IR, platform/Android/Tauri bridges, ESP32 Web Serial/WebSocket/Web Bluetooth client & on-device audio offload, workspace perspectives & split layout, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control/firmware UIs, LCD pixel editor & studio UI, project bundler, audio telemetry / formant voice synthesis, GPU 3D compositor lifecycle optimization, webpage integration, High-DPI canvas scaling, and cross-language DSL conformance.
   - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **498 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, procedural audio cues / voice synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, 3D CAD viewer & 79100 robotics models, ROS 2 bridge, LD core/transpiler, standalone desktop & PyInstaller build tooling, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, session service, ESP32-S3 Serial/TCP/BLE bridge & native C++ `esp32_audio_offload.h` synthesis/ADPCM verification, LittleFS packager & PlatformIO build toolchain, cross-OS HID transport matrix, formatter/linter CLI, acoustic cadence detection, and math lowering.
 - **Official Vendor Fixture Parity:** **57 / 57 official `.knexpackage` fixtures** matched byte-for-byte (`tests/fixtures/compiler/`).
 - **Physical Hardware Verification Matrix (`VID: 0x2A3A, PID: 0x03E8`):**

@@ -1,3 +1,104 @@
+const BUILTIN_KBAS_EXAMPLES = Object.freeze({
+  'obstacle-nav': {
+    name: 'Drivetrain Patrol',
+    title: 'Ultrasonic Drivetrain Patrol',
+    code: [
+      '# Ultrasonic Drivetrain Patrol',
+      'drivetrain left=A right=D wheel_dia=6.5 track=14.0',
+      'beacon green',
+      'for 4 times:',
+      '    if distance(1) < 150:',
+      '        beacon red',
+      '        drive reverse 10 cm at 35',
+      '        turn right 90 deg at 40',
+      '        beacon green',
+      '    else:',
+      '        drive forward 20 cm at 45',
+      'stop all'
+    ].join('\n')
+  },
+  'event-threads': {
+    name: 'Threads & Events',
+    title: 'Concurrent Threads & Events',
+    code: [
+      '# Concurrent Threads & Events',
+      'when started:',
+      '    beacon green',
+      '    motor A forward 40',
+      '    wait 2',
+      '    stop all',
+      '',
+      'thread status_flash:',
+      '    for 3 times:',
+      '        output 1 yellow',
+      '        wait 0.4',
+      '        output 1 off',
+      '        wait 0.4',
+      '',
+      'when button(1) pressed:',
+      '    stop all',
+      '    beacon red',
+      '',
+      'every 1.0 seconds:',
+      '    play cue click'
+    ].join('\n')
+  },
+  'eyes-audio': {
+    name: 'Robot Eyes & Audio',
+    title: 'LCD Robot Eyes & Synth Audio',
+    code: [
+      '# LCD Robot Eyes & Synth Audio',
+      'images robot_eyes',
+      'display image neutral',
+      'play cue ready',
+      'say "ready"',
+      'wait 0.5',
+      'display image blink',
+      'wait 0.2',
+      'display image happy',
+      'play synth powerup',
+      'display line 1 "Robot Ready!"',
+      'wait 1'
+    ].join('\n')
+  },
+  'state-switch': {
+    name: 'State Switch Machine',
+    title: 'Switch/Case & Array State Machine',
+    code: [
+      '# Switch/Case & Array State Machine',
+      'array modes[3]',
+      'set modes[0] = 0',
+      'set modes[1] = 1',
+      'set modes[2] = 2',
+      'set state = modes[1]',
+      'Wait Until button(1) == 1 Max 20',
+      'EndWaitUntil',
+      'If distance(2) < 150 Then',
+      '    set state = modes[0]',
+      'Else',
+      '    set state = modes[2]',
+      'EndIf',
+      'Switch state',
+      '    Case 0',
+      '        beacon red',
+      '        motor A reverse 30',
+      '    Case 1',
+      '        beacon yellow',
+      '        motor A forward 45',
+      '    Default',
+      '        beacon green',
+      '        motor A forward 65',
+      'EndSwitch',
+      'wait 1',
+      'stop all'
+    ].join('\n')
+  }
+});
+
+if (typeof window !== 'undefined') {
+  window.BUILTIN_KBAS_EXAMPLES = BUILTIN_KBAS_EXAMPLES;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const directTab = document.getElementById('directTab');
   const programmingTab = document.getElementById('programmingTab');
@@ -284,6 +385,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   function updateCodeGutter() {
     if (textEditorUi) textEditorUi.updateCodeGutter();
+  }
+  function updateCodeHighlighting() {
+    if (textEditorUi) textEditorUi.updateCodeHighlighting();
   }
 
   const toggleSuggestionsBtn = document.getElementById('toggleSuggestionsBtn');
@@ -1760,9 +1864,60 @@ document.addEventListener('DOMContentLoaded', () => {
     updateWorkspaceResourceEstimate();
   });
 
+  function loadBuiltinKbasExample(exampleId) {
+    const example = BUILTIN_KBAS_EXAMPLES[exampleId];
+    if (!example) return false;
+    if (activeController) activeController.abort();
+    if (programmingPanel && programmingPanel.classList.contains('hidden')) {
+      selectTab(programmingTab);
+    }
+    if (libraryDropdownMenu) {
+      closeDropdown(libraryDropdownMenu);
+    }
+    textEditor.value = example.code;
+    if (programNameInput) {
+      programNameInput.value = example.name;
+    }
+    if (editorMode !== 'text') {
+      setEditorMode('text', false);
+    }
+    if (workspace && typeof KnexTextProgramming !== 'undefined' && typeof KnexTextProgramming.compileToXml === 'function') {
+      try {
+        const xml = KnexTextProgramming.compileToXml(example.code);
+        workspace.clear();
+        Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xml), workspace);
+        textSourceSnapshot = example.code;
+        textWorkspaceSnapshot = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
+      } catch (_) {
+        textSourceSnapshot = null;
+        textWorkspaceSnapshot = null;
+      }
+    }
+    validateTextProgram();
+    updateCodeGutter();
+    updateCodeHighlighting();
+    renderCompletions();
+    renderSfcPreview();
+    updateWorkspaceResourceEstimate();
+    scheduleTextDraftRecovery();
+    setProgramStatus(`Loaded runnable example "${example.title}".`, 'success');
+    return true;
+  }
+
+  const exampleButtons = typeof document.querySelectorAll === 'function'
+    ? document.querySelectorAll('[data-kbas-example]')
+    : [];
+  Array.from(exampleButtons).forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = (btn.dataset && btn.dataset.kbasExample) || btn.getAttribute('data-kbas-example');
+      loadBuiltinKbasExample(id);
+    });
+  });
+
   if (typeof window !== 'undefined') {
     window.__knexWorkspace = workspace;
     window.__knexSfcPreview = renderSfcPreview;
+    window.__knexLoadKbasExample = loadBuiltinKbasExample;
     window.__knexLcdStudio = lcdStudioUi ? lcdStudioUi.exportBridge() : {
       getEditor: () => null,
       render: () => {},
