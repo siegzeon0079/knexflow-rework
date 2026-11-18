@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const KnexTextLexer = require('../js/text-lexer.js');
 const KnexTextRuntime = require('../js/text-runtime.js');
+const KnexTextProgramming = require('../js/text-programming.js');
 
 test('KnexTextRuntime autocomplete suggestions', () => {
   assert.ok(Array.isArray(KnexTextRuntime.completions));
@@ -133,4 +134,39 @@ test('KnexTextRuntime evaluateRuntimeCondition', () => {
   assert.equal(KnexTextRuntime.evaluateRuntimeCondition('color(1) == red', {}, mockSensors), true);
   assert.equal(KnexTextRuntime.evaluateRuntimeCondition('color(1) == blue', {}, mockSensors), false);
 });
+
+test('every standalone command in KnexTextRuntime.completions parses cleanly', () => {
+  const blockOrContextOnly = /^(?:If\s|ElseIf\s|Else$|End[A-Za-z]+$|For\s|While\s|Repeat\s|Wait Until\s|Switch\s|Case\s|Default$|Procedure\s|break$|continue$|return$|stop thread$)/;
+  let testedCount = 0;
+
+  for (const entry of KnexTextRuntime.completions) {
+    if (entry.endsWith(':') || blockOrContextOnly.test(entry)) {
+      continue;
+    }
+
+    const arrayPrefix = /\bvalues\[/i.test(entry) && !/^array\s+/i.test(entry) ? 'array values[4]\n' : '';
+    const snippet = [
+      `${arrayPrefix}set speed = 30`,
+      'set count = 3',
+      'set dist = 100',
+      'set raw_val = 50',
+      entry,
+      'thread beacon:',
+      '    wait 0.1',
+      'procedure routine:',
+      '    wait 0.1',
+      'procedure startup:',
+      '    wait 0.1'
+    ].join('\n');
+
+    assert.doesNotThrow(
+      () => KnexTextProgramming.parse(snippet),
+      `Expected completion "${entry}" to parse cleanly in KnexTextProgramming`
+    );
+    testedCount++;
+  }
+
+  assert.ok(testedCount >= 180, `Expected at least 180 standalone completions to be verified, got ${testedCount}`);
+});
+
 
