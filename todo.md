@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-17 17:58
+Status updated: 2026-11-17 21:48
 
 ---
 
@@ -256,6 +256,94 @@ Status updated: 2026-11-17 17:58
     - Suppressed `pip install knexflow[desktop]` in `desktop.py` when `getattr(sys, "frozen", False)` is true.
     - Updated `format_hid_open_error()` and `HidApiTransport.open_first()` in `transport.py` to distinguish a missing package from an unplugged Control Box (`missing_package=False`) and frozen builds.
     - **Verify:** `python -m unittest tests/python/test_standalone_tools.py tests/python/test_os_transport_matrix.py tests/python/test_desktop.py -v`
+
+### Phase 35 — KinexBasic Language Reference, Quick Reference Autocomplete, Studio Built-In Examples & Grammar Parity (Milestones 90–92)
+*Bring the Web Studio Quick Reference / autocomplete engine (`js/text-runtime.js`, `js/programming.js`), the collapsible Studio language reference and 1-click runnable examples (`index.html`, `js/programming.js`), the formal EBNF specification (`docs/grammar_text_dsl.ebnf`), and automated parser ↔ autocomplete conformance tests (`tests/text-runtime.test.js`) into 100% parity with `js/text-parser-commands.js` and `js/text-programming.js`.*
+
+> [!TIP]
+> **Model Selection & Repository Workflow Guidance (Gemini Hydrogen vs. Gemini Carbon):**
+> - **Use Gemini Hydrogen** for small, self-contained tasks touching 1–2 files with straightforward array, HTML prose, or EBNF edits (`Task 90.1`, `Task 90.2`, `Task 91.1`, `Task 92.1`, `Task 92.3`).
+> - **Switch to Gemini Carbon** for code-heavy tasks involving interactive DOM/state wiring in `js/programming.js` (`Task 91.2`) or multi-module AST/parser conformance test logic (`Task 90.3`, `Task 92.2`).
+> - **Mandatory Repo Practices for Phase 35:**
+>   1. Start on a dedicated feature branch (`git checkout -b feat/kinexbasic-reference-parity`) before editing code.
+>   2. After any task that modifies `js/`, `index.html`, or `docs/`, run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py` before committing.
+>   3. Run targeted `node --test` suites first, then verify `python tools/test_all.py` passes with 0 failures and check `git status --short` / `git diff --stat` before each atomic conventional commit (`feat(kinexbasic): ...`, `docs(ebnf): ...`, `test(runtime): ...`).
+
+- [ ] **Milestone 90 — Quick Reference & Autocomplete Engine Completeness (`js/text-runtime.js`, `js/programming.js`, `tests/text-runtime.test.js`):**
+  - [ ] **Task 90.1 — Add Missing Command Families & Presets to `completions` (`js/text-runtime.js`)** — *Suggested Model: **Gemini Hydrogen***
+    - **Goal:** Add all parser-supported KinexBasic commands and image bank presets that are currently missing from `completions` in `js/text-runtime.js` (touch only `js/text-runtime.js`).
+    - **Implementation:**
+      1. In `js/text-runtime.js` (around lines 104–135 in `completions`): add representative entries for:
+         - `'drivetrain left=A right=D wheel_dia=6.5 track=14.0'`
+         - `'play cue ready'`, `'say "ready"'`, `'speak "warning"'`
+         - `'play synth square from 440 to 880 for 0.3'`
+         - `'wait for thread beacon'`, `'join beacon'`
+         - `'when sound > 60:'`, `'when timer > 5.0:'`
+         - `'return'`
+         - `'Repeat Until button(1) == 1 Max 10'`
+         - `'images cat'`, `'images oiia'`, `'images timer'`, `'images reaction'`
+      2. In `js/text-runtime.js` (lines 180–190, `AVAILABLE_SYNTHS`): add missing shorthand synth aliases `'hit'`, `'beep'`, `'chirp'`, `'alert'`, `'click'` so autocomplete matches Milestone 86.2 preset parity.
+    - **Verify:** `node --test tests/text-runtime.test.js`
+  - [ ] **Task 90.2 — Curate Empty-Line Quick Reference Ordering & Display Cap (`js/text-runtime.js`, `js/programming.js`)** — *Suggested Model: **Gemini Hydrogen***
+    - **Goal:** Ensure the default Quick Reference drawer (when the current editor line is empty) surfaces every KinexBasic command category instead of hiding navigation, audio, LCD, threads, and events behind the first 30 `set`/`motor` entries (touch only these 2 files).
+    - **Implementation:**
+      1. In `js/text-runtime.js` (lines 32–135): reorder the top of `completions` so the first 30 items contain 1–2 representative snippets from every category (Motors, Coordinated Motors, Drivetrain/Navigation, Wait/Wait Until, LCD Text/Images, Audio/Synth/Melody/Cue/Voice, Beacon/LED/Sensor Config, Variables/Arrays/Math, If/Switch/Loops, Procedures, Threads & Events).
+      2. In `js/programming.js` (line 733): increase `const displaySuggestions = suggestions.slice(0, 30);` to `const displaySuggestions = suggestions.slice(0, 60);` (the `#textProgramCompletions` container already scrolls with `overflow-y-auto`).
+    - **Verify:** `node --test tests/sfc-preview.test.js tests/text-runtime.test.js`
+  - [ ] **Task 90.3 — Add Autocomplete Coverage Unit Tests (`tests/text-runtime.test.js`)** — *Suggested Model: **Switch to Gemini Carbon** (or Hydrogen)*
+    - **Goal:** Verify every newly added command family and image bank preset is returned by `KnexTextRuntime.getCompletions()` (touch only `tests/text-runtime.test.js`).
+    - **Implementation:**
+      1. In `tests/text-runtime.test.js` (after line 40): add assertions verifying `getCompletions('drivetrain')`, `getCompletions('play cue')`, `getCompletions('say')`, `getCompletions('wait for thread')`, `getCompletions('when sound')`, `getCompletions('Repeat Until')`, `getCompletions('return')`, and `getCompletions('images')` (including `images cat` and `images timer`).
+    - **Verify:** `node --test tests/text-runtime.test.js`
+
+- [ ] **Milestone 91 — Studio Language Reference Refresh & 1-Click Runnable Examples (`index.html`, `js/programming.js`, `tests/webpage-integration.test.js`):**
+  - [ ] **Task 91.1 — Expand `.text-language-reference` with Categorized KinexBasic Reference (`index.html`)** — *Suggested Model: **Gemini Hydrogen***
+    - **Goal:** Update `<details class="text-language-reference">` in `index.html` (lines 1212–1223) so it documents all current KinexBasic commands while preserving existing hardware/compiler safety notes (touch only `index.html`).
+    - **Pitfall Warning:** Keep `id="textProgramHelp"` on the first `<p>` inside `<details class="text-language-reference">` so `aria-describedby` and existing DOM queries remain intact.
+    - **Implementation:**
+      1. In `index.html` (lines 1214–1222): update `#textProgramHelp` and companion paragraphs to include:
+         - **Drivetrain & Waypoint Navigation:** `drivetrain left=A right=D wheel_dia=6.5 track=14.0`, `drive forward 20 cm`, `turn right 90 deg`, `navigate to x 50 y 30 at 40`.
+         - **Audio, Cues, Voice & Synth Sweeps:** `play note`, `play synth`, `play synth square from 440 to 880 for 0.3`, `tone`, `play melody`, `play cue ready`, `say "ready"` / `speak "warning"`, optional `at <0-100>%` volume, `sound 0 wait`, `stop sound`.
+         - **LCD Text & Image Banks:** `display line 1 "..."`, `display clear`, `images <robot_eyes|dashboard|radar|lion|cat|oiia|timer|reaction>`, `display image <0-31|neutral|happy|blink|alert|clear>`.
+         - **Sensors, TriLED Outputs & Beacon:** `output 1 red`, `beacon <green|yellow|red|off|ok|caution|alert>`, `sensor-led 1 on`, `sensor-gain 1 S1`, and sensor predicates (`distance`, `button`, `light`, `light2`, `lightdiff`, `color`).
+         - **Math, Arrays, Procedures, Threads & Events:** `abs`, `min`, `max`, `clamp`, `sin`, `cos`, `sqrt`, `log2`, `pow`, `array`, `Const`, `procedure` / `call` / `return`, `loop:` / `break` / `continue`, `thread <name>:` / `wait for thread <name>` / `stop thread` / `stop all threads`, and `when started:` / `when button(1) pressed:` / `when distance(2) < 150:` / `when sound > 60:` / `every 1.0 seconds:`.
+    - **Verify:** `node --test tests/webpage-integration.test.js`
+  - [ ] **Task 91.2 — Add 1-Click Runnable KinexBasic Examples to Studio UI (`index.html`, `js/programming.js`, `tests/webpage-integration.test.js`)** — *Suggested Model: **Switch to Gemini Carbon (Code-Heavy UI & State Wiring)***
+    - **Goal:** Add 4 self-contained, 1-click loadable KinexBasic example programs inside `<details class="text-language-reference">` (and/or the Library menu) that load directly into the KinexBasic editor and sync with Blockly/SFC (touch only these 3 files).
+    - **Implementation:**
+      1. In `index.html` (inside `<details class="text-language-reference">` right after line 1222): add a compact **"Load Runnable Example:"** button bar with `data-kbas-example="<id>"` buttons for:
+         - `obstacle-nav` (*Ultrasonic Drivetrain Patrol*: `drivetrain`, `drive`, `turn`, `if distance(1) < 150:`, `beacon`)
+         - `event-threads` (*Concurrent Threads & Events*: `when started:`, `when button(1) pressed:`, `every 1.0 seconds:`, `thread`)
+         - `eyes-audio` (*LCD Robot Eyes & Synth Audio*: `images robot_eyes`, `display image`, `play synth`, `play cue`, `say`)
+         - `state-switch` (*Switch/Case & Array State Machine*: `array`, `Switch`/`Case`, `Wait Until`)
+      2. In `js/programming.js`: define the `BUILTIN_KBAS_EXAMPLES` map, wire click listeners on `[data-kbas-example]` buttons that switch to `'text'` mode (if not already in text mode), populate `textProgramEditor.value` and `programNameInput.value`, trigger `updateCodeGutter()` / `updateCodeHighlighting()` / `renderSfcPreview()`, and call `setProgramStatus(...)`.
+      3. Add an integration test in `tests/webpage-integration.test.js` verifying the example buttons exist in `index.html` and each built-in example parses and compiles cleanly with `KnexTextProgramming.compileToXml()`.
+    - **Verify:** `node --test tests/webpage-integration.test.js`
+
+- [ ] **Milestone 92 — Formal EBNF Grammar Sync, Parser ↔ Autocomplete Parity Gate & Asset Sync (`docs/grammar_text_dsl.ebnf`, `tests/text-runtime.test.js`, `tools/`):**
+  - [ ] **Task 92.1 — Sync `docs/grammar_text_dsl.ebnf` with `js/text-parser-commands.js` & `js/text-programming.js` (`docs/grammar_text_dsl.ebnf`)** — *Suggested Model: **Gemini Hydrogen***
+    - **Goal:** Bring the formal EBNF specification into 100% alignment with the implemented KinexBasic parser (touch only `docs/grammar_text_dsl.ebnf`).
+    - **Implementation:**
+      1. In `docs/grammar_text_dsl.ebnf`:
+         - Update `event_trigger` (lines 31–34) to include `"sound", ( ">" | ">=" | "<" | "<=" | "==" | "!=" ), number`.
+         - Update `drivetrain_stmt` (lines 66–68) to add `"drivetrain", ...` and `"navigate", [ "to" ], "x", expr, "y", expr, [ "cm" ], [ "at", expr ]`, and remove unimplemented `"steer"`.
+         - Update `sensor_hw_stmt` (lines 78–80) to include `sensor-led`, `sensor-gain`, and `beacon` (`[ "set" ], [ "robot" ], "beacon", [ "status" ], [ "to" | "=" ], identifier`).
+         - Update `display_stmt` (lines 90–92) to include `"images", identifier` and `"display", "image", ( integer | identifier | "clear" )`.
+         - Update `sound_stmt` (lines 95–100) to include optional `"play"`, `"at", integer, "%"` volume modifiers, waveform sweeps (`"synth", waveform, "from", number, "to", number, "for", number`), `"cue", identifier`, and `( "say" | "speak" ), string`.
+         - Add `thread_ctrl_stmt` (`"stop", "thread" | "stop", "all", "threads" | ( "wait", "for", [ "thread" ] | "join", [ "thread" ] ), identifier`), `"return"`, and `math_fn_expr` (`"abs" | "min" | "max" | "clamp" | "sin" | "cos" | "sqrt" | "log2" | "pow"`).
+    - **Verify:** `node --test tests/dsl-conformance.test.js`
+  - [ ] **Task 92.2 — Add Automated Parser ↔ Autocomplete Parity Test (`tests/text-runtime.test.js`)** — *Suggested Model: **Switch to Gemini Carbon (Code-Heavy AST Conformance Test)***
+    - **Goal:** Prevent future drift between `js/text-parser-commands.js` and `js/text-runtime.js` by asserting that every standalone command completion parses cleanly in `KnexTextProgramming` (touch only `tests/text-runtime.test.js`).
+    - **Implementation:**
+      1. In `tests/text-runtime.test.js`: require `../js/text-programming.js`.
+      2. Add a test `'every standalone command in KnexTextRuntime.completions parses cleanly'` that iterates over `KnexTextRuntime.completions`, skips block headers/closers/indented-context-only tokens (`:` suffix, `If `, `ElseIf `, `Else`, `End*`, `For `, `While `, `Repeat `, `Switch `, `Case `, `Default`, `Procedure `, `break`, `continue`, `return`, `stop thread`) and variable-dependent expressions (or prepends `array values[4]\nset speed = 30\nset count = 3\nset dist = 100\nset raw_val = 50\n`), and asserts `KnexTextProgramming.parse(snippet)` succeeds without throwing.
+    - **Verify:** `node --test tests/text-runtime.test.js`
+  - [ ] **Task 92.3 — Phase 35 Web/ESP32 Asset Sync & Full Unified Test Gate (`tools/sync_web_assets.py`, `tools/build_esp32_web_fs.py`, `tools/test_all.py`)** — *Suggested Model: **Gemini Hydrogen***
+    - **Goal:** Synchronize updated `index.html`, `js/`, and `docs/` into `python/knexflow_library/web/`, `android/app/src/main/assets/web/`, and the ESP32-S3 LittleFS partition, and pass the full test suite.
+    - **Implementation:**
+      1. Run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py`.
+      2. Run `python tools/test_all.py` and `git status -sb` to confirm 0 failures and a clean working tree.
+    - **Verify:** `python tools/sync_web_assets.py --check && python tools/build_esp32_web_fs.py --check && python tools/test_all.py`
 
 *All earlier phases through **Phase 32 (Milestones 0–86)** are complete and archived in Section 7.*
 
