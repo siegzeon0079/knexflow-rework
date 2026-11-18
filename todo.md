@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-17 23:25
+Status updated: 2026-11-18 15:37
 
 ---
 
@@ -84,268 +84,8 @@ Status updated: 2026-11-17 23:25
 > 3. **Full Unified Test Gate:** Every task must run its targeted unit tests first and then pass `python tools/test_all.py` with **0 failures** (`100% synchronized` + all Node.js and Python tests passing) before committing.
 > 4. **Clean Working Tree & Atomic Commits:** Run `git status --short` and `git diff --stat` before each commit to verify zero untracked build caches (`build/`, `dist/`, `*.egg-info/`, `.pio/`, `*.ino.cpp`, `src-tauri/target/`). Use clear conventional commit messages (`feat(beacon): ...`, `fix(tauri): ...`, `docs(todo): ...`).
 
-### Phase 33 — High-Visibility TriLED Status Beacon (`beacon <status|color>`) (Milestone 87) *(Completed)*
+*No active tasks are currently queued. All phases through **Phase 35 (Milestones 0–92)** are complete and archived in Section 7.*
 *Standalone line-of-sight state visibility for rovers operating 10–20 feet away across a classroom, driving both TriLED outputs synchronously via single-instruction Opcode `0x08` (`SET_OUTPUTS [ch0_val] [ch1_val]`) with zero register pressure.*
-
-- [x] **Milestone 87 — High-Visibility TriLED Status Beacon (`js/blocks.js`, `js/generators.js`, `js/programming.js`, `js/sfc-model.js`, `js/text-parser-commands.js`, `js/text-xml-compiler.js`, `js/text-runtime.js`, `js/bytecode-compiler.js`, `python/knexflow_library/`, `tests/`):**
-  - [x] **Task 87.1a — Blockly `knex_beacon` Block & JS Runtime Generator (`js/blocks.js`, `js/generators.js`, `tests/blocks-and-generators.test.js`):**
-    - **Goal:** Register `Blockly.Blocks['knex_beacon']` and `Blockly.JavaScript.forBlock['knex_beacon']` reusing existing `knexRobot.setOutputValue(0|1, color)` (touch only these 3 files).
-    - **Implementation:**
-      1. In `js/blocks.js` (lines 471–473, right after `Blockly.Blocks['knex_output_value']`): add:
-         ```js
-         Blockly.Blocks['knex_beacon'] = {
-           init() {
-             this.appendDummyInput()
-               .appendField('set robot beacon to')
-               .appendField(new Blockly.FieldDropdown([
-                 ['OK / GREEN', 'green'], ['CAUTION / YELLOW', 'yellow'], ['ALERT / RED', 'red'], ['OFF', 'off']
-               ]), 'VALUE');
-             this.setPreviousStatement(true);
-             this.setNextStatement(true);
-             this.setColour(210);
-             this.setTooltip('Set both TriLED outputs (1 and 2) simultaneously as a high-visibility status beacon.');
-           }
-         };
-         ```
-      2. In `js/generators.js` (lines 172–174, right after `Blockly.JavaScript.forBlock['knex_output_value']`): add:
-         ```js
-         Blockly.JavaScript.forBlock['knex_beacon'] = (block) => {
-           const raw = String(block.getFieldValue('VALUE') || block.getFieldValue('COLOR') || 'green').toLowerCase();
-           const map = { ok: 'green', caution: 'yellow', alert: 'red', off: 'off' };
-           const value = map[raw] || raw;
-           return `await knexRobot.setOutputValue(0, '${value}');\nawait knexRobot.setOutputValue(1, '${value}');\n`;
-         };
-         ```
-      3. In `tests/blocks-and-generators.test.js`:
-         - Update line 25 `assert.equal(blockKeys.length, 53);` to `assert.equal(blockKeys.length, 54);` and add `assert.ok(mockBlockly.Blocks['knex_beacon']);`.
-         - Update line 58 `assert.equal(generatorKeys.length, 53);` to `assert.equal(generatorKeys.length, 54);` and assert `mockBlockly.JavaScript.forBlock['knex_beacon']({ getFieldValue: () => 'ok' })` equals `"await knexRobot.setOutputValue(0, 'green');\nawait knexRobot.setOutputValue(1, 'green');\n"`.
-    - **Verify:** `node --test tests/blocks-and-generators.test.js`
-  - [x] **Task 87.1b — Toolbox Entry & SFC Flowchart Step Model (`js/programming.js`, `js/sfc-model.js`, `tests/sfc-stepper.test.js`):**
-    - **Goal:** Add `knex_beacon` to the Blockly toolbox and SFC flowchart step model (touch only these 3 files).
-    - **Implementation:**
-      1. In `js/programming.js` (line 460, right under `<block type="knex_output_value"></block>`): add `<block type="knex_beacon"></block>`.
-      2. In `js/sfc-model.js` (line 240, right after `case 'knex_output_value':` block): add:
-         ```js
-         case 'knex_beacon':
-           return {
-             title: 'Set robot beacon',
-             detail: value(block, 'VALUE', value(block, 'COLOR', 'green')),
-             category: 'hardware',
-             icon: '🚨'
-           };
-         ```
-      3. Run `node --test tests/sfc-stepper.test.js` to verify SFC rendering passes.
-    - **Verify:** `node --test tests/sfc-stepper.test.js`
-  - [x] **Task 87.2 — KinexBasic `beacon` DSL, XML Roundtrip & Autocomplete (`js/text-parser-commands.js`, `js/text-xml-compiler.js`, `js/text-runtime.js`, `tests/text-programming.test.js`):**
-    - **Goal:** Support `beacon <green|yellow|red|off|ok|caution|alert>` and `beacon status <ok|caution|alert|off>` in KinexBasic with lossless Text ↔ Blockly XML roundtripping.
-    - **Implementation:**
-      1. In `js/text-parser-commands.js` (around line 346, right after the `output` command rule): match `/^(?:set\s+)?(?:robot\s+)?beacon(?:\s+status)?(?:\s+to|\s*=)?\s+(.+)$/i`, map `{ ok: 'green', caution: 'yellow', alert: 'red', off: 'off' }`, validate against `['green', 'yellow', 'red', 'off']` (throwing a syntax error on invalid values), and return `{ type: 'beacon', value: normalizedColor }`.
-      2. In `js/text-xml-compiler.js`:
-         - Line 60 (`nodeToXml` switch): add `case 'beacon': fields = `<field name="VALUE">${xmlEscape(node.value)}</field>`; break;`.
-         - Line 188 (`blockTypes` map): add `beacon: 'knex_beacon',`.
-         - Line 341 (`blockChainToText` switch): add `case 'knex_beacon': result.push(`${pad}beacon ${field(current, 'VALUE', field(current, 'COLOR', 'green')).toLowerCase()}`); break;`.
-      3. In `js/text-runtime.js` (line 148): push `'beacon green'`, `'beacon yellow'`, `'beacon red'`, `'beacon off'`, `'beacon status ok'`, `'beacon status caution'`, `'beacon status alert'` to `completions`.
-      4. Add parser and round-trip (`compileTextToXml` ↔ `workspaceToText`) tests in `tests/text-programming.test.js`.
-    - **Verify:** `node --test tests/text-programming.test.js tests/text-xml-compiler.test.js`
-  - [x] **Task 87.3 — Offline JS Bytecode Compiler (`0x08 SET_OUTPUTS`) (`js/bytecode-compiler.js`, `tests/bytecode-compiler.test.js`):**
-    - **Goal:** Compile `knex_beacon` directly to a single `SET_OUTPUTS` (`0x08`) instruction with operands `[val, val]` and `outputChannels: [0, 1]` (touch only these 2 files).
-    - **Implementation:**
-      1. In `js/bytecode-compiler.js` (line 438): add `'knex_beacon',` right after `'knex_output_value',` in `SUPPORTED_BLOCKS`.
-      2. In `js/bytecode-compiler.js` (line 763, right after `if (btype === 'knex_output_value') { ... }`): add:
-         ```js
-         } else if (btype === 'knex_beacon') {
-           const raw = fieldValue(block, 'VALUE', fieldValue(block, 'COLOR', 'green')).toLowerCase();
-           const norm = ({ ok: 'green', caution: 'yellow', alert: 'red', off: 'off' })[raw] || raw;
-           const val = OUTPUT_COLORS[norm];
-           if (val === undefined || norm === 'notset') throw new Error('Invalid beacon color.');
-           ir.requiredOutputs.add(0);
-           ir.requiredOutputs.add(1);
-           ir.addInstruction(new Instruction(Opcode.SET_OUTPUTS, ctx.nextId(), [val, val], gotoTarget));
-         ```
-      3. Add a unit test in `tests/bytecode-compiler.test.js` verifying `<block type="knex_beacon"><field name="VALUE">green</field></block>` compiles to Opcode `0x08` with `[4, 4]` operands and `outputChannels: [0, 1]`.
-    - **Verify:** `node --test tests/bytecode-compiler.test.js`
-  - [x] **Task 87.4a — Python Helper & Linear/Chart Compiler Lowering (`python/knexflow_library/compiler_blocks.py`, `compiler.py`, `compiler_charts.py`):**
-    - **Goal:** Add `knex_beacon` support to `_compile_output_value()` and the linear (`compiler.py`) and procedure/multithread chart (`compiler_charts.py`) passes (touch only these 3 files).
-    - **Pitfall Warning:** Do **NOT** add `"knex_beacon"` to `SUPPORTED_BLOCKS` in `python/knexflow_library/compiler_blocks.py` (lines 17–33); that tuple is the frozen 15-block official vendor metadata list asserted by `tests/python/test_portable_packages.py:761`.
-    - **Implementation:**
-      1. In `python/knexflow_library/compiler_blocks.py` (lines 157–169, `_compile_output_value`): if `block.get("type") == "knex_beacon"`, read `raw = _field(block, "VALUE", _field(block, "COLOR", "green")).strip().lower()`, map `{"ok": "green", "caution": "yellow", "alert": "red", "off": "off"}`, validate `val_name in ("off", "red", "green", "yellow")`, and return `(2, OUTPUT_COLORS[val_name])` (using `ch == 2` as the dual-channel sentinel).
-      2. In `python/knexflow_library/compiler.py`:
-         - Line 400: change `elif block_type == "knex_output_value":` to `elif block_type in ("knex_output_value", "knex_beacon"):`, and update `required_outputs.update((0, 1)) if ch == 2 else required_outputs.add(ch)`.
-         - Line 511: change `elif block_type == "knex_output_value":` to `elif block_type in ("knex_output_value", "knex_beacon"):`, and emit `bytes((val, val))` when `ch == 2` (else `bytes((val, 128)) if ch == 0 else bytes((128, val))`).
-      3. In `python/knexflow_library/compiler_charts.py`:
-         - Lines 166 and 602: change `elif btype == "knex_output_value":` to `elif btype in ("knex_output_value", "knex_beacon"):` and `required_outputs.update((0, 1)) if ch == 2 else required_outputs.add(ch)`.
-         - Lines 349 and 914: change `elif btype == "knex_output_value":` to `elif btype in ("knex_output_value", "knex_beacon"):` and emit `bytes((val, val))` when `ch == 2`.
-    - **Verify:** `python -m unittest tests/python/test_portable_packages.py -v`
-  - [x] **Task 87.4b — Python Conditional/While Flow Compiler Lowering & Unit Tests (`python/knexflow_library/compiler_flow.py`, `tests/python/test_portable_packages.py`):**
-    - **Goal:** Add `knex_beacon` support to `compiler_flow.py` (conditional and while-loop flowcharts) and add Python bytecode compiler unit tests (touch only these 2 files).
-    - **Implementation:**
-      1. In `python/knexflow_library/compiler_flow.py`:
-         - Lines 61 and 272: add `"knex_beacon",` right after `"knex_output_value",` in both allowed-block tuples.
-         - Lines 313, 469, and 905: match `in ("knex_output_value", "knex_beacon")` and update `required_outputs.update((0, 1)) if ch == 2 else required_outputs.add(ch)`.
-         - Line 724 (`elif kind == "output":`): emit `operands.append(bytes((val, val)))` when `ch == 2`.
-         - Line 1094: change `elif btype == "knex_output_value":` to `elif btype in ("knex_output_value", "knex_beacon"):`, update `required_outputs`, and emit `bytes((val, val))` when `ch == 2`.
-      2. In `tests/python/test_portable_packages.py`: add a test method verifying `compile_workspace` on `<block type="knex_beacon"><field name="VALUE">green</field></block>` in both a linear program and a `knex_while` loop emits `0x08` + `[4, 4]` and `outputChannels == [0, 1]`.
-    - **Verify:** `python -m unittest tests/python/test_portable_packages.py -v`
-  - [x] **Task 87.5a — Python SDK `box.beacon()` & KinexBasic `parser.py` (`python/knexflow_library/box.py`, `parser.py`, `tests/python/test_portable_packages.py`):**
-    - **Goal:** Add `box.beacon(value="green")` to `KnexBox` and `beacon` command parsing to `parser.py` (touch only these 3 files).
-    - **Implementation:**
-      1. In `python/knexflow_library/box.py` (right after `led_output = output` at line 550): add `def beacon(self, value: str = "green") -> KnexBox:` mapping `{"ok": "green", "caution": "yellow", "alert": "red", "off": "off"}`, validating `clean_val in ("green", "yellow", "red", "off")`, and appending `_BlockNode("knex_beacon", fields={"VALUE": clean_val})`.
-      2. In `python/knexflow_library/parser.py`:
-         - Line 536: add `"beacon"` to the reserved keyword tuple.
-         - Line 741 (right after `m_out` handling): match `m_beacon = re.match(r"^(?:set\s+)?(?:robot\s+)?beacon(?:\s+status)?(?:\s+to|\s*=)?\s+(.+)$", text, re.IGNORECASE)` and call `target_box.beacon(m_beacon.group(1))` (calling `fail(str(e), line_no)` on `ValueError`).
-      3. Add a unit test in `tests/python/test_portable_packages.py` verifying `box.beacon("ok")` and `compile_text("beacon status caution\nbeacon red")`.
-    - **Verify:** `python -m unittest tests/python/test_portable_packages.py -v`
-  - [x] **Task 87.5b — Python Tethered Session & Hardware Visualizers (`python/knexflow_library/session.py`, `visual/state.py`, `visual/timeline.py`, `tests/python/test_hardware_visual.py`):**
-    - **Goal:** Support `knex_beacon` in USB tethered session execution and hardware state/timeline visualizers (touch only these 4 files).
-    - **Implementation:**
-      1. In `python/knexflow_library/session.py` (line 219, right after `elif btype == "knex_output_value":`): add `elif btype == "knex_beacon":` normalizing `VALUE` (`ok -> green`, `caution -> yellow`, `alert -> red`, `off -> off`) and sending `make_triled_report(0, color_name)` and `make_triled_report(1, color_name)`.
-      2. In `python/knexflow_library/visual/state.py` (line 191, right after `elif btype == "knex_output_value":`): add `elif btype == "knex_beacon":` setting both `state.outputs[0]` and `state.outputs[1]` to `OutputState(channel=ch, color=val)`.
-      3. In `python/knexflow_library/visual/timeline.py` (line 639, right after `elif b_type == "knex_output_value":`): add `elif b_type == "knex_beacon":` updating `state.outputs[0]` and `state.outputs[1]` and appending a `TimelineStep` with `action=f"Beacon (TriLED 0 & 1) -> {val}"`.
-      4. Add a unit test in `tests/python/test_hardware_visual.py` verifying `knex_beacon` updates both Output 0 and Output 1 in `state.py` and `timeline.py`.
-    - **Verify:** `python -m unittest tests/python/test_hardware_visual.py -v`
-  - [x] **Task 87.6 — Phase 33 Web/ESP32 Asset Sync & Full Unified Regression Gate (`tools/sync_web_assets.py`, `tools/build_esp32_web_fs.py`, `tools/test_all.py`):**
-    - **Goal:** Synchronize all modified JS/docs assets into the Python wheel, Android assets, and ESP32 LittleFS partition and verify 100% test pass rate.
-    - **Implementation:**
-      1. Run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py`.
-      2. Run `python tools/test_all.py` and `git status -sb` to confirm 0 failures and a clean working tree.
-    - **Verify:** `python tools/sync_web_assets.py --check && python tools/build_esp32_web_fs.py --check && python tools/test_all.py`
-
-### Phase 34 — Zero-Python Standalone Windows Desktop App (Tauri v2 Offline Compiler Cutover) (Milestone 88) *(Completed)*
-*Eliminate Windows Store `python.exe` stub prompts and missing `knexflow_library` errors in installed NSIS/MSI desktop builds by compiling 100% in-process with `KnexBytecodeCompiler` (54/54 Blockly blocks + ISD2130 audio parity) and guarding `src-tauri` against missing local Python directories.*
-
-- [x] **Milestone 88 — Zero-Python Tauri Desktop Compiler Cutover (`js/firmware-ui.js`, `js/studio-client.js`, `src-tauri/src/lib.rs`, `tests/firmware-ui.test.js`):**
-  - [x] **Task 88.1 — Cut Over `js/firmware-ui.js` to In-Process `KnexBytecodeCompiler` in Standalone Tauri Mode (`js/firmware-ui.js`, `tests/firmware-ui.test.js`):**
-    - **Goal:** Make `KnexFirmwareUi.prototype.compileBlocklyWorkspace()` use `compileOfflineWithJs()` immediately when `isStandalone` is true so Tauri desktop never calls `tauriInvoke('compile_program')` (touch only these 2 files).
-    - **Implementation:**
-      1. In `js/firmware-ui.js` (lines 344–365):
-         - Change `if ((isAndroidWebView || isEsp32SoftAp || isEsp32BridgeOnly) && jsCompiler)` to `if ((isStandalone || isAndroidWebView || isEsp32SoftAp || isEsp32BridgeOnly) && jsCompiler)`.
-         - Inside the `catch (ipcErr)` block of `if (typeof tauriInvoke === 'function')` (line 361), add `if (jsCompiler) { return compileOfflineWithJs(); }` before throwing `new Error(...)`.
-      2. In `tests/firmware-ui.test.js`: add a unit test setting `global.window = { __TAURI__: { core: { invoke: async () => { throw new Error('Should not be called'); } } }, KnexBytecodeCompiler: require('../js/bytecode-compiler.js') }` and verifying `fwUi.compileBlocklyWorkspace('<xml><block type="knex_start"><statement name="DO"><block type="knex_wait"><field name="SECONDS">1</field></block></statement></block></xml>', 'TauriOfflineTest')` succeeds in-process without calling `__TAURI__.core.invoke`.
-    - **Verify:** `node --test tests/firmware-ui.test.js`
-  - [x] **Task 88.2 — Cut Over `js/studio-client.js` to In-Process `KnexBytecodeCompiler` in Standalone Tauri Mode (`js/studio-client.js`, `tests/firmware-ui.test.js`):**
-    - **Goal:** Make `KnexStudioClient.prototype.compile()` use `compileOffline()` first in Tauri standalone mode while keeping `fetch('${this.baseUrl}/api/compile')` when connected to an HTTP Studio server (touch only these 2 files).
-    - **Pitfall Warning:** In `tests/studio-teleop.test.js`, `KnexStudioClient` runs inside a VM context where `window` is `{}` and `this.baseUrl` is `'http://localhost:8080'`. Only treat `isStandalone` as true when `bridge?.isStandalone()` is true or `window.__TAURI__` / `window.__TAURI_INTERNALS__` / `window.location?.protocol === 'tauri:'` / `window.location?.hostname === 'tauri.localhost'` / `window.location?.protocol === 'file:'` is present.
-    - **Implementation:**
-      1. In `js/studio-client.js` (lines 199–250):
-         - Define `compileOffline` before `if (typeof tauriInvoke === 'function')`.
-         - Compute `isStandalone` using `bridge && typeof bridge.isStandalone === 'function' ? bridge.isStandalone() : Boolean(typeof window !== 'undefined' && (window.__TAURI__ || window.__TAURI_INTERNALS__ || (window.location && (window.location.protocol === 'tauri:' || window.location.hostname === 'tauri.localhost' || window.location.protocol === 'file:'))))`.
-         - If `isStandalone || isAndroidWebView || !this.baseUrl`, call `const offlineResult = compileOffline(); if (offlineResult) return offlineResult;` **before** `if (typeof tauriInvoke === 'function')`.
-         - Inside the `catch (err)` block of `tauriInvoke('compile_program')`, also check `const offlineResult = compileOffline(); if (offlineResult) return offlineResult;` before throwing.
-      2. In `tests/firmware-ui.test.js`: add a unit test verifying `new KnexStudioClient().compile({ workspaceXml: '...', programName: 'ClientOfflineTest' })` with `window.__TAURI__` and `window.KnexBytecodeCompiler` compiles offline without calling `__TAURI__.core.invoke`.
-    - **Verify:** `node --test tests/firmware-ui.test.js tests/studio-teleop.test.js tests/run-dev.test.js`
-  - [x] **Task 88.3 — Guard `src-tauri/src/lib.rs` Against Windows Store `python.exe` Stub & Missing `knexflow_library` (`src-tauri/src/lib.rs`):**
-    - **Goal:** Prevent the Rust `compile_program` command from ever spawning Windows 10/11's `WindowsApps\python.exe` Microsoft Store stub when no local `python/knexflow_library` directory is bundled (touch only `src-tauri/src/lib.rs`).
-    - **Implementation:**
-      1. In `src-tauri/src/lib.rs` (right after `python_path_candidates` resolution around line 104): add:
-         ```rust
-         if python_path_candidates.is_empty() {
-             return Err("Local python/knexflow_library directory not found; use in-process KnexBytecodeCompiler.".to_string());
-         }
-         ```
-      2. Around line 118 (`cmd.args(...)`): change to `cmd.args(["-B", "-m", "knexflow_library", "compile", "--stdin"]);` and add `cmd.env("PYTHONDONTWRITEBYTECODE", "1");` after line 126 so dev runs never leave `__pycache__` files.
-    - **Verify:** `node --test tests/tauri-shell.test.js tests/platform-bridge.test.js`
-  - [x] **Task 88.4 — Phase 34 Web/ESP32 Asset Sync & Full Unified Test Gate (`tools/sync_web_assets.py`, `tools/build_esp32_web_fs.py`, `tools/test_all.py`):**
-    - **Goal:** Sync updated JS modules into `python/knexflow_library/web/` (which serves as `frontendDist` for `src-tauri/tauri.conf.json`), Android assets, and ESP32 LittleFS, and verify 0 test failures.
-    - **Implementation:**
-      1. Run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py`.
-      2. Run `python tools/test_all.py` and `git status -sb`.
-    - **Verify:** `python tools/sync_web_assets.py --check && python tools/build_esp32_web_fs.py --check && python tools/test_all.py`
-- [x] **Milestone 89 — Standalone PyInstaller Executable (`knexflow-app.exe`) Lazy-Import Bundling & Zero-`pip install` Prompts (`tools/build_standalone.py`, `python/knexflow_library/desktop.py`, `python/knexflow_library/transport.py`, `tests/python/`):**
-  - [x] **Task 89.1 — PyInstaller Hidden Imports & Clean Unplugged/Frozen Prompts (`tools/build_standalone.py`, `python/knexflow_library/desktop.py`, `python/knexflow_library/transport.py`):**
-    - Added `--hidden-import` entries for `knexflow_library.transport`, `knexflow_library.esp32`, `pywinusb`, `pywinusb.hid`, `hid`, `serial`, and `serial.tools.list_ports` in `tools/build_standalone.py`.
-    - Suppressed `pip install knexflow[desktop]` in `desktop.py` when `getattr(sys, "frozen", False)` is true.
-    - Updated `format_hid_open_error()` and `HidApiTransport.open_first()` in `transport.py` to distinguish a missing package from an unplugged Control Box (`missing_package=False`) and frozen builds.
-    - **Verify:** `python -m unittest tests/python/test_standalone_tools.py tests/python/test_os_transport_matrix.py tests/python/test_desktop.py -v`
-
-### Phase 35 — KinexBasic Language Reference, Quick Reference Autocomplete, Studio Built-In Examples & Grammar Parity (Milestones 90–92)
-*Bring the Web Studio Quick Reference / autocomplete engine (`js/text-runtime.js`, `js/programming.js`), the collapsible Studio language reference and 1-click runnable examples (`index.html`, `js/programming.js`), the formal EBNF specification (`docs/grammar_text_dsl.ebnf`), and automated parser ↔ autocomplete conformance tests (`tests/text-runtime.test.js`) into 100% parity with `js/text-parser-commands.js` and `js/text-programming.js`.*
-
-> [!TIP]
-> **Model Selection & Repository Workflow Guidance (Gemini Hydrogen vs. Gemini Carbon):**
-> - **Use Gemini Hydrogen** for small, self-contained tasks touching 1–2 files with straightforward array, HTML prose, or EBNF edits (`Task 90.1`, `Task 90.2`, `Task 91.1`, `Task 92.1`, `Task 92.3`).
-> - **Switch to Gemini Carbon** for code-heavy tasks involving interactive DOM/state wiring in `js/programming.js` (`Task 91.2`) or multi-module AST/parser conformance test logic (`Task 90.3`, `Task 92.2`).
-> - **Mandatory Repo Practices for Phase 35:**
->   1. Start on a dedicated feature branch (`git checkout -b feat/kinexbasic-reference-parity`) before editing code.
->   2. After any task that modifies `js/`, `index.html`, or `docs/`, run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py` before committing.
->   3. Run targeted `node --test` suites first, then verify `python tools/test_all.py` passes with 0 failures and check `git status --short` / `git diff --stat` before each atomic conventional commit (`feat(kinexbasic): ...`, `docs(ebnf): ...`, `test(runtime): ...`).
-
-- [x] **Milestone 90 — Quick Reference & Autocomplete Engine Completeness (`js/text-runtime.js`, `js/programming.js`, `tests/text-runtime.test.js`):**
-  - [x] **Task 90.1 — Add Missing Command Families & Presets to `completions` (`js/text-runtime.js`)** — *Suggested Model: **Gemini Hydrogen***
-    - **Goal:** Add all parser-supported KinexBasic commands and image bank presets that are currently missing from `completions` in `js/text-runtime.js` (touch only `js/text-runtime.js`).
-    - **Implementation:**
-      1. In `js/text-runtime.js` (around lines 104–135 in `completions`): add representative entries for:
-         - `'drivetrain left=A right=D wheel_dia=6.5 track=14.0'`
-         - `'play cue ready'`, `'say "ready"'`, `'speak "warning"'`
-         - `'play synth square from 440 to 880 for 0.3'`
-         - `'wait for thread beacon'`, `'join beacon'`
-         - `'when sound > 60:'`, `'when timer > 5.0:'`
-         - `'return'`
-         - `'Repeat Until button(1) == 1 Max 10'`
-         - `'images cat'`, `'images oiia'`, `'images timer'`, `'images reaction'`
-      2. In `js/text-runtime.js` (lines 180–190, `AVAILABLE_SYNTHS`): add missing shorthand synth aliases `'hit'`, `'beep'`, `'chirp'`, `'alert'`, `'click'` so autocomplete matches Milestone 86.2 preset parity.
-    - **Verify:** `node --test tests/text-runtime.test.js`
-  - [x] **Task 90.2 — Curate Empty-Line Quick Reference Ordering & Display Cap (`js/text-runtime.js`, `js/programming.js`)** — *Suggested Model: **Gemini Hydrogen***
-    - **Goal:** Ensure the default Quick Reference drawer (when the current editor line is empty) surfaces every KinexBasic command category instead of hiding navigation, audio, LCD, threads, and events behind the first 30 `set`/`motor` entries (touch only these 2 files).
-    - **Implementation:**
-      1. In `js/text-runtime.js` (lines 32–135): reorder the top of `completions` so the first 30 items contain 1–2 representative snippets from every category (Motors, Coordinated Motors, Drivetrain/Navigation, Wait/Wait Until, LCD Text/Images, Audio/Synth/Melody/Cue/Voice, Beacon/LED/Sensor Config, Variables/Arrays/Math, If/Switch/Loops, Procedures, Threads & Events).
-      2. In `js/programming.js` (line 733): increase `const displaySuggestions = suggestions.slice(0, 30);` to `const displaySuggestions = suggestions.slice(0, 60);` (the `#textProgramCompletions` container already scrolls with `overflow-y-auto`).
-    - **Verify:** `node --test tests/sfc-preview.test.js tests/text-runtime.test.js`
-  - [x] **Task 90.3 — Add Autocomplete Coverage Unit Tests (`tests/text-runtime.test.js`)** — *Suggested Model: **Switch to Gemini Carbon** (or Hydrogen)*
-    - **Goal:** Verify every newly added command family and image bank preset is returned by `KnexTextRuntime.getCompletions()` (touch only `tests/text-runtime.test.js`).
-    - **Implementation:**
-      1. In `tests/text-runtime.test.js` (after line 40): add assertions verifying `getCompletions('drivetrain')`, `getCompletions('play cue')`, `getCompletions('say')`, `getCompletions('wait for thread')`, `getCompletions('when sound')`, `getCompletions('Repeat Until')`, `getCompletions('return')`, and `getCompletions('images')` (including `images cat` and `images timer`).
-    - **Verify:** `node --test tests/text-runtime.test.js`
-
-- [x] **Milestone 91 — Studio Language Reference Refresh & 1-Click Runnable Examples (`index.html`, `js/programming.js`, `tests/webpage-integration.test.js`):**
-  - [x] **Task 91.1 — Expand `.text-language-reference` with Categorized KinexBasic Reference (`index.html`)** — *Suggested Model: **Gemini Hydrogen***
-    - **Goal:** Update `<details class="text-language-reference">` in `index.html` (lines 1212–1223) so it documents all current KinexBasic commands while preserving existing hardware/compiler safety notes (touch only `index.html`).
-    - **Pitfall Warning:** Keep `id="textProgramHelp"` on the first `<p>` inside `<details class="text-language-reference">` so `aria-describedby` and existing DOM queries remain intact.
-    - **Implementation:**
-      1. In `index.html` (lines 1214–1222): update `#textProgramHelp` and companion paragraphs to include:
-         - **Drivetrain & Waypoint Navigation:** `drivetrain left=A right=D wheel_dia=6.5 track=14.0`, `drive forward 20 cm`, `turn right 90 deg`, `navigate to x 50 y 30 at 40`.
-         - **Audio, Cues, Voice & Synth Sweeps:** `play note`, `play synth`, `play synth square from 440 to 880 for 0.3`, `tone`, `play melody`, `play cue ready`, `say "ready"` / `speak "warning"`, optional `at <0-100>%` volume, `sound 0 wait`, `stop sound`.
-         - **LCD Text & Image Banks:** `display line 1 "..."`, `display clear`, `images <robot_eyes|dashboard|radar|lion|cat|oiia|timer|reaction>`, `display image <0-31|neutral|happy|blink|alert|clear>`.
-         - **Sensors, TriLED Outputs & Beacon:** `output 1 red`, `beacon <green|yellow|red|off|ok|caution|alert>`, `sensor-led 1 on`, `sensor-gain 1 S1`, and sensor predicates (`distance`, `button`, `light`, `light2`, `lightdiff`, `color`).
-         - **Math, Arrays, Procedures, Threads & Events:** `abs`, `min`, `max`, `clamp`, `sin`, `cos`, `sqrt`, `log2`, `pow`, `array`, `Const`, `procedure` / `call` / `return`, `loop:` / `break` / `continue`, `thread <name>:` / `wait for thread <name>` / `stop thread` / `stop all threads`, and `when started:` / `when button(1) pressed:` / `when distance(2) < 150:` / `when sound > 60:` / `every 1.0 seconds:`.
-    - **Verify:** `node --test tests/webpage-integration.test.js`
-  - [x] **Task 91.2 — Add 1-Click Runnable KinexBasic Examples to Studio UI (`index.html`, `js/programming.js`, `tests/webpage-integration.test.js`)** — *Suggested Model: **Switch to Gemini Carbon (Code-Heavy UI & State Wiring)***
-    - **Goal:** Add 4 self-contained, 1-click loadable KinexBasic example programs inside `<details class="text-language-reference">` (and/or the Library menu) that load directly into the KinexBasic editor and sync with Blockly/SFC (touch only these 3 files).
-    - **Implementation:**
-      1. In `index.html` (inside `<details class="text-language-reference">` right after line 1222): add a compact **"Load Runnable Example:"** button bar with `data-kbas-example="<id>"` buttons for:
-         - `obstacle-nav` (*Ultrasonic Drivetrain Patrol*: `drivetrain`, `drive`, `turn`, `if distance(1) < 150:`, `beacon`)
-         - `event-threads` (*Concurrent Threads & Events*: `when started:`, `when button(1) pressed:`, `every 1.0 seconds:`, `thread`)
-         - `eyes-audio` (*LCD Robot Eyes & Synth Audio*: `images robot_eyes`, `display image`, `play synth`, `play cue`, `say`)
-         - `state-switch` (*Switch/Case & Array State Machine*: `array`, `Switch`/`Case`, `Wait Until`)
-      2. In `js/programming.js`: define the `BUILTIN_KBAS_EXAMPLES` map, wire click listeners on `[data-kbas-example]` buttons that switch to `'text'` mode (if not already in text mode), populate `textProgramEditor.value` and `programNameInput.value`, trigger `updateCodeGutter()` / `updateCodeHighlighting()` / `renderSfcPreview()`, and call `setProgramStatus(...)`.
-      3. Add an integration test in `tests/webpage-integration.test.js` verifying the example buttons exist in `index.html` and each built-in example parses and compiles cleanly with `KnexTextProgramming.compileToXml()`.
-    - **Verify:** `node --test tests/webpage-integration.test.js`
-
-- [ ] **Milestone 92 — Formal EBNF Grammar Sync, Parser ↔ Autocomplete Parity Gate & Asset Sync (`docs/grammar_text_dsl.ebnf`, `tests/text-runtime.test.js`, `tools/`):**
-  - [ ] **Task 92.1 — Sync `docs/grammar_text_dsl.ebnf` with `js/text-parser-commands.js` & `js/text-programming.js` (`docs/grammar_text_dsl.ebnf`)** — *Suggested Model: **Gemini Hydrogen***
-    - **Goal:** Bring the formal EBNF specification into 100% alignment with the implemented KinexBasic parser (touch only `docs/grammar_text_dsl.ebnf`).
-    - **Implementation:**
-      1. In `docs/grammar_text_dsl.ebnf`:
-         - Update `event_trigger` (lines 31–34) to include `"sound", ( ">" | ">=" | "<" | "<=" | "==" | "!=" ), number`.
-         - Update `drivetrain_stmt` (lines 66–68) to add `"drivetrain", ...` and `"navigate", [ "to" ], "x", expr, "y", expr, [ "cm" ], [ "at", expr ]`, and remove unimplemented `"steer"`.
-         - Update `sensor_hw_stmt` (lines 78–80) to include `sensor-led`, `sensor-gain`, and `beacon` (`[ "set" ], [ "robot" ], "beacon", [ "status" ], [ "to" | "=" ], identifier`).
-         - Update `display_stmt` (lines 90–92) to include `"images", identifier` and `"display", "image", ( integer | identifier | "clear" )`.
-         - Update `sound_stmt` (lines 95–100) to include optional `"play"`, `"at", integer, "%"` volume modifiers, waveform sweeps (`"synth", waveform, "from", number, "to", number, "for", number`), `"cue", identifier`, and `( "say" | "speak" ), string`.
-         - Add `thread_ctrl_stmt` (`"stop", "thread" | "stop", "all", "threads" | ( "wait", "for", [ "thread" ] | "join", [ "thread" ] ), identifier`), `"return"`, and `math_fn_expr` (`"abs" | "min" | "max" | "clamp" | "sin" | "cos" | "sqrt" | "log2" | "pow"`).
-    - **Verify:** `node --test tests/dsl-conformance.test.js`
-  - [ ] **Task 92.2 — Add Automated Parser ↔ Autocomplete Parity Test (`tests/text-runtime.test.js`)** — *Suggested Model: **Switch to Gemini Carbon (Code-Heavy AST Conformance Test)***
-    - **Goal:** Prevent future drift between `js/text-parser-commands.js` and `js/text-runtime.js` by asserting that every standalone command completion parses cleanly in `KnexTextProgramming` (touch only `tests/text-runtime.test.js`).
-    - **Implementation:**
-      1. In `tests/text-runtime.test.js`: require `../js/text-programming.js`.
-      2. Add a test `'every standalone command in KnexTextRuntime.completions parses cleanly'` that iterates over `KnexTextRuntime.completions`, skips block headers/closers/indented-context-only tokens (`:` suffix, `If `, `ElseIf `, `Else`, `End*`, `For `, `While `, `Repeat `, `Switch `, `Case `, `Default`, `Procedure `, `break`, `continue`, `return`, `stop thread`) and variable-dependent expressions (or prepends `array values[4]\nset speed = 30\nset count = 3\nset dist = 100\nset raw_val = 50\n`), and asserts `KnexTextProgramming.parse(snippet)` succeeds without throwing.
-    - **Verify:** `node --test tests/text-runtime.test.js`
-  - [ ] **Task 92.3 — Phase 35 Web/ESP32 Asset Sync & Full Unified Test Gate (`tools/sync_web_assets.py`, `tools/build_esp32_web_fs.py`, `tools/test_all.py`)** — *Suggested Model: **Gemini Hydrogen***
-    - **Goal:** Synchronize updated `index.html`, `js/`, and `docs/` into `python/knexflow_library/web/`, `android/app/src/main/assets/web/`, and the ESP32-S3 LittleFS partition, and pass the full test suite.
-    - **Implementation:**
-      1. Run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py`.
-      2. Run `python tools/test_all.py` and `git status -sb` to confirm 0 failures and a clean working tree.
-    - **Verify:** `python tools/sync_web_assets.py --check && python tools/build_esp32_web_fs.py --check && python tools/test_all.py`
-
-*All earlier phases through **Phase 32 (Milestones 0–86)** are complete and archived in Section 7.*
 
 ---
 
@@ -1111,3 +851,29 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
       2. Ensure `js/bytecode-compiler.js` `SYNTH_PRESETS` includes all 8 canonical `RETRO_PRESETS` (`laser`, `jump`, `powerup`, `coin`, `explosion`, `hit`, `alarm`, `siren`) alongside the 4 shorthand aliases (`12` total presets across all runtimes).
       3. Run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py`.
     - **Verify:** `python tools/test_all.py`
+
+---
+
+#### Phase 33 — High-Visibility TriLED Status Beacon (`beacon <status|color>`) (Milestone 87) [COMPLETED]
+- [x] **Milestone 87 — High-Visibility TriLED Status Beacon (`js/blocks.js`, `js/generators.js`, `js/programming.js`, `js/sfc-model.js`, `js/text-parser-commands.js`, `js/text-xml-compiler.js`, `js/text-runtime.js`, `js/bytecode-compiler.js`, `python/knexflow_library/`, `tests/`):**
+  - [x] **Task 87.1a–87.1b:** Added `knex_beacon` Blockly block (`54` total blocks), JS runtime generator, Blockly toolbox entry, and SFC flowchart step model (`tests/blocks-and-generators.test.js`, `tests/sfc-stepper.test.js`).
+  - [x] **Task 87.2–87.3:** Added KinexBasic `beacon` / `beacon status` DSL syntax, lossless XML round-tripping, autocomplete entries, and single-instruction `0x08 SET_OUTPUTS` (`[val, val]`) lowering in `js/bytecode-compiler.js`.
+  - [x] **Task 87.4a–87.5b:** Added `knex_beacon` compilation across Python linear, conditional/while, and chart compilers, `box.beacon()` SDK method, KinexBasic `parser.py`, USB tethered `session.py`, and `visual/state.py` / `visual/timeline.py`.
+  - [x] **Task 87.6:** Synced web/Android/ESP32 assets and passed `python tools/test_all.py`.
+
+#### Phase 34 — Zero-Python Standalone Windows Desktop App (Milestones 88–89) [COMPLETED]
+- [x] **Milestone 88 — Zero-Python Tauri Desktop Compiler Cutover (`js/firmware-ui.js`, `js/studio-client.js`, `src-tauri/src/lib.rs`, `tests/firmware-ui.test.js`):**
+  - [x] **Task 88.1–88.2:** Cut over `KnexFirmwareUi.compileBlocklyWorkspace()` and `KnexStudioClient.compile()` in standalone Tauri mode to compile in-process via `KnexBytecodeCompiler` without invoking Python subprocesses.
+  - [x] **Task 88.3–88.4:** Guarded `src-tauri/src/lib.rs` against Windows Store `python.exe` stubs and missing `python/knexflow_library` directories, synced assets, and passed `python tools/test_all.py`.
+- [x] **Milestone 89 — Standalone PyInstaller Executable (`knexflow-app.exe`) (`tools/build_standalone.py`, `python/knexflow_library/desktop.py`, `transport.py`):**
+  - [x] **Task 89.1:** Added PyInstaller hidden imports (`transport`, `esp32`, `pywinusb`, `hid`, `serial`), suppressed `pip install` prompts in frozen builds, and distinguished unplugged hardware from missing packages.
+
+#### Phase 35 — KinexBasic Language Reference, Quick Reference Autocomplete, Studio Examples & Grammar Parity (Milestones 90–92) [COMPLETED]
+- [x] **Milestone 90 — Quick Reference & Autocomplete Engine Completeness (`js/text-runtime.js`, `js/programming.js`, `tests/text-runtime.test.js`):**
+  - [x] **Task 90.1–90.3:** Added missing KinexBasic command families, synth aliases, and image bank presets to `completions`, curated the top-60 Quick Reference ordering, and added unit tests.
+- [x] **Milestone 91 — Studio Language Reference Refresh & 1-Click Runnable Examples (`index.html`, `js/programming.js`, `tests/webpage-integration.test.js`):**
+  - [x] **Task 91.1–91.2:** Updated `.text-language-reference` with categorized KinexBasic documentation and added 4 one-click runnable examples (`obstacle-nav`, `event-threads`, `eyes-audio`, `state-switch`) with integration tests.
+- [x] **Milestone 92 — Formal EBNF Grammar Sync, Parser ↔ Autocomplete Parity Gate & Asset Sync (`docs/grammar_text_dsl.ebnf`, `tests/text-runtime.test.js`, `tools/`):**
+  - [x] **Task 92.1:** Synced `docs/grammar_text_dsl.ebnf` with `js/text-parser-commands.js` and `js/text-programming.js` (`node --test tests/dsl-conformance.test.js`).
+  - [x] **Task 92.2:** Added automated parser ↔ autocomplete parity test in `tests/text-runtime.test.js` verifying 180+ standalone completions parse cleanly in `KnexTextProgramming.parse()`.
+  - [x] **Task 92.3:** Synced web/Android/ESP32 assets and passed `python tools/test_all.py` (**960/960 tests passed**: 462 Node.js + 498 Python).
