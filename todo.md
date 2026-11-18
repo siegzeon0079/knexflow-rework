@@ -297,7 +297,7 @@ Status updated: 2026-11-17 22:33
     - **Verify:** `node --test tests/text-runtime.test.js`
 
 - [ ] **Milestone 91 — Studio Language Reference Refresh & 1-Click Runnable Examples (`index.html`, `js/programming.js`, `tests/webpage-integration.test.js`):**
-  - [ ] **Task 91.1 — Expand `.text-language-reference` with Categorized KinexBasic Reference (`index.html`)** — *Suggested Model: **Gemini Hydrogen***
+  - [x] **Task 91.1 — Expand `.text-language-reference` with Categorized KinexBasic Reference (`index.html`)** — *Suggested Model: **Gemini Hydrogen***
     - **Goal:** Update `<details class="text-language-reference">` in `index.html` (lines 1212–1223) so it documents all current KinexBasic commands while preserving existing hardware/compiler safety notes (touch only `index.html`).
     - **Pitfall Warning:** Keep `id="textProgramHelp"` on the first `<p>` inside `<details class="text-language-reference">` so `aria-describedby` and existing DOM queries remain intact.
     - **Implementation:**

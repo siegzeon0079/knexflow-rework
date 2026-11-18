@@ -18,7 +18,7 @@ static const WebFsRoute WEB_FS_ROUTES[] = {
   { "/css/custom.css", "/w/000.gz", "text/css; charset=utf-8", 7607u },
   { "/css/tailwind.src.css", "/w/001.gz", "text/css; charset=utf-8", 63u },
   { "/favicon.ico", "/w/002.gz", "image/x-icon", 43838u },
-  { "/index.html", "/w/003.gz", "text/html; charset=utf-8", 28906u },
+  { "/index.html", "/w/003.gz", "text/html; charset=utf-8", 28804u },
   { "/js/android-bridge.js", "/w/004.gz", "application/javascript; charset=utf-8", 2192u },
   { "/js/app.js", "/w/005.gz", "application/javascript; charset=utf-8", 16902u },
   { "/js/arena-controller.js", "/w/006.gz", "application/javascript; charset=utf-8", 3940u },
