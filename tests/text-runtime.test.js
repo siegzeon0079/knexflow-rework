@@ -39,6 +39,39 @@ test('KnexTextRuntime autocomplete suggestions', () => {
   assert.deepEqual(noMatch, []);
 });
 
+test('KnexTextRuntime autocomplete covers newly added KinexBasic command families, presets, and Quick Reference ordering', () => {
+  assert.ok(
+    KnexTextRuntime.getCompletions('drivetrain').includes('drivetrain left=A right=D wheel_dia=6.5 track=14.0')
+  );
+  assert.ok(KnexTextRuntime.getCompletions('play cue').includes('play cue ready'));
+  assert.ok(KnexTextRuntime.getCompletions('say').includes('say "ready"'));
+  assert.ok(KnexTextRuntime.getCompletions('speak').includes('speak "warning"'));
+  assert.ok(KnexTextRuntime.getCompletions('wait for thread').includes('wait for thread beacon'));
+  assert.ok(KnexTextRuntime.getCompletions('join').includes('join beacon'));
+  assert.ok(KnexTextRuntime.getCompletions('when sound').includes('when sound > 60:'));
+  assert.ok(KnexTextRuntime.getCompletions('when timer').includes('when timer > 5.0:'));
+  assert.ok(KnexTextRuntime.getCompletions('Repeat Until').includes('Repeat Until button(1) == 1 Max 10'));
+  assert.ok(KnexTextRuntime.getCompletions('return').includes('return'));
+
+  const synthComps = KnexTextRuntime.getCompletions('play synth');
+  assert.ok(synthComps.includes('play synth square from 440 to 880 for 0.3'));
+  for (const alias of ['hit', 'beep', 'chirp', 'alert', 'click']) {
+    assert.ok(synthComps.includes(`play synth ${alias}`), `Expected play synth ${alias}`);
+  }
+
+  const imageComps = KnexTextRuntime.getCompletions('images');
+  for (const bank of ['robot_eyes', 'dashboard', 'radar', 'lion', 'cat', 'oiia', 'timer', 'reaction']) {
+    assert.ok(imageComps.includes(`images ${bank}`), `Expected images ${bank}`);
+  }
+
+  const quickRefTop60 = KnexTextRuntime.getCompletions('').slice(0, 60);
+  assert.ok(quickRefTop60.some(c => c.startsWith('drivetrain ')));
+  assert.ok(quickRefTop60.some(c => c.startsWith('play cue ')));
+  assert.ok(quickRefTop60.some(c => c.startsWith('beacon ')));
+  assert.ok(quickRefTop60.some(c => c.startsWith('thread ')));
+  assert.ok(quickRefTop60.some(c => c.startsWith('when ')));
+});
+
 test('KnexTextRuntime evaluateRuntimeExpression', () => {
   assert.equal(KnexTextRuntime.evaluateRuntimeExpression('5 + 3', {}), 8);
   assert.equal(KnexTextRuntime.evaluateRuntimeExpression('speed * 2 + 10', { speed: 15 }), 40);

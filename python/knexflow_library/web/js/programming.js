@@ -730,7 +730,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!suggestions.length && (completionActive || !line.trim())) {
       suggestions = KnexTextProgramming.getCompletions('');
     }
-    const displaySuggestions = suggestions.slice(0, 30);
+    const displaySuggestions = suggestions.slice(0, 60);
     completionList.replaceChildren();
     selectedCompletion = -1;
     textEditor.removeAttribute('aria-activedescendant');

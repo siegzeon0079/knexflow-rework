@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-17 21:48
+Status updated: 2026-11-17 22:33
 
 ---
 
@@ -269,8 +269,8 @@ Status updated: 2026-11-17 21:48
 >   2. After any task that modifies `js/`, `index.html`, or `docs/`, run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py` before committing.
 >   3. Run targeted `node --test` suites first, then verify `python tools/test_all.py` passes with 0 failures and check `git status --short` / `git diff --stat` before each atomic conventional commit (`feat(kinexbasic): ...`, `docs(ebnf): ...`, `test(runtime): ...`).
 
-- [ ] **Milestone 90 — Quick Reference & Autocomplete Engine Completeness (`js/text-runtime.js`, `js/programming.js`, `tests/text-runtime.test.js`):**
-  - [ ] **Task 90.1 — Add Missing Command Families & Presets to `completions` (`js/text-runtime.js`)** — *Suggested Model: **Gemini Hydrogen***
+- [x] **Milestone 90 — Quick Reference & Autocomplete Engine Completeness (`js/text-runtime.js`, `js/programming.js`, `tests/text-runtime.test.js`):**
+  - [x] **Task 90.1 — Add Missing Command Families & Presets to `completions` (`js/text-runtime.js`)** — *Suggested Model: **Gemini Hydrogen***
     - **Goal:** Add all parser-supported KinexBasic commands and image bank presets that are currently missing from `completions` in `js/text-runtime.js` (touch only `js/text-runtime.js`).
     - **Implementation:**
       1. In `js/text-runtime.js` (around lines 104–135 in `completions`): add representative entries for:
@@ -284,13 +284,13 @@ Status updated: 2026-11-17 21:48
          - `'images cat'`, `'images oiia'`, `'images timer'`, `'images reaction'`
       2. In `js/text-runtime.js` (lines 180–190, `AVAILABLE_SYNTHS`): add missing shorthand synth aliases `'hit'`, `'beep'`, `'chirp'`, `'alert'`, `'click'` so autocomplete matches Milestone 86.2 preset parity.
     - **Verify:** `node --test tests/text-runtime.test.js`
-  - [ ] **Task 90.2 — Curate Empty-Line Quick Reference Ordering & Display Cap (`js/text-runtime.js`, `js/programming.js`)** — *Suggested Model: **Gemini Hydrogen***
+  - [x] **Task 90.2 — Curate Empty-Line Quick Reference Ordering & Display Cap (`js/text-runtime.js`, `js/programming.js`)** — *Suggested Model: **Gemini Hydrogen***
     - **Goal:** Ensure the default Quick Reference drawer (when the current editor line is empty) surfaces every KinexBasic command category instead of hiding navigation, audio, LCD, threads, and events behind the first 30 `set`/`motor` entries (touch only these 2 files).
     - **Implementation:**
       1. In `js/text-runtime.js` (lines 32–135): reorder the top of `completions` so the first 30 items contain 1–2 representative snippets from every category (Motors, Coordinated Motors, Drivetrain/Navigation, Wait/Wait Until, LCD Text/Images, Audio/Synth/Melody/Cue/Voice, Beacon/LED/Sensor Config, Variables/Arrays/Math, If/Switch/Loops, Procedures, Threads & Events).
       2. In `js/programming.js` (line 733): increase `const displaySuggestions = suggestions.slice(0, 30);` to `const displaySuggestions = suggestions.slice(0, 60);` (the `#textProgramCompletions` container already scrolls with `overflow-y-auto`).
     - **Verify:** `node --test tests/sfc-preview.test.js tests/text-runtime.test.js`
-  - [ ] **Task 90.3 — Add Autocomplete Coverage Unit Tests (`tests/text-runtime.test.js`)** — *Suggested Model: **Switch to Gemini Carbon** (or Hydrogen)*
+  - [x] **Task 90.3 — Add Autocomplete Coverage Unit Tests (`tests/text-runtime.test.js`)** — *Suggested Model: **Switch to Gemini Carbon** (or Hydrogen)*
     - **Goal:** Verify every newly added command family and image bank preset is returned by `KnexTextRuntime.getCompletions()` (touch only `tests/text-runtime.test.js`).
     - **Implementation:**
       1. In `tests/text-runtime.test.js` (after line 40): add assertions verifying `getCompletions('drivetrain')`, `getCompletions('play cue')`, `getCompletions('say')`, `getCompletions('wait for thread')`, `getCompletions('when sound')`, `getCompletions('Repeat Until')`, `getCompletions('return')`, and `getCompletions('images')` (including `images cat` and `images timer`).
@@ -410,8 +410,8 @@ Status updated: 2026-11-17 21:48
 
 ## 5. Validation & Test Health
 
-- **Unified Automated Test Suite (`python tools/test_all.py`):** **957 / 957 tests passing (100% pass rate)**
-  - **Node.js Test Suite (`node --test`):** **459 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, offline JS bytecode compiler & symbolic IR, platform/Android/Tauri bridges, ESP32 Web Serial/WebSocket/Web Bluetooth client & on-device audio offload, workspace perspectives & split layout, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control/firmware UIs, LCD pixel editor & studio UI, project bundler, audio telemetry / formant voice synthesis, GPU 3D compositor lifecycle optimization, webpage integration, High-DPI canvas scaling, and cross-language DSL conformance.
+- **Unified Automated Test Suite (`python tools/test_all.py`):** **958 / 958 tests passing (100% pass rate)**
+  - **Node.js Test Suite (`node --test`):** **460 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, offline JS bytecode compiler & symbolic IR, platform/Android/Tauri bridges, ESP32 Web Serial/WebSocket/Web Bluetooth client & on-device audio offload, workspace perspectives & split layout, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control/firmware UIs, LCD pixel editor & studio UI, project bundler, audio telemetry / formant voice synthesis, GPU 3D compositor lifecycle optimization, webpage integration, High-DPI canvas scaling, and cross-language DSL conformance.
   - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **498 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, procedural audio cues / voice synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, 3D CAD viewer & 79100 robotics models, ROS 2 bridge, LD core/transpiler, standalone desktop & PyInstaller build tooling, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, session service, ESP32-S3 Serial/TCP/BLE bridge & native C++ `esp32_audio_offload.h` synthesis/ADPCM verification, LittleFS packager & PlatformIO build toolchain, cross-OS HID transport matrix, formatter/linter CLI, acoustic cadence detection, and math lowering.
 - **Official Vendor Fixture Parity:** **57 / 57 official `.knexpackage` fixtures** matched byte-for-byte (`tests/fixtures/compiler/`).
 - **Physical Hardware Verification Matrix (`VID: 0x2A3A, PID: 0x03E8`):**
