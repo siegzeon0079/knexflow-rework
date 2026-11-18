@@ -31,6 +31,7 @@ event_handler       = ( "when" | "on" ), event_trigger, [ ":" ], EOL, block_body
 event_trigger       = "started"
                     | "button", "(", port_id, ")", ( "pressed" | "released" )
                     | "distance", "(", port_id, ")", rel_op, number
+                    | "sound", ( ">" | ">=" | "<" | "<=" | "==" | "!=" ), number
                     | "timer", ( ">" | ">=" ), number ;
 
 (* --- Statements --- *)
@@ -47,6 +48,7 @@ statement           = motor_stmt
                     | array_decl_stmt
                     | const_decl_stmt
                     | procedure_call_stmt
+                    | return_stmt
                     | thread_ctrl_stmt
                     | repeat_stmt
                     | while_stmt
@@ -63,9 +65,15 @@ motor_stmt          = "motor", motor_port, motor_direction, [ "at", expr ], [ "f
 
 motor_pair_stmt     = "motors", motor_port, motor_direction, [ expr ], "and", motor_port, motor_direction, [ expr ], [ "for", number, "rotations" ] ;
 
-drivetrain_stmt     = "drive", ( "forward" | "reverse" ), number, [ "cm" | "mm" | "inches" ], [ "at", number ]
+drivetrain_stmt     = "drivetrain", drivetrain_cfg_args
+                    | "drive", ( "forward" | "reverse" ), number, [ "cm" | "mm" | "inches" ], [ "at", number ]
                     | "turn", ( "left" | "right" ), number, [ "deg" | "degrees" ], [ "at", number ]
-                    | "steer", signed_number, [ "at", number ], [ "for", number, "rotations" ] ;
+                    | "navigate", [ "to" ], "x", expr, "y", expr, [ "cm" ], [ "at", expr ] ;
+
+drivetrain_cfg_args = drivetrain_kv, { [ "," ], drivetrain_kv }
+                    | motor_port, motor_port, [ number, [ number ] ] ;
+drivetrain_kv       = ( "left" | "l" | "right" | "r" ), "=", motor_port
+                    | ( "wheel_diameter" | "wheel_dia" | "wheel" | "dia" | "track_width" | "track" | "width" ), "=", number ;
 
 stop_stmt           = "stop", [ "all" | "motor", motor_port | motor_port ] ;
 
@@ -74,9 +82,10 @@ wait_stmt           = "wait", number, [ "s" | "sec" | "seconds" ] ;
 
 wait_until_stmt     = "wait", "until", condition, [ "max", integer ] ;
 
-(* --- Sensors & Hardware Outputs (Line-Following Light/Colour & Ultrasonic) --- *)
-sensor_hw_stmt      = "led", port_id, ( "on" | "off" )
-                    | "gain", port_id, ( "0" | "1" | "2" | "3" | "S0" | "S1" | "S2" | "S3" )
+(* --- Sensors & Hardware Outputs (Line-Following Light/Colour, Ultrasonic & Beacon) --- *)
+sensor_hw_stmt      = [ "set" ], "sensor-led", [ "port" ], port_id, [ "to" | "=" ], ( "on" | "off" )
+                    | [ "set" ], "sensor-gain", [ "port" ], port_id, [ "to" | "=" ], ( "0" | "1" | "2" | "S0" | "S1" | "S2" )
+                    | [ "set" ], [ "robot" ], "beacon", [ "status" ], [ "to" | "=" ], identifier
                     | "output", output_port, expr ;
 
 sensor_expr         = "distance", "(", port_id, ")"
@@ -88,16 +97,30 @@ sensor_expr         = "distance", "(", port_id, ")"
 
 (* --- LCD Display & Graphics --- *)
 display_stmt        = "display", [ "line", lcd_line ], string_or_expr
-                    | "clear", [ "display" | "lcd" ]
-                    | "image", ( integer | "clear" ) ;
+                    | "display", "clear"
+                    | "display", "image", ( integer | identifier | "clear" )
+                    | ( "images" | "image" ), identifier ;
 
 (* --- Audio & Sound Synthesis --- *)
-sound_stmt          = "sound", integer, [ "action", integer ], [ "volume", integer ]
+sound_stmt          = [ "play" ], "sound", integer, [ "wait" | "once" | "loop" ], [ volume_mod ]
                     | "stop", "sound"
-                    | "tone", number, [ "for" ], number
-                    | "note", identifier, [ "for" ], number
-                    | "synth", identifier
-                    | "melody", identifier ;
+                    | [ "play" ], "tone", expr, [ "Hz" ], [ "for" ], expr, [ "s" | "sec" | "seconds" ], [ volume_mod ]
+                    | [ "play" ], "note", identifier, [ "for" ], [ expr, [ "s" | "sec" | "seconds" ] ], [ volume_mod ]
+                    | [ "play" ], "synth", waveform, "from", number, "to", number, [ "Hz" ], "for", number, [ "s" | "sec" | "seconds" ], [ volume_mod ]
+                    | [ "play" ], ( "synth" | "effect" ), identifier, [ volume_mod ]
+                    | [ "play" ], "melody", ( string | identifier ), [ volume_mod ]
+                    | [ "play" ], "cue", identifier, [ "nowait" | "wait" | "once" ], [ volume_mod ]
+                    | ( "say" | "speak" ), ( string | identifier ), [ "nowait" | "wait" | "once" ], [ volume_mod ] ;
+
+volume_mod          = [ "at" ], integer, "%" ;
+waveform            = "square" | "sawtooth" | "triangle" | "sine" | "noise" ;
+
+(* --- Procedures & Thread Control --- *)
+return_stmt         = "return" ;
+
+thread_ctrl_stmt    = "stop", "thread"
+                    | "stop", "all", "threads"
+                    | ( "wait", "for", [ "thread" ] | "join", [ "thread" ] ), identifier, [ "timeout", number, [ "s" | "sec" | "seconds" ] ] ;
 
 (* --- Control Flow --- *)
 repeat_stmt         = ( "repeat", expr | "for", expr, "times" ), [ ":" ], EOL, block_body ;
@@ -136,7 +159,10 @@ factor              = [ "-" ], primary ;
 primary             = number
                     | identifier
                     | sensor_expr
+                    | math_fn_expr
                     | "(", expr, ")" ;
+
+math_fn_expr        = ( "abs" | "min" | "max" | "clamp" | "sin" | "cos" | "sqrt" | "log2" | "pow" ), "(", expr, { ",", expr }, ")" ;
 
 (* --- Lexical Primitives --- *)
 motor_port          = "A" | "B" | "C" | "D" ;
