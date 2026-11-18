@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-17 17:41
+Status updated: 2026-11-17 17:58
 
 ---
 
@@ -250,6 +250,12 @@ Status updated: 2026-11-17 17:41
       1. Run `python tools/sync_web_assets.py` and `python tools/build_esp32_web_fs.py`.
       2. Run `python tools/test_all.py` and `git status -sb`.
     - **Verify:** `python tools/sync_web_assets.py --check && python tools/build_esp32_web_fs.py --check && python tools/test_all.py`
+- [x] **Milestone 89 — Standalone PyInstaller Executable (`knexflow-app.exe`) Lazy-Import Bundling & Zero-`pip install` Prompts (`tools/build_standalone.py`, `python/knexflow_library/desktop.py`, `python/knexflow_library/transport.py`, `tests/python/`):**
+  - [x] **Task 89.1 — PyInstaller Hidden Imports & Clean Unplugged/Frozen Prompts (`tools/build_standalone.py`, `python/knexflow_library/desktop.py`, `python/knexflow_library/transport.py`):**
+    - Added `--hidden-import` entries for `knexflow_library.transport`, `knexflow_library.esp32`, `pywinusb`, `pywinusb.hid`, `hid`, `serial`, and `serial.tools.list_ports` in `tools/build_standalone.py`.
+    - Suppressed `pip install knexflow[desktop]` in `desktop.py` when `getattr(sys, "frozen", False)` is true.
+    - Updated `format_hid_open_error()` and `HidApiTransport.open_first()` in `transport.py` to distinguish a missing package from an unplugged Control Box (`missing_package=False`) and frozen builds.
+    - **Verify:** `python -m unittest tests/python/test_standalone_tools.py tests/python/test_os_transport_matrix.py tests/python/test_desktop.py -v`
 
 *All earlier phases through **Phase 32 (Milestones 0–86)** are complete and archived in Section 7.*
 

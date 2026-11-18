@@ -160,6 +160,12 @@ class CrossOsTransportMatrixTests(unittest.TestCase):
         self.assertIn("pywinusb", win_msg)
         self.assertIn("driverless", win_msg)
 
+        ready_msg = format_hid_open_error(
+            platform_name="win32", hid_device_seen=False, detail="No K'NEX control box was found.", missing_package=False
+        )
+        self.assertNotIn("pip install", ready_msg)
+        self.assertIn("No K'NEX Control Box connected", ready_msg)
+
 
 if __name__ == "__main__":
     unittest.main()

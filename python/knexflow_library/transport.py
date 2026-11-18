@@ -168,13 +168,17 @@ def format_hid_open_error(
     platform_name: str | None = None,
     hid_device_seen: bool = False,
     detail: str = "",
+    missing_package: bool = True,
 ) -> str:
     """Build an actionable cross-OS HID connection error message."""
     plat = (sys.platform if platform_name is None else platform_name).lower()
-    base = (
-        "HID communication requires the 'hidapi' or 'pywinusb' package, and a connected Control Box. "
-        "Install with: pip install pywinusb or pip install knexflow-library[hid]"
-    )
+    if not missing_package or getattr(sys, "frozen", False):
+        base = "No K'NEX Control Box connected via USB HID ('hidapi' / 'pywinusb' ready)."
+    else:
+        base = (
+            "HID communication requires the 'hidapi' or 'pywinusb' package, and a connected Control Box. "
+            "Install with: pip install pywinusb or pip install knexflow-library[hid]"
+        )
     hints: list[str] = []
     if plat.startswith("linux") and hid_device_seen:
         hints.append(
@@ -244,10 +248,13 @@ class HidApiTransport:
             last_detail = str(exc)
 
         # Fallback to pywinusb on Windows
-
+        pywinusb_ready = False
         try:
             return PyWinUsbTransport.open_first()
 
+        except OSError as exc:
+            pywinusb_ready = True
+            last_detail = str(exc)
         except Exception as exc:
             if not last_detail:
                 last_detail = str(exc)
@@ -256,6 +263,7 @@ class HidApiTransport:
             format_hid_open_error(
                 hid_device_seen=hid_device_seen,
                 detail=last_detail,
+                missing_package=not pywinusb_ready,
             )
         )
 

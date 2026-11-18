@@ -110,6 +110,13 @@ def build_standalone(
         "--hidden-import", "knexflow_library",
         "--hidden-import", "knexflow_library.studio",
         "--hidden-import", "knexflow_library.desktop",
+        "--hidden-import", "knexflow_library.transport",
+        "--hidden-import", "knexflow_library.esp32",
+        "--hidden-import", "pywinusb",
+        "--hidden-import", "pywinusb.hid",
+        "--hidden-import", "hid",
+        "--hidden-import", "serial",
+        "--hidden-import", "serial.tools.list_ports",
     ])
 
     if clean:

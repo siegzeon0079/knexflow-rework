@@ -213,8 +213,11 @@ def launch_desktop(
         return 0
 
     # Fallback to chromeless app or browser window
-    print("Notice: 'pywebview' not installed. Falling back to chromeless browser window.")
-    print("Install desktop dependencies with: pip install knexflow[desktop]")
+    if getattr(sys, "frozen", False):
+        print("Launching K'NEX Flow Studio in application browser window...")
+    else:
+        print("Notice: 'pywebview' not installed. Falling back to chromeless browser window.")
+        print("Install desktop dependencies with: pip install knexflow[desktop]")
     print("Press Ctrl+C to close studio server.")
 
     launch_browser_app(app_url)

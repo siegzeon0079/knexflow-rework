@@ -75,6 +75,8 @@ class TestStandalonePackagingTools(unittest.TestCase):
         self.assertIn("PyInstaller", cmd)
         self.assertIn("--onefile", cmd)
         self.assertIn("--clean", cmd)
+        self.assertIn("pywinusb.hid", cmd)
+        self.assertIn("serial", cmd)
 
     def test_udev_rules_syntax(self) -> None:
         rules_path = ROOT / "tools" / "99-knexflow.rules"
