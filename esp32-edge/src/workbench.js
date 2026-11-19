@@ -1,0 +1,558 @@
+import {
+  buildMotorReport,
+  buildStopProgramReport,
+  formatBridgeTxLine,
+} from './knex-hid-packets.js';
+import {
+  BOARD_PRESETS,
+  validatePinmap,
+} from './pinmap-validator.js';
+import {
+  HARDWARE_LIMITS,
+  OPERATING_PROFILES,
+  evaluateResourceBudget,
+} from './resource-budget.js';
+import { SerialStreamDemuxer } from './serial-frame-codec.js';
+import {
+  computeVisionDriveCommand,
+  detectColorBlob,
+  detectLineCentroid,
+  renderSyntheticScene,
+  selectBestDetectionBox,
+} from './edge-vision.js';
+import {
+  VoiceCommandController,
+  formatMultiNetCommandsCsv,
+} from './voice-commands.js';
+
+const WIDTH = 320;
+const HEIGHT = 240;
+
+const SUBSYSTEM_LABELS = {
+  usbHost: 'USB-OTG Host (2A3A:03E8)',
+  dvpCamera: 'DVP Camera (OV2640/3660)',
+  aprilTagFiducial: 'Fiducial / AprilTag Detector',
+  fastColorLineVision: 'Fast Color/Line Vision',
+  usbSerialStream: 'USB 0x02..0x03 Stream',
+  wifiMjpeg: 'Wi-Fi + :82 MJPEG',
+  bleNus: 'BLE GATT NUS',
+  espSrWakeNet: 'ESP-SR WakeNet9',
+  espSrMultiNet: 'ESP-SR MultiNet6',
+  audioOffload: 'ISD2130 Audio Offload',
+};
+
+const state = {
+  armed: false,
+  serialPort: null,
+  serialReader: null,
+  serialWriter: null,
+  ws: null,
+  source: 'synthetic',
+  visionMode: 'blob',
+  targetColor: 'red',
+  targetXNorm: 0,
+  targetYNorm: 0,
+  radiusPx: 22,
+  lineOffsetNorm: 0,
+  lineCurve: 0.15,
+  latestSerialFrame: null,
+  budgetFlags: { ...OPERATING_PROFILES.vision_wifi_mjpeg_bridge.flags },
+  boardPreset: 'esp32s3_eye_n16r8_i2s',
+  lastTxSentAt: 0,
+};
+
+const els = {
+  neopixelDot: document.getElementById('neopixelDot'),
+  serialBaudSelect: document.getElementById('serialBaudSelect'),
+  connectSerialBtn: document.getElementById('connectSerialBtn'),
+  wsUrlInput: document.getElementById('wsUrlInput'),
+  connectWsBtn: document.getElementById('connectWsBtn'),
+  transportStatus: document.getElementById('transportStatus'),
+  armBtn: document.getElementById('armBtn'),
+  estopBtn: document.getElementById('estopBtn'),
+
+  visionSourceSelect: document.getElementById('visionSourceSelect'),
+  visionModeSelect: document.getElementById('visionModeSelect'),
+  targetColorSelect: document.getElementById('targetColorSelect'),
+  mjpegUrlRow: document.getElementById('mjpegUrlRow'),
+  mjpegUrlInput: document.getElementById('mjpegUrlInput'),
+  loadMjpegBtn: document.getElementById('loadMjpegBtn'),
+  syntheticSliders: document.getElementById('syntheticSliders'),
+  targetXSlider: document.getElementById('targetXSlider'),
+  targetXVal: document.getElementById('targetXVal'),
+  targetRadiusSlider: document.getElementById('targetRadiusSlider'),
+  targetRadiusVal: document.getElementById('targetRadiusVal'),
+  visionCanvas: document.getElementById('visionCanvas'),
+  webcamVideo: document.getElementById('webcamVideo'),
+  mjpegImg: document.getElementById('mjpegImg'),
+  motorALabel: document.getElementById('motorALabel'),
+  motorDLabel: document.getElementById('motorDLabel'),
+  motorABar: document.getElementById('motorABar'),
+  motorDBar: document.getElementById('motorDBar'),
+  visionActionBadge: document.getElementById('visionActionBadge'),
+  visionMetricText: document.getElementById('visionMetricText'),
+  visionTxHex: document.getElementById('visionTxHex'),
+
+  wakeWordBtn: document.getElementById('wakeWordBtn'),
+  webSpeechBtn: document.getElementById('webSpeechBtn'),
+  exportMnCsvBtn: document.getElementById('exportMnCsvBtn'),
+  motorNoiseToggle: document.getElementById('motorNoiseToggle'),
+  voiceStateBadge: document.getElementById('voiceStateBadge'),
+  voiceConfSlider: document.getElementById('voiceConfSlider'),
+  voiceConfVal: document.getElementById('voiceConfVal'),
+  voiceButtons: document.getElementById('voiceButtons'),
+  leaseTimerText: document.getElementById('leaseTimerText'),
+  leaseProgressBar: document.getElementById('leaseProgressBar'),
+  voiceTxLog: document.getElementById('voiceTxLog'),
+
+  profilePresetSelect: document.getElementById('profilePresetSelect'),
+  boardPresetSelect: document.getElementById('boardPresetSelect'),
+  subsystemToggles: document.getElementById('subsystemToggles'),
+  budgetFeasibleBadge: document.getElementById('budgetFeasibleBadge'),
+  sramText: document.getElementById('sramText'),
+  sramBar: document.getElementById('sramBar'),
+  psramText: document.getElementById('psramText'),
+  psramBar: document.getElementById('psramBar'),
+  cpuText: document.getElementById('cpuText'),
+  cpuBar: document.getElementById('cpuBar'),
+  serialFpsText: document.getElementById('serialFpsText'),
+  gdmaText: document.getElementById('gdmaText'),
+  budgetAlerts: document.getElementById('budgetAlerts'),
+  pinTableBody: document.getElementById('pinTableBody'),
+};
+
+const ctx = els.visionCanvas.getContext('2d', { willReadFrequently: true });
+const synthImageData = ctx.createImageData(WIDTH, HEIGHT);
+const voiceCtrl = new VoiceCommandController();
+
+function appendLog(line) {
+  const stamp = new Date().toLocaleTimeString();
+  els.voiceTxLog.textContent = `[${stamp}] ${line}\n` + els.voiceTxLog.textContent.slice(0, 4500);
+}
+
+function setNeoPixelColor([r, g, b]) {
+  els.neopixelDot.style.background = `rgb(${r}, ${g}, ${b})`;
+  els.neopixelDot.style.boxShadow = r + g + b > 0 ? `0 0 8px rgb(${r}, ${g}, ${b})` : '0 0 0 1px #374151';
+}
+
+async function dispatchTxLines(txLines, force = false) {
+  if (!state.armed && !force) return;
+  const now = performance.now();
+  if (!force && now - state.lastTxSentAt < 60) return; // Cap live bridge rate at ~16 Hz
+  state.lastTxSentAt = now;
+
+  for (const line of txLines) {
+    if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+      state.ws.send(`${line}\n`);
+    }
+    if (state.serialWriter) {
+      const encoded = new TextEncoder().encode(`${line}\n`);
+      await state.serialWriter.write(encoded).catch(() => {});
+    }
+  }
+}
+
+async function triggerEmergencyStop() {
+  state.armed = false;
+  updateArmUi();
+  const stopCb = buildStopProgramReport();
+  const stopMotors = buildMotorReport({ A: 0, B: 0, C: 0, D: 0 });
+  const txLines = [formatBridgeTxLine(stopCb), formatBridgeTxLine(stopMotors)];
+  await dispatchTxLines(txLines, true);
+  appendLog('E-STOP -> ' + txLines[0].slice(0, 24) + '... + ZERO II');
+}
+
+function updateArmUi() {
+  els.armBtn.classList.toggle('armed', state.armed);
+  els.armBtn.textContent = state.armed ? 'ARMED (LIVE TX)' : 'DISARMED (SAFE)';
+  const connected = (state.ws && state.ws.readyState === WebSocket.OPEN) || Boolean(state.serialPort);
+  els.transportStatus.textContent = connected
+    ? (state.armed ? 'LIVE BRIDGE' : 'CONNECTED (DRY-RUN)')
+    : 'DRY-RUN ONLY';
+}
+
+function updateMotorUi(cmd) {
+  els.motorALabel.textContent = String(cmd.leftSpeed);
+  els.motorDLabel.textContent = String(cmd.rightSpeed);
+  els.motorABar.style.width = `${Math.abs(cmd.leftSpeed)}%`;
+  els.motorDBar.style.width = `${Math.abs(cmd.rightSpeed)}%`;
+  els.visionActionBadge.textContent = cmd.action;
+  els.visionTxHex.textContent = cmd.txLine;
+  setNeoPixelColor(cmd.neopixelRgb);
+}
+
+// --- Serial 0x02..0x03 Demuxer ---
+const demuxer = new SerialStreamDemuxer({
+  onVisionFrame: ({ boxes, jpegBytes }) => {
+    const blob = new Blob([jpegBytes], { type: 'image/jpeg' });
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      state.latestSerialFrame = { img, boxes, url };
+    };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+  },
+  onAsciiLine: (line) => {
+    if (!line.startsWith('RX FF')) {
+      appendLog(`SERIAL <- ${line}`);
+    }
+  },
+  onFrameError: (err) => {
+    appendLog(`FRAME ERR: ${err.message}`);
+  },
+});
+
+async function connectWebSerial() {
+  if (!('serial' in navigator)) {
+    appendLog('Web Serial API unavailable in this browser.');
+    return;
+  }
+  const baudRate = Number(els.serialBaudSelect.value || 921600);
+  const port = await navigator.serial.requestPort();
+  await port.open({ baudRate });
+  await port.setSignals({ dataTerminalReady: false, requestToSend: false }).catch(() => {});
+  state.serialPort = port;
+  state.serialWriter = port.writable.getWriter();
+  state.serialReader = port.readable.getReader();
+  updateArmUi();
+  appendLog(`USB Serial connected @ ${baudRate} baud`);
+
+  (async () => {
+    try {
+      while (state.serialReader) {
+        const { value, done } = await state.serialReader.read();
+        if (done) break;
+        if (value) demuxer.push(value);
+      }
+    } catch (err) {
+      appendLog(`Serial read closed: ${err.message}`);
+    }
+  })();
+}
+
+function connectWebSocket() {
+  const url = els.wsUrlInput.value.trim();
+  if (!url) return;
+  if (state.ws) state.ws.close();
+  const ws = new WebSocket(url);
+  ws.onopen = () => {
+    state.ws = ws;
+    ws.send('PING\n');
+    updateArmUi();
+    appendLog(`WebSocket connected to ${url}`);
+  };
+  ws.onmessage = (ev) => {
+    const text = String(ev.data || '').trim();
+    if (text && !text.startsWith('RX FF')) appendLog(`WS <- ${text}`);
+  };
+  ws.onclose = () => {
+    state.ws = null;
+    updateArmUi();
+  };
+}
+
+// --- Vision Loop ---
+function renderVisionOverlay(obs, isLine) {
+  if (isLine) {
+    for (const band of obs.bands) {
+      ctx.strokeStyle = band.detected ? '#22c55e' : '#ef4444';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(1, band.yStart, WIDTH - 2, band.yEnd - band.yStart);
+      if (band.detected) {
+        const cx = ((band.cxNorm + 1) * 0.5) * WIDTH;
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(cx, (band.yStart + band.yEnd) / 2, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    return;
+  }
+  if (obs.detected && obs.bbox) {
+    const { minX, minY, maxX, maxY } = obs.bbox;
+    ctx.strokeStyle = '#22c55e';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(minX, minY, Math.max(2, maxX - minX), Math.max(2, maxY - minY));
+    ctx.fillStyle = '#22c55e';
+    ctx.font = '11px monospace';
+    const tag = obs.label ? `${obs.label} ${(obs.confidence * 100).toFixed(0)}%` : `${obs.color}`;
+    ctx.fillText(tag, minX, Math.max(12, minY - 4));
+  }
+}
+
+function stepVisionFrame() {
+  let syntheticBoxes = [];
+  if (state.source === 'synthetic') {
+    syntheticBoxes = renderSyntheticScene(synthImageData.data, WIDTH, HEIGHT, {
+      sceneType: state.visionMode === 'line' ? 'line' : 'target',
+      targetColor: state.targetColor,
+      targetXNorm: state.targetXNorm,
+      targetYNorm: state.targetYNorm,
+      radiusPx: state.radiusPx,
+      lineOffsetNorm: state.targetXNorm,
+      lineCurve: state.lineCurve,
+    });
+    ctx.putImageData(synthImageData, 0, 0);
+  } else if (state.source === 'serial' && state.latestSerialFrame) {
+    ctx.drawImage(state.latestSerialFrame.img, 0, 0, WIDTH, HEIGHT);
+    syntheticBoxes = state.latestSerialFrame.boxes || [];
+  } else if (state.source === 'webcam' && els.webcamVideo.readyState >= 2) {
+    ctx.drawImage(els.webcamVideo, 0, 0, WIDTH, HEIGHT);
+  } else if (state.source === 'mjpeg' && els.mjpegImg.complete && els.mjpegImg.naturalWidth > 0) {
+    ctx.drawImage(els.mjpegImg, 0, 0, WIDTH, HEIGHT);
+  }
+
+  let obs;
+  if (state.visionMode === 'bbox') {
+    obs = selectBestDetectionBox(syntheticBoxes, { frameWidth: WIDTH, frameHeight: HEIGHT });
+    els.visionMetricText.textContent = `conf: ${(obs.confidence || 0).toFixed(2)} • area: ${(obs.areaRatio * 100).toFixed(1)}%`;
+  } else if (state.visionMode === 'blob') {
+    const imgData = ctx.getImageData(0, 0, WIDTH, HEIGHT);
+    obs = detectColorBlob(imgData.data, WIDTH, HEIGHT, { targetColor: state.targetColor });
+    els.visionMetricText.textContent = `px: ${obs.pixelCount} • area: ${(obs.areaRatio * 100).toFixed(1)}%`;
+  } else {
+    const imgData = ctx.getImageData(0, 0, WIDTH, HEIGHT);
+    obs = detectLineCentroid(imgData.data, WIDTH, HEIGHT);
+    els.visionMetricText.textContent = `offset: ${obs.offsetNorm.toFixed(2)} • dHeading: ${obs.headingDelta.toFixed(2)}`;
+  }
+
+  renderVisionOverlay(obs, state.visionMode === 'line');
+  const driveCmd = computeVisionDriveCommand(obs, { mode: state.visionMode });
+  updateMotorUi(driveCmd);
+  if (state.armed && !voiceCtrl.activeMotionIntent) {
+    dispatchTxLines([driveCmd.txLine]);
+  }
+}
+
+// --- Voice Controls ---
+function handleVoiceResult(res) {
+  if (res.txLines && res.txLines.length > 0) {
+    dispatchTxLines(res.txLines, res.status === 'EMERGENCY_STOP');
+    res.txLines.forEach((l) => appendLog(`${res.status}: ${l.slice(0, 34)}...`));
+  } else {
+    appendLog(`${res.status} (${res.intent || ''})`);
+  }
+  updateVoiceUi();
+}
+
+function updateVoiceUi() {
+  const now = performance.now();
+  els.voiceStateBadge.textContent = voiceCtrl.state;
+  els.voiceStateBadge.className = `chip ${voiceCtrl.state === 'AWAKE' ? 'chip-ok' : ''}`;
+  const remaining = voiceCtrl.activeMotionIntent ? Math.max(0, Math.round(voiceCtrl.leaseExpiresAt - now)) : 0;
+  els.leaseTimerText.textContent = `${remaining} ms`;
+  const pct = Math.min(100, (remaining / voiceCtrl.linearLeaseMs) * 100);
+  els.leaseProgressBar.style.width = `${pct}%`;
+}
+
+// --- Pinmap & Budget Analyzer ---
+function renderBudgetAndPinmap() {
+  const baud = Number(els.serialBaudSelect.value || 921600);
+  const report = evaluateResourceBudget(state.budgetFlags, { serialBaud: baud });
+  els.budgetFeasibleBadge.textContent = report.feasible ? 'FEASIBLE' : 'OVERCOMMITTED';
+  els.budgetFeasibleBadge.className = `chip ${report.feasible ? 'chip-ok' : 'chip-err'}`;
+
+  els.sramText.textContent = `${report.internalSramUsedKb} / ${HARDWARE_LIMITS.internalSramTotalKb} KB (${report.internalSramFreeKb} free)`;
+  els.sramBar.style.width = `${Math.min(100, (report.internalSramUsedKb / HARDWARE_LIMITS.internalSramTotalKb) * 100)}%`;
+  els.sramBar.className = `bar-fill ${report.internalSramFreeKb < HARDWARE_LIMITS.safeInternalSramHeadroomKb ? 'bar-danger' : ''}`;
+
+  els.psramText.textContent = `${report.psramUsedKb} / ${HARDWARE_LIMITS.psramTotalKb} KB`;
+  els.psramBar.style.width = `${Math.min(100, (report.psramUsedKb / HARDWARE_LIMITS.psramTotalKb) * 100)}%`;
+
+  els.cpuText.textContent = `${report.core0LoadPct}% / ${report.core1LoadPct}%`;
+  els.cpuBar.style.width = `${Math.min(100, Math.max(report.core0LoadPct, report.core1LoadPct))}%`;
+  els.serialFpsText.textContent = report.maxSerialFps > 0 ? `${report.maxSerialFps} FPS @ ${baud}` : 'Disabled';
+  els.gdmaText.textContent = `GDMA RX: ${report.gdmaRxChannels} / ${HARDWARE_LIMITS.gdmaRxChannelsMax}`;
+
+  const alerts = [];
+  for (const b of report.bottlenecks) alerts.push(`<div class="alert-err">&#x2716; ${b}</div>`);
+  for (const r of report.recommendations) alerts.push(`<div class="alert-warn">&#x26A0; ${r}</div>`);
+
+  const preset = BOARD_PRESETS[state.boardPreset];
+  const pinValidation = validatePinmap(preset);
+  for (const e of pinValidation.errors) alerts.push(`<div class="alert-err">&#x2716; ${e.signal} (GPIO${e.pin}): ${e.reason}</div>`);
+  if (alerts.length === 0) alerts.push('<div class="alert-ok">&#x2714; Zero pin conflicts and healthy SRAM/PSRAM headroom.</div>');
+  els.budgetAlerts.innerHTML = alerts.join('');
+
+  const rows = [];
+  const addRows = (prefix, obj) => {
+    if (!obj) return;
+    for (const [k, v] of Object.entries(obj)) {
+      if (k === 'mode' || Array.isArray(v)) continue;
+      const err = pinValidation.errors.find((e) => e.signal === `${prefix}.${k}`);
+      rows.push(`<tr><td>${prefix}.${k}</td><td>GPIO${v}</td><td class="${err ? 'alert-err' : 'alert-ok'}">${err ? 'CONFLICT' : 'OK'}</td></tr>`);
+    }
+  };
+  addRows('camera', preset.camera);
+  addRows('sdmmc', preset.sdmmc);
+  addRows('i2sMic', preset.i2sMic);
+  rows.push(`<tr><td>neopixel</td><td>GPIO${preset.neopixel}</td><td class="alert-ok">OK</td></tr>`);
+  els.pinTableBody.innerHTML = rows.join('');
+}
+
+function buildSubsystemCheckboxes() {
+  els.subsystemToggles.innerHTML = '';
+  for (const [key, label] of Object.entries(SUBSYSTEM_LABELS)) {
+    const lbl = document.createElement('label');
+    lbl.className = 'toggle-item';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = Boolean(state.budgetFlags[key]);
+    cb.addEventListener('change', () => {
+      state.budgetFlags[key] = cb.checked;
+      renderBudgetAndPinmap();
+    });
+    lbl.appendChild(cb);
+    lbl.appendChild(document.createTextNode(label));
+    els.subsystemToggles.appendChild(lbl);
+  }
+}
+
+// --- Event Wiring ---
+els.armBtn.addEventListener('click', () => {
+  state.armed = !state.armed;
+  updateArmUi();
+});
+els.estopBtn.addEventListener('click', triggerEmergencyStop);
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && e.target.tagName !== 'INPUT') {
+    e.preventDefault();
+    triggerEmergencyStop();
+  }
+});
+
+els.connectSerialBtn.addEventListener('click', connectWebSerial);
+els.connectWsBtn.addEventListener('click', connectWebSocket);
+els.serialBaudSelect.addEventListener('change', renderBudgetAndPinmap);
+
+els.visionSourceSelect.addEventListener('change', async () => {
+  state.source = els.visionSourceSelect.value;
+  els.mjpegUrlRow.classList.toggle('hidden', state.source !== 'mjpeg');
+  els.syntheticSliders.classList.toggle('hidden', state.source !== 'synthetic');
+  if (state.source === 'webcam' && navigator.mediaDevices?.getUserMedia) {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: WIDTH, height: HEIGHT } });
+    els.webcamVideo.srcObject = stream;
+    await els.webcamVideo.play();
+  }
+});
+els.loadMjpegBtn.addEventListener('click', () => {
+  els.mjpegImg.src = els.mjpegUrlInput.value.trim();
+});
+els.visionModeSelect.addEventListener('change', () => {
+  state.visionMode = els.visionModeSelect.value;
+});
+els.targetColorSelect.addEventListener('change', () => {
+  state.targetColor = els.targetColorSelect.value;
+});
+els.targetXSlider.addEventListener('input', () => {
+  state.targetXNorm = Number(els.targetXSlider.value);
+  els.targetXVal.textContent = state.targetXNorm.toFixed(2);
+});
+els.targetRadiusSlider.addEventListener('input', () => {
+  state.radiusPx = Number(els.targetRadiusSlider.value);
+  els.targetRadiusVal.textContent = String(state.radiusPx);
+});
+
+let draggingCanvas = false;
+const updateCanvasPointer = (ev) => {
+  const rect = els.visionCanvas.getBoundingClientRect();
+  const xNorm = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+  const yNorm = ((ev.clientY - rect.top) / rect.height) * 2 - 1;
+  state.targetXNorm = Math.max(-0.9, Math.min(0.9, xNorm));
+  state.targetYNorm = Math.max(-0.85, Math.min(0.85, yNorm));
+  els.targetXSlider.value = String(state.targetXNorm);
+  els.targetXVal.textContent = state.targetXNorm.toFixed(2);
+};
+els.visionCanvas.addEventListener('pointerdown', (e) => {
+  draggingCanvas = true;
+  updateCanvasPointer(e);
+});
+window.addEventListener('pointermove', (e) => {
+  if (draggingCanvas && state.source === 'synthetic') updateCanvasPointer(e);
+});
+window.addEventListener('pointerup', () => { draggingCanvas = false; });
+
+els.wakeWordBtn.addEventListener('click', () => {
+  voiceCtrl.onWakeWord(performance.now());
+  updateVoiceUi();
+  appendLog('WAKE WORD ("Hi ESP") -> 6000 ms window opened');
+});
+els.voiceConfSlider.addEventListener('input', () => {
+  els.voiceConfVal.textContent = Number(els.voiceConfSlider.value).toFixed(2);
+});
+els.voiceButtons.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-phrase]');
+  if (!btn) return;
+  const res = voiceCtrl.onCommand({
+    phrase: btn.dataset.phrase,
+    confidence: Number(els.voiceConfSlider.value),
+    nowMs: performance.now(),
+    motorsActive: Boolean(els.motorNoiseToggle?.checked),
+  });
+  handleVoiceResult(res);
+});
+els.exportMnCsvBtn?.addEventListener('click', () => {
+  const csv = formatMultiNetCommandsCsv();
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'mn_commands.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  appendLog('Exported mn_commands.csv (18 MultiNet6 commands)');
+});
+els.webSpeechBtn.addEventListener('click', () => {
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Rec) {
+    appendLog('Web Speech API unavailable in this browser.');
+    return;
+  }
+  const rec = new Rec();
+  rec.lang = 'en-US';
+  rec.onresult = (ev) => {
+    const transcript = ev.results[0][0].transcript;
+    const conf = ev.results[0][0].confidence || 0.85;
+    voiceCtrl.onWakeWord(performance.now());
+    handleVoiceResult(voiceCtrl.onCommand({
+      phrase: transcript,
+      confidence: conf,
+      nowMs: performance.now(),
+      motorsActive: Boolean(els.motorNoiseToggle?.checked),
+    }));
+  };
+  rec.start();
+  appendLog('Listening via browser microphone...');
+});
+
+els.profilePresetSelect.addEventListener('change', () => {
+  const prof = OPERATING_PROFILES[els.profilePresetSelect.value];
+  if (prof) {
+    state.budgetFlags = { ...prof.flags };
+    buildSubsystemCheckboxes();
+    renderBudgetAndPinmap();
+  }
+});
+els.boardPresetSelect.addEventListener('change', () => {
+  state.boardPreset = els.boardPresetSelect.value;
+  renderBudgetAndPinmap();
+});
+
+buildSubsystemCheckboxes();
+renderBudgetAndPinmap();
+updateArmUi();
+
+setInterval(() => {
+  stepVisionFrame();
+  const events = voiceCtrl.tick(performance.now());
+  for (const ev of events) {
+    if (ev.txLines.length > 0) {
+      dispatchTxLines(ev.txLines, true);
+      appendLog(`${ev.status} -> ZERO II`);
+    }
+  }
+  updateVoiceUi();
+}, 65);

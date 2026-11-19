@@ -1,0 +1,5 @@
+{
+  "name": "knex-esp32-edge-side-project",
+  "private": true,
+  "type": "module"
+}
