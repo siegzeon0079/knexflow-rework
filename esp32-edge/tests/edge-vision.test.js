@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 import {
   buildBeaconReport,
@@ -147,4 +150,18 @@ test('calibrateAmbientWhiteBalance recovers dim and color-cast blob detection wi
   assert.equal(recovered.detected, true);
   assert.ok(recovered.cxNorm < -0.35);
   assert.equal(detectColorBlob(rgba, w, h, { targetColor: 'blue', ambientTare: tare }).detected, false);
+});
+
+test('workbench exposes ambient tare controls, off mode, and live EDGE_MODE/EDGE_COLOR/EDGE_ARM sync', () => {
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const html = fs.readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
+  const js = fs.readFileSync(path.resolve(__dirname, '../src/workbench.js'), 'utf8');
+
+  for (const id of ['tareAmbientBtn', 'clearTareBtn', 'pollStatusBtn', 'ambientTareBadge', '<option value="off">']) {
+    assert.ok(html.includes(id), `Expected ${id} in esp32-edge/index.html`);
+  }
+
+  for (const token of ['calibrateAmbientWhiteBalance', 'ambientTare', 'EDGE_MODE', 'EDGE_COLOR', 'EDGE_ARM 0']) {
+    assert.ok(js.includes(token), `Expected ${token} in esp32-edge/src/workbench.js`);
+  }
 });

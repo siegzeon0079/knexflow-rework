@@ -43,6 +43,16 @@ Use when testing the connected **ESP32-S3 + OV2640** before attaching the K'NEX 
 3. Keep `EDGE_ARM 0` (dry-run), enable `EDGE_MODE BLOB` (or `LINE`), and log `STATUS` (+ `MJPEGSTAT` if Wi-Fi is active) every 10 s for **10 minutes** (600 s).
 4. Evaluate with `BENCH_VISION_ONLY_THRESHOLDS` to confirm SRAM headroom (`>= 64 KB`), Core 0 loop pacing (`P95 <= 5 ms`), sustained camera FPS, and zero watchdog resets.
 
+#### Task E5.1 — Live OV2640 Vision Modes & Ambient Tare Bench Results (`COM6` @ `921600` baud, Dry-Run)
+- **`EDGE_MODE OFF`:** `79` `0x02..0x03` frames in `2.8 s` (`0` errors, `avg_jpeg_kb = 2.89`), **`27.8 FPS`**, `sram_free_kb = 231`, `max_usb_tick_us = 4`.
+- **`EDGE_MODE BLOB` (`RED`/`GREEN`/`BLUE`/`YELLOW`):** `38–40` frames per `2.8 s` window (`0` errors), **`12.2–12.7 FPS`**, `sram_free_kb = 231`, `max_usb_tick_us = 4–62`.
+- **`EDGE_MODE LINE`:** `46` frames in `2.8 s` (`0` errors, `max_boxes = 1`), **`15.1 FPS`**, `sram_free_kb = 230`, `max_usb_tick_us = 62`.
+- **Ambient White-Balance Tare (`calibrateAmbientWhiteBalance` on live `320x240` OV2640 capture):** `gainR = 0.9732`, `gainG = 0.9537`, `gainB = 1.0823`, `meanLuma = 135.49` (`0` false red blob pixels raw or tared).
+- **Interactive Workbench Visual Checks (`http://localhost:8080/esp32-edge/`):** Connect `USB Serial` (`921600` baud — auto-selects `Live USB Serial`, sends `PING`/`EDGE_ARM 0`/`STATUS`, syncs `EDGE_MODE`/`EDGE_COLOR`, overlays dashed cyan firmware boxes), then visually confirm:
+  1. Physical `RED`/`GREEN`/`BLUE`/`YELLOW` target -> `DetectionBox` lock, steering direction, `stopAreaRatio` halt, and `GPIO48` green LED.
+  2. Dark tape on white paper under `3-Band Line Centroid` (`LINE`) -> 3-band centroid tracking.
+  3. Dim/warm-lamp scene -> click **Tare Ambient WB** (`#tareAmbientBtn`) to recover tracking.
+
 ### Stage B — Full Graduation Soak (`ESP32-S3 + OV2640 + K'NEX USB-OTG + :81/:82`)
 1. Connect the K'NEX Control Box (`2A3A:03E8`) via the `5V VBUS`-bridged USB-OTG port and confirm `HID READY 2A3A:03E8` (`usb_ok=1`).
 2. Start the `:82/stream` MJPEG viewer and 50 Hz `:81` WebSocket `PING`/`PONG` RTT loop per [MJPEG_WS_COEXISTENCE.md](./MJPEG_WS_COEXISTENCE.md), recording `WS_RTT_MS <ms>` lines.

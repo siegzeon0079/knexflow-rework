@@ -1,6 +1,6 @@
 # ESP32-S3-N16R8 Edge Hardware Side Project — Roadmap & Investigation Tasks
 
-> **Status:** Milestones E1 (`E1.1`–`E1.4`), E2 (`E2.1`–`E2.4`), E3 (`E3.1`–`E3.4`) & E4 (`E4.1`–`E4.2`) Complete (`50/50` JS unit tests + `959/959` root regression tests + Stage A OV2640 soak + PlatformIO `edge` / `voice` / `multimodal` builds verified); 14 of 18 Milestone tasks complete (78% progress); 4 HIL bench validation tasks remaining (`E5.1`–`E5.4`). Code promotion outside `esp32-edge/` remains held pending Stage B/C hardware sign-off & explicit user approval (`docs/GRADUATION_RFC.md`).
+> **Status:** Milestones E1 (`E1.1`–`E1.4`), E2 (`E2.1`–`E2.4`), E3 (`E3.1`–`E3.4`) & E4 (`E4.1`–`E4.2`) Complete (`51/51` JS unit tests + `959/959` root regression tests + Stage A OV2640 soak + PlatformIO `edge` / `voice` / `multimodal` builds verified); 14 of 18 Milestone tasks complete (78% progress); `E5.1` workbench & `COM6` telemetry verified (interactive target/LED checks remaining) + `E5.2`–`E5.4` remaining. Code promotion outside `esp32-edge/` remains held pending Stage B/C hardware sign-off & explicit user approval (`docs/GRADUATION_RFC.md`).
 > **Target Hardware:** ESP32-S3-DevKitC-1 N16R8 (`qio_opi`) + `CAMERA_MODEL_ESP32S3_EYE` + `INMP441` + K'NEX Control Box (`2A3A:03E8`).
 
 ---
@@ -26,7 +26,7 @@
 | **Milestone E2** | `INMP441` I2S Audio & ESP-SR Voice Recognition | **4 / 4** | **100% COMPLETE** | Bench bring-up guide in `docs/ESP_SR_BRINGUP.md` |
 | **Milestone E3** | Wi-Fi `:82` MJPEG, `:81` WebSocket & Telemetry Jitter | **4 / 4** | **100% COMPLETE** | Coexistence bench guide in `docs/MJPEG_WS_COEXISTENCE.md` |
 | **Milestone E4** | Physical Soak Gates & Bridge Graduation RFC | **2 / 2** | **100% COMPLETE** | RFC complete; Stage B/C soak & user sign-off gate promotion |
-| **Milestone E5** | ESP32-S3 + OV2640 Hardware-in-the-Loop (HIL) Bench Validation | **0 / 4** | **READY TO START** | `Task E5.1` / `E5.2` / `E5.4` (Gemini Hydrogen) & `Task E5.3` (Gemini Neon + Hydrogen) |
+| **Milestone E5** | ESP32-S3 + OV2640 Hardware-in-the-Loop (HIL) Bench Validation | **0 / 4** | **IN PROGRESS** | `E5.1` hands-on visual checks (`COM6` telemetry & workbench done); `E5.2` / `E5.4` (Gemini Hydrogen) & `E5.3` (Gemini Neon + Hydrogen) |
 | **TOTALS** | **Phase 2 Milestone Investigation & HIL Tasks** | **14 / 18** | **78% COMPLETED** | **Next: Milestone E5 (`E5.1`–`E5.2` / `E5.4` Hydrogen, `E5.3` Neon + Hydrogen)** |
 
 > [!TIP]
@@ -95,12 +95,12 @@
     - **Verify:** `python tools/sync_web_assets.py --check`, `python tools/build_esp32_web_fs.py --check`, and `python tools/test_all.py`
 
 - [ ] **Milestone E5 — ESP32-S3 + OV2640 Hardware-in-the-Loop (HIL) Bench Validation (`esp32-edge/firmware/`, `esp32-edge/src/`, `esp32-edge/tests/`, `esp32-edge/docs/`):**
-  - [ ] **Task E5.1 — On-Chip Vision Modes (`OFF`/`BLOB`/`LINE`), Ambient Illumination & `GPIO48` NeoPixel Verification (`esp32-edge/index.html`, `esp32-edge/src/workbench.js`, `esp32-edge/docs/HARDWARE_SOAK_CHECKLIST.md`)** — *Suggested Model: **Gemini Hydrogen***
-    - **Goal:** Validate live OV2640 color-blob, 3-band line tracking, ambient white-balance tare, and `GPIO48` NeoPixel feedback over `COM6` in the offline workbench (`DRY-RUN`).
-    - **Subtasks:**
-      - [ ] `E5.1.1` — Verify `EDGE_MODE BLOB` across `EDGE_COLOR RED|GREEN|BLUE|YELLOW` with physical targets (confirm `DetectionBox` overlay, dry-run steering direction, `stopAreaRatio` arrival halt, and `GPIO48` green target lock) — *Gemini Hydrogen*
-      - [ ] `E5.1.2` — Verify `EDGE_MODE LINE` on dark tape over light paper (confirm 3-band centroid tracking and record sustained FPS vs `BLOB` `~12.5 FPS` and `OFF` `~27.8 FPS`) — *Gemini Hydrogen*
-      - [ ] `E5.1.3` — Test dim and warm-lamp lighting with workbench ambient white-balance tare (`calibrateAmbientWhiteBalance`) and record results in `docs/HARDWARE_SOAK_CHECKLIST.md` — *Gemini Hydrogen*
+  - [ ] **Task E5.1 — On-Chip Vision Modes (`OFF`/`BLOB`/`LINE`), Ambient Illumination & `GPIO48` NeoPixel Verification (`esp32-edge/index.html`, `esp32-edge/src/workbench.js`, `esp32-edge/docs/HARDWARE_SOAK_CHECKLIST.md`)** — *Suggested Model: **Gemini Hydrogen** (IN PROGRESS — workbench & `COM6` telemetry done; visual bench target checks pending)**
+    - **Progress:** Added `off` pipeline mode, **Tare Ambient WB** (`calibrateAmbientWhiteBalance`), **Reset WB**, **Poll STATUS**, live `EDGE_MODE`/`EDGE_COLOR`/`EDGE_ARM` sync, and dashed-cyan firmware `DetectionBox` overlay to `index.html` + `workbench.js` (`6/6` tests passing in `edge-vision.test.js`); verified `COM6` @ `921600` baud across `OFF` (`27.8 FPS`), `BLOB RED/GREEN/BLUE/YELLOW` (`12.2–12.7 FPS`), and `LINE` (`15.1 FPS`, `max_boxes=1`) with `0` frame errors, `sram_free_kb = 230–231`, `max_usb_tick_us = 4–62`, and live OV2640 tare (`gainR=0.9732/gainG=0.9537/gainB=1.0823, meanLuma=135.49`), recorded in `docs/HARDWARE_SOAK_CHECKLIST.md`.
+    - **Remaining Bench Visual Subtasks (hands-on camera targets):**
+      - [ ] `E5.1.1` — Hold physical `RED`/`GREEN`/`BLUE`/`YELLOW` targets in front of OV2640 in `http://localhost:8080/esp32-edge/` to confirm `DetectionBox` lock, dry-run steering direction, `stopAreaRatio` arrival halt, and physical `GPIO48` green LED lock — *Gemini Hydrogen*
+      - [ ] `E5.1.2` — Point OV2640 at dark tape on light paper under `3-Band Line Centroid` (`LINE`) to visually verify 3-band centroid tracking — *Gemini Hydrogen*
+      - [ ] `E5.1.3` — Test dim/warm-lamp target recovery using **Tare Ambient WB** (`#tareAmbientBtn`) in the live workbench — *Gemini Hydrogen*
     - **Verify:** Live `COM6` (`921600` baud) in `http://localhost:8080/esp32-edge/` + `node --test esp32-edge/tests/edge-vision.test.js`
   - [ ] **Task E5.2 — Interleaved `0x02..0x03` Binary Frame + ASCII Bridge Stress & Demux Verification (`esp32-edge/src/serial-frame-codec.js`, `esp32-edge/tests/serial-frame-codec.test.js`)** — *Suggested Model: **Gemini Hydrogen***
     - **Goal:** Stress-test rapid host ASCII commands while OV2640 QVGA JPEG frames stream at `921600` baud on `COM6`, verifying zero frame corruption and zero dropped control replies.
@@ -129,7 +129,7 @@
 ## 3. Quick Test & Verification Commands
 
 ```powershell
-# Run all isolated edge test suites (50/50 pass)
+# Run all isolated edge test suites (51/51 pass)
 node --test esp32-edge/tests/pinmap-and-budget.test.js esp32-edge/tests/serial-frame-codec.test.js esp32-edge/tests/edge-vision.test.js esp32-edge/tests/voice-commands.test.js esp32-edge/tests/sr-audio-parity.test.js esp32-edge/tests/stream-metrics.test.js esp32-edge/tests/mjpeg-stream-parser.test.js esp32-edge/tests/mjpeg-server-parity.test.js esp32-edge/tests/soak-evaluator.test.js
 
 # Build ESP32-S3 firmware environments (tuned -j 12 for i7-11850H 8C/16T + 16 GB RAM, using shared .pio/build_cache)

@@ -15,6 +15,7 @@ import {
 import { SerialStreamDemuxer } from './serial-frame-codec.js';
 import { StreamMetricsTracker } from './stream-metrics.js';
 import {
+  calibrateAmbientWhiteBalance,
   computeVisionDriveCommand,
   detectColorBlob,
   detectLineCentroid,
@@ -57,6 +58,7 @@ const state = {
   lineOffsetNorm: 0,
   lineCurve: 0.15,
   latestSerialFrame: null,
+  ambientTare: null,
   budgetFlags: { ...OPERATING_PROFILES.vision_wifi_mjpeg_bridge.flags },
   boardPreset: 'esp32s3_eye_n16r8_i2s',
   lastTxSentAt: 0,
@@ -76,6 +78,10 @@ const els = {
   visionFpsBadge: document.getElementById('visionFpsBadge'),
   visionModeSelect: document.getElementById('visionModeSelect'),
   targetColorSelect: document.getElementById('targetColorSelect'),
+  tareAmbientBtn: document.getElementById('tareAmbientBtn'),
+  clearTareBtn: document.getElementById('clearTareBtn'),
+  pollStatusBtn: document.getElementById('pollStatusBtn'),
+  ambientTareBadge: document.getElementById('ambientTareBadge'),
   mjpegUrlRow: document.getElementById('mjpegUrlRow'),
   mjpegUrlInput: document.getElementById('mjpegUrlInput'),
   loadMjpegBtn: document.getElementById('loadMjpegBtn'),
@@ -144,6 +150,43 @@ function setNeoPixelColor([r, g, b]) {
   els.neopixelDot.style.boxShadow = r + g + b > 0 ? `0 0 8px rgb(${r}, ${g}, ${b})` : '0 0 0 1px #374151';
 }
 
+const FIRMWARE_SUPPORTED_COLORS = new Set(['red', 'green', 'blue', 'yellow']);
+
+async function sendControlLines(lines) {
+  for (const line of lines) {
+    if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+      state.ws.send(`${line}\n`);
+    }
+    if (state.serialWriter) {
+      const encoded = new TextEncoder().encode(`${line}\n`);
+      await state.serialWriter.write(encoded).catch(() => {});
+    }
+  }
+}
+
+async function syncEdgeVisionConfig() {
+  const mode = String(state.visionMode || 'off').toUpperCase();
+  const lines = [`EDGE_MODE ${mode}`];
+  if (FIRMWARE_SUPPORTED_COLORS.has(state.targetColor)) {
+    lines.push(`EDGE_COLOR ${state.targetColor.toUpperCase()}`);
+  } else if (state.serialWriter || (state.ws && state.ws.readyState === WebSocket.OPEN)) {
+    appendLog(`Note: firmware EDGE_COLOR supports red/green/blue/yellow (JS preview on ${state.targetColor})`);
+  }
+  await sendControlLines(lines);
+}
+
+function updateAmbientTareUi() {
+  if (!els.ambientTareBadge) return;
+  if (!state.ambientTare) {
+    els.ambientTareBadge.textContent = 'WB: 1.00 / 1.00 / 1.00';
+    els.ambientTareBadge.className = 'chip';
+    return;
+  }
+  const { gainR, gainG, gainB, meanLuma } = state.ambientTare;
+  els.ambientTareBadge.textContent = `WB: ${gainR.toFixed(2)}/${gainG.toFixed(2)}/${gainB.toFixed(2)} (Y=${Math.round(meanLuma)})`;
+  els.ambientTareBadge.className = 'chip chip-ok';
+}
+
 async function dispatchTxLines(txLines, force = false) {
   if (!state.armed && !force) return;
   const now = performance.now();
@@ -167,6 +210,7 @@ async function dispatchTxLines(txLines, force = false) {
 async function triggerEmergencyStop() {
   state.armed = false;
   updateArmUi();
+  await sendControlLines(['EDGE_ARM 0', 'EDGE_MODE OFF']);
   const stopCb = buildStopProgramReport();
   const stopMotors = buildMotorReport({ A: 0, B: 0, C: 0, D: 0 });
   const txLines = [formatBridgeTxLine(stopCb), formatBridgeTxLine(stopMotors)];
@@ -235,6 +279,12 @@ async function connectWebSerial() {
   state.serialPort = port;
   state.serialWriter = port.writable.getWriter();
   state.serialReader = port.readable.getReader();
+  state.source = 'serial';
+  els.visionSourceSelect.value = 'serial';
+  els.mjpegUrlRow.classList.add('hidden');
+  els.syntheticSliders.classList.add('hidden');
+  visionMetrics.reset();
+  updateVisionMetricsBadge();
   updateArmUi();
   appendLog(`USB Serial connected @ ${baudRate} baud`);
 
@@ -249,6 +299,9 @@ async function connectWebSerial() {
       appendLog(`Serial read closed: ${err.message}`);
     }
   })();
+
+  await sendControlLines(['PING', 'EDGE_ARM 0', 'STATUS']);
+  await syncEdgeVisionConfig();
 }
 
 function connectWebSocket() {
@@ -258,9 +311,10 @@ function connectWebSocket() {
   const ws = new WebSocket(url);
   ws.onopen = () => {
     state.ws = ws;
-    ws.send('PING\n');
     updateArmUi();
     appendLog(`WebSocket connected to ${url}`);
+    sendControlLines(['PING', 'EDGE_ARM 0', 'STATUS']);
+    syncEdgeVisionConfig();
   };
   ws.onmessage = (ev) => {
     const text = String(ev.data || '').trim();
@@ -273,6 +327,26 @@ function connectWebSocket() {
 }
 
 // --- Vision Loop ---
+function renderFirmwareBoxes(boxes) {
+  if (!Array.isArray(boxes) || boxes.length === 0) return;
+  ctx.save();
+  ctx.strokeStyle = '#38bdf8';
+  ctx.fillStyle = '#38bdf8';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 3]);
+  ctx.font = '10px monospace';
+  for (const box of boxes) {
+    const x = Number(box.x || 0);
+    const y = Number(box.y || 0);
+    const w = Math.max(2, Number(box.width || 0));
+    const h = Math.max(2, Number(box.height || 0));
+    ctx.strokeRect(x, y, w, h);
+    const label = String(box.label || 'fw');
+    ctx.fillText(`fw:${label}`, x, Math.max(10, y - 3));
+  }
+  ctx.restore();
+}
+
 function renderVisionOverlay(obs, isLine) {
   if (isLine) {
     for (const band of obs.bands) {
@@ -328,13 +402,34 @@ function stepVisionFrame() {
   }
   updateVisionMetricsBadge(nowMs);
 
+  if (state.visionMode === 'off') {
+    if (state.source === 'serial' && syntheticBoxes.length > 0) {
+      renderFirmwareBoxes(syntheticBoxes);
+    }
+    els.visionMetricText.textContent =
+      state.source === 'serial' && syntheticBoxes.length > 0
+        ? `mode: OFF (preview) • fw_boxes: ${syntheticBoxes.length}`
+        : 'mode: OFF (preview)';
+    updateMotorUi({
+      leftSpeed: 0,
+      rightSpeed: 0,
+      action: 'IDLE_OFF',
+      txLine: 'EDGE_MODE OFF',
+      neopixelRgb: [0, 0, 0],
+    });
+    return;
+  }
+
   let obs;
   if (state.visionMode === 'bbox') {
     obs = selectBestDetectionBox(syntheticBoxes, { frameWidth: WIDTH, frameHeight: HEIGHT });
     els.visionMetricText.textContent = `conf: ${(obs.confidence || 0).toFixed(2)} • area: ${(obs.areaRatio * 100).toFixed(1)}%`;
   } else if (state.visionMode === 'blob') {
     const imgData = ctx.getImageData(0, 0, WIDTH, HEIGHT);
-    obs = detectColorBlob(imgData.data, WIDTH, HEIGHT, { targetColor: state.targetColor });
+    obs = detectColorBlob(imgData.data, WIDTH, HEIGHT, {
+      targetColor: state.targetColor,
+      ambientTare: state.ambientTare,
+    });
     els.visionMetricText.textContent = `px: ${obs.pixelCount} • area: ${(obs.areaRatio * 100).toFixed(1)}%`;
   } else {
     const imgData = ctx.getImageData(0, 0, WIDTH, HEIGHT);
@@ -343,6 +438,10 @@ function stepVisionFrame() {
   }
 
   renderVisionOverlay(obs, state.visionMode === 'line');
+  if (state.source === 'serial' && syntheticBoxes.length > 0) {
+    renderFirmwareBoxes(syntheticBoxes);
+    els.visionMetricText.textContent += ` • fw_boxes: ${syntheticBoxes.length}`;
+  }
   const driveCmd = computeVisionDriveCommand(obs, { mode: state.visionMode });
   updateMotorUi(driveCmd);
   if (state.armed && !voiceCtrl.activeMotionIntent) {
@@ -438,6 +537,7 @@ function buildSubsystemCheckboxes() {
 els.armBtn.addEventListener('click', () => {
   state.armed = !state.armed;
   updateArmUi();
+  sendControlLines([`EDGE_ARM ${state.armed ? 1 : 0}`]);
 });
 els.estopBtn.addEventListener('click', triggerEmergencyStop);
 window.addEventListener('keydown', (e) => {
@@ -468,9 +568,27 @@ els.loadMjpegBtn.addEventListener('click', () => {
 });
 els.visionModeSelect.addEventListener('change', () => {
   state.visionMode = els.visionModeSelect.value;
+  syncEdgeVisionConfig();
 });
 els.targetColorSelect.addEventListener('change', () => {
   state.targetColor = els.targetColorSelect.value;
+  syncEdgeVisionConfig();
+});
+els.tareAmbientBtn?.addEventListener('click', () => {
+  const imgData = ctx.getImageData(0, 0, WIDTH, HEIGHT);
+  state.ambientTare = calibrateAmbientWhiteBalance(imgData.data, WIDTH, HEIGHT);
+  updateAmbientTareUi();
+  appendLog(
+    `Ambient WB tared -> R:${state.ambientTare.gainR.toFixed(2)} G:${state.ambientTare.gainG.toFixed(2)} B:${state.ambientTare.gainB.toFixed(2)} (luma ${state.ambientTare.meanLuma})`
+  );
+});
+els.clearTareBtn?.addEventListener('click', () => {
+  state.ambientTare = null;
+  updateAmbientTareUi();
+  appendLog('Ambient WB reset to unity gains.');
+});
+els.pollStatusBtn?.addEventListener('click', () => {
+  sendControlLines(['STATUS']);
 });
 els.targetXSlider.addEventListener('input', () => {
   state.targetXNorm = Number(els.targetXSlider.value);

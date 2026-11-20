@@ -64,6 +64,7 @@
         <label>
           Pipeline
           <select id="visionModeSelect">
+            <option value="off">Off (Camera Preview Only)</option>
             <option value="blob" selected>Fast Integer Color Blob</option>
             <option value="line">3-Band Line Centroid</option>
             <option value="bbox">Fiducial / Bounding-Box Servo</option>
@@ -80,6 +81,13 @@
             <option value="orange">Orange Target</option>
           </select>
         </label>
+      </div>
+
+      <div class="controls-row">
+        <button id="tareAmbientBtn" class="btn btn-secondary" type="button">Tare Ambient WB</button>
+        <button id="clearTareBtn" class="btn btn-secondary" type="button">Reset WB</button>
+        <button id="pollStatusBtn" class="btn btn-secondary" type="button">Poll STATUS</button>
+        <span id="ambientTareBadge" class="chip" title="Ambient white-balance RGB gains and mean luma">WB: 1.00 / 1.00 / 1.00</span>
       </div>
 
       <div id="mjpegUrlRow" class="controls-row hidden">
