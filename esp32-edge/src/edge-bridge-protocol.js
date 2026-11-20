@@ -7,6 +7,16 @@ export const EDGE_MODES = Object.freeze(['OFF', 'BLOB', 'LINE', 'BBOX']);
 
 export const EDGE_COLORS = Object.freeze(['RED', 'GREEN', 'BLUE', 'YELLOW', 'ORANGE']);
 
+export const SR_STATES = Object.freeze([
+  'disabled',
+  'ok',
+  'model_missing',
+  'i2s_failed',
+  'afe_failed',
+  'mn_failed',
+  'sram_low',
+]);
+
 const HEX_PAYLOAD_RE = /^[0-9A-Fa-f]{2,128}$/;
 
 /**
@@ -101,4 +111,190 @@ export function parseEdgeAsciiCommand(line) {
 export function formatEdgeStatusLine(telemetry = {}) {
   const t = telemetry ?? {};
   return `STATUS arm=${t.armed ? 1 : 0} mode=${String(t.mode ?? 'OFF').toUpperCase()} color=${String(t.color ?? 'red').toLowerCase()} sram_free_kb=${Number(t.sramFreeKb ?? 0)} fps=${Number(t.fps ?? 0)} usb_ok=${t.usbOk ? 1 : 0}`;
+}
+
+const SRSTAT_REQUIRED_FIELDS = Object.freeze([
+  'state',
+  'wake',
+  'cmds',
+  'last_id',
+  'last_conf',
+  'stop_lat_ms',
+  'sram_min_kb',
+  'i2s_err',
+  'drops',
+]);
+
+function parseStrictInt(raw, allowNegative = false) {
+  const re = allowNegative ? /^-?\d+$/ : /^\d+$/;
+  if (!re.test(raw)) return null;
+  const val = Number(raw);
+  return Number.isSafeInteger(val) ? val : null;
+}
+
+/**
+ * Parse a firmware SRSTAT telemetry line into a structured status object.
+ *
+ * @param {string} line
+ * @returns {{ valid: true, state: string, wake: number, cmds: number, lastId: number, lastConf: number, stopLatMs: number, sramMinKb: number, i2sErr: number, drops: number } | { valid: false, reason: string }}
+ */
+export function parseSrStatusLine(line) {
+  const trimmed = String(line ?? '').trim();
+  if (!trimmed) {
+    return { valid: false, reason: 'Empty SRSTAT line.' };
+  }
+
+  const tokens = trimmed.split(/\s+/);
+  if (tokens[0] !== 'SRSTAT') {
+    return { valid: false, reason: `Expected SRSTAT prefix, got: ${tokens[0]}` };
+  }
+
+  const kv = new Map();
+  for (const token of tokens.slice(1)) {
+    const eqIdx = token.indexOf('=');
+    if (eqIdx <= 0 || eqIdx === token.length - 1) {
+      return { valid: false, reason: `Malformed SRSTAT token: ${token}` };
+    }
+    const key = token.slice(0, eqIdx);
+    const val = token.slice(eqIdx + 1);
+    if (kv.has(key)) {
+      return { valid: false, reason: `Duplicate SRSTAT field: ${key}` };
+    }
+    kv.set(key, val);
+  }
+
+  for (const field of SRSTAT_REQUIRED_FIELDS) {
+    if (!kv.has(field)) {
+      return { valid: false, reason: `Missing required SRSTAT field: ${field}` };
+    }
+  }
+
+  const state = kv.get('state');
+  if (!SR_STATES.includes(state)) {
+    return { valid: false, reason: `Unknown SRSTAT state: ${state}` };
+  }
+
+  const wake = parseStrictInt(kv.get('wake'));
+  const cmds = parseStrictInt(kv.get('cmds'));
+  const lastId = parseStrictInt(kv.get('last_id'), true);
+  const stopLatMs = parseStrictInt(kv.get('stop_lat_ms'));
+  const sramMinKb = parseStrictInt(kv.get('sram_min_kb'));
+  const i2sErr = parseStrictInt(kv.get('i2s_err'));
+  const drops = parseStrictInt(kv.get('drops'));
+
+  if (
+    wake === null ||
+    cmds === null ||
+    lastId === null ||
+    stopLatMs === null ||
+    sramMinKb === null ||
+    i2sErr === null ||
+    drops === null
+  ) {
+    return { valid: false, reason: 'Invalid integer value in SRSTAT line.' };
+  }
+
+  const rawConf = kv.get('last_conf');
+  if (!/^-?\d+(?:\.\d+)?$/.test(rawConf)) {
+    return { valid: false, reason: `Invalid last_conf value: ${rawConf}` };
+  }
+  const lastConf = Number(rawConf);
+  if (!Number.isFinite(lastConf)) {
+    return { valid: false, reason: `Non-finite last_conf value: ${rawConf}` };
+  }
+
+  return {
+    valid: true,
+    state,
+    wake,
+    cmds,
+    lastId,
+    lastConf,
+    stopLatMs,
+    sramMinKb,
+    i2sErr,
+    drops,
+  };
+}
+
+const MJPEGSTAT_REQUIRED_FIELDS = Object.freeze([
+  'active',
+  'frames',
+  'drops',
+  'timeouts',
+  'clients',
+  'port',
+]);
+
+/**
+ * Parse a firmware MJPEGSTAT telemetry line into a structured status object.
+ *
+ * @param {string} line
+ * @returns {{ valid: true, active: boolean, frames: number, drops: number, timeouts: number, clients: number, port: number } | { valid: false, reason: string }}
+ */
+export function parseMjpegStatusLine(line) {
+  const trimmed = String(line ?? '').trim();
+  if (!trimmed) {
+    return { valid: false, reason: 'Empty MJPEGSTAT line.' };
+  }
+
+  const tokens = trimmed.split(/\s+/);
+  if (tokens[0] !== 'MJPEGSTAT') {
+    return { valid: false, reason: `Expected MJPEGSTAT prefix, got: ${tokens[0]}` };
+  }
+
+  const kv = new Map();
+  for (const token of tokens.slice(1)) {
+    const eqIdx = token.indexOf('=');
+    if (eqIdx <= 0 || eqIdx === token.length - 1) {
+      return { valid: false, reason: `Malformed MJPEGSTAT token: ${token}` };
+    }
+    const key = token.slice(0, eqIdx);
+    const val = token.slice(eqIdx + 1);
+    if (kv.has(key)) {
+      return { valid: false, reason: `Duplicate MJPEGSTAT field: ${key}` };
+    }
+    kv.set(key, val);
+  }
+
+  for (const field of MJPEGSTAT_REQUIRED_FIELDS) {
+    if (!kv.has(field)) {
+      return { valid: false, reason: `Missing required MJPEGSTAT field: ${field}` };
+    }
+  }
+
+  const activeRaw = kv.get('active');
+  if (activeRaw !== '0' && activeRaw !== '1') {
+    return { valid: false, reason: `Invalid MJPEGSTAT active value: ${activeRaw}` };
+  }
+
+  const frames = parseStrictInt(kv.get('frames'));
+  const drops = parseStrictInt(kv.get('drops'));
+  const timeouts = parseStrictInt(kv.get('timeouts'));
+  const clients = parseStrictInt(kv.get('clients'));
+  const port = parseStrictInt(kv.get('port'));
+
+  if (
+    frames === null ||
+    drops === null ||
+    timeouts === null ||
+    clients === null ||
+    port === null
+  ) {
+    return { valid: false, reason: 'Invalid integer value in MJPEGSTAT line.' };
+  }
+
+  if (port < 1 || port > 65535) {
+    return { valid: false, reason: `Out-of-range MJPEGSTAT port: ${port}` };
+  }
+
+  return {
+    valid: true,
+    active: activeRaw === '1',
+    frames,
+    drops,
+    timeouts,
+    clients,
+    port,
+  };
 }

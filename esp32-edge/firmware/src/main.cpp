@@ -45,6 +45,13 @@
 #include "edge_vision_core.h"
 #include "edge_voice_intent.h"
 
+#ifndef EDGE_ENABLE_ESP_SR
+#define EDGE_ENABLE_ESP_SR 0
+#endif
+
+#include "edge_sr_audio.h"
+#include "edge_mjpeg_server.h"
+
 #ifndef EDGE_ENABLE_CAMERA
 #define EDGE_ENABLE_CAMERA 1
 #endif
@@ -65,10 +72,6 @@
 #else
 #define EDGE_HAS_IMG_CONVERTERS 0
 #endif
-#endif
-
-#if EDGE_ENABLE_WIFI_MJPEG
-#include <WiFi.h>
 #endif
 
 #if EDGE_ENABLE_USB_HOST
@@ -129,6 +132,17 @@ static knex_edge::VisionDriveResult g_latest_drive{};
 
 // Core 0 owned voice lease state machine
 static knex_edge::VoiceIntentController g_voice_ctrl;
+
+#if EDGE_ENABLE_ESP_SR
+// Core 1 (sr_detect_task) -> Core 0 (usb_bridge_task) voice events; stop events go to FRONT.
+static QueueHandle_t g_sr_event_queue = nullptr;
+static knex_edge::EdgeSrAudio g_sr_audio;
+#endif
+
+#if EDGE_ENABLE_WIFI_MJPEG && EDGE_ENABLE_CAMERA
+// Core 1 (priority 2): non-blocking :82 MJPEG HTTP server decoupled via PSRAM latest-frame slot
+static knex_edge::EdgeMjpegServer g_mjpeg_server;
+#endif
 
 #if EDGE_ENABLE_USB_HOST
 namespace detail_usb {
@@ -366,33 +380,6 @@ static const uint16_t *prepare_rgb565_locked(
 }
 #endif // EDGE_ENABLE_CAMERA
 
-#if EDGE_ENABLE_WIFI_MJPEG && EDGE_ENABLE_CAMERA
-[[maybe_unused]] static void handle_mjpeg_stream_client(WiFiClient &client) {
-  client.println("HTTP/1.1 200 OK");
-  client.println("Content-Type: multipart/x-mixed-replace;boundary=knexframe");
-  client.println();
-  while (client.connected()) {
-    if (g_camera_mutex && xSemaphoreTake(g_camera_mutex, pdMS_TO_TICKS(50)) != pdTRUE) {
-      vTaskDelay(pdMS_TO_TICKS(5));
-      continue;
-    }
-    camera_fb_t *fb = esp_camera_fb_get();
-    if (!fb) {
-      if (g_camera_mutex) xSemaphoreGive(g_camera_mutex);
-      vTaskDelay(pdMS_TO_TICKS(10));
-      continue;
-    }
-    client.printf("--knexframe\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n",
-                  static_cast<unsigned>(fb->len));
-    client.write(fb->buf, fb->len);
-    client.print("\r\n");
-    esp_camera_fb_return(fb);
-    if (g_camera_mutex) xSemaphoreGive(g_camera_mutex);
-    vTaskDelay(pdMS_TO_TICKS(30));
-  }
-}
-#endif
-
 static bool init_s3_eye_camera() {
 #if EDGE_ENABLE_CAMERA
   pinMode(knex_edge::CAM_PIN_PCLK, INPUT_PULLUP);
@@ -476,6 +463,24 @@ static void handle_edge_ascii_command_line(const char *line, uint32_t now_ms) {
             : (sizeof(status_buf) - 1u);
         emit_serial_ascii(status_buf, len);
       }
+#if EDGE_ENABLE_ESP_SR
+      char sr_buf[192];
+      const int sr_n = g_sr_audio.format_status_line(sr_buf, sizeof(sr_buf));
+      if (sr_n > 0) {
+        emit_serial_ascii(sr_buf, (static_cast<size_t>(sr_n) < sizeof(sr_buf))
+                                      ? static_cast<size_t>(sr_n)
+                                      : sizeof(sr_buf) - 1u);
+      }
+#endif
+#if EDGE_ENABLE_WIFI_MJPEG && EDGE_ENABLE_CAMERA
+      char mjpeg_buf[128];
+      const int mj_n = g_mjpeg_server.format_status_line(mjpeg_buf, sizeof(mjpeg_buf));
+      if (mj_n > 0) {
+        emit_serial_ascii(mjpeg_buf, (static_cast<size_t>(mj_n) < sizeof(mjpeg_buf))
+                                         ? static_cast<size_t>(mj_n)
+                                         : sizeof(mjpeg_buf) - 1u);
+      }
+#endif
       break;
     }
 
@@ -531,6 +536,70 @@ static void handle_edge_ascii_command_line(const char *line, uint32_t now_ms) {
     }
   }
 }
+
+/**
+ * Apply a VoiceLeaseStep on Core 0. Safety outputs ('CB' + zero 'II') are always
+ * dispatched, even when DISARMED; motion and beacon outputs require EDGE_ARM 1.
+ * Returns true if a 'CB' stop was dispatched.
+ */
+static bool apply_voice_lease_step(const knex_edge::VoiceLeaseStep &step, bool armed) {
+  if (step.emit_cb_stop) {
+    (void)send_knex_hid(knex_edge::knex_build_cb_report());
+    (void)send_knex_hid(knex_edge::knex_build_ii_report(0, 0, 0, 0));
+    // A voice E-STOP must also halt visual servoing, or step 4 of usb_bridge_task
+    // would re-drive the motors on the very next 20 ms tick.
+    g_vision_mode.store(knex_edge::EdgeVisionMode::Off, std::memory_order_release);
+    return true;
+  }
+  if (step.emit_ii_motors && armed) {
+    (void)send_knex_hid(knex_edge::knex_build_ii_report(step.left_speed, 0, 0, step.right_speed));
+  }
+  if (step.emit_ij_beacon && armed) {
+    (void)send_knex_hid(knex_edge::knex_build_beacon_ij_report(step.beacon_wire_color));
+  }
+  return false;
+}
+
+#if EDGE_ENABLE_ESP_SR
+/**
+ * Drain Core 1 ESP-SR events into the Core 0 owned VoiceIntentController.
+ * Stop events are queued at the FRONT so they are handled first.
+ */
+static void drain_sr_events(uint32_t now_ms) {
+  if (g_sr_event_queue == nullptr) return;
+  knex_edge::SrEvent ev{};
+  size_t drained = 0;
+  while (drained++ < knex_edge::SR_EVENT_QUEUE_LEN &&
+         xQueueReceive(g_sr_event_queue, &ev, 0) == pdTRUE) {
+    if (ev.type == knex_edge::SrEventType::WakeWord) {
+      g_voice_ctrl.on_wake_word(now_ms);
+      emit_serial_cstr("SR WAKE\n");
+      continue;
+    }
+
+    const bool armed = g_edge_armed.load(std::memory_order_acquire);
+    // Geartrain noise is present whenever a voice lease or armed visual servo is spinning motors.
+    const bool motors_active = g_voice_ctrl.has_active_lease() ||
+        (armed && g_vision_mode.load(std::memory_order_acquire) != knex_edge::EdgeVisionMode::Off);
+    const knex_edge::VoiceLeaseStep step =
+        g_voice_ctrl.on_multinet_result(ev.command_id, ev.confidence, now_ms, motors_active);
+    if (apply_voice_lease_step(step, armed)) {
+      g_sr_audio.record_stop_latency(ev.detected_ms, millis());
+    }
+
+    char line[48];
+    const int n = std::snprintf(line, sizeof(line), "SR CMD %d %.2f %s\n",
+                                static_cast<int>(ev.command_id),
+                                static_cast<double>(ev.confidence),
+                                (step.emit_cb_stop || step.emit_ii_motors || step.emit_ij_beacon)
+                                    ? "ACCEPT" : "REJECT");
+    if (n > 0) {
+      emit_serial_ascii(line, (static_cast<size_t>(n) < sizeof(line)) ? static_cast<size_t>(n)
+                                                                       : sizeof(line) - 1u);
+    }
+  }
+}
+#endif
 
 #if EDGE_ENABLE_USB_HOST
 static void drain_usb_host_notifications() {
@@ -616,20 +685,12 @@ static void usb_bridge_task(void *) {
       }
     }
 
-    // 3. Periodic deadman safety tick for voice-commanded motion leases
-    const knex_edge::VoiceLeaseStep lease_step = g_voice_ctrl.tick(now_ms);
+    // 3. Drain ESP-SR voice events, then the periodic deadman safety tick for voice leases
     const bool armed = g_edge_armed.load(std::memory_order_acquire);
-    if (lease_step.emit_cb_stop) {
-      (void)send_knex_hid(knex_edge::knex_build_cb_report());
-    }
-    if (lease_step.emit_ii_motors && armed) {
-      (void)send_knex_hid(knex_edge::knex_build_ii_report(
-          lease_step.left_speed, 0, 0, lease_step.right_speed));
-    }
-    if (lease_step.emit_ij_beacon && armed) {
-      (void)send_knex_hid(knex_edge::knex_build_beacon_ij_report(
-          lease_step.beacon_wire_color));
-    }
+#if EDGE_ENABLE_ESP_SR
+    drain_sr_events(now_ms);
+#endif
+    (void)apply_voice_lease_step(g_voice_ctrl.tick(now_ms), armed);
 
     // 4. Consume latest Core 1 VisionDriveResult without blocking on g_camera_mutex
     (void)try_read_latest_drive(cached_drive);
@@ -733,6 +794,10 @@ static void vision_worker_task(void *) {
 
         // Strict lock order: g_camera_mutex (held) -> g_serial_mutex (inner)
         if (fb->format == PIXFORMAT_JPEG) {
+#if EDGE_ENABLE_WIFI_MJPEG
+          // Non-blocking latest-frame handoff to low-priority :82 MJPEG HTTP task
+          g_mjpeg_server.publish_jpeg(fb->buf, fb->len);
+#endif
           stream_staged_vision_frame_locked(fb);
         }
 
@@ -830,6 +895,26 @@ void setup() {
 #endif
 
   (void)init_s3_eye_camera();
+
+#if EDGE_ENABLE_WIFI_MJPEG && EDGE_ENABLE_CAMERA
+  // Core 1 (priority 2): non-blocking :82 MJPEG HTTP server with latest-frame drop backpressure
+  (void)g_mjpeg_server.begin(knex_edge::EDGE_MJPEG_PORT);
+#endif
+
+#if EDGE_ENABLE_ESP_SR
+  // ESP-SR bring-up AFTER camera/USB so the internal-SRAM headroom gate (>= 64 KB)
+  // sees the real steady-state heap. Failure leaves voice disabled; vision/USB keep running.
+  g_sr_event_queue = xQueueCreate(knex_edge::SR_EVENT_QUEUE_LEN, sizeof(knex_edge::SrEvent));
+  const knex_edge::SrState sr_state = g_sr_audio.begin(g_sr_event_queue);
+  {
+    char sr_boot[64];
+    const int n = std::snprintf(sr_boot, sizeof(sr_boot), "SR BOOT %s free_internal_kb=%u\n",
+                                knex_edge::sr_state_name(sr_state),
+                                static_cast<unsigned>(heap_caps_get_free_size(
+                                    MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) / 1024u));
+    if (n > 0) Serial.write(reinterpret_cast<const uint8_t *>(sr_boot), static_cast<size_t>(n));
+  }
+#endif
 
   // Core 0 (priority 5, 50 Hz): deterministic EspUsbHost + UART0 ASCII bridge + safety lease
   xTaskCreatePinnedToCore(

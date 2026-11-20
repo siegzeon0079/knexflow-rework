@@ -13,6 +13,7 @@ import {
   evaluateResourceBudget,
 } from './resource-budget.js';
 import { SerialStreamDemuxer } from './serial-frame-codec.js';
+import { StreamMetricsTracker } from './stream-metrics.js';
 import {
   computeVisionDriveCommand,
   detectColorBlob,
@@ -72,6 +73,7 @@ const els = {
   estopBtn: document.getElementById('estopBtn'),
 
   visionSourceSelect: document.getElementById('visionSourceSelect'),
+  visionFpsBadge: document.getElementById('visionFpsBadge'),
   visionModeSelect: document.getElementById('visionModeSelect'),
   targetColorSelect: document.getElementById('targetColorSelect'),
   mjpegUrlRow: document.getElementById('mjpegUrlRow'),
@@ -124,6 +126,13 @@ const els = {
 const ctx = els.visionCanvas.getContext('2d', { willReadFrequently: true });
 const synthImageData = ctx.createImageData(WIDTH, HEIGHT);
 const voiceCtrl = new VoiceCommandController();
+const visionMetrics = new StreamMetricsTracker({ windowMs: 2000 });
+
+function updateVisionMetricsBadge(nowMs = performance.now()) {
+  if (!els.visionFpsBadge) return;
+  const snap = visionMetrics.getSnapshot(nowMs);
+  els.visionFpsBadge.textContent = `${snap.fps.toFixed(1)} FPS • ${snap.kbps.toFixed(1)} KB/s • P95 ${Math.round(snap.p95FrameIntervalMs)} ms`;
+}
 
 function appendLog(line) {
   const stamp = new Date().toLocaleTimeString();
@@ -140,6 +149,9 @@ async function dispatchTxLines(txLines, force = false) {
   const now = performance.now();
   if (!force && now - state.lastTxSentAt < 60) return; // Cap live bridge rate at ~16 Hz
   state.lastTxSentAt = now;
+  if (txLines.length > 0) {
+    visionMetrics.recordTx(now);
+  }
 
   for (const line of txLines) {
     if (state.ws && state.ws.readyState === WebSocket.OPEN) {
@@ -184,11 +196,18 @@ function updateMotorUi(cmd) {
 // --- Serial 0x02..0x03 Demuxer ---
 const demuxer = new SerialStreamDemuxer({
   onVisionFrame: ({ boxes, jpegBytes }) => {
+    if (state.source === 'serial') {
+      visionMetrics.recordFrame(jpegBytes.byteLength, performance.now());
+    }
     const blob = new Blob([jpegBytes], { type: 'image/jpeg' });
     const url = URL.createObjectURL(blob);
     const img = new Image();
     img.onload = () => {
+      const prevUrl = state.latestSerialFrame?.url;
       state.latestSerialFrame = { img, boxes, url };
+      if (prevUrl && prevUrl !== url) {
+        URL.revokeObjectURL(prevUrl);
+      }
     };
     img.onerror = () => URL.revokeObjectURL(url);
     img.src = url;
@@ -199,6 +218,7 @@ const demuxer = new SerialStreamDemuxer({
     }
   },
   onFrameError: (err) => {
+    visionMetrics.recordDrop(1);
     appendLog(`FRAME ERR: ${err.message}`);
   },
 });
@@ -282,6 +302,7 @@ function renderVisionOverlay(obs, isLine) {
 }
 
 function stepVisionFrame() {
+  const nowMs = performance.now();
   let syntheticBoxes = [];
   if (state.source === 'synthetic') {
     syntheticBoxes = renderSyntheticScene(synthImageData.data, WIDTH, HEIGHT, {
@@ -294,14 +315,18 @@ function stepVisionFrame() {
       lineCurve: state.lineCurve,
     });
     ctx.putImageData(synthImageData, 0, 0);
+    visionMetrics.recordFrame(synthImageData.data.byteLength, nowMs);
   } else if (state.source === 'serial' && state.latestSerialFrame) {
     ctx.drawImage(state.latestSerialFrame.img, 0, 0, WIDTH, HEIGHT);
     syntheticBoxes = state.latestSerialFrame.boxes || [];
   } else if (state.source === 'webcam' && els.webcamVideo.readyState >= 2) {
     ctx.drawImage(els.webcamVideo, 0, 0, WIDTH, HEIGHT);
+    visionMetrics.recordFrame(WIDTH * HEIGHT * 4, nowMs);
   } else if (state.source === 'mjpeg' && els.mjpegImg.complete && els.mjpegImg.naturalWidth > 0) {
     ctx.drawImage(els.mjpegImg, 0, 0, WIDTH, HEIGHT);
+    visionMetrics.recordFrame(WIDTH * HEIGHT * 4, nowMs);
   }
+  updateVisionMetricsBadge(nowMs);
 
   let obs;
   if (state.visionMode === 'bbox') {
@@ -428,6 +453,8 @@ els.serialBaudSelect.addEventListener('change', renderBudgetAndPinmap);
 
 els.visionSourceSelect.addEventListener('change', async () => {
   state.source = els.visionSourceSelect.value;
+  visionMetrics.reset();
+  updateVisionMetricsBadge();
   els.mjpegUrlRow.classList.toggle('hidden', state.source !== 'mjpeg');
   els.syntheticSliders.classList.toggle('hidden', state.source !== 'synthetic');
   if (state.source === 'webcam' && navigator.mediaDevices?.getUserMedia) {

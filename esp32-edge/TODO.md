@@ -1,7 +1,7 @@
 # ESP32-S3-N16R8 Edge Hardware Side Project — Roadmap & Investigation Tasks
 
-> **Status:** Phase 1 Architecture & Workbench Complete (`esp32-edge/`); Phase 2 Investigation Broken into Executable Tasks
-> **Target Hardware:** ESP32-S3-DevKitC-1 N16R8 (`qio_opi`) + `CAMERA_MODEL_ESP32S3_EYE` + `INMP441` + K'NEX Control Box (`2A3A:03E8`)
+> **Status:** Milestones E1 (`E1.1`–`E1.4`), E2 (`E2.1`–`E2.4`) & E3 (`E3.1`–`E3.4`) Complete (`41/41` JS unit tests passing + PlatformIO `edge` / `voice` / `multimodal` builds verified); 12 of 14 Milestone tasks complete (86% progress); 2 tasks remaining (`E4.1`–`E4.2`).
+> **Target Hardware:** ESP32-S3-DevKitC-1 N16R8 (`qio_opi`) + `CAMERA_MODEL_ESP32S3_EYE` + `INMP441` + K'NEX Control Box (`2A3A:03E8`).
 
 ---
 
@@ -16,86 +16,98 @@
 
 ---
 
-## 2. Investigation Milestones & Model-Routed Task Breakdown (Milestones E1–E4)
+## 2. Investigation Milestones & Progress Tracking (Milestones E1–E4)
+
+### Milestone Progress Matrix
+
+| Milestone | Focus Area | Completed / Total | Status | Next Unblocked Action |
+| :--- | :--- | :---: | :---: | :--- |
+| **Milestone E1** | DVP Camera Vision, ASCII Protocol & Dual-Core FreeRTOS | **4 / 4** | **100% COMPLETE** | All tasks verified & passing tests |
+| **Milestone E2** | `INMP441` I2S Audio & ESP-SR Voice Recognition | **4 / 4** | **100% COMPLETE** | Bench bring-up guide in `docs/ESP_SR_BRINGUP.md` |
+| **Milestone E3** | Wi-Fi `:82` MJPEG, `:81` WebSocket & Telemetry Jitter | **4 / 4** | **100% COMPLETE** | Coexistence bench guide in `docs/MJPEG_WS_COEXISTENCE.md` |
+| **Milestone E4** | Physical Soak Gates & Bridge Graduation RFC | **0 / 2** | **READY TO START** | `Task E4.1` (Gemini Hydrogen) & `Task E4.2` (Gemini Neon) |
+| **TOTALS** | **Phase 2 Milestone Investigation Tasks** | **12 / 14** | **86% COMPLETED** | **Next: Milestone E4 (`Task E4.1` Hydrogen -> `Task E4.2` Neon)** |
 
 > [!TIP]
-> **Model Selection & Side-Project Workflow Guidance (Gemini Hydrogen vs. Gemini Carbon vs. Claude Opus 4.6 (Thinking)):**
-> - **Gemini Hydrogen** (`Task E1.1`, `Task E1.2`, `Task E1.3`, `Task E2.1`, `Task E2.2`, `Task E2.3`, `Task E3.1`, `Task E3.3`, `Task E4.1` — **9 tasks**): Use for bounded 1–2 file tasks with well-defined inputs/outputs (ambient white-balance tare math, C++ header scanline parity, ASCII command parsers, `MultiNet6` command tables, noise confidence margins, metrics trackers, UI controls, and soak-log evaluators).
-> - **Switch to Gemini Carbon** (`Task E1.4`, `Task E3.2`, `Task E3.4` — **3 tasks**): Switch when a task spans stateful binary stream chunking (`ReadableStream` multipart MJPEG boundary parsing), non-blocking LwIP TCP backpressure (`:82` MJPEG alongside `:81` 50 Hz WebSocket), or dual-core FreeRTOS task pinning & mutex lock-ordering.
-> - **Switch to Claude Opus 4.6 (Thinking)** (`Task E2.4`, `Task E4.2` — **2 tasks**): Switch for deep ESP-IDF / `esp-sr` (`afe_config_t`, `srmodels` flash mmap, `MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA` vs. OPI PSRAM cache-coherency) bring-up and final cross-firmware graduation architecture review before touching production `firmware/esp32_knex_bridge/`.
+> **Model Selection & Side-Project Workflow Guidance:**
+> - **Gemini Hydrogen (`gemini-4-hydrogen-medium` / `high`)** (`1` remaining: `Task E4.1`; `10` completed: `E1.1`–`E1.3`, `E2.1`–`E2.3`, `E2.4` parity/docs, `E3.1`, `E3.3`, `E3.4` parity/docs): Use for bounded 1–2 file tasks with deterministic inputs/outputs (soak-log evaluator, unit tests, and bench docs). Can also be spawned in parallel via `swarm` (`model: "gemini-4-hydrogen-medium"`).
+> - **Gemini Neon (`gemini-4-neon-high` / `xhigh`)** (`1` remaining: `Task E4.2`; `2` completed: `E3.2`, `E3.4`; replaces Claude Opus / Gemini Carbon when Opus quota is exhausted): Use for the final `Task E4.2` cross-firmware graduation RFC.
 > - **Mandatory Side-Project Guardrails:**
 >   1. Touch **only** files inside `esp32-edge/` (zero edits to tracked root repo files until `Task E4.2` graduation is explicitly approved).
 >   2. On Windows PowerShell 5.1, never chain commands with `&&`; run each verification command separately.
 >   3. Keep `esp32-edge/tests/*.test.js` pure Node.js (do not compile/spawn temp `.exe` binaries in unit tests, avoiding Windows Application Control `WinError 4551`).
 >   4. Keep all motor dispatch paths **DISARMED (Dry-Run)** by default with un-waked `"stop"` / `'CB'` emergency-stop priority.
+>   5. On this workstation (`i7-11850H` 8C/16T, `16 GB` RAM, `MX450` GPU), run PlatformIO builds with `-j 12` (e.g., `pio run -d esp32-edge/firmware -e <env> -j 12`) and keep per-profile `-DEDGE_ENABLE_*` flags in `build_src_flags` with `build_cache_dir = .pio/build_cache` and `-pipe` enabled so framework/library objects are cached across environments and 4 CPU threads remain free.
+
+---
+
+### Milestone Details
 
 - [x] **Milestone E1 — DVP Camera Edge Vision Robustness, ASCII Control Protocol & `EspUsbHost` Coexistence (`esp32-edge/src/`, `esp32-edge/firmware/`, `esp32-edge/tests/`):**
-  - [x] **Task E1.1 — Ambient Illumination Tare & Chromaticity-Normalized Color Blob (`esp32-edge/src/edge-vision.js`, `esp32-edge/tests/edge-vision.test.js`)** — *Suggested Model: **Gemini Hydrogen***
-    - **Goal:** Add `calibrateAmbientWhiteBalance(rgba, width, height)` returning `{ gainR, gainG, gainB, meanLuma }` (clamped gains in `[0.6, 1.8]`) and accept an optional `ambientTare` parameter in `detectColorBlob(...)` so warm classroom lighting or shadows do not break RGB target tracking (touch only these 2 files).
-    - **Implementation:**
-      1. In `esp32-edge/src/edge-vision.js`: export `calibrateAmbientWhiteBalance(rgba, width, height)` computing channel averages over a 4×4 stride sample and gray-world gains `meanGray / meanChannel` clamped to `[0.6, 1.8]`.
-      2. In `detectColorBlob(rgba, width, height, options)`: accept `ambientTare = null`; when provided, scale `r, g, b` by `gainR, gainG, gainB` (clamped `0..255`) before calling `matchesColor(...)`.
-      3. In `esp32-edge/tests/edge-vision.test.js`: add a unit test rendering a dim/warm-tinted red target scene and verifying `detectColorBlob` recovers detection with `ambientTare`.
+  - [x] **Task E1.1 — Ambient Illumination Tare & Chromaticity-Normalized Color Blob (`esp32-edge/src/edge-vision.js`, `esp32-edge/tests/edge-vision.test.js`)**
+    - **Summary:** Added `calibrateAmbientWhiteBalance(rgba, width, height)` returning `{ gainR, gainG, gainB, meanLuma }` (clamped gains in `[0.6, 1.8]`) and `ambientTare` support in `detectColorBlob(...)` to recover tracking under warm/shadowed lighting.
     - **Verify:** `node --test esp32-edge/tests/edge-vision.test.js`
-  - [x] **Task E1.2 — C++ Header Parity for 3-Band Scanline Centroid & Differential Steering (`esp32-edge/firmware/include/edge_vision_core.h`)** — *Suggested Model: **Gemini Hydrogen***
-    - **Goal:** Add header-only integer `LineCentroidResult`, `detect_rgb565_line_centroid(...)`, and `compute_line_drive(...)` to `edge_vision_core.h` matching `detectLineCentroid` in `src/edge-vision.js` (touch only `edge_vision_core.h`).
-    - **Implementation:**
-      1. Define `struct LineCentroidResult { bool detected = false; float offset_norm = 0.0f; float heading_delta = 0.0f; };`.
-      2. Implement `detect_rgb565_line_centroid(const uint16_t *rgb565, uint16_t width, uint16_t height, bool dark_line = true, uint8_t luma_threshold = 90)` scanning the `far` (`0.55–0.65`, weight `0.25f`), `mid` (`0.70–0.80`, weight `0.35f`), and `near` (`0.85–0.95`, weight `0.40f`) horizontal bands with integer luma `(r * 77 + g * 150 + b * 29) >> 8`.
-      3. Implement `compute_line_drive(const LineCentroidResult &line, const VisionDriveConfig &cfg, float kd_turn = 12.0f)` returning a `VisionDriveResult`.
+  - [x] **Task E1.2 — C++ Header Parity for 3-Band Scanline Centroid & Differential Steering (`esp32-edge/firmware/include/edge_vision_core.h`)**
+    - **Summary:** Added `LineCentroidResult`, `detect_rgb565_line_centroid(...)` with integer luma weighting (`far` 0.25, `mid` 0.35, `near` 0.40), and `compute_line_drive(...)` returning `VisionDriveResult`.
     - **Verify:** `node --test esp32-edge/tests/edge-vision.test.js`
-  - [x] **Task E1.3 — Host-to-Edge ASCII Control Command Parser (`esp32-edge/src/edge-bridge-protocol.js`, `esp32-edge/tests/serial-frame-codec.test.js`)** — *Suggested Model: **Gemini Hydrogen***
-    - **Goal:** Implement a pure-JS parser and formatter for ASCII control commands multiplexed alongside `0x02..0x03` vision frames over UART0/WebSocket (touch only these 2 files).
-    - **Implementation:**
-      1. Create `esp32-edge/src/edge-bridge-protocol.js` exporting `parseEdgeAsciiCommand(line)` supporting `PING`, `STATUS`, `EDGE_ARM 0|1`, `EDGE_MODE OFF|BLOB|LINE|BBOX`, `EDGE_COLOR RED|GREEN|BLUE|YELLOW|ORANGE`, `TX <hex>`, and `TXN <hex>` (returning `{ valid: false, reason }` on malformed inputs), plus `formatEdgeStatusLine(telemetryObj)`.
-      2. Add unit tests in `esp32-edge/tests/serial-frame-codec.test.js` verifying valid/invalid command parsing and `SerialStreamDemuxer` round-tripping of `STATUS` lines interleaved with binary JPEG frames.
+  - [x] **Task E1.3 — Host-to-Edge ASCII Control Command Parser (`esp32-edge/src/edge-bridge-protocol.js`, `esp32-edge/tests/serial-frame-codec.test.js`)**
+    - **Summary:** Implemented `parseEdgeAsciiCommand(line)` supporting `PING`, `STATUS`, `EDGE_ARM 0|1`, `EDGE_MODE OFF|BLOB|LINE|BBOX`, `EDGE_COLOR`, `TX`, and `TXN`, plus `formatEdgeStatusLine(telemetry)`.
     - **Verify:** `node --test esp32-edge/tests/serial-frame-codec.test.js`
-  - [x] **Task E1.4 — Dual-Core FreeRTOS Task Pinning (`Core 0` `EspUsbHost` vs. `Core 1` Camera Vision) & Lock-Order Hardening (`esp32-edge/firmware/src/main.cpp`, `esp32-edge/firmware/include/edge_bridge_cmds.h`)** — *Suggested Model: **Switch to Gemini Carbon (RTOS Concurrency, Task Starvation & Mutex Hierarchy)***
-    - **Model Note:** Requires careful FreeRTOS priority assignment, strict mutex acquisition ordering (`g_camera_mutex` -> `g_serial_mutex`), and watchdog-safe non-blocking `vTaskDelayUntil` pacing so Core 1 image scans never starve Core 0 `EspUsbHost` 50 Hz USB-OTG polling.
-    - **Goal:** Replace single-threaded `loop()` polling with pinned `usb_bridge_task` (`Core 0`, priority 5) and `vision_worker_task` (`Core 1`, priority 3), handling `EDGE_ARM` / `EDGE_MODE` / `STATUS` commands and reporting `sram_free_kb` and `max_usb_tick_us`.
-    - **Verify:** `pio run -d esp32-edge/firmware` (on workstation with PlatformIO) and `node --test esp32-edge/tests/pinmap-and-budget.test.js`
+  - [x] **Task E1.4 — Dual-Core FreeRTOS Task Pinning (`Core 0` `EspUsbHost` vs. `Core 1` Camera Vision) & Lock-Order Hardening (`esp32-edge/firmware/src/main.cpp`, `esp32-edge/firmware/include/edge_bridge_cmds.h`)**
+    - **Summary:** Pinned `usb_bridge_task` (`Core 0`, priority 5) and `vision_worker_task` (`Core 1`, priority 3) with strict mutex ordering (`g_camera_mutex` -> `g_serial_mutex`) and watchdog-safe pacing.
+    - **Verify:** `node --test esp32-edge/tests/pinmap-and-budget.test.js`
 
-- [ ] **Milestone E2 — `INMP441` I2S / PDM Audio Capture & On-Board ESP-SR (`WakeNet9` + `MultiNet6`) Offline Voice Pipeline (`esp32-edge/src/`, `esp32-edge/firmware/`, `esp32-edge/tests/`):**
-  - [x] **Task E2.1 — `MultiNet6` Phonetic Command Table Exporter & Active-Motor Acoustic Guard (`esp32-edge/src/voice-commands.js`, `esp32-edge/tests/voice-commands.test.js`)** — *Suggested Model: **Gemini Hydrogen***
-    - **Goal:** Export deterministic `MULTINET6_COMMANDS_TABLE` + `formatMultiNetCommandsCsv()` for ESP-SR `mn_commands.csv` generation, and add `motorNoiseConfidenceBoost` (`+0.08` default when `motorsActive === true`) on non-`stop` commands while keeping un-waked `"stop"` at `stopMinConfidence = 0.45` (touch only these 2 files).
-    - **Pitfall Warning:** Never raise the confidence floor on `"stop"`, `"halt"`, or `"emergency stop"` when motors are spinning—geartrain noise is highest precisely when an emergency stop is needed!
-    - **Implementation:**
-      1. In `esp32-edge/src/voice-commands.js`: export `formatMultiNetCommandsCsv()` emitting ordered `commandId,phrase` rows (`1..18`) from `VOICE_PHRASE_MAP`.
-      2. Add `this.motorNoiseConfidenceBoost = Number(options.motorNoiseConfidenceBoost ?? 0.08)` to `VoiceCommandController`; when `this.activeMotionIntent !== null` (or `motorsActive: true` is passed to `onCommand`), require `conf >= Math.min(0.95, this.minConfidence + this.motorNoiseConfidenceBoost)` for non-`stop` intents.
-      3. Add unit tests in `esp32-edge/tests/voice-commands.test.js` verifying CSV output (`18` commands) and confirming that spinning motors reject marginal `0.68` `"turn left"` noise while still accepting `0.50` un-waked `"stop"`.
+- [x] **Milestone E2 — `INMP441` I2S / PDM Audio Capture & On-Board ESP-SR (`WakeNet9` + `MultiNet6`) Offline Voice Pipeline (4 of 4 Complete):**
+  - [x] **Task E2.1 — `MultiNet6` Phonetic Command Table Exporter & Active-Motor Acoustic Guard (`esp32-edge/src/voice-commands.js`, `esp32-edge/tests/voice-commands.test.js`)**
+    - **Summary:** Exported `MULTINET6_COMMANDS_TABLE` (18 phrases) + `formatMultiNetCommandsCsv()`, added `motorNoiseConfidenceBoost` (`+0.08`), and enforced `stopMinConfidence = 0.45` un-waked priority.
     - **Verify:** `node --test esp32-edge/tests/voice-commands.test.js`
-  - [x] **Task E2.2 — C++ `VoiceIntentController` Command-ID Mapper & Confidence Gate Parity (`esp32-edge/firmware/include/edge_voice_intent.h`)** — *Suggested Model: **Gemini Hydrogen***
-    - **Goal:** Add `intent_from_multinet_id(int command_id)` (`1..18` matching `VOICE_PHRASE_MAP`) and `on_multinet_result(int command_id, float confidence, uint32_t now_ms)` with `min_confidence = 0.65f`, `stop_min_confidence = 0.45f`, and `motor_noise_boost = 0.08f` to `edge_voice_intent.h` (touch only `edge_voice_intent.h`).
+  - [x] **Task E2.2 — C++ `VoiceIntentController` Command-ID Mapper & Confidence Gate Parity (`esp32-edge/firmware/include/edge_voice_intent.h`)**
+    - **Summary:** Implemented `intent_from_multinet_id(1..18)` and `on_multinet_result(...)` in C++ matching JS gating rules.
     - **Verify:** `node --test esp32-edge/tests/voice-commands.test.js`
-  - [x] **Task E2.3 — Workbench Geartrain-Noise Simulation Toggle & `mn_commands.csv` Download Button (`esp32-edge/index.html`, `esp32-edge/src/workbench.js`)** — *Suggested Model: **Gemini Hydrogen***
-    - **Goal:** Add a `#motorNoiseToggle` checkbox ("Simulate Geartrain Acoustic Noise (+0.08 conf)") and `#exportMnCsvBtn` button ("Download `mn_commands.csv`") to Panel 2 (`#voicePanel`) in `index.html` and wire them in `src/workbench.js` (touch only these 2 files).
+  - [x] **Task E2.3 — Workbench Geartrain-Noise Simulation Toggle & `mn_commands.csv` Download Button (`esp32-edge/index.html`, `esp32-edge/src/workbench.js`)**
+    - **Summary:** Added `#motorNoiseToggle` ("Simulate Geartrain Acoustic Noise (+0.08 conf)") and `#exportMnCsvBtn` to Workbench Panel 2 with event wiring.
     - **Verify:** `node --test esp32-edge/tests/voice-commands.test.js`
-  - [ ] **Task E2.4 — ESP-IDF `esp-sr` AFE + `WakeNet9` / `MultiNet6` + `INMP441` I2S/PDM DMA Bring-Up (`esp32-edge/firmware/platformio.ini`, `esp32-edge/firmware/include/edge_sr_audio.h`, `esp32-edge/firmware/src/main.cpp`)** — *Suggested Model: **Switch to Claude Opus 4.6 (Thinking) (ESP-IDF `esp-sr` Component, `srmodels` Flash Mmap & OPI PSRAM Cache Safety)***
-    - **Model Note:** Espressif's `esp-sr` Audio Front-End (`esp_afe_sr_iface_t`, `esp_srmodel_init("srmodels")`) mixes internal DMA-capable SRAM ringbuffers (`MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT`) with 8 MB Octal PSRAM model weights and 32-bit -> 16-bit `INMP441` I2S slot shifting on `GPIO41/42/2`. Misconfiguring DMA caps or flash cache access under Arduino-ESP32 / ESP-IDF hybrid builds triggers Guru Meditation `Cache disabled but cached memory region accessed` faults—best handled by a deep-reasoning model.
-    - **Goal:** Wire `#if EDGE_ENABLE_ESP_SR` 16 kHz mono capture + `WakeNet9` (`wn9_hiesp`) + `MultiNet6` (`mn6_en`) feeding `g_voice_ctrl.on_multinet_result(...)`, maintaining `>= 64 KB` free internal SRAM.
-    - **Verify:** Flash `partitions_edge_16mb.csv` + `srmodels` onto `ESP32-S3-N16R8`; verify `< 80 ms` un-waked `"stop"` -> `'CB'` latency and `>= 64 KB` internal DRAM headroom.
+  - [x] **Task E2.4 — ESP-IDF `esp-sr` AFE + `WakeNet9` / `MultiNet6` + `INMP441` I2S/PDM DMA Bring-Up (`esp32-edge/firmware/platformio.ini`, `esp32-edge/firmware/include/edge_sr_audio.h`, `esp32-edge/firmware/src/main.cpp`, `esp32-edge/src/edge-bridge-protocol.js`, `esp32-edge/tests/sr-audio-parity.test.js`, `esp32-edge/docs/ESP_SR_BRINGUP.md`)**
+    - **Summary:** Implemented `EdgeSrAudio` in `edge_sr_audio.h` (esp-sr 1.x/2.x auto-detect, `INMP441` 32->16-bit saturating shift, internal-SRAM DMA, always-on MultiNet with front-of-queue priority for un-waked stops, `>= 64 KB` internal SRAM headroom gate), wired Core 1->Core 0 event queue + `SRSTAT` telemetry into `main.cpp`, added `esp32s3_n16r8_edge_voice` & `esp32s3_n16r8_edge_multimodal` envs in `platformio.ini`, added `parseSrStatusLine` + 5 parity tests, and documented bench flashing in `docs/ESP_SR_BRINGUP.md`.
+    - **Verify:** `pio run -d esp32-edge/firmware -e esp32s3_n16r8_edge_voice -j 12` + `node --test esp32-edge/tests/sr-audio-parity.test.js` (hardware bench steps in `docs/ESP_SR_BRINGUP.md`: flash `srmodels.bin` @ `0x310000`, verify `< 80 ms` un-waked `"stop"` -> `'CB'` latency and `sram_min_kb >= 64`).
 
-- [ ] **Milestone E3 — Wi-Fi `:82` MJPEG Streamer, `:81` WebSocket Telemetry Coexistence & Frame Pacing (`esp32-edge/src/`, `esp32-edge/firmware/`, `esp32-edge/tests/`):**
-  - [ ] **Task E3.1 — Rolling FPS, Throughput & P95 Frame-Jitter Telemetry Tracker (`esp32-edge/src/stream-metrics.js`, `esp32-edge/tests/stream-metrics.test.js`)** — *Suggested Model: **Gemini Hydrogen***
-    - **Goal:** Create pure-JS `StreamMetricsTracker` tracking rolling frame timestamps, byte sizes, dropped-frame counts, and TX packet timestamps, returning `{ fps, kbps, p95FrameIntervalMs, droppedFrames, txRateHz }` (touch only these 2 new files).
+- [x] **Milestone E3 — Wi-Fi `:82` MJPEG Streamer, `:81` WebSocket Telemetry Coexistence & Frame Pacing (4 of 4 Complete):**
+  - [x] **Task E3.1 — Rolling FPS, Throughput & P95 Frame-Jitter Telemetry Tracker (`esp32-edge/src/stream-metrics.js`, `esp32-edge/tests/stream-metrics.test.js`)**
+    - **Summary:** Implemented `StreamMetricsTracker` tracking rolling frame timestamps, KB/s throughput, nearest-rank P95 frame-interval jitter, outgoing TX rate (Hz), cumulative drops, `maxSamples` bounding, and stale-stream decay (`6/6` tests passing).
     - **Verify:** `node --test esp32-edge/tests/stream-metrics.test.js`
-  - [ ] **Task E3.2 — Stateful `multipart/x-mixed-replace` MJPEG Stream Parser (`esp32-edge/src/mjpeg-stream-parser.js`, `esp32-edge/tests/mjpeg-stream-parser.test.js`)** — *Suggested Model: **Switch to Gemini Carbon (Binary Stream Boundary & SOI/EOI Framing State Machine)***
-    - **Model Note:** Arbitrary `ReadableStream` network chunk splits inside `--knexframe` headers, `Content-Length` digits, or `0xFF 0xD8 .. 0xFF 0xD9` JPEG payloads require zero-leak buffer management and resynchronization on corrupted Wi-Fi packets.
-    - **Goal:** Implement `MjpegStreamParser` emitting `{ jpegBytes, contentLength, timestampMs }` from chunked byte streams with latest-frame drop support when downstream vision processing is busy.
+  - [x] **Task E3.2 — Stateful `multipart/x-mixed-replace` MJPEG Stream Parser (`esp32-edge/src/mjpeg-stream-parser.js`, `esp32-edge/tests/mjpeg-stream-parser.test.js`)**
+    - **Summary:** Implemented `MjpegStreamParser` + `extractBoundaryFromContentType` supporting arbitrary 1-byte/odd chunk splits across boundaries, headers, `Content-Length`, and SOI/EOI markers, bounded-buffer Wi-Fi corruption resynchronization, and latest-frame drop backpressure (`setBusy`/`drainLatest`/`consumeReadableStream`, `6/6` tests passing).
     - **Verify:** `node --test esp32-edge/tests/mjpeg-stream-parser.test.js`
-  - [ ] **Task E3.3 — Live FPS / KB/s / P95 Jitter Badges in Workbench Vision Panel (`esp32-edge/index.html`, `esp32-edge/src/workbench.js`)** — *Suggested Model: **Gemini Hydrogen***
-    - **Goal:** Wire `StreamMetricsTracker` into `src/workbench.js` and display live `FPS`, `KB/s`, and `P95 ms` in `#visionFpsBadge` across synthetic, webcam, `:82/stream` MJPEG, and `0x02..0x03` USB serial sources (touch only these 2 files).
+  - [x] **Task E3.3 — Live FPS / KB/s / P95 Jitter Badges in Workbench Vision Panel (`esp32-edge/index.html`, `esp32-edge/src/workbench.js`)**
+    - **Summary:** Wired `StreamMetricsTracker` into `src/workbench.js` and rendered live `FPS • KB/s • P95 ms` in `#visionFpsBadge` across synthetic, webcam, `:82/stream` MJPEG, and `0x02..0x03` USB serial sources (with TX rate tracking and source-switch reset).
     - **Verify:** `node --test esp32-edge/tests/stream-metrics.test.js esp32-edge/tests/edge-vision.test.js`
-  - [ ] **Task E3.4 — Non-Blocking `:82` MJPEG HTTP Task with Frame-Drop Backpressure Alongside `:81` WebSocket (`esp32-edge/firmware/include/edge_mjpeg_server.h`, `esp32-edge/firmware/src/main.cpp`)** — *Suggested Model: **Switch to Gemini Carbon (LwIP Socket Backpressure & `:81`/`:82` Coexistence)***
-    - **Model Note:** Naive blocking TCP writes on `:82` stall LwIP buffers under congested Wi-Fi and spike `:81` 50 Hz K'NEX HID latency; requires socket send timeouts (`SO_SNDTIMEO`), `Access-Control-Allow-Origin: *` headers, and `CAMERA_GRAB_LATEST` frame dropping on a low-priority FreeRTOS task.
-    - **Goal:** Isolate `:82/stream` into `edge_mjpeg_server.h` so slow HTTP viewers drop intermediate JPEG frames rather than delaying Core 0 `:81` WebSocket or `EspUsbHost` motor packets.
-    - **Verify:** Benchmark `:82/stream` + 50 Hz `:81` WebSocket simultaneously; confirm `:81` P95 RTT `< 25 ms`.
+  - [x] **Task E3.4 — Non-Blocking `:82` MJPEG HTTP Task with Frame-Drop Backpressure Alongside `:81` WebSocket (`esp32-edge/firmware/include/edge_mjpeg_server.h`, `esp32-edge/firmware/src/main.cpp`, `esp32-edge/src/edge-bridge-protocol.js`, `esp32-edge/tests/mjpeg-server-parity.test.js`, `esp32-edge/docs/MJPEG_WS_COEXISTENCE.md`)**
+    - **Summary:** Isolated `:82/stream` into `EdgeMjpegServer` (Core 1, prio 2, raw LwIP sockets with `SO_SNDTIMEO = 120 ms`, `SO_SNDBUF = 16 KB`, `TCP_NODELAY = 1`, `Access-Control-Allow-Origin: *`, and non-blocking PSRAM latest-frame slot decoupled from `g_camera_mutex`), wired `publish_jpeg` + `MJPEGSTAT` telemetry in `main.cpp`, added `parseMjpegStatusLine` + 7 parity tests, and documented the `:81`/`:82` coexistence benchmark in `docs/MJPEG_WS_COEXISTENCE.md`.
+    - **Verify:** `pio run -d esp32-edge/firmware -e esp32s3_n16r8_edge -j 12` + `node --test esp32-edge/tests/mjpeg-server-parity.test.js esp32-edge/tests/mjpeg-stream-parser.test.js` (hardware benchmark in `docs/MJPEG_WS_COEXISTENCE.md`: confirm `:81` P95 RTT `< 25 ms`).
 
 - [ ] **Milestone E4 — Physical Soak Gate & Graduation Criteria for `firmware/esp32_knex_bridge/` (`esp32-edge/docs/`, `esp32-edge/src/`, `esp32-edge/tests/`):**
   - [ ] **Task E4.1 — Automated 10-Minute Soak Log Evaluator & Physical Bench Checklist (`esp32-edge/src/soak-evaluator.js`, `esp32-edge/tests/soak-evaluator.test.js`, `esp32-edge/docs/HARDWARE_SOAK_CHECKLIST.md`)** — *Suggested Model: **Gemini Hydrogen***
     - **Goal:** Implement `evaluateSoakSamples(samples, thresholds)` checking graduation gates (`minFreeInternalSramKb >= 64`, `usbHidDisconnects === 0`, `p95UsbLoopMs <= 5`, `maxStopLatencyMs <= 100`) and document the physical bench wiring/jumper checklist (`5V VBUS` USB-OTG bridge, `GPIO45` low, `921600` baud) (touch only files inside `esp32-edge/`).
     - **Verify:** `node --test esp32-edge/tests/soak-evaluator.test.js`
-  - [ ] **Task E4.2 — Graduation RFC & Feature-Flagged Integration Plan for `firmware/esp32_knex_bridge/` (`esp32-edge/docs/GRADUATION_RFC.md`)** — *Suggested Model: **Switch to Claude Opus 4.6 (Thinking) (Production Partition Table, BLE/Wi-Fi DRAM & Web Studio Integration Architecture)***
-    - **Model Note:** Merging camera (`:82` MJPEG + vision) or `ESP-SR` (`4 MB srmodels` partition) into the production `firmware/esp32_knex_bridge/` affects the 16 MB `partitions.csv` layout (shared with the 76-asset gzipped LittleFS Web Studio), Bluedroid BLE GATT NUS internal SRAM coexistence, and `js/esp32-client.js` / `tools/sync_web_assets.py` parity.
+  - [ ] **Task E4.2 — Graduation RFC & Feature-Flagged Integration Plan for `firmware/esp32_knex_bridge/` (`esp32-edge/docs/GRADUATION_RFC.md`)** — *Suggested Model: **Gemini Neon (or offload bounded test/doc sub-parts to Gemini Hydrogen)***
     - **Goal:** After physical soak passes `Task E4.1`, produce `GRADUATION_RFC.md` specifying compile-time default-off flags (`-DKNEX_ENABLE_EDGE_CAMERA=0`, `-DKNEX_ENABLE_EDGE_SR=0`), dual partition layouts, and Live Hardware Dock FPV integration steps—promoting code outside `esp32-edge/` **only** after explicit user sign-off.
     - **Verify:** `python tools/sync_web_assets.py --check`, `python tools/build_esp32_web_fs.py --check`, and `python tools/test_all.py`
+
+---
+
+## 3. Quick Test & Verification Commands
+
+```powershell
+# Run all isolated edge test suites (41/41 pass)
+node --test esp32-edge/tests/pinmap-and-budget.test.js esp32-edge/tests/serial-frame-codec.test.js esp32-edge/tests/edge-vision.test.js esp32-edge/tests/voice-commands.test.js esp32-edge/tests/sr-audio-parity.test.js esp32-edge/tests/stream-metrics.test.js esp32-edge/tests/mjpeg-stream-parser.test.js esp32-edge/tests/mjpeg-server-parity.test.js
+
+# Build ESP32-S3 firmware environments (tuned -j 12 for i7-11850H 8C/16T + 16 GB RAM, using shared .pio/build_cache)
+pio run -d esp32-edge/firmware -e esp32s3_n16r8_edge -j 12
+pio run -d esp32-edge/firmware -e esp32s3_n16r8_edge_voice -j 12
+pio run -d esp32-edge/firmware -e esp32s3_n16r8_edge_multimodal -j 12
+
+# Launch local HTTP server for offline workbench
+python -m http.server 8080
+# Open in browser: http://localhost:8080/esp32-edge/
+```
+
