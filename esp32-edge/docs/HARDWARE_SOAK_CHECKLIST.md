@@ -1,0 +1,86 @@
+# ESP32-S3-N16R8 Physical Bench & 10-Minute Soak Checklist
+
+Bench verification and soak gate checklist for **Task E4.1** (`esp32-edge`). All soak telemetry is evaluated by [soak-evaluator.js](../src/soak-evaluator.js) before graduating code to `firmware/esp32_knex_bridge/` in **Task E4.2**.
+
+---
+
+## 1. Hardware & Strapping Pre-Flight Checklist
+
+Verify every item below with power disconnected before attaching cables:
+
+- [ ] **Target MCU:** ESP32-S3-DevKitC-1 **N16R8** (`qio_opi`, 16 MB QIO Flash + 8 MB OPI PSRAM; `board_build.partitions = partitions_edge_16mb.csv`).
+- [ ] **`GPIO45` LOW / Unconnected (`VDD_SPI` strapping):** Confirm nothing pulls `GPIO45` high at boot; pulling it high switches `VDD_SPI` to 1.8 V and crashes 3.3 V OPI PSRAM.
+- [ ] **Reserved Flash/PSRAM GPIOs Clear:** Confirm `GPIO26–32` (QIO Flash) and `GPIO33–37` (OPI PSRAM `SPIIO4..7` / `SPIDQS`) are completely unconnected.
+- [ ] **CH343 `UART0` Host Bridge (`GPIO43` TX, `GPIO44` RX):** Connected via USB-C data cable to PC at **`921600` baud**, `8N1`, `DTR=0`, `RTS=0`.
+- [ ] **`5V VBUS` USB-OTG Bridge (`GPIO19` D-, `GPIO20` D+):** On dual-USB S3 boards, close/bridge the **`5V` VBUS OTG jumper** (or supply 5 V to the USB-OTG host port) so the S3 powers USB enumeration for the K'NEX Robotics Control Box (`VID 0x2A3A : PID 0x03E8`).
+- [ ] **DVP Camera (`CAMERA_MODEL_ESP32S3_EYE`):** OV2640 or OV3660 ribbon firmly seated (`XCLK=15`, `SIOD/C=4/5`, `VSYNC/HREF/PCLK=6/7/13`, `D0..D7=11,9,8,10,12,18,17,16`, `GPIO13/14` internal pull-ups enabled).
+- [ ] **`INMP441` I2S Mic *(Voice / Multimodal profiles only)*:** `VDD->3V3` (**never 5 V**), `GND->GND`, `L/R->GND` (left slot), `SCK->GPIO41`, `WS->GPIO42`, `SD->GPIO2`, plus `srmodels.bin` flashed at `0x310000` (see [ESP_SR_BRINGUP.md](./ESP_SR_BRINGUP.md)).
+- [ ] **K'NEX Control Box *(Full graduation soak)*:** Battery/DC power on; motors mounted unloaded on the bench for initial drive and E-STOP checks.
+
+---
+
+## 2. Dry-Run & E-STOP Safety Rules
+
+1. Firmware always boots **DISARMED (`arm=0`, `mode=OFF`)**. Never send `EDGE_ARM 1` until `PING` -> `PONG` and `STATUS` telemetry are verified clean.
+2. Confirm E-STOP paths before any motor motion:
+   - Sending `EDGE_ARM 0` immediately dispatches HID `'CB'` + zero-speed `'II'`.
+   - In the workbench (`http://localhost:8080/esp32-edge/`), pressing **Spacebar** or clicking **E-STOP** dispatches `'CB'` + zero `'II'`.
+   - On voice builds, un-waked `"stop"` / `"halt"` / `"emergency stop"` (MultiNet IDs `12`/`13`/`14`, `conf >= 0.45`) always dispatches `'CB'` + zero `'II'` even while disarmed.
+
+---
+
+## 3. Staged 10-Minute Soak Procedures
+
+Build and flash using the workstation `-j 12` PlatformIO guardrail (`esp32-edge/firmware/`):
+
+### Stage A — Vision-Only Bench Soak (`ESP32-S3 + OV2640`, Dry-Run)
+Use when testing the connected **ESP32-S3 + OV2640** before attaching the K'NEX Control Box or `INMP441`:
+1. Flash `esp32s3_n16r8_edge`:
+   ```powershell
+   pio run -d esp32-edge/firmware -e esp32s3_n16r8_edge -j 12 -t upload
+   ```
+2. Open the local workbench (`python -m http.server 8080` -> `http://localhost:8080/esp32-edge/`) or a `921600` baud serial logger (`DTR=0`, `RTS=0`).
+3. Keep `EDGE_ARM 0` (dry-run), enable `EDGE_MODE BLOB` (or `LINE`), and log `STATUS` (+ `MJPEGSTAT` if Wi-Fi is active) every 10 s for **10 minutes** (600 s).
+4. Evaluate with `BENCH_VISION_ONLY_THRESHOLDS` to confirm SRAM headroom (`>= 64 KB`), Core 0 loop pacing (`P95 <= 5 ms`), sustained camera FPS, and zero watchdog resets.
+
+### Stage B — Full Graduation Soak (`ESP32-S3 + OV2640 + K'NEX USB-OTG + :81/:82`)
+1. Connect the K'NEX Control Box (`2A3A:03E8`) via the `5V VBUS`-bridged USB-OTG port and confirm `HID READY 2A3A:03E8` (`usb_ok=1`).
+2. Start the `:82/stream` MJPEG viewer and 50 Hz `:81` WebSocket `PING`/`PONG` RTT loop per [MJPEG_WS_COEXISTENCE.md](./MJPEG_WS_COEXISTENCE.md), recording `WS_RTT_MS <ms>` lines.
+3. Run 10 minutes alternating `EDGE_MODE BLOB`, `EDGE_MODE LINE`, and `EDGE_ARM 0` E-STOP drills while logging `STATUS`, `MJPEGSTAT`, and `STOP_LAT_MS <ms>`.
+4. Evaluate against **`TEN_MINUTE_SOAK_THRESHOLDS`**.
+
+### Stage C — Voice / Multimodal Soak (`+ INMP441`)
+1. Flash `srmodels.bin` @ `0x310000` and either `esp32s3_n16r8_edge_voice` or `esp32s3_n16r8_edge_multimodal` per [ESP_SR_BRINGUP.md](./ESP_SR_BRINGUP.md).
+2. Run 10 minutes with periodic `STATUS` + `SRSTAT` polling and at least 20 un-waked `"stop"` utterances while motors are running (`EDGE_ARM 1`); confirm `stop_lat_ms <= 100 ms` (`< 80 ms` target) and `sram_min_kb >= 64`.
+
+---
+
+## 4. Graduation Gate Thresholds & Evaluation Command
+
+| Gate | Evaluator Key | Threshold | Scope |
+| :--- | :--- | :--- | :--- |
+| **Free Internal SRAM** | `minFreeInternalSramKb` | **`>= 64 KB`** | All profiles (`STATUS sram_free_kb` & `SRSTAT sram_min_kb`) |
+| **USB-OTG HID Stability** | `usbHidDisconnects` | **`=== 0`** | Zero `HID DISCONNECTED` or `usb_ok` 1 -> 0 drops |
+| **Core 0 USB Loop P95** | `p95UsbLoopMs` | **`<= 5 ms`** | Derived from `STATUS max_usb_tick_us / 1000` |
+| **Max E-STOP Latency** | `maxStopLatencyMs` | **`<= 100 ms`** | `SRSTAT stop_lat_ms` (`< 80 ms` target) or `STOP_LAT_MS` |
+| **Soak Duration** | `durationSec` | **`>= 600 s`** | Enforced by `TEN_MINUTE_SOAK_THRESHOLDS` |
+| **`:81` WS P95 RTT** | `wsP95RttMs` | **`<= 25 ms`** | Evaluated whenever `WS_RTT_MS` lines are present |
+
+Run the evaluator against a saved serial capture (`soak.log`):
+
+```powershell
+node --input-type=module -e "import fs from 'node:fs'; import { parseSoakLogText, evaluateSoakSamples, formatSoakReport, TEN_MINUTE_SOAK_THRESHOLDS } from './esp32-edge/src/soak-evaluator.js'; const { samples } = parseSoakLogText(fs.readFileSync('soak.log', 'utf8')); const res = evaluateSoakSamples(samples, TEN_MINUTE_SOAK_THRESHOLDS); console.log(formatSoakReport(res)); process.exit(res.passed ? 0 : 1);"
+```
+
+*(For Stage A vision-only dry runs before connecting the K'NEX box or `INMP441`, substitute `BENCH_VISION_ONLY_THRESHOLDS`.)*
+
+---
+
+## 5. Graduation Sign-Off Record (Gates Task E4.2)
+
+- **Date / Tester:** `____________________`
+- **Firmware Env & Git Commit:** `____________________`
+- **Stage A Vision-Only Soak (`sram_free_kb >= 64`, `P95 <= 5 ms`, 600 s):** `PASS / FAIL`
+- **Stage B USB-OTG + `:81`/`:82` Graduation Soak (`usb_ok=1`, `0` disconnects, `:81` P95 `< 25 ms`, 600 s):** `PASS / FAIL`
+- **Stage C Voice / Multimodal Stop Latency (`maxStopLatencyMs <= 100 ms`, `sram_min_kb >= 64`):** `PASS / FAIL`
+- **Approved for Task E4.2 (`GRADUATION_RFC.md`):** `YES / NO`
