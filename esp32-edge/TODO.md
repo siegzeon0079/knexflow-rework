@@ -1,6 +1,6 @@
 # ESP32-S3-N16R8 Edge Hardware Side Project — Roadmap & Investigation Tasks
 
-> **Status:** Milestones E1 (`E1.1`–`E1.4`), E2 (`E2.1`–`E2.4`), E3 (`E3.1`–`E3.4`) & Task E4.1 Complete (`50/50` JS unit tests passing + PlatformIO `edge` / `voice` / `multimodal` builds verified); 13 of 14 Milestone tasks complete (93% progress); 1 task remaining (`E4.2`).
+> **Status:** Milestones E1 (`E1.1`–`E1.4`), E2 (`E2.1`–`E2.4`), E3 (`E3.1`–`E3.4`) & E4 (`E4.1`–`E4.2`) Complete (`50/50` JS unit tests + `959/959` root regression tests + Stage A OV2640 soak + PlatformIO `edge` / `voice` / `multimodal` builds verified); 14 of 14 Milestone tasks complete (100% progress). Code promotion outside `esp32-edge/` remains held pending Stage B/C hardware sign-off & explicit user approval (`docs/GRADUATION_RFC.md`).
 > **Target Hardware:** ESP32-S3-DevKitC-1 N16R8 (`qio_opi`) + `CAMERA_MODEL_ESP32S3_EYE` + `INMP441` + K'NEX Control Box (`2A3A:03E8`).
 
 ---
@@ -25,13 +25,13 @@
 | **Milestone E1** | DVP Camera Vision, ASCII Protocol & Dual-Core FreeRTOS | **4 / 4** | **100% COMPLETE** | All tasks verified & passing tests |
 | **Milestone E2** | `INMP441` I2S Audio & ESP-SR Voice Recognition | **4 / 4** | **100% COMPLETE** | Bench bring-up guide in `docs/ESP_SR_BRINGUP.md` |
 | **Milestone E3** | Wi-Fi `:82` MJPEG, `:81` WebSocket & Telemetry Jitter | **4 / 4** | **100% COMPLETE** | Coexistence bench guide in `docs/MJPEG_WS_COEXISTENCE.md` |
-| **Milestone E4** | Physical Soak Gates & Bridge Graduation RFC | **1 / 2** | **IN PROGRESS** | Physical soak sign-off -> `Task E4.2` (Gemini Neon) |
-| **TOTALS** | **Phase 2 Milestone Investigation Tasks** | **13 / 14** | **93% COMPLETED** | **Next: Physical Soak Bench -> `Task E4.2` (Gemini Neon)** |
+| **Milestone E4** | Physical Soak Gates & Bridge Graduation RFC | **2 / 2** | **100% COMPLETE** | RFC complete; Stage B/C soak & user sign-off gate promotion |
+| **TOTALS** | **Phase 2 Milestone Investigation Tasks** | **14 / 14** | **100% COMPLETED** | **All investigation tasks complete; ready for Stage B/C soak sign-off** |
 
 > [!TIP]
 > **Model Selection & Side-Project Workflow Guidance:**
 > - **Gemini Hydrogen (`gemini-4-hydrogen-medium` / `high`)** (`0` remaining; `11` completed: `E1.1`–`E1.3`, `E2.1`–`E2.3`, `E2.4` parity/docs, `E3.1`, `E3.3`, `E3.4` parity/docs, `E4.1`): Use for bounded 1–2 file tasks with deterministic inputs/outputs (soak-log evaluator, unit tests, and bench docs). Can also be spawned in parallel via `swarm` (`model: "gemini-4-hydrogen-medium"`).
-> - **Gemini Neon (`gemini-4-neon-high` / `xhigh`)** (`1` remaining: `Task E4.2`; `2` completed: `E3.2`, `E3.4`; replaces Claude Opus / Gemini Carbon when Opus quota is exhausted): Use for the final `Task E4.2` cross-firmware graduation RFC.
+> - **Gemini Neon (`gemini-4-neon-high` / `xhigh`)** (`0` remaining; `3` completed: `E3.2`, `E3.4`, `E4.2`; replaces Claude Opus / Gemini Carbon when Opus quota is exhausted): Use for the final `Task E4.2` cross-firmware graduation RFC.
 > - **Mandatory Side-Project Guardrails:**
 >   1. Touch **only** files inside `esp32-edge/` (zero edits to tracked root repo files until `Task E4.2` graduation is explicitly approved).
 >   2. On Windows PowerShell 5.1, never chain commands with `&&`; run each verification command separately.
@@ -85,12 +85,12 @@
     - **Summary:** Isolated `:82/stream` into `EdgeMjpegServer` (Core 1, prio 2, raw LwIP sockets with `SO_SNDTIMEO = 120 ms`, `SO_SNDBUF = 16 KB`, `TCP_NODELAY = 1`, `Access-Control-Allow-Origin: *`, and non-blocking PSRAM latest-frame slot decoupled from `g_camera_mutex`), wired `publish_jpeg` + `MJPEGSTAT` telemetry in `main.cpp`, added `parseMjpegStatusLine` + 7 parity tests, and documented the `:81`/`:82` coexistence benchmark in `docs/MJPEG_WS_COEXISTENCE.md`.
     - **Verify:** `pio run -d esp32-edge/firmware -e esp32s3_n16r8_edge -j 12` + `node --test esp32-edge/tests/mjpeg-server-parity.test.js esp32-edge/tests/mjpeg-stream-parser.test.js` (hardware benchmark in `docs/MJPEG_WS_COEXISTENCE.md`: confirm `:81` P95 RTT `< 25 ms`).
 
-- [ ] **Milestone E4 — Physical Soak Gate & Graduation Criteria for `firmware/esp32_knex_bridge/` (`esp32-edge/docs/`, `esp32-edge/src/`, `esp32-edge/tests/`):**
+- [x] **Milestone E4 — Physical Soak Gate & Graduation Criteria for `firmware/esp32_knex_bridge/` (`esp32-edge/docs/`, `esp32-edge/src/`, `esp32-edge/tests/`):**
   - [x] **Task E4.1 — Automated 10-Minute Soak Log Evaluator & Physical Bench Checklist (`esp32-edge/src/soak-evaluator.js`, `esp32-edge/tests/soak-evaluator.test.js`, `esp32-edge/docs/HARDWARE_SOAK_CHECKLIST.md`)**
-    - **Summary:** Implemented `parseEdgeStatusLine`, `parseSoakLogText`, `evaluateSoakSamples`, and `formatSoakReport` in `src/soak-evaluator.js` enforcing `minFreeInternalSramKb >= 64`, `usbHidDisconnects === 0`, `p95UsbLoopMs <= 5`, `maxStopLatencyMs <= 100`, optional `:81` WS P95 RTT `<= 25 ms`, and `TEN_MINUTE_SOAK_THRESHOLDS` / `BENCH_VISION_ONLY_THRESHOLDS` profiles (`9/9` tests passing); documented pre-flight wiring (`5V VBUS` USB-OTG bridge, `GPIO45` low, `921600` baud) and staged 10-minute bench soak steps in `docs/HARDWARE_SOAK_CHECKLIST.md`.
+    - **Summary:** Implemented `parseEdgeStatusLine`, `parseSoakLogText`, `evaluateSoakSamples`, and `formatSoakReport` in `src/soak-evaluator.js` enforcing `minFreeInternalSramKb >= 64`, `usbHidDisconnects === 0`, `p95UsbLoopMs <= 5`, `maxStopLatencyMs <= 100`, optional `:81` WS P95 RTT `<= 25 ms`, and `TEN_MINUTE_SOAK_THRESHOLDS` / `BENCH_VISION_ONLY_THRESHOLDS` profiles (`9/9` tests passing); documented pre-flight wiring (`5V VBUS` USB-OTG bridge, `GPIO45` low, `921600` baud) and staged 10-minute bench soak steps in `docs/HARDWARE_SOAK_CHECKLIST.md`. Stage A OV2640 dry-run soak verified (`231 KB` min SRAM, `0.06 ms` P95 USB loop, `0` crashes).
     - **Verify:** `node --test esp32-edge/tests/soak-evaluator.test.js`
-  - [ ] **Task E4.2 — Graduation RFC & Feature-Flagged Integration Plan for `firmware/esp32_knex_bridge/` (`esp32-edge/docs/GRADUATION_RFC.md`)** — *Suggested Model: **Gemini Neon (or offload bounded test/doc sub-parts to Gemini Hydrogen)***
-    - **Goal:** After physical soak passes `Task E4.1`, produce `GRADUATION_RFC.md` specifying compile-time default-off flags (`-DKNEX_ENABLE_EDGE_CAMERA=0`, `-DKNEX_ENABLE_EDGE_SR=0`), dual partition layouts, and Live Hardware Dock FPV integration steps—promoting code outside `esp32-edge/` **only** after explicit user sign-off.
+  - [x] **Task E4.2 — Graduation RFC & Feature-Flagged Integration Plan for `firmware/esp32_knex_bridge/` (`esp32-edge/docs/GRADUATION_RFC.md`)**
+    - **Summary:** Produced `docs/GRADUATION_RFC.md` defining default-off compile flags (`-DKNEX_ENABLE_EDGE_CAMERA=0`, `-DKNEX_ENABLE_EDGE_SR=0`) with mutual-exclusion `#error` SRAM guards, dual 16 MB partition layouts (`partitions.csv` unchanged + opt-in `partitions_edge_sr.csv` with `srmodels` @ `0x810000`), core/mutex architecture & `esp_netif_init()` guard, `#liveHardwareDock` capability-gated FPV UI (`#dockEdgeFpvCard`), and 3-PR rollout held behind Stage B/C physical sign-off and explicit user approval.
     - **Verify:** `python tools/sync_web_assets.py --check`, `python tools/build_esp32_web_fs.py --check`, and `python tools/test_all.py`
 
 ---
