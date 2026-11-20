@@ -116,6 +116,7 @@ inline bool is_mjpeg_options_request(const char *request_line) {
 #include <cerrno>
 
 #include <esp_heap_caps.h>
+#include <esp_netif.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include <freertos/task.h>
@@ -141,6 +142,7 @@ class EdgeMjpegServer {
 public:
   bool begin(uint16_t port = EDGE_MJPEG_PORT) {
     port_ = port;
+    if (esp_netif_init() != ESP_OK) return false;
     slot_mutex_ = xSemaphoreCreateMutex();
     if (slot_mutex_ == nullptr) return false;
 
