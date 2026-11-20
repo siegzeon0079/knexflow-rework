@@ -180,6 +180,27 @@ export function calibrateAmbientWhiteBalance(
 }
 
 /**
+ * Apply ambient white-balance RGB gains to an RGBA pixel buffer (clamped 0..255, alpha preserved).
+ */
+export function applyAmbientWhiteBalance(rgba, ambientTare, out = null) {
+  const dst = out && out.length >= rgba.length ? out : new Uint8ClampedArray(rgba.length);
+  if (!ambientTare) {
+    dst.set(rgba);
+    return dst;
+  }
+  const gainR = ambientTare.gainR ?? 1;
+  const gainG = ambientTare.gainG ?? 1;
+  const gainB = ambientTare.gainB ?? 1;
+  for (let i = 0; i < rgba.length; i += 4) {
+    dst[i] = Math.min(255, Math.max(0, Math.round(rgba[i] * gainR)));
+    dst[i + 1] = Math.min(255, Math.max(0, Math.round(rgba[i + 1] * gainG)));
+    dst[i + 2] = Math.min(255, Math.max(0, Math.round(rgba[i + 2] * gainB)));
+    dst[i + 3] = rgba[i + 3];
+  }
+  return dst;
+}
+
+/**
  * Pure integer color-blob centroid detector over RGBA frames.
  */
 export function detectColorBlob(

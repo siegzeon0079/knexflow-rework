@@ -1,6 +1,6 @@
 # ESP32-S3-N16R8 Edge Hardware Side Project — Roadmap & Investigation Tasks
 
-> **Status:** Milestones E1 (`E1.1`–`E1.4`), E2 (`E2.1`–`E2.4`), E3 (`E3.1`–`E3.4`) & E4 (`E4.1`–`E4.2`) Complete (`51/51` JS unit tests + `959/959` root regression tests + Stage A OV2640 soak + PlatformIO `edge` / `voice` / `multimodal` builds verified); 14 of 18 Milestone tasks complete (78% progress); `E5.1` workbench & `COM6` telemetry verified (interactive target/LED checks remaining) + `E5.2`–`E5.4` remaining. Code promotion outside `esp32-edge/` remains held pending Stage B/C hardware sign-off & explicit user approval (`docs/GRADUATION_RFC.md`).
+> **Status:** Milestones E1 (`E1.1`–`E1.4`), E2 (`E2.1`–`E2.4`), E3 (`E3.1`–`E3.4`) & E4 (`E4.1`–`E4.2`) Complete (`52/52` JS unit tests + `959/959` root regression tests + Stage A OV2640 soak + PlatformIO `edge` / `voice` / `multimodal` builds verified); 14 of 18 Milestone tasks complete (78% progress); `E5.1` workbench & `COM6` telemetry verified (interactive target/LED checks remaining) + `E5.2`–`E5.4` remaining. Code promotion outside `esp32-edge/` remains held pending Stage B/C hardware sign-off & explicit user approval (`docs/GRADUATION_RFC.md`).
 > **Target Hardware:** ESP32-S3-DevKitC-1 N16R8 (`qio_opi`) + `CAMERA_MODEL_ESP32S3_EYE` + `INMP441` + K'NEX Control Box (`2A3A:03E8`).
 
 ---
@@ -129,7 +129,7 @@
 ## 3. Quick Test & Verification Commands
 
 ```powershell
-# Run all isolated edge test suites (51/51 pass)
+# Run all isolated edge test suites (52/52 pass)
 node --test esp32-edge/tests/pinmap-and-budget.test.js esp32-edge/tests/serial-frame-codec.test.js esp32-edge/tests/edge-vision.test.js esp32-edge/tests/voice-commands.test.js esp32-edge/tests/sr-audio-parity.test.js esp32-edge/tests/stream-metrics.test.js esp32-edge/tests/mjpeg-stream-parser.test.js esp32-edge/tests/mjpeg-server-parity.test.js esp32-edge/tests/soak-evaluator.test.js
 
 # Build ESP32-S3 firmware environments (tuned -j 12 for i7-11850H 8C/16T + 16 GB RAM, using shared .pio/build_cache)

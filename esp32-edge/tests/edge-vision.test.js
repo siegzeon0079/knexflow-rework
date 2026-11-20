@@ -12,6 +12,7 @@ import {
   formatBridgeTxLine,
 } from '../src/knex-hid-packets.js';
 import {
+  applyAmbientWhiteBalance,
   calibrateAmbientWhiteBalance,
   computeVisionDriveCommand,
   detectColorBlob,
@@ -152,16 +153,28 @@ test('calibrateAmbientWhiteBalance recovers dim and color-cast blob detection wi
   assert.equal(detectColorBlob(rgba, w, h, { targetColor: 'blue', ambientTare: tare }).detected, false);
 });
 
+test('applyAmbientWhiteBalance copies raw pixels when untared, clamps channels, and preserves alpha', () => {
+  const src = new Uint8ClampedArray([100, 150, 220, 200, 50, 60, 70, 128]);
+  const passthrough = applyAmbientWhiteBalance(src, null);
+  assert.notEqual(passthrough, src);
+  assert.deepEqual(Array.from(passthrough), Array.from(src));
+
+  const reused = new Uint8ClampedArray(src.length);
+  const out = applyAmbientWhiteBalance(src, { gainR: 1.5, gainG: 0.8, gainB: 1.5 }, reused);
+  assert.equal(out, reused);
+  assert.deepEqual(Array.from(out), [150, 120, 255, 200, 75, 48, 105, 128]);
+});
+
 test('workbench exposes ambient tare controls, off mode, and live EDGE_MODE/EDGE_COLOR/EDGE_ARM sync', () => {
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const html = fs.readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
   const js = fs.readFileSync(path.resolve(__dirname, '../src/workbench.js'), 'utf8');
 
-  for (const id of ['tareAmbientBtn', 'clearTareBtn', 'pollStatusBtn', 'ambientTareBadge', '<option value="off">']) {
+  for (const id of ['tareAmbientBtn', 'clearTareBtn', 'pollStatusBtn', 'wbPreviewToggle', 'ambientTareBadge', '<option value="off">']) {
     assert.ok(html.includes(id), `Expected ${id} in esp32-edge/index.html`);
   }
 
-  for (const token of ['calibrateAmbientWhiteBalance', 'ambientTare', 'EDGE_MODE', 'EDGE_COLOR', 'EDGE_ARM 0']) {
+  for (const token of ['calibrateAmbientWhiteBalance', 'applyAmbientWhiteBalance', 'wbPreviewToggle', 'ambientTare', 'EDGE_MODE', 'EDGE_COLOR', 'EDGE_ARM 0']) {
     assert.ok(js.includes(token), `Expected ${token} in esp32-edge/src/workbench.js`);
   }
 });

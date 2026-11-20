@@ -15,6 +15,7 @@ import {
 import { SerialStreamDemuxer } from './serial-frame-codec.js';
 import { StreamMetricsTracker } from './stream-metrics.js';
 import {
+  applyAmbientWhiteBalance,
   calibrateAmbientWhiteBalance,
   computeVisionDriveCommand,
   detectColorBlob,
@@ -59,6 +60,7 @@ const state = {
   lineCurve: 0.15,
   latestSerialFrame: null,
   ambientTare: null,
+  previewWb: true,
   budgetFlags: { ...OPERATING_PROFILES.vision_wifi_mjpeg_bridge.flags },
   boardPreset: 'esp32s3_eye_n16r8_i2s',
   lastTxSentAt: 0,
@@ -81,6 +83,7 @@ const els = {
   tareAmbientBtn: document.getElementById('tareAmbientBtn'),
   clearTareBtn: document.getElementById('clearTareBtn'),
   pollStatusBtn: document.getElementById('pollStatusBtn'),
+  wbPreviewToggle: document.getElementById('wbPreviewToggle'),
   ambientTareBadge: document.getElementById('ambientTareBadge'),
   mjpegUrlRow: document.getElementById('mjpegUrlRow'),
   mjpegUrlInput: document.getElementById('mjpegUrlInput'),
@@ -131,6 +134,9 @@ const els = {
 
 const ctx = els.visionCanvas.getContext('2d', { willReadFrequently: true });
 const synthImageData = ctx.createImageData(WIDTH, HEIGHT);
+const rawFrameRgba = new Uint8ClampedArray(WIDTH * HEIGHT * 4);
+let hasRawFrame = false;
+const wbPreviewImageData = ctx.createImageData(WIDTH, HEIGHT);
 const voiceCtrl = new VoiceCommandController();
 const visionMetrics = new StreamMetricsTracker({ windowMs: 2000 });
 
@@ -183,7 +189,8 @@ function updateAmbientTareUi() {
     return;
   }
   const { gainR, gainG, gainB, meanLuma } = state.ambientTare;
-  els.ambientTareBadge.textContent = `WB: ${gainR.toFixed(2)}/${gainG.toFixed(2)}/${gainB.toFixed(2)} (Y=${Math.round(meanLuma)})`;
+  const prefix = state.previewWb ? 'WB:' : 'WB [RAW]:';
+  els.ambientTareBadge.textContent = `${prefix} ${gainR.toFixed(2)}/${gainG.toFixed(2)}/${gainB.toFixed(2)} (Y=${Math.round(meanLuma)})`;
   els.ambientTareBadge.className = 'chip chip-ok';
 }
 
@@ -402,6 +409,16 @@ function stepVisionFrame() {
   }
   updateVisionMetricsBadge(nowMs);
 
+  // Snapshot raw source pixels before WB preview or overlays so tare/detection never double-apply gains
+  const rawImgData = ctx.getImageData(0, 0, WIDTH, HEIGHT);
+  rawFrameRgba.set(rawImgData.data);
+  hasRawFrame = true;
+
+  if (state.ambientTare && state.previewWb) {
+    applyAmbientWhiteBalance(rawFrameRgba, state.ambientTare, wbPreviewImageData.data);
+    ctx.putImageData(wbPreviewImageData, 0, 0);
+  }
+
   if (state.visionMode === 'off') {
     if (state.source === 'serial' && syntheticBoxes.length > 0) {
       renderFirmwareBoxes(syntheticBoxes);
@@ -425,15 +442,13 @@ function stepVisionFrame() {
     obs = selectBestDetectionBox(syntheticBoxes, { frameWidth: WIDTH, frameHeight: HEIGHT });
     els.visionMetricText.textContent = `conf: ${(obs.confidence || 0).toFixed(2)} • area: ${(obs.areaRatio * 100).toFixed(1)}%`;
   } else if (state.visionMode === 'blob') {
-    const imgData = ctx.getImageData(0, 0, WIDTH, HEIGHT);
-    obs = detectColorBlob(imgData.data, WIDTH, HEIGHT, {
+    obs = detectColorBlob(rawFrameRgba, WIDTH, HEIGHT, {
       targetColor: state.targetColor,
       ambientTare: state.ambientTare,
     });
     els.visionMetricText.textContent = `px: ${obs.pixelCount} • area: ${(obs.areaRatio * 100).toFixed(1)}%`;
   } else {
-    const imgData = ctx.getImageData(0, 0, WIDTH, HEIGHT);
-    obs = detectLineCentroid(imgData.data, WIDTH, HEIGHT);
+    obs = detectLineCentroid(rawFrameRgba, WIDTH, HEIGHT);
     els.visionMetricText.textContent = `offset: ${obs.offsetNorm.toFixed(2)} • dHeading: ${obs.headingDelta.toFixed(2)}`;
   }
 
@@ -575,8 +590,8 @@ els.targetColorSelect.addEventListener('change', () => {
   syncEdgeVisionConfig();
 });
 els.tareAmbientBtn?.addEventListener('click', () => {
-  const imgData = ctx.getImageData(0, 0, WIDTH, HEIGHT);
-  state.ambientTare = calibrateAmbientWhiteBalance(imgData.data, WIDTH, HEIGHT);
+  const sampleRgba = hasRawFrame ? rawFrameRgba : ctx.getImageData(0, 0, WIDTH, HEIGHT).data;
+  state.ambientTare = calibrateAmbientWhiteBalance(sampleRgba, WIDTH, HEIGHT);
   updateAmbientTareUi();
   appendLog(
     `Ambient WB tared -> R:${state.ambientTare.gainR.toFixed(2)} G:${state.ambientTare.gainG.toFixed(2)} B:${state.ambientTare.gainB.toFixed(2)} (luma ${state.ambientTare.meanLuma})`
@@ -586,6 +601,11 @@ els.clearTareBtn?.addEventListener('click', () => {
   state.ambientTare = null;
   updateAmbientTareUi();
   appendLog('Ambient WB reset to unity gains.');
+});
+els.wbPreviewToggle?.addEventListener('change', () => {
+  state.previewWb = Boolean(els.wbPreviewToggle.checked);
+  updateAmbientTareUi();
+  appendLog(`Vision preview: ${state.previewWb ? 'White-Balanced (WB)' : 'Raw camera'}`);
 });
 els.pollStatusBtn?.addEventListener('click', () => {
   sendControlLines(['STATUS']);
