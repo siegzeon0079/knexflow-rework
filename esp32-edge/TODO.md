@@ -1,6 +1,6 @@
 # ESP32-S3-N16R8 Edge Hardware Side Project — Roadmap & Investigation Tasks
 
-> **Status:** Milestones E1 (`E1.1`–`E1.4`), E2 (`E2.1`–`E2.4`), E3 (`E3.1`–`E3.4`) & E4 (`E4.1`–`E4.2`) Complete (`50/50` JS unit tests + `959/959` root regression tests + Stage A OV2640 soak + PlatformIO `edge` / `voice` / `multimodal` builds verified); 14 of 14 Milestone tasks complete (100% progress). Code promotion outside `esp32-edge/` remains held pending Stage B/C hardware sign-off & explicit user approval (`docs/GRADUATION_RFC.md`).
+> **Status:** Milestones E1 (`E1.1`–`E1.4`), E2 (`E2.1`–`E2.4`), E3 (`E3.1`–`E3.4`) & E4 (`E4.1`–`E4.2`) Complete (`50/50` JS unit tests + `959/959` root regression tests + Stage A OV2640 soak + PlatformIO `edge` / `voice` / `multimodal` builds verified); 14 of 18 Milestone tasks complete (78% progress); 4 HIL bench validation tasks remaining (`E5.1`–`E5.4`). Code promotion outside `esp32-edge/` remains held pending Stage B/C hardware sign-off & explicit user approval (`docs/GRADUATION_RFC.md`).
 > **Target Hardware:** ESP32-S3-DevKitC-1 N16R8 (`qio_opi`) + `CAMERA_MODEL_ESP32S3_EYE` + `INMP441` + K'NEX Control Box (`2A3A:03E8`).
 
 ---
@@ -16,7 +16,7 @@
 
 ---
 
-## 2. Investigation Milestones & Progress Tracking (Milestones E1–E4)
+## 2. Investigation Milestones & Progress Tracking (Milestones E1–E5)
 
 ### Milestone Progress Matrix
 
@@ -26,12 +26,13 @@
 | **Milestone E2** | `INMP441` I2S Audio & ESP-SR Voice Recognition | **4 / 4** | **100% COMPLETE** | Bench bring-up guide in `docs/ESP_SR_BRINGUP.md` |
 | **Milestone E3** | Wi-Fi `:82` MJPEG, `:81` WebSocket & Telemetry Jitter | **4 / 4** | **100% COMPLETE** | Coexistence bench guide in `docs/MJPEG_WS_COEXISTENCE.md` |
 | **Milestone E4** | Physical Soak Gates & Bridge Graduation RFC | **2 / 2** | **100% COMPLETE** | RFC complete; Stage B/C soak & user sign-off gate promotion |
-| **TOTALS** | **Phase 2 Milestone Investigation Tasks** | **14 / 14** | **100% COMPLETED** | **All investigation tasks complete; ready for Stage B/C soak sign-off** |
+| **Milestone E5** | ESP32-S3 + OV2640 Hardware-in-the-Loop (HIL) Bench Validation | **0 / 4** | **READY TO START** | `Task E5.1` / `E5.2` / `E5.4` (Gemini Hydrogen) & `Task E5.3` (Gemini Neon + Hydrogen) |
+| **TOTALS** | **Phase 2 Milestone Investigation & HIL Tasks** | **14 / 18** | **78% COMPLETED** | **Next: Milestone E5 (`E5.1`–`E5.2` / `E5.4` Hydrogen, `E5.3` Neon + Hydrogen)** |
 
 > [!TIP]
 > **Model Selection & Side-Project Workflow Guidance:**
-> - **Gemini Hydrogen (`gemini-4-hydrogen-medium` / `high`)** (`0` remaining; `11` completed: `E1.1`–`E1.3`, `E2.1`–`E2.3`, `E2.4` parity/docs, `E3.1`, `E3.3`, `E3.4` parity/docs, `E4.1`): Use for bounded 1–2 file tasks with deterministic inputs/outputs (soak-log evaluator, unit tests, and bench docs). Can also be spawned in parallel via `swarm` (`model: "gemini-4-hydrogen-medium"`).
-> - **Gemini Neon (`gemini-4-neon-high` / `xhigh`)** (`0` remaining; `3` completed: `E3.2`, `E3.4`, `E4.2`; replaces Claude Opus / Gemini Carbon when Opus quota is exhausted): Use for the final `Task E4.2` cross-firmware graduation RFC.
+> - **Gemini Hydrogen (`gemini-4-hydrogen-medium` / `high`)** (`3` full tasks + `1` sub-part remaining: `E5.1`, `E5.2`, `E5.3.3`, `E5.4`; `11` completed: `E1.1`–`E1.3`, `E2.1`–`E2.3`, `E2.4` parity/docs, `E3.1`, `E3.3`, `E3.4` parity/docs, `E4.1`): Use for bounded 1–2 file tasks with deterministic inputs/outputs (vision bench checks, serial demux stress scripts, soak-log evaluation, unit tests, and bench docs). Can also be spawned in parallel via `swarm` (`model: "gemini-4-hydrogen-medium"`).
+> - **Gemini Neon (`gemini-4-neon-high` / `xhigh`)** (`1` remaining: `E5.3` Wi-Fi SoftAP & `:82` firmware bring-up `E5.3.1`–`E5.3.2`; `3` completed: `E3.2`, `E3.4`, `E4.2`; replaces Claude Opus / Gemini Carbon when Opus quota is exhausted): Use for multi-subsystem firmware changes and cross-firmware architecture (`E5.3.1`–`E5.3.2`).
 > - **Mandatory Side-Project Guardrails:**
 >   1. Touch **only** files inside `esp32-edge/` (zero edits to tracked root repo files until `Task E4.2` graduation is explicitly approved).
 >   2. On Windows PowerShell 5.1, never chain commands with `&&`; run each verification command separately.
@@ -92,6 +93,36 @@
   - [x] **Task E4.2 — Graduation RFC & Feature-Flagged Integration Plan for `firmware/esp32_knex_bridge/` (`esp32-edge/docs/GRADUATION_RFC.md`)**
     - **Summary:** Produced `docs/GRADUATION_RFC.md` defining default-off compile flags (`-DKNEX_ENABLE_EDGE_CAMERA=0`, `-DKNEX_ENABLE_EDGE_SR=0`) with mutual-exclusion `#error` SRAM guards, dual 16 MB partition layouts (`partitions.csv` unchanged + opt-in `partitions_edge_sr.csv` with `srmodels` @ `0x810000`), core/mutex architecture & `esp_netif_init()` guard, `#liveHardwareDock` capability-gated FPV UI (`#dockEdgeFpvCard`), and 3-PR rollout held behind Stage B/C physical sign-off and explicit user approval.
     - **Verify:** `python tools/sync_web_assets.py --check`, `python tools/build_esp32_web_fs.py --check`, and `python tools/test_all.py`
+
+- [ ] **Milestone E5 — ESP32-S3 + OV2640 Hardware-in-the-Loop (HIL) Bench Validation (`esp32-edge/firmware/`, `esp32-edge/src/`, `esp32-edge/tests/`, `esp32-edge/docs/`):**
+  - [ ] **Task E5.1 — On-Chip Vision Modes (`OFF`/`BLOB`/`LINE`), Ambient Illumination & `GPIO48` NeoPixel Verification (`esp32-edge/index.html`, `esp32-edge/src/workbench.js`, `esp32-edge/docs/HARDWARE_SOAK_CHECKLIST.md`)** — *Suggested Model: **Gemini Hydrogen***
+    - **Goal:** Validate live OV2640 color-blob, 3-band line tracking, ambient white-balance tare, and `GPIO48` NeoPixel feedback over `COM6` in the offline workbench (`DRY-RUN`).
+    - **Subtasks:**
+      - [ ] `E5.1.1` — Verify `EDGE_MODE BLOB` across `EDGE_COLOR RED|GREEN|BLUE|YELLOW` with physical targets (confirm `DetectionBox` overlay, dry-run steering direction, `stopAreaRatio` arrival halt, and `GPIO48` green target lock) — *Gemini Hydrogen*
+      - [ ] `E5.1.2` — Verify `EDGE_MODE LINE` on dark tape over light paper (confirm 3-band centroid tracking and record sustained FPS vs `BLOB` `~12.5 FPS` and `OFF` `~27.8 FPS`) — *Gemini Hydrogen*
+      - [ ] `E5.1.3` — Test dim and warm-lamp lighting with workbench ambient white-balance tare (`calibrateAmbientWhiteBalance`) and record results in `docs/HARDWARE_SOAK_CHECKLIST.md` — *Gemini Hydrogen*
+    - **Verify:** Live `COM6` (`921600` baud) in `http://localhost:8080/esp32-edge/` + `node --test esp32-edge/tests/edge-vision.test.js`
+  - [ ] **Task E5.2 — Interleaved `0x02..0x03` Binary Frame + ASCII Bridge Stress & Demux Verification (`esp32-edge/src/serial-frame-codec.js`, `esp32-edge/tests/serial-frame-codec.test.js`)** — *Suggested Model: **Gemini Hydrogen***
+    - **Goal:** Stress-test rapid host ASCII commands while OV2640 QVGA JPEG frames stream at `921600` baud on `COM6`, verifying zero frame corruption and zero dropped control replies.
+    - **Subtasks:**
+      - [ ] `E5.2.1` — Run an automated `COM6` serial stress script cycling `PING`, `STATUS`, `EDGE_ARM 1` -> `EDGE_ARM 0` (amber -> off NeoPixel), `EDGE_MODE`, `EDGE_COLOR`, malformed input (`ERR invalid_command`), and `TX` without K'NEX (`ERR hid_not_ready`) under continuous `0x02..0x03` streaming — *Gemini Hydrogen*
+      - [ ] `E5.2.2` — Decode the raw `COM6` byte capture through `SerialStreamDemuxer` and verify `0` corrupted JPEG frames, `0` dropped ASCII responses, and `max_usb_tick_us <= 5000` — *Gemini Hydrogen*
+      - [ ] `E5.2.3` — Capture any discovered framing/interleaving edge cases as pure Node.js regression tests in `esp32-edge/tests/serial-frame-codec.test.js` — *Gemini Hydrogen*
+    - **Verify:** `node --test esp32-edge/tests/serial-frame-codec.test.js` + live `COM6` demux report (`0` corrupt frames, `0` lost replies)
+  - [ ] **Task E5.3 — Wi-Fi SoftAP / STA Bring-Up & Live `:82/stream` MJPEG Backpressure Validation (`esp32-edge/firmware/src/main.cpp`, `esp32-edge/firmware/include/edge_bridge_cmds.h`, `esp32-edge/tests/mjpeg-server-parity.test.js`, `esp32-edge/docs/MJPEG_WS_COEXISTENCE.md`)** — *Suggested Models: **Gemini Neon** (`E5.3.1`–`E5.3.2` firmware Wi-Fi/LwIP bring-up & SRAM profiling) + **Gemini Hydrogen** (`E5.3.3` parity tests & bench docs)*
+    - **Goal:** Bring up optional SoftAP / `WIFI <ssid> <pass>` in `esp32-edge/firmware/src/main.cpp` (behind `EDGE_ENABLE_WIFI_MJPEG`) so `:82/stream` MJPEG streaming, HTTP viewer throttling, dead-client eviction, and live Wi-Fi + OV2640 SRAM headroom can be tested on hardware.
+    - **Subtasks:**
+      - [ ] `E5.3.1` — Add feature-flagged SoftAP (`KNEXFlow-Edge-XXXX` @ `192.168.4.1`) and optional `WIFI <ssid> <pass>` / `AP OFF` command handling in `main.cpp` + `edge_bridge_cmds.h`, keeping `EDGE_ENABLE_WIFI_MJPEG=0` (`voice`/`multimodal`) builds radio-free and Core 0 `usb_bridge_task` non-blocking — *Gemini Neon*
+      - [ ] `E5.3.2` — Build & flash `esp32s3_n16r8_edge` (`-j 12 -t upload`), open `http://192.168.4.1:82/stream` in Chrome/workbench, and confirm `MJPEGSTAT active=1 clients=1 frames>0` with `sram_free_kb >= 64` under concurrent Wi-Fi + OV2640 load — *Gemini Neon*
+      - [ ] `E5.3.3` — Throttle/disconnect the `:82/stream` viewer (`Slow 3G` / offline) to confirm `MJPEGSTAT drops` increments and 3-timeout dead-client eviction fires cleanly, add JS parity tests in `tests/mjpeg-server-parity.test.js`, and document live numbers in `docs/MJPEG_WS_COEXISTENCE.md` — *Gemini Hydrogen*
+    - **Verify:** `pio run -d esp32-edge/firmware -e esp32s3_n16r8_edge -j 12` + `pio run -d esp32-edge/firmware -e esp32s3_n16r8_edge_multimodal -j 12` + `node --test esp32-edge/tests/mjpeg-server-parity.test.js esp32-edge/tests/mjpeg-stream-parser.test.js`
+  - [ ] **Task E5.4 — Extended Mode-Switching Thermal Soak & Memory-Leak Gate (`OFF` -> `BLOB` -> `LINE` -> `BBOX`) (`esp32-edge/src/soak-evaluator.js`, `esp32-edge/docs/HARDWARE_SOAK_CHECKLIST.md`)** — *Suggested Model: **Gemini Hydrogen***
+    - **Goal:** Run a `>= 610 s` automated dry-run soak on `COM6` cycling vision modes every 30 s to prove zero heap drift, zero camera stalls, and a clean `durationSec >= 600 s` `PASS` in `soak-evaluator.js`.
+    - **Subtasks:**
+      - [ ] `E5.4.1` — Capture a `>= 610 s` `COM6` dry-run soak (`EDGE_ARM 0`) cycling `OFF` -> `BLOB` -> `LINE` -> `BBOX` every 30 s while polling `STATUS` + `MJPEGSTAT` every 10 s — *Gemini Hydrogen*
+      - [ ] `E5.4.2` — Evaluate via `soak-evaluator.js` (`BENCH_VISION_ONLY_THRESHOLDS` + `minDurationSec: 600`) confirming `SOAK RESULT: PASS`, `0` crashes, `<= 4 KB` SRAM drift (`minFreeInternalSramKb >= 64`), and `p95UsbLoopMs <= 5 ms` — *Gemini Hydrogen*
+      - [ ] `E5.4.3` — Record observed mode-switch soak metrics in `docs/HARDWARE_SOAK_CHECKLIST.md` Sign-Off Record (Stage A Extended) — *Gemini Hydrogen*
+    - **Verify:** `node --test esp32-edge/tests/soak-evaluator.test.js` + `formatSoakReport` (`SOAK RESULT: PASS`, `durationSec >= 600`)
 
 ---
 
