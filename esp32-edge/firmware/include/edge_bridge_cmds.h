@@ -31,6 +31,9 @@ enum class AsciiCmdType : uint8_t {
   EdgeColor,
   Tx,
   Txn,
+  WifiSta,
+  ApOff,
+  ApOn,
 };
 
 struct AsciiCmdResult {
@@ -40,6 +43,8 @@ struct AsciiCmdResult {
   TargetColor color = TargetColor::Red;
   std::array<uint8_t, KNEX_REPORT_SIZE> report{};
   size_t report_len = 0;
+  char arg1[64]{};
+  char arg2[64]{};
 };
 
 namespace detail {
@@ -133,14 +138,42 @@ inline AsciiCmdResult parse_edge_ascii_command(const char *line) {
     return res;
   }
 
-  // Remaining commands require exactly one argument token.
+  // Remaining commands require at least one argument token.
   if (*p == '\0') {
     return res;
   }
   size_t arg_len = 0;
   const char *arg = detail::scan_token(p, arg_len);
   p = detail::skip_ws(arg + arg_len);
+
+  if (detail::token_iequals(cmd, cmd_len, "WIFI")) {
+    if (*p == '\0' || arg_len >= sizeof(res.arg1)) {
+      return res;
+    }
+    size_t arg2_len = 0;
+    const char *arg2 = detail::scan_token(p, arg2_len);
+    p = detail::skip_ws(arg2 + arg2_len);
+    if (*p != '\0' || arg2_len >= sizeof(res.arg2)) {
+      return res;
+    }
+    std::memcpy(res.arg1, arg, arg_len);
+    res.arg1[arg_len] = '\0';
+    std::memcpy(res.arg2, arg2, arg2_len);
+    res.arg2[arg2_len] = '\0';
+    res.type = AsciiCmdType::WifiSta;
+    return res;
+  }
+
   if (*p != '\0') {
+    return res;
+  }
+
+  if (detail::token_iequals(cmd, cmd_len, "AP")) {
+    if (detail::token_iequals(arg, arg_len, "OFF")) {
+      res.type = AsciiCmdType::ApOff;
+    } else if (detail::token_iequals(arg, arg_len, "ON")) {
+      res.type = AsciiCmdType::ApOn;
+    }
     return res;
   }
 

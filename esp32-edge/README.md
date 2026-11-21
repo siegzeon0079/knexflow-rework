@@ -13,7 +13,7 @@ Standalone investigation and workbench for **on-board ESP-SR offline voice recog
 | **8 MB OPI PSRAM** | `SPIIO4..7`, `SPIDQS` | `33–37` | **Protected** — assigning camera/I2S here causes fatal cache crash |
 | **DVP Camera** | `XCLK`, `SIOD/C`, `VSYNC/HREF/PCLK` | `15`, `4/5`, `6/7/13` | `GPIO13` + `GPIO14` `INPUT_PULLUP` per `ESP32S3_EYE` |
 | **DVP Data Bus** | `Y2..Y9` (`D0..D7`) | `11, 9, 8, 10, 12, 18, 17, 16` | Hardware-verified on user's OV2640/OV3660 board |
-| **NeoPixel** | Status RGB LED | `48` | Green when vision target detected |
+| **NeoPixel** | Status RGB LED | `48` | White when vision target detected |
 | **SDMMC (1-bit)** | `CMD`, `CLK`, `D0` | `38`, `39`, `40` | Optional SD logging |
 | **I2S / PDM Mic** | `BCLK`, `WS`, `DIN` | `41`, `42`, `2` | `INMP441` 16 kHz mono PCM (or PDM `CLK=42, DIN=41`) |
 

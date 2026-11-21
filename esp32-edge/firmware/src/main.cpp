@@ -28,7 +28,6 @@
  */
 
 #include <Arduino.h>
-#include <Adafruit_NeoPixel.h>
 #include <esp_heap_caps.h>
 
 #include <array>
@@ -62,6 +61,11 @@
 
 #ifndef EDGE_ENABLE_WIFI_MJPEG
 #define EDGE_ENABLE_WIFI_MJPEG 0
+#endif
+
+#if EDGE_ENABLE_WIFI_MJPEG
+#include <Network.h>
+#include <WiFi.h>
 #endif
 
 #if EDGE_ENABLE_CAMERA
@@ -104,7 +108,9 @@ constexpr uint16_t KNEX_PID = 0x03E8;
 
 } // namespace
 
-static Adafruit_NeoPixel g_pixels(1, knex_edge::PIN_NEOPIXEL, NEO_GRB + NEO_KHZ800);
+static void write_status_rgb(uint8_t r, uint8_t g, uint8_t b) {
+  rgbLedWrite(knex_edge::PIN_NEOPIXEL, r, g, b);
+}
 
 // Mutexes (strict order when nested: g_camera_mutex -> g_serial_mutex; g_drive_mutex is leaf-only)
 static SemaphoreHandle_t g_camera_mutex = nullptr;
@@ -142,6 +148,23 @@ static knex_edge::EdgeSrAudio g_sr_audio;
 #if EDGE_ENABLE_WIFI_MJPEG && EDGE_ENABLE_CAMERA
 // Core 1 (priority 2): non-blocking :82 MJPEG HTTP server decoupled via PSRAM latest-frame slot
 static knex_edge::EdgeMjpegServer g_mjpeg_server;
+#endif
+
+#if EDGE_ENABLE_WIFI_MJPEG
+static bool g_softap_active = false;
+static char g_softap_ssid[32] = {0};
+
+static bool start_edge_softap() {
+  const uint64_t mac = ESP.getEfuseMac();
+  const uint16_t suffix = static_cast<uint16_t>((mac >> 32) & 0xFFFFu);
+  std::snprintf(g_softap_ssid, sizeof(g_softap_ssid), "KNEXFlow-Edge-%04X", static_cast<unsigned>(suffix));
+  WiFi.mode(WIFI_AP_STA);
+  WiFi.setSleep(false);
+  WiFi.setTxPower(WIFI_POWER_15dBm);
+  const bool ok = WiFi.softAP(g_softap_ssid);
+  g_softap_active = ok;
+  return ok;
+}
 #endif
 
 #if EDGE_ENABLE_USB_HOST
@@ -296,10 +319,10 @@ static void stream_staged_vision_frame_locked(const camera_fb_t *fb) {
         });
     if (overflow || framed_len == 0) return;
 
-    const int min_tx_space = (framed_len <= (SERIAL_TX_BUF_BYTES - 256))
-        ? static_cast<int>(framed_len)
-        : static_cast<int>(SERIAL_TX_BUF_BYTES - 256);
-    if (Serial.availableForWrite() < min_tx_space) {
+    constexpr size_t ASCII_TX_RESERVE_BYTES = 1024u;
+    const size_t required_tx_space = framed_len + ASCII_TX_RESERVE_BYTES;
+    if (required_tx_space > SERIAL_TX_BUF_BYTES ||
+        Serial.availableForWrite() < static_cast<int>(required_tx_space)) {
       // Previous frame is still draining at 921600 baud; drop preview frame cleanly
       // so neither Core 1 30 Hz vision servoing nor Core 0 50 Hz USB Host stalls.
       return;
@@ -481,6 +504,30 @@ static void handle_edge_ascii_command_line(const char *line, uint32_t now_ms) {
                                          : sizeof(mjpeg_buf) - 1u);
       }
 #endif
+#if EDGE_ENABLE_WIFI_MJPEG
+      {
+        const bool sta_ok = (WiFi.status() == WL_CONNECTED);
+        const String ap_ip = g_softap_active ? WiFi.softAPIP().toString() : String("");
+        const String sta_ip = sta_ok ? WiFi.localIP().toString() : String("");
+        const int rssi = sta_ok ? static_cast<int>(WiFi.RSSI()) : 0;
+        char wifi_buf[160];
+        const int w_n = std::snprintf(
+            wifi_buf,
+            sizeof(wifi_buf),
+            "WIFISTAT ap=%d ssid=%s ap_ip=%s sta=%d sta_ip=%s rssi=%d\n",
+            g_softap_active ? 1 : 0,
+            g_softap_active ? g_softap_ssid : "-",
+            ap_ip.length() > 0 ? ap_ip.c_str() : "-",
+            sta_ok ? 1 : 0,
+            sta_ip.length() > 0 ? sta_ip.c_str() : "-",
+            rssi);
+        if (w_n > 0) {
+          emit_serial_ascii(wifi_buf, (static_cast<size_t>(w_n) < sizeof(wifi_buf))
+                                           ? static_cast<size_t>(w_n)
+                                           : sizeof(wifi_buf) - 1u);
+        }
+      }
+#endif
       break;
     }
 
@@ -526,6 +573,51 @@ static void handle_edge_ascii_command_line(const char *line, uint32_t now_ms) {
       } else {
         emit_serial_cstr("ERR usb_tx_failed\n");
       }
+      break;
+    }
+
+    case knex_edge::AsciiCmdType::WifiSta: {
+#if EDGE_ENABLE_WIFI_MJPEG
+      WiFi.mode(g_softap_active ? WIFI_AP_STA : WIFI_STA);
+      WiFi.setSleep(false);
+      WiFi.setTxPower(WIFI_POWER_15dBm);
+      WiFi.begin(cmd.arg1, cmd.arg2);
+      emit_serial_cstr("OK WIFI_CONNECTING\n");
+#else
+      emit_serial_cstr("ERR wifi_disabled\n");
+#endif
+      break;
+    }
+
+    case knex_edge::AsciiCmdType::ApOff: {
+#if EDGE_ENABLE_WIFI_MJPEG
+      WiFi.softAPdisconnect(true);
+      g_softap_active = false;
+      WiFi.mode(WIFI_STA);
+      WiFi.setSleep(false);
+      WiFi.setTxPower(WIFI_POWER_15dBm);
+      emit_serial_cstr("OK AP OFF\n");
+#else
+      emit_serial_cstr("ERR wifi_disabled\n");
+#endif
+      break;
+    }
+
+    case knex_edge::AsciiCmdType::ApOn: {
+#if EDGE_ENABLE_WIFI_MJPEG
+      if (start_edge_softap()) {
+        const String ap_ip = WiFi.softAPIP().toString();
+        char ap_buf[64];
+        const int n = std::snprintf(ap_buf, sizeof(ap_buf), "OK %s\n", ap_ip.c_str());
+        if (n > 0) {
+          emit_serial_ascii(ap_buf, static_cast<size_t>(n));
+        }
+      } else {
+        emit_serial_cstr("ERR ap_start_failed\n");
+      }
+#else
+      emit_serial_cstr("ERR wifi_disabled\n");
+#endif
       break;
     }
 
@@ -840,19 +932,17 @@ static void vision_worker_task(void *) {
       g_vision_fps.store(0.0f, std::memory_order_relaxed);
     }
 
-    // Update GPIO48 NeoPixel status indicator
+    // Update GPIO48 NeoPixel status indicator (packed 0x00RRGGBB)
     const uint32_t next_color = drive.detected
-        ? g_pixels.Color(0, 255, 0)
+        ? 0x00FFFFFFu // White (255, 255, 255)
         : (g_edge_armed.load(std::memory_order_relaxed)
-              ? g_pixels.Color(32, 16, 0)
+              ? 0x00201000u // Amber (32, 16, 0)
               : 0u);
     if (next_color != last_pixel_color) {
-      if (next_color == 0u) {
-        g_pixels.clear();
-      } else {
-        g_pixels.setPixelColor(0, next_color);
-      }
-      g_pixels.show();
+      write_status_rgb(
+          static_cast<uint8_t>((next_color >> 16) & 0xFFu),
+          static_cast<uint8_t>((next_color >> 8) & 0xFFu),
+          static_cast<uint8_t>(next_color & 0xFFu));
       last_pixel_color = next_color;
     }
 
@@ -861,6 +951,7 @@ static void vision_worker_task(void *) {
 }
 
 void setup() {
+  Serial.setRxBufferSize(2048);
   Serial.setTxBufferSize(SERIAL_TX_BUF_BYTES);
   Serial.begin(SERIAL_BAUD_RATE);
 
@@ -877,10 +968,10 @@ void setup() {
   g_serial_frame_buf = static_cast<uint8_t *>(
       heap_caps_malloc(SERIAL_FRAME_STAGE_CAP, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
 
-  g_pixels.begin();
-  g_pixels.setBrightness(50);
-  g_pixels.clear();
-  g_pixels.show();
+  // Native ESP-IDF RMT write avoids Adafruit_NeoPixel pinMode/RMT lockup on ESP32-S3
+  write_status_rgb(255, 255, 255);
+  delay(200);
+  write_status_rgb(0, 0, 0);
 
 #if EDGE_ENABLE_USB_HOST
   g_hid_rx_queue = xQueueCreate(16, knex_edge::KNEX_REPORT_SIZE);
@@ -895,6 +986,10 @@ void setup() {
 #endif
 
   (void)init_s3_eye_camera();
+
+#if EDGE_ENABLE_WIFI_MJPEG
+  (void)start_edge_softap();
+#endif
 
 #if EDGE_ENABLE_WIFI_MJPEG && EDGE_ENABLE_CAMERA
   // Core 1 (priority 2): non-blocking :82 MJPEG HTTP server with latest-frame drop backpressure

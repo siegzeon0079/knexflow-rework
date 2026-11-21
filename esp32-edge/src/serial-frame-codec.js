@@ -134,12 +134,14 @@ export class SerialStreamDemuxer {
     this._inFrame = false;
     this._frameBytes = [];
     this._asciiBytes = [];
+    this._asciiDirty = false;
   }
 
   reset() {
     this._inFrame = false;
     this._frameBytes = [];
     this._asciiBytes = [];
+    this._asciiDirty = false;
   }
 
   push(chunk) {
@@ -169,14 +171,32 @@ export class SerialStreamDemuxer {
       if (b === FRAME_START_BYTE) {
         this._inFrame = true;
         this._frameBytes = [FRAME_START_BYTE];
-      } else if (b === 0x0A) { // '\n'
-        const line = textDecoder.decode(new Uint8Array(this._asciiBytes)).replace(/\r$/, '');
+        if (this._asciiDirty) {
+          this._asciiBytes = [];
+          this._asciiDirty = false;
+        }
+      } else if (b === FRAME_END_BYTE) {
+        // Stray end delimiter outside a frame (e.g., mid-stream serial attach): flush binary tail
         this._asciiBytes = [];
-        if (line.length > 0) {
-          this.onAsciiLine(line);
+        this._asciiDirty = false;
+      } else if (b === 0x0A) { // '\n'
+        if (this._asciiDirty) {
+          this._asciiBytes = [];
+          this._asciiDirty = false;
+        } else {
+          const line = textDecoder.decode(new Uint8Array(this._asciiBytes)).replace(/\r$/, '');
+          this._asciiBytes = [];
+          if (line.length > 0) {
+            this.onAsciiLine(line);
+          }
         }
       } else if (b !== 0x0D) {
-        this._asciiBytes.push(b);
+        if ((b < 0x20 && b !== 0x09) || b >= 0x7F) {
+          this._asciiDirty = true;
+          this._asciiBytes = [];
+        } else if (!this._asciiDirty) {
+          this._asciiBytes.push(b);
+        }
       }
     }
   }

@@ -8,14 +8,28 @@ import {
   MjpegStreamParser,
   DEFAULT_BOUNDARY,
 } from '../src/mjpeg-stream-parser.js';
-import { parseMjpegStatusLine } from '../src/edge-bridge-protocol.js';
+import {
+  parseEdgeAsciiCommand,
+  parseMjpegStatusLine,
+  parseWifiStatusLine,
+} from '../src/edge-bridge-protocol.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MJPEG_HEADER_PATH = path.resolve(
   __dirname,
   '../firmware/include/edge_mjpeg_server.h',
 );
+const BRIDGE_CMDS_HEADER_PATH = path.resolve(
+  __dirname,
+  '../firmware/include/edge_bridge_cmds.h',
+);
+const MAIN_CPP_PATH = path.resolve(
+  __dirname,
+  '../firmware/src/main.cpp',
+);
 const headerSource = fs.readFileSync(MJPEG_HEADER_PATH, 'utf8');
+const bridgeCmdsSource = fs.readFileSync(BRIDGE_CMDS_HEADER_PATH, 'utf8');
+const mainCppSource = fs.readFileSync(MAIN_CPP_PATH, 'utf8');
 
 function extractFunctionBody(source, fnName) {
   const idx = source.indexOf(fnName);
@@ -190,4 +204,108 @@ test('parseMjpegStatusLine rejects invalid active, missing/duplicate fields, wro
     parseMjpegStatusLine('MJPEGSTAT active=1 frames=1 drops=0 timeouts=0 clients=1 port=70000').valid,
     false,
   );
+});
+
+test('edge_mjpeg_server.h dead-client eviction constants and serve_client timeout break match E5.3 spec', () => {
+  const maxFailsMatch = headerSource.match(/EDGE_MJPEG_MAX_CONSECUTIVE_SEND_FAILS\s*=\s*(\d+)/);
+  assert.ok(maxFailsMatch, 'Expected EDGE_MJPEG_MAX_CONSECUTIVE_SEND_FAILS in edge_mjpeg_server.h');
+  assert.equal(Number.parseInt(maxFailsMatch[1], 10), 3);
+
+  const sndTimeoMatch = headerSource.match(/EDGE_MJPEG_SNDTIMEO_MS\s*=\s*(\d+)/);
+  assert.ok(sndTimeoMatch, 'Expected EDGE_MJPEG_SNDTIMEO_MS in edge_mjpeg_server.h');
+  assert.equal(Number.parseInt(sndTimeoMatch[1], 10), 120);
+
+  const serveBody = extractFunctionBody(headerSource, 'serve_client');
+  assert.match(serveBody, /consecutive_timeouts/);
+  assert.match(serveBody, /\+\+consecutive_timeouts\s*>=\s*EDGE_MJPEG_MAX_CONSECUTIVE_SEND_FAILS/);
+  assert.match(serveBody, /telemetry_\.send_timeouts\.fetch_add\(1/);
+});
+
+test('edge_bridge_cmds.h and main.cpp expose E5.3 Wi-Fi/AP commands, WIFISTAT, 2 KB RX buffer, and EDGE_ENABLE_WIFI_MJPEG gating', () => {
+  for (const token of ['WifiSta', 'ApOff', 'ApOn']) {
+    assert.ok(
+      bridgeCmdsSource.includes(token),
+      `Expected ${token} in edge_bridge_cmds.h`,
+    );
+  }
+
+  for (const token of [
+    'KNEXFlow-Edge-',
+    'WIFISTAT ap=%d ssid=%s ap_ip=%s sta=%d sta_ip=%s',
+    'Serial.setRxBufferSize(2048)',
+    '#if EDGE_ENABLE_WIFI_MJPEG',
+    'AsciiCmdType::WifiSta',
+    'AsciiCmdType::ApOff',
+    'AsciiCmdType::ApOn',
+  ]) {
+    assert.ok(
+      mainCppSource.includes(token),
+      `Expected ${token} in main.cpp`,
+    );
+  }
+});
+
+test('parseEdgeAsciiCommand parses WIFI and AP ON/OFF commands and rejects malformed args', () => {
+  assert.deepEqual(parseEdgeAsciiCommand('WIFI MyNet Secret123'), {
+    valid: true,
+    type: 'WIFI',
+    ssid: 'MyNet',
+    password: 'Secret123',
+  });
+  assert.deepEqual(parseEdgeAsciiCommand('  wifi LabAP pass_42  '), {
+    valid: true,
+    type: 'WIFI',
+    ssid: 'LabAP',
+    password: 'pass_42',
+  });
+  assert.equal(parseEdgeAsciiCommand('WIFI').valid, false);
+  assert.equal(parseEdgeAsciiCommand('WIFI OnlySsid').valid, false);
+  assert.equal(parseEdgeAsciiCommand('WIFI Ssid Pass Extra').valid, false);
+
+  assert.deepEqual(parseEdgeAsciiCommand('AP OFF'), {
+    valid: true,
+    type: 'AP',
+    enabled: false,
+  });
+  assert.deepEqual(parseEdgeAsciiCommand('ap on'), {
+    valid: true,
+    type: 'AP',
+    enabled: true,
+  });
+  assert.equal(parseEdgeAsciiCommand('AP').valid, false);
+  assert.equal(parseEdgeAsciiCommand('AP TOGGLE').valid, false);
+  assert.equal(parseEdgeAsciiCommand('AP ON EXTRA').valid, false);
+});
+
+test('parseWifiStatusLine parses valid WIFISTAT lines and rejects malformed telemetry', () => {
+  assert.deepEqual(
+    parseWifiStatusLine('WIFISTAT ap=1 ssid=KNEXFlow-Edge-643D ap_ip=192.168.4.1 sta=0 sta_ip=-\r\n'),
+    {
+      valid: true,
+      ap: true,
+      ssid: 'KNEXFlow-Edge-643D',
+      apIp: '192.168.4.1',
+      sta: false,
+      staIp: '-',
+    },
+  );
+  assert.deepEqual(
+    parseWifiStatusLine('WIFISTAT ap=0 ssid=KNEXFlow-Edge-643D ap_ip=- sta=1 sta_ip=192.168.1.42'),
+    {
+      valid: true,
+      ap: false,
+      ssid: 'KNEXFlow-Edge-643D',
+      apIp: '-',
+      sta: true,
+      staIp: '192.168.1.42',
+    },
+  );
+
+  assert.equal(parseWifiStatusLine('').valid, false);
+  assert.equal(parseWifiStatusLine('STATUS arm=0 mode=OFF color=red sram_free_kb=158 fps=27.8 usb_ok=1').valid, false);
+  assert.equal(parseWifiStatusLine('WIFISTAT ap=2 ssid=KNEXFlow-Edge-643D ap_ip=192.168.4.1 sta=0 sta_ip=-').valid, false);
+  assert.equal(parseWifiStatusLine('WIFISTAT ap=1 ssid=KNEXFlow-Edge-643D ap_ip=192.168.4.1 sta=x sta_ip=-').valid, false);
+  assert.equal(parseWifiStatusLine('WIFISTAT ap=1 ssid=KNEXFlow-Edge-643D ap_ip=192.168.4.1 sta=0').valid, false);
+  assert.equal(parseWifiStatusLine('WIFISTAT ap=1 ap=0 ssid=KNEXFlow-Edge-643D ap_ip=192.168.4.1 sta=0 sta_ip=-').valid, false);
+  assert.equal(parseWifiStatusLine('WIFISTAT ap=1 ssid= ap_ip=192.168.4.1 sta=0 sta_ip=-').valid, false);
 });

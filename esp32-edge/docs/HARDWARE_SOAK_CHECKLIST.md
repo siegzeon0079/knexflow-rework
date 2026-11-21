@@ -49,9 +49,22 @@ Use when testing the connected **ESP32-S3 + OV2640** before attaching the K'NEX 
 - **`EDGE_MODE LINE`:** `46` frames in `2.8 s` (`0` errors, `max_boxes = 1`), **`15.1 FPS`**, `sram_free_kb = 230`, `max_usb_tick_us = 62`.
 - **Ambient White-Balance Tare (`calibrateAmbientWhiteBalance` on live `320x240` OV2640 capture):** `gainR = 0.9732`, `gainG = 0.9537`, `gainB = 1.0823`, `meanLuma = 135.49` (`0` false red blob pixels raw or tared).
 - **Interactive Workbench Visual Checks (`http://localhost:8080/esp32-edge/`):** Connect `USB Serial` (`921600` baud — auto-selects `Live USB Serial`, sends `PING`/`EDGE_ARM 0`/`STATUS`, syncs `EDGE_MODE`/`EDGE_COLOR`, overlays dashed cyan firmware boxes), then visually confirm:
-  1. Physical `RED`/`GREEN`/`BLUE`/`YELLOW` target -> `DetectionBox` lock, steering direction, `stopAreaRatio` halt, and `GPIO48` green LED.
+  1. Physical `RED`/`GREEN`/`BLUE`/`YELLOW` target -> `DetectionBox` lock, steering direction, `stopAreaRatio` halt, and `GPIO48` white LED.
   2. Dark tape on white paper under `3-Band Line Centroid` (`LINE`) -> 3-band centroid tracking.
   3. Dim/warm-lamp scene -> click **Tare Ambient WB** (`#tareAmbientBtn`) to recover tracking.
+
+#### Task E5.2 — Live K'NEX HID Smoke Check & Interleaved Serial Demux Stress (`COM6` @ `921600` baud)
+- **K'NEX USB-OTG HID Smoke Check (`2A3A:03E8`, `EDGE_ARM 0`, `EDGE_MODE OFF`):** Verified `usb_ok=1` on `7/7` `STATUS` samples (`0` disconnects, `0` `ERR usb_tx_failed`). Safe TriLED `'IJ'` (`green` -> `yellow` -> `red` -> `off` via `TX` + compact `TXN`) and E-STOP `'CB'` + zero-speed `'II'` all returned `OK` with `35` interleaved K'NEX HID `RX` reports received cleanly.
+- **Interleaved Stress & Demux Verification:** Sent `103` host commands across 4 rapid stress rounds (`PING`, `STATUS`, `EDGE_ARM 1` -> `EDGE_ARM 0`, `EDGE_MODE OFF`/`BLOB`/`LINE`/`BBOX`, `EDGE_COLOR`, `TX`/`TXN`, and malformed commands) while OV2640 streamed continuously (`532,998` bytes captured @ `921600` baud):
+  - `206/206` QVGA `0x02..0x03` JPEG frames decoded (`0` frame errors, `0` bad SOI/EOI, `0` bad box arrays).
+  - `104/104` ASCII replies matched (`5/5` `PONG`, `65/65` `OK`, `20/20` `ERR invalid_command`, `7/7` `STATUS`, `7/7` `MJPEGSTAT`), plus `35` `RX` lines (`0` dropped replies).
+  - `sram_free_kb = 225 KB`, `max_usb_tick_us = 57 us` (`0.057 ms <= 5 ms`), final state `arm=0 mode=OFF`.
+- **Mid-Stream Attach Hardening (`src/serial-frame-codec.js`):** Hardened `SerialStreamDemuxer` to flush stray pre-`0x03` binary frame tails and non-printable binary slices so attaching mid-stream from byte 0 yields `0` garbage ASCII lines and `104/104` clean replies (`8/8` tests in `tests/serial-frame-codec.test.js`).
+
+#### Unloaded Motor A/D & E-STOP Bench Check (`COM6` @ `921600` baud)
+- **Unloaded Motor & Output LED Check:** Exercised Motor A (left) `+35`/`-35`, Motor D (right) `+35`/`-35`, and simultaneous `A+D` drive with Output LEDs 1 & 2 `'IJ'` cues (`21/21` active-step commands returned `OK`). Zero USB-OTG brownouts (`usb_ok=1`, `0` disconnects, `23` HID `RX` reports), `269/269` OV2640 JPEG frames decoded (`0` errors), `sram_free_kb = 225 KB`, `max_usb_tick_us = 57 us`, final state `arm=0 mode=OFF`.
+- **E-STOP Latency (`<= 100 ms` gate):** Direct `TX 'CB'` + zero `'II'` RTT = **`72.3 ms`**; firmware `EDGE_ARM 0` hardware disarm (`'CB'` + zero `'II'` + `GPIO48` off) RTT = **`41.29 ms`**.
+- **UART0 RX Burst Finding:** Sending `> 256` bytes in a single `< 20 ms` unpaced burst (observed on a `428`-byte teardown burst, and applicable to the `289`-byte workbench `triggerEmergencyStop()` sequence) overflows Arduino's default `256`-byte UART0 RX ringbuffer (`ERR invalid_command`). Tracked to add `Serial.setRxBufferSize(2048)` in `firmware/src/main.cpp` during **Task `E5.3.1`**.
 
 ### Stage B — Full Graduation Soak (`ESP32-S3 + OV2640 + K'NEX USB-OTG + :81/:82`)
 1. Connect the K'NEX Control Box (`2A3A:03E8`) via the `5V VBUS`-bridged USB-OTG port and confirm `HID READY 2A3A:03E8` (`usb_ok=1`).

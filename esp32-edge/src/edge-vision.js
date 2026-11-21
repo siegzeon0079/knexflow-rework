@@ -104,7 +104,7 @@ export function selectBestDetectionBox(
       maxX: best.x + best.width,
       maxY: best.y + best.height,
     },
-    neopixelColor: [0, 255, 0],
+    neopixelColor: [255, 255, 255],
   };
 }
 
@@ -375,7 +375,7 @@ export function computeVisionDriveCommand(visionResult, config = {}) {
     leftSpeed = 0;
     rightSpeed = 0;
     action = 'TARGET_REACHED_HOLD';
-    neopixelRgb = [0, 255, 0];
+    neopixelRgb = [255, 255, 255];
   } else {
     const rawError = mode === 'line' ? Number(visionResult.offsetNorm || 0) : Number(visionResult.cxNorm || 0);
     const error = Math.abs(rawError) < deadband ? 0 : rawError;
@@ -384,7 +384,7 @@ export function computeVisionDriveCommand(visionResult, config = {}) {
     leftSpeed = clampSpeed(baseSpeed + steer);
     rightSpeed = clampSpeed(baseSpeed - steer);
     action = error === 0 ? 'TRACK_STRAIGHT' : steer > 0 ? 'TRACK_RIGHT' : 'TRACK_LEFT';
-    neopixelRgb = [0, 255, 0];
+    neopixelRgb = [255, 255, 255];
   }
 
   const motors = { A: 0, B: 0, C: 0, D: 0 };

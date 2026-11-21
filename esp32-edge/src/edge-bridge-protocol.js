@@ -97,6 +97,33 @@ export function parseEdgeAsciiCommand(line) {
       };
     }
 
+    case 'WIFI': {
+      if (args.length !== 2) {
+        return { valid: false, reason: 'WIFI requires exactly 2 arguments (ssid and password).' };
+      }
+      return {
+        valid: true,
+        type: 'WIFI',
+        ssid: args[0],
+        password: args[1],
+      };
+    }
+
+    case 'AP': {
+      if (args.length !== 1) {
+        return { valid: false, reason: 'AP requires exactly 1 argument (ON or OFF).' };
+      }
+      const upperArg = args[0].toUpperCase();
+      if (upperArg !== 'ON' && upperArg !== 'OFF') {
+        return { valid: false, reason: `Unsupported AP argument: ${args[0]}` };
+      }
+      return {
+        valid: true,
+        type: 'AP',
+        enabled: upperArg === 'ON',
+      };
+    }
+
     default:
       return { valid: false, reason: `Unknown command: ${cmd}` };
   }
@@ -296,5 +323,70 @@ export function parseMjpegStatusLine(line) {
     timeouts,
     clients,
     port,
+  };
+}
+
+const WIFISTAT_REQUIRED_FIELDS = Object.freeze([
+  'ap',
+  'ssid',
+  'ap_ip',
+  'sta',
+  'sta_ip',
+]);
+
+/**
+ * Parse a firmware WIFISTAT telemetry line into a structured status object.
+ *
+ * @param {string} line
+ * @returns {{ valid: true, ap: boolean, ssid: string, apIp: string, sta: boolean, staIp: string } | { valid: false, reason: string }}
+ */
+export function parseWifiStatusLine(line) {
+  const trimmed = String(line ?? '').trim();
+  if (!trimmed) {
+    return { valid: false, reason: 'Empty WIFISTAT line.' };
+  }
+
+  const tokens = trimmed.split(/\s+/);
+  if (tokens[0] !== 'WIFISTAT') {
+    return { valid: false, reason: `Expected WIFISTAT prefix, got: ${tokens[0]}` };
+  }
+
+  const kv = new Map();
+  for (const token of tokens.slice(1)) {
+    const eqIdx = token.indexOf('=');
+    if (eqIdx <= 0 || eqIdx === token.length - 1) {
+      return { valid: false, reason: `Malformed WIFISTAT token: ${token}` };
+    }
+    const key = token.slice(0, eqIdx);
+    const val = token.slice(eqIdx + 1);
+    if (kv.has(key)) {
+      return { valid: false, reason: `Duplicate WIFISTAT field: ${key}` };
+    }
+    kv.set(key, val);
+  }
+
+  for (const field of WIFISTAT_REQUIRED_FIELDS) {
+    if (!kv.has(field)) {
+      return { valid: false, reason: `Missing required WIFISTAT field: ${field}` };
+    }
+  }
+
+  const apRaw = kv.get('ap');
+  if (apRaw !== '0' && apRaw !== '1') {
+    return { valid: false, reason: `Invalid WIFISTAT ap value: ${apRaw}` };
+  }
+
+  const staRaw = kv.get('sta');
+  if (staRaw !== '0' && staRaw !== '1') {
+    return { valid: false, reason: `Invalid WIFISTAT sta value: ${staRaw}` };
+  }
+
+  return {
+    valid: true,
+    ap: apRaw === '1',
+    ssid: kv.get('ssid'),
+    apIp: kv.get('ap_ip'),
+    sta: staRaw === '1',
+    staIp: kv.get('sta_ip'),
   };
 }

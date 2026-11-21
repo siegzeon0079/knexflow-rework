@@ -82,7 +82,7 @@ test('generic bounding-box selection and color-blob centroid drive steering + ar
   const bboxDrive = computeVisionDriveCommand(bboxObs, { mode: 'bbox' });
   assert.equal(bboxDrive.action, 'TRACK_RIGHT');
   assert.ok(bboxDrive.leftSpeed > bboxDrive.rightSpeed);
-  assert.deepEqual(bboxDrive.neopixelRgb, [0, 255, 0]);
+  assert.deepEqual(bboxDrive.neopixelRgb, [255, 255, 255]);
 
   const blobObs = detectColorBlob(rgba, w, h, { targetColor: 'red' });
   assert.equal(blobObs.detected, true);
