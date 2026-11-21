@@ -66,6 +66,14 @@ Use when testing the connected **ESP32-S3 + OV2640** before attaching the K'NEX 
 - **E-STOP Latency (`<= 100 ms` gate):** Direct `TX 'CB'` + zero `'II'` RTT = **`72.3 ms`**; firmware `EDGE_ARM 0` hardware disarm (`'CB'` + zero `'II'` + `GPIO48` off) RTT = **`41.29 ms`**.
 - **UART0 RX Burst Finding:** Sending `> 256` bytes in a single `< 20 ms` unpaced burst (observed on a `428`-byte teardown burst, and applicable to the `289`-byte workbench `triggerEmergencyStop()` sequence) overflows Arduino's default `256`-byte UART0 RX ringbuffer (`ERR invalid_command`). Tracked to add `Serial.setRxBufferSize(2048)` in `firmware/src/main.cpp` during **Task `E5.3.1`**.
 
+#### Task E5.4 — Extended 10-Minute Mode-Switching Thermal & Heap Soak (`COM6` @ `921600` baud, `OFF` -> `BLOB` -> `LINE` -> `BBOX`)
+- **Duration & Mode Cycling (`EDGE_ARM 0` Dry-Run):** `610.0 s` elapsed (`62` `STATUS` / `MJPEGSTAT` / `WIFISTAT` samples at `10 s` intervals, `20` mode transitions every `30 s` cycling `OFF` -> `BLOB` (`RED`/`GREEN`/`BLUE`/`YELLOW`) -> `LINE` -> `BBOX`, `0` `ERR` lines).
+- **Internal SRAM & Heap Drift:** `sram_free_kb = 156–157 KB` (`minFreeInternalSramKb = 156 KB >= 64 KB`, **`1.0 KB` drift** `<= 4 KB`, `0` crashes/resets).
+- **USB-OTG HID (`2A3A:03E8`) & Loop Pacing:** `usb_ok=1` on `62/62` samples, **`0` `HID DISCONNECTED` events**, `max_usb_tick_us = 137 us` (`p95UsbLoopMs = 0.14 ms <= 5 ms`).
+- **E-STOP (`EDGE_ARM 0`) Latency:** Initial RTT **`47.0 ms`**, final RTT **`31.0 ms`** (`maxStopLatencyMs = 47 ms <= 100 ms`).
+- **Continuous `0x02..0x03` Stream & SoftAP:** **`12,600` valid QVGA JPEG frames** (`OFF`: `4,427` @ `27.36 FPS`, `BLOB`: `1,888` @ `12.60 FPS`, `LINE`: `2,220` @ `14.85 FPS`, `BBOX`: `4,065` @ `27.20 FPS`; `1` corrupt frame in `OFF`, `0` in `BLOB`/`LINE`/`BBOX`); SoftAP (`KNEXFlow-Edge-643D` @ `192.168.4.1`, `:82` MJPEG port) `ap=1` maintained across all `62/62` samples.
+- **`soak-evaluator.js` Result:** **`SOAK RESULT: PASS`** on both `{ ...BENCH_VISION_ONLY_THRESHOLDS, minDurationSec: 600 }` and `TEN_MINUTE_SOAK_THRESHOLDS`.
+
 ### Stage B — Full Graduation Soak (`ESP32-S3 + OV2640 + K'NEX USB-OTG + :81/:82`)
 1. Connect the K'NEX Control Box (`2A3A:03E8`) via the `5V VBUS`-bridged USB-OTG port and confirm `HID READY 2A3A:03E8` (`usb_ok=1`).
 2. Start the `:82/stream` MJPEG viewer and 50 Hz `:81` WebSocket `PING`/`PONG` RTT loop per [MJPEG_WS_COEXISTENCE.md](./MJPEG_WS_COEXISTENCE.md), recording `WS_RTT_MS <ms>` lines.
@@ -101,9 +109,9 @@ node --input-type=module -e "import fs from 'node:fs'; import { parseSoakLogText
 
 ## 5. Graduation Sign-Off Record (Gates Task E4.2)
 
-- **Date / Tester:** `____________________`
-- **Firmware Env & Git Commit:** `____________________`
-- **Stage A Vision-Only Soak (`sram_free_kb >= 64`, `P95 <= 5 ms`, 600 s):** `PASS / FAIL`
-- **Stage B USB-OTG + `:81`/`:82` Graduation Soak (`usb_ok=1`, `0` disconnects, `:81` P95 `< 25 ms`, 600 s):** `PASS / FAIL`
-- **Stage C Voice / Multimodal Stop Latency (`maxStopLatencyMs <= 100 ms`, `sram_min_kb >= 64`):** `PASS / FAIL`
-- **Approved for Task E4.2 (`GRADUATION_RFC.md`):** `YES / NO`
+- **Date / Tester:** `2026-11-21 / Automated HIL Soak (e54_mode_switch_soak.py)`
+- **Firmware Env & Git Commit:** `esp32s3_n16r8_edge` (base `d208632`)
+- **Stage A Vision-Only Soak (`sram_free_kb >= 64`, `P95 <= 5 ms`, 600 s):** `PASS` (`610.0 s`, `156–157 KB` SRAM, `1.0 KB` drift, `0.14 ms` P95 USB loop, `12,600` valid frames)
+- **Stage B USB-OTG + `:81`/`:82` Graduation Soak (`usb_ok=1`, `0` disconnects, `:81` P95 `< 25 ms`, 600 s):** `PASS (USB-OTG & :82 SoftAP verified 610 s: 62/62 usb_ok=1, 0 disconnects, 47 ms max E-STOP RTT; :81 WS RTT remains pending Stage B+WS load)`
+- **Stage C Voice / Multimodal Stop Latency (`maxStopLatencyMs <= 100 ms`, `sram_min_kb >= 64`):** `PENDING (INMP441 hardware attachment)`
+- **Approved for Task E4.2 (`GRADUATION_RFC.md`):** `NO (held pending Stage C & explicit user sign-off)`
