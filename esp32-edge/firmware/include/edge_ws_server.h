@@ -18,6 +18,7 @@ constexpr uint16_t EDGE_WS_PORT = 81;
 constexpr size_t EDGE_WS_MAX_CLIENTS = 2;
 constexpr size_t EDGE_WS_MAX_PAYLOAD_BYTES = 512;
 constexpr uint32_t EDGE_WS_SNDTIMEO_MS = 25;
+constexpr uint32_t EDGE_WS_RX_MIN_INTERVAL_MS = 200;
 constexpr const char *EDGE_WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
 } // namespace knex_edge
@@ -31,6 +32,7 @@ constexpr const char *EDGE_WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <esp_netif.h>
+#include <esp_timer.h>
 #include <lwip/netdb.h>
 #include <lwip/sockets.h>
 #include <mbedtls/base64.h>
@@ -68,14 +70,25 @@ public:
       len = EDGE_WS_MAX_PAYLOAD_BYTES;
     }
 
+    const bool droppable_rx = (len >= 3u && data[0] == 'R' && data[1] == 'X' && data[2] == ' ');
+    if (droppable_rx) {
+      const uint32_t now_ms = static_cast<uint32_t>(esp_timer_get_time() / 1000LL);
+      if ((now_ms - last_rx_broadcast_ms_) < EDGE_WS_RX_MIN_INTERVAL_MS) {
+        return;
+      }
+      last_rx_broadcast_ms_ = now_ms;
+    }
+
     uint8_t frame[4 + EDGE_WS_MAX_PAYLOAD_BYTES];
     const size_t frame_len = build_frame(0x01, reinterpret_cast<const uint8_t *>(data), len, frame);
     if (frame_len == 0) return;
 
+    const uint32_t max_retries = droppable_rx ? 0u : 20u;
+
     for (size_t i = 0; i < EDGE_WS_MAX_CLIENTS; ++i) {
       WsClientSlot &slot = clients_[i];
       if (slot.fd >= 0 && slot.handshake_done) {
-        if (send_all(slot.fd, frame, frame_len) < 0) {
+        if (send_all(slot.fd, frame, frame_len, max_retries) < 0) {
           reset_slot(slot);
         }
       }
@@ -192,7 +205,7 @@ private:
     slot.text_buf[0] = '\0';
   }
 
-  static int send_all(int fd, const uint8_t *data, size_t len) {
+  static int send_all(int fd, const uint8_t *data, size_t len, uint32_t max_eagain_retries = 20u) {
     size_t sent = 0;
     uint32_t eagain_retries = 0;
     while (sent < len) {
@@ -203,8 +216,8 @@ private:
         continue;
       }
       if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
-        if (++eagain_retries > 20) {
-          return 0;
+        if (++eagain_retries > max_eagain_retries) {
+          return (sent > 0) ? -1 : 0;
         }
         vTaskDelay(1);
         continue;
@@ -455,6 +468,7 @@ private:
   uint16_t port_ = EDGE_WS_PORT;
   int listen_fd_ = -1;
   bool started_ = false;
+  uint32_t last_rx_broadcast_ms_ = 0;
   WsClientSlot clients_[EDGE_WS_MAX_CLIENTS]{};
 };
 

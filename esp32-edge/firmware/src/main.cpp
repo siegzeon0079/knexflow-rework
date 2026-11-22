@@ -326,11 +326,18 @@ static void stream_staged_vision_frame_locked(const camera_fb_t *fb) {
     if (overflow || framed_len == 0) return;
 
     constexpr size_t ASCII_TX_RESERVE_BYTES = 1024u;
+    constexpr size_t MAX_PREVIEW_TX_BACKLOG_BYTES = 1024u;
     const size_t required_tx_space = framed_len + ASCII_TX_RESERVE_BYTES;
+    const int avail_tx = Serial.availableForWrite();
+    const size_t tx_backlog =
+        (avail_tx >= 0 && static_cast<size_t>(avail_tx) < SERIAL_TX_BUF_BYTES)
+            ? (SERIAL_TX_BUF_BYTES - static_cast<size_t>(avail_tx))
+            : 0u;
     if (required_tx_space > SERIAL_TX_BUF_BYTES ||
-        Serial.availableForWrite() < static_cast<int>(required_tx_space)) {
+        avail_tx < static_cast<int>(required_tx_space) ||
+        tx_backlog > MAX_PREVIEW_TX_BACKLOG_BYTES) {
       // Previous frame is still draining at 921600 baud; drop preview frame cleanly
-      // so neither Core 1 30 Hz vision servoing nor Core 0 50 Hz USB Host stalls.
+      // so neither Core 1 30 Hz vision servoing nor Core 0 50 Hz USB Host / E-STOP stalls.
       return;
     }
 

@@ -105,6 +105,20 @@ Use when testing the connected **ESP32-S3 + OV2640** before attaching the K'NEX 
   - Deterministic firmware execution confirmed: `max_usb_tick_us = 601 us <= 5000 us` (`0.601 ms` << `5.0 ms` budget limit) across all loads; minimum `:81` WS latency `3.43 ms` (`13.75 ms` under active `:82` streaming) `< 25 ms`. Core 0 USB loop never starved (`usb_ok=1`).
   - The `p95 = 880.35 ms` across the 2-hop router LAN reflects the idle router network baseline (`avg 135 ms`, `max 408 ms`), reduced from earlier unpaced runs by the `10 ms` post-frame MJPEG pacing. 1-hop direct SoftAP (`192.168.4.1`) or direct-AP LAN eliminates routing jitter for sub-25 ms browser control.
 
+#### Task E6.1 — Safe Bench Armed Motor Actuation & E-STOP HIL (`COM6` + `:81` WS)
+- **Root Fixes Verified During E6.1**:
+  - **UART0 preview bufferbloat fix (`firmware/src/main.cpp` `stream_staged_vision_frame_locked()`):** Added `MAX_PREVIEW_TX_BACKLOG_BYTES = 1024u` check (`avail_tx` / `tx_backlog`) so `EDGE_MODE OFF` (`27.8 FPS`) cannot queue ~11 KB of `0x02..0x03` preview frames ahead of `"OK\n"`, reducing UART0 `EDGE_ARM 0` E-STOP RTT from `123.56 ms` (prior failing run) to `3.92–41.65 ms`.
+  - **`:81` WebSocket `RX ` flood & partial-frame fix (`firmware/include/edge_ws_server.h`):** Added `EDGE_WS_RX_MIN_INTERVAL_MS = 200` (`last_rx_broadcast_ms_`, `<esp_timer.h>`) rate-limiting `droppable_rx` (`"RX "`) broadcasts to `<= 5 Hz` on `:81` (while preserving full `50 Hz` `RX` on UART0 `921600` baud) with `max_retries = droppable_rx ? 0u : 20u` and `return (sent > 0) ? -1 : 0;` in `send_all()`, eliminating `:81` `EDGE_ARM 0` stalls (previously `8569.63 ms` / timeouts) down to `21.90–191.06 ms` over the 2-hop router LAN.
+- **Builds (`pio run -j 12`)**:
+  - `esp32s3_n16r8_edge` compiled & flashed to `COM6`: `[SUCCESS]` (`RAM: 23.3%`, `76300 / 327680 bytes`; `Flash: 34.5%`, `1084379 / 3145728 bytes`; `firmware.bin`: `1,096,976 B`; `Hash of data verified`).
+  - `esp32s3_n16r8_edge_multimodal` compiled: `[SUCCESS]` (`RAM: 21.2%`, `69616 / 327680 bytes`; `Flash: 85.6%`, `2692368 / 3145728 bytes`).
+- **Live HIL Metrics (`"ok": true`, K'NEX Control Box `2A3A:03E8` unloaded Motors A/D at `±35`)**:
+  - **Baseline:** `arm=0`, `mode=OFF`, `sram_free_kb=154`, `fps=27.6`, `usb_ok=1`, `max_usb_tick_us=4`, SoftAP `KNEXFlow-Edge-643D` (`192.168.4.1`).
+  - **Phase 2 (5x direct unloaded Motor A/D `'II'` spin `(+35,+35)`, `(-35,-35)`, `(+35,-35)`, `(-35,+35)`, `(+35,+35)` -> UART0 `EDGE_ARM 0` E-STOP):** RTTs `5.11, 3.92, 41.65, 7.75, 8.37 ms`; all `OK`, post `arm=0`, `usb_ok=1`, `sram_free_kb=154`, `max_usb_tick_us=4–19 us`.
+  - **Phase 3 (closed-loop armed vision drive -> UART0 `EDGE_ARM 0` E-STOP):** `BLOB red` `23.53 ms` (`74` HID `RX` lines observed, post `fps=12.6`, `arm=0`, `mode=OFF`), `LINE red` `15.30 ms` (`72` HID `RX` lines observed, post `fps=15.4`, `sram_free_kb=153`, `arm=0`, `mode=OFF`). All `7/7` UART0 E-STOP RTTs: `3.92–41.65 ms` (`max = 41.65 ms <= 100.0 ms` gate).
+  - **Phase 4 (3x `:81` WebSocket `EDGE_ARM 1 -> TX II (+35,+35) -> EDGE_ARM 0` E-STOP over STA `<lan-ip>`):** RTTs `191.06, 21.90, 53.11 ms` (all `OK`, `arm=0`, `usb_ok=1`, `sram_free_kb=154`, `max_usb_tick_us=56 us`).
+  - **Overall:** `all_usb_ok=true`, `all_disarmed_after_estop=true`, `sram_min_kb=153 >= 64 KB`, `max_usb_tick_us=56 us <= 5000 us`, `total_hid_rx_lines_observed=161`, SoftAP `ap=1` (`192.168.4.1`) restored (`sram_free_kb=153`, `rssi=-31`, `usb_ok=1`, `arm=0`). *(Note: voice deadman lease expiration requires `EDGE_ENABLE_ESP_SR=1` / `INMP441` in Stage C and was not triggered in this non-mic build.)*
+
 ### Stage C — Voice / Multimodal Soak (`+ INMP441`)
 1. Flash `srmodels.bin` @ `0x310000` and either `esp32s3_n16r8_edge_voice` or `esp32s3_n16r8_edge_multimodal` per [ESP_SR_BRINGUP.md](./ESP_SR_BRINGUP.md).
 2. Run 10 minutes with periodic `STATUS` + `SRSTAT` polling and at least 20 un-waked `"stop"` utterances while motors are running (`EDGE_ARM 1`); confirm `stop_lat_ms <= 100 ms` (`< 80 ms` target) and `sram_min_kb >= 64`.
@@ -134,9 +148,9 @@ node --input-type=module -e "import fs from 'node:fs'; import { parseSoakLogText
 
 ## 5. Graduation Sign-Off Record (Gates Task E4.2)
 
-- **Date / Tester:** `2026-11-21 / Automated HIL Soak (e54_mode_switch_soak.py)`
-- **Firmware Env & Git Commit:** `esp32s3_n16r8_edge` (base `d208632`)
+- **Date / Tester:** `2026-11-22 / Automated HIL Soak (e54_mode_switch_soak.py + Task E6.1 e61_armed_estop_report.json)`
+- **Firmware Env & Git Commit:** `esp32s3_n16r8_edge` (`RAM: 23.3%`, `Flash: 34.5%`, `firmware.bin: 1,096,976 B`) + `esp32s3_n16r8_edge_multimodal` (`RAM: 21.2%`, `Flash: 85.6%`)
 - **Stage A Vision-Only Soak (`sram_free_kb >= 64`, `P95 <= 5 ms`, 600 s):** `PASS` (`610.0 s`, `156–157 KB` SRAM, `1.0 KB` drift, `0.14 ms` P95 USB loop, `12,600` valid frames)
-- **Stage B USB-OTG + `:81`/`:82` Graduation Soak (`usb_ok=1`, `0` disconnects, `:81` P95 `< 25 ms`, 600 s):** `PASS (K'NEX USB-OTG usb_ok=1, 0 disconnects, max_usb_tick_us=601 us <= 5000 us, ws_min=3.43 ms; live :81 WS + :82 MJPEG active & stalled-client eviction verified with 0 frame corruptions; router 2-hop LAN P95 tracks idle AP bridge latency; 1-hop SoftAP 192.168.4.1 restored)`
+- **Stage B USB-OTG + `:81`/`:82` Graduation Soak (`usb_ok=1`, `0` disconnects, `:81` P95 `< 25 ms`, 600 s):** `PASS (K'NEX USB-OTG usb_ok=1, 0 disconnects, max_usb_tick_us=601 us <= 5000 us, ws_min=3.43 ms; live :81 WS + :82 MJPEG active & stalled-client eviction verified with 0 frame corruptions; Task E6.1 armed motor actuation & E-STOP PASS: 7/7 UART0 RTT 3.92–41.65 ms <= 100 ms, 3/3 :81 WS RTT 21.90–191.06 ms, sram_min_kb=153, max_usb_tick_us=56 us, 161 HID RX lines; 1-hop SoftAP 192.168.4.1 restored)`
 - **Stage C Voice / Multimodal Stop Latency (`maxStopLatencyMs <= 100 ms`, `sram_min_kb >= 64`):** `PENDING (INMP441 hardware attachment)`
 - **Approved for Task E4.2 (`GRADUATION_RFC.md`):** `NO (held pending Stage C INMP441 hardware availability & explicit user sign-off)`

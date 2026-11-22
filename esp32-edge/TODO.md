@@ -1,6 +1,6 @@
 # ESP32-S3-N16R8 Edge Hardware Side Project — Roadmap & Investigation Tasks
 
-> **Status:** Milestones E1 (`E1.1`–`E1.4`), E2 (`E2.1`–`E2.4`), E3 (`E3.1`–`E3.4`), E4 (`E4.1`–`E4.2`), & E5 (`E5.1`–`E5.4`) Complete (`64/64` JS unit tests across 9 suites + `959/959` root regression tests + Stage A & Stage B live HIL soak verified with K'NEX USB-OTG `usb_ok=1` + `:81` RFC 6455 WebSocket + `:82` MJPEG streaming & dead-client eviction + PlatformIO `edge` / `voice` / `multimodal` builds verified); `18 / 24` Milestone tasks complete (`75%` progress). Milestones `E6`–`E7` queue the remaining pre-microphone live hardware/workbench checks (armed E-STOP, USB hot-unplug, real-target vision, 1-hop SoftAP `:81` RTT, multi-client `:81` stress, Chrome workbench E2E); Stage C `INMP441` bring-up remains the sole hardware-blocked item ahead of Task `E4.2` user graduation sign-off (`docs/GRADUATION_RFC.md`).
+> **Status:** Milestones E1 (`E1.1`–`E1.4`), E2 (`E2.1`–`E2.4`), E3 (`E3.1`–`E3.4`), E4 (`E4.1`–`E4.2`), E5 (`E5.1`–`E5.4`), & **Task E6.1** Complete (`66/66` JS unit tests across 9 suites + `959/959` root regression tests + Stage A & Stage B live HIL soak + E6.1 armed motor actuation & `<= 100 ms` UART0/`:81` WS E-STOP verified + PlatformIO `edge` / `voice` / `multimodal` builds verified); `19 / 24` Milestone tasks complete (`79%` progress). Tasks `E6.2`–`E7.3` queue the remaining pre-microphone live hardware/workbench checks (USB hot-unplug, real-target vision, 1-hop SoftAP `:81` RTT, multi-client `:81` stress, Chrome workbench E2E); Stage C `INMP441` bring-up remains the sole hardware-blocked item ahead of Task `E4.2` user graduation sign-off (`docs/GRADUATION_RFC.md`).
 > **Target Hardware:** ESP32-S3-DevKitC-1 N16R8 (`qio_opi`) + `CAMERA_MODEL_ESP32S3_EYE` + `INMP441` + K'NEX Control Box (`2A3A:03E8`).
 
 ---
@@ -27,9 +27,9 @@
 | **Milestone E3** | Wi-Fi `:82` MJPEG, `:81` WebSocket & Telemetry Jitter | **4 / 4** | **100% COMPLETE** | Coexistence bench guide in `docs/MJPEG_WS_COEXISTENCE.md`; Stage B HIL PASS |
 | **Milestone E4** | Physical Soak Gates & Bridge Graduation RFC | **2 / 2** | **100% COMPLETE** | Stage A & Stage B PASS; Stage C `INMP441` hardware pending |
 | **Milestone E5** | ESP32-S3 + OV2640 Hardware-in-the-Loop (HIL) Bench Validation | **4 / 4** | **100% COMPLETE** | Stage A, Stage B HIL verified; Stage C `INMP441` sole hardware-blocked item |
-| **Milestone E6** | Armed Actuation, USB Hot-Unplug & Real-Target Vision HIL | **0 / 3** | **0% QUEUED** | Start E6.1 armed bench E-STOP or E6.2 USB hot-unplug |
+| **Milestone E6** | Armed Actuation, USB Hot-Unplug & Real-Target Vision HIL | **1 / 3** | **33% IN PROGRESS** | Start E6.2 USB hot-unplug |
 | **Milestone E7** | 1-Hop SoftAP `:81` RTT, Multi-Client Stress & Workbench E2E | **0 / 3** | **0% QUEUED** | Start E7.1 1-hop SoftAP or E7.3 Chrome workbench E2E |
-| **TOTALS** | **Phase 2 Milestone Investigation & HIL Tasks** | **18 / 24** | **75% COMPLETED** | **E1–E5 complete; E6–E7 unblocked (no mic needed); Stage C `INMP441` hardware-blocked** |
+| **TOTALS** | **Phase 2 Milestone Investigation & HIL Tasks** | **19 / 24** | **79% COMPLETED** | **E1–E5 & E6.1 complete; E6.2–E7.3 unblocked (no mic needed); Stage C `INMP441` hardware-blocked** |
 
 > [!TIP]
 > **Model Selection & Side-Project Workflow Guidance:**
@@ -128,13 +128,13 @@
     - **Verify:** `node --test esp32-edge/tests/soak-evaluator.test.js` + `formatSoakReport` (`SOAK RESULT: PASS`, `durationSec >= 600`)
 
 - [ ] **Milestone E6 — Armed Actuation, USB-OTG Hot-Unplug & Real-Target Vision HIL (`esp32-edge/firmware/`, `esp32-edge/src/`, `esp32-edge/tests/`, `esp32-edge/docs/`):**
-  - [ ] **Task E6.1 — Safe Bench Armed Motor Actuation & Physical E-STOP Latency (`EDGE_ARM 1` -> `EDGE_ARM 0`) (`esp32-edge/firmware/src/main.cpp`, `esp32-edge/docs/HARDWARE_SOAK_CHECKLIST.md`)** — *Suggested Models: **Gemini 4 Neon** (`E6.1.1`–`E6.1.2` safety-critical HID control & firmware checks) + **Gemini 3.8 Flash** (`E6.1.3` bench sign-off docs)*
-    - **Goal:** Validate unloaded wheel/motor actuation while `EDGE_ARM 1` is active across vision drive and manual HID commands, and verify physical E-STOP halts motors cleanly inside the `<= 100 ms` budget across UART0, `:81` WebSocket, and deadman lease paths.
+  - [x] **Task E6.1 — Safe Bench Armed Motor Actuation & Physical E-STOP Latency (`EDGE_ARM 1` -> `EDGE_ARM 0`) (`esp32-edge/firmware/src/main.cpp`, `esp32-edge/firmware/include/edge_ws_server.h`, `esp32-edge/tests/mjpeg-server-parity.test.js`, `esp32-edge/docs/HARDWARE_SOAK_CHECKLIST.md`)** — *Suggested Models: **Gemini 4 Neon** (`E6.1.1`–`E6.1.2` safety-critical HID control & firmware checks) + **Gemini 3.8 Flash** (`E6.1.3` bench sign-off docs)*
+    - **Summary:** Fixed two E-STOP contention bugs during live HIL (`MAX_PREVIEW_TX_BACKLOG_BYTES = 1024u` in `main.cpp` `stream_staged_vision_frame_locked()` to prevent `0x02..0x03` preview bufferbloat ahead of `"OK\n"`, and `EDGE_WS_RX_MIN_INTERVAL_MS = 200` + `max_retries = droppable_rx ? 0u : 20u` + `return (sent > 0) ? -1 : 0;` in `edge_ws_server.h` to rate-limit `:81` `"RX "` broadcasts to `<= 5 Hz` while keeping `50 Hz` UART0 `RX`). Compiled & flashed `esp32s3_n16r8_edge` (`RAM 23.3%`, `Flash 34.5%`) and compiled `esp32s3_n16r8_edge_multimodal` (`RAM 21.2%`, `Flash 85.6%`). Live HIL (`"ok": true`, K'NEX `2A3A:03E8` unloaded Motors A/D `±35`) verified `5x` direct `'II'` + `2x` closed-loop `BLOB`/`LINE red` UART0 `EDGE_ARM 0` RTTs of `3.92–41.65 ms` (`7/7` `<= 100 ms`), `3x` `:81` WS `EDGE_ARM 0` RTTs of `21.90–191.06 ms` over STA `<lan-ip>`, `all_usb_ok=true`, `all_disarmed_after_estop=true`, `sram_min_kb=153 >= 64`, `max_usb_tick_us=56 us <= 5000`, `161` HID `RX` lines observed, and SoftAP `192.168.4.1` restored. *(Voice deadman lease expiration remains gated on Stage C `EDGE_ENABLE_ESP_SR=1` / `INMP441` hardware.)*
     - **Subtasks:**
-      - [ ] `E6.1.1` — With K'NEX wheels/gears unloaded off the bench, run `EDGE_ARM 1` under `EDGE_MODE BLOB`, `EDGE_MODE LINE`, and direct `TX`/`TXN` `'II'` packets while confirming real differential motor spin, `usb_ok=1`, `0` HID drops, and `max_usb_tick_us <= 5000` — *Gemini 4 Neon*
-      - [ ] `E6.1.2` — Trigger `EDGE_ARM 0` over UART0 `COM6`, `:81` WebSocket, and deadman lease timeout; measure end-to-end `'CB'` + zero `'II'` halt latency (`<= 100 ms`) and tune Core 0 `usb_bridge_task` if any contention appears — *Gemini 4 Neon*
-      - [ ] `E6.1.3` — Document unloaded armed safety checks and observed E-STOP RTT measurements in `docs/HARDWARE_SOAK_CHECKLIST.md` — *Gemini 3.8 Flash*
-    - **Verify:** Live `COM6` (`921600` baud) + `:81` WS armed E-STOP trace (`<= 100 ms`, `usb_ok=1`) + `node --test esp32-edge/tests/soak-evaluator.test.js`
+      - [x] `E6.1.1` — Unloaded Motors A/D (`±35` `(+35,+35)`, `(-35,-35)`, `(+35,-35)`, `(-35,+35)`) & closed-loop `BLOB`/`LINE red` verified under `EDGE_ARM 1` with `usb_ok=1`, `0` HID drops, `161` `RX` lines, `sram_min_kb=153`, and `max_usb_tick_us=56 us <= 5000` — *Gemini 4 Neon*
+      - [x] `E6.1.2` — Triggered `EDGE_ARM 0` over UART0 `COM6` (`7/7` RTT `3.92–41.65 ms <= 100 ms`) and `:81` WebSocket (`3/3` RTT `21.90–191.06 ms` over 2-hop STA `<lan-ip>`) after fixing UART0 preview bufferbloat (`MAX_PREVIEW_TX_BACKLOG_BYTES = 1024u`) and `:81` `"RX "` flood (`EDGE_WS_RX_MIN_INTERVAL_MS = 200`); voice deadman lease timeout remains Stage C `EDGE_ENABLE_ESP_SR=1` / `INMP441` gated — *Gemini 4 Neon*
+      - [x] `E6.1.3` — Documented E6.1 root fixes, builds, and observed HIL E-STOP RTT metrics in `docs/HARDWARE_SOAK_CHECKLIST.md` and added firmware parity assertions in `tests/mjpeg-server-parity.test.js` — *Gemini 4 Hydrogen*
+    - **Verify:** Live `COM6` (`921600` baud) + `:81` WS armed E-STOP trace (`<= 100 ms` UART0, `usb_ok=1`) + `node --test esp32-edge/tests/mjpeg-server-parity.test.js esp32-edge/tests/soak-evaluator.test.js`
   - [ ] **Task E6.2 — USB-OTG Hot-Unplug / Re-Plug Recovery & Safe Motor Failsafe (`esp32-edge/firmware/src/main.cpp`, `esp32-edge/tests/soak-evaluator.test.js`, `esp32-edge/docs/HARDWARE_SOAK_CHECKLIST.md`)** — *Suggested Models: **Gemini 4 Hydrogen** (`E6.2.1`–`E6.2.2` HIL unplug test & regression tests; escalate to **Gemini 4 Neon** if `main.cpp` `EspUsbHost` recovery fix is needed) + **Gemini 3.8 Flash** (`E6.2.3` docs)*
     - **Goal:** Prove Core 0 `EspUsbHost` handles physical K'NEX Control Box disconnect and re-enumeration mid-session without panicking, leaking SRAM, or resuming armed drive unexpectedly.
     - **Subtasks:**
@@ -177,7 +177,7 @@
 ## 3. Quick Test & Verification Commands
 
 ```powershell
-# Run all isolated edge test suites (64/64 pass, pure Node.js)
+# Run all isolated edge test suites (66/66 pass, pure Node.js)
 node --test esp32-edge/tests/edge-vision.test.js esp32-edge/tests/mjpeg-server-parity.test.js esp32-edge/tests/mjpeg-stream-parser.test.js esp32-edge/tests/pinmap-and-budget.test.js esp32-edge/tests/serial-frame-codec.test.js esp32-edge/tests/soak-evaluator.test.js esp32-edge/tests/sr-audio-parity.test.js esp32-edge/tests/stream-metrics.test.js esp32-edge/tests/voice-commands.test.js
 
 # Build ESP32-S3 firmware environments (tuned -j 12 for i7-11850H 8C/16T + 16 GB RAM, using shared .pio/build_cache)

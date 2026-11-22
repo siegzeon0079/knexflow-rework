@@ -401,3 +401,31 @@ test('main.cpp wires EdgeWsServer (:81) across emit_serial_ascii, setup, and 2 m
   assert.match(usbTaskBody, /now_ms\s*-\s*last_control_tick_ms\s*>=\s*20u/);
   assert.ok(usbTaskBody.includes('vTaskDelayUntil(&last_wake, USB_BRIDGE_PERIOD_TICKS);'));
 });
+
+test('main.cpp stream_staged_vision_frame_locked enforces MAX_PREVIEW_TX_BACKLOG_BYTES = 1024u against avail_tx / tx_backlog', () => {
+  const streamBody = extractFunctionBody(mainCppSource, 'stream_staged_vision_frame_locked(');
+  const maxBacklogMatch = streamBody.match(/MAX_PREVIEW_TX_BACKLOG_BYTES\s*=\s*(\d+)u/);
+  assert.ok(maxBacklogMatch, 'Expected MAX_PREVIEW_TX_BACKLOG_BYTES in stream_staged_vision_frame_locked');
+  assert.equal(Number.parseInt(maxBacklogMatch[1], 10), 1024);
+
+  assert.match(streamBody, /avail_tx\s*=\s*Serial\.availableForWrite\(\)/);
+  assert.match(streamBody, /tx_backlog\s*=/);
+  assert.match(streamBody, /tx_backlog\s*>\s*MAX_PREVIEW_TX_BACKLOG_BYTES/);
+});
+
+test('edge_ws_server.h rate-limits droppable RX broadcasts (EDGE_WS_RX_MIN_INTERVAL_MS = 200) and guards send_all partial frames', () => {
+  const rxIntervalMatch = wsHeaderSource.match(/EDGE_WS_RX_MIN_INTERVAL_MS\s*=\s*(\d+)/);
+  assert.ok(rxIntervalMatch, 'Expected EDGE_WS_RX_MIN_INTERVAL_MS in edge_ws_server.h');
+  assert.equal(Number.parseInt(rxIntervalMatch[1], 10), 200);
+
+  const broadcastBody = extractFunctionBody(wsHeaderSource, 'void broadcast_text(');
+  assert.match(broadcastBody, /droppable_rx\s*=\s*\(len\s*>=\s*3u\s*&&\s*data\[0\]\s*==\s*'R'\s*&&\s*data\[1\]\s*==\s*'X'\s*&&\s*data\[2\]\s*==\s*' '\)/);
+  assert.match(broadcastBody, /if\s*\(droppable_rx\)/);
+  assert.match(broadcastBody, /\(now_ms\s*-\s*last_rx_broadcast_ms_\)\s*<\s*EDGE_WS_RX_MIN_INTERVAL_MS/);
+  assert.match(broadcastBody, /last_rx_broadcast_ms_\s*=\s*now_ms/);
+  assert.match(broadcastBody, /max_retries\s*=\s*droppable_rx\s*\?\s*0u\s*:\s*20u/);
+  assert.match(broadcastBody, /send_all\(slot\.fd,\s*frame,\s*frame_len,\s*max_retries\)/);
+
+  const sendAllBody = extractFunctionBody(wsHeaderSource, 'int send_all(');
+  assert.match(sendAllBody, /return\s*\(sent\s*>\s*0\)\s*\?\s*-1\s*:\s*0;/);
+});
