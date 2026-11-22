@@ -207,7 +207,8 @@ const THEME_STORAGE_KEY = 'knexflow.theme';
 const HOUSE_STORAGE_KEY = 'knexflow.house';
 
 let currentTheme = 'dark';
-let currentHouse = 'wis';
+let currentHouse = 'red';
+let activeHouse = 'red';
 
 try {
   const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
@@ -222,6 +223,7 @@ try {
   const savedHouse = localStorage.getItem(HOUSE_STORAGE_KEY);
   if (savedHouse && ['wis', 'red', 'green', 'blue', 'yellow'].includes(savedHouse)) {
     currentHouse = savedHouse;
+    activeHouse = savedHouse;
   }
 } catch {
   // localStorage blocked or unavailable
@@ -329,7 +331,8 @@ function applyTheme(theme) {
 
 function applyHouse(house) {
   const validHouses = ['wis', 'red', 'green', 'blue', 'yellow'];
-  currentHouse = validHouses.includes(house) ? house : 'wis';
+  currentHouse = validHouses.includes(house) ? house : 'red';
+  activeHouse = currentHouse;
   document.body.dataset.house = currentHouse;
   if (el.houseSelectorBar) {
     el.houseSelectorBar.querySelectorAll('.house-chip').forEach((chip) => {

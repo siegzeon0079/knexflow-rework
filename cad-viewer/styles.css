@@ -5,9 +5,34 @@
 
   /* House Accent Palette Anchors (Dark Defaults) */
   --house-amikoob-primary: #ff545d;
+  --house-amikoob-on-primary: #410006;
+  --house-amikoob-container: #7a0011;
+  --house-amikoob-on-container: #ffdad9;
+  --house-amikoob-crest: var(--house-amikoob-primary);
+
   --house-lita-primary: #2ad178;
+  --house-lita-on-primary: #003918;
+  --house-lita-container: #005a27;
+  --house-lita-on-container: #83fdb5;
+  --house-lita-crest: var(--house-lita-primary);
+
   --house-reveurs-primary: #4db3ff;
+  --house-reveurs-on-primary: #00335c;
+  --house-reveurs-container: #004b82;
+  --house-reveurs-on-container: #cbe6ff;
+  --house-reveurs-crest: var(--house-reveurs-primary);
+
   --house-isibindi-primary: #ffc746;
+  --house-isibindi-on-primary: #422d00;
+  --house-isibindi-container: #624300;
+  --house-isibindi-on-container: #ffe08a;
+  --house-isibindi-crest: var(--house-isibindi-primary);
+
+  --house-wis-primary: #5b8cff;
+  --house-wis-on-primary: #081c45;
+  --house-wis-container: #1b3266;
+  --house-wis-on-container: #d8e4ff;
+  --house-wis-crest: var(--wis-royal-blue);
 
   /* M3 Dark Surfaces (:root default) */
   color-scheme: dark;
@@ -31,6 +56,16 @@
   --md-sys-color-primary-container: #1b3266;
   --md-sys-color-on-primary-container: #d8e4ff;
 
+  /* M3 Secondary & Tonal Tokens (Dark Default) */
+  --md-sys-color-secondary: #bfc6dc;
+  --md-sys-color-on-secondary: #293041;
+  --md-sys-color-secondary-container: #3f4759;
+  --md-sys-color-on-secondary-container: #dbe2f9;
+
+  /* M3 Elevations */
+  --md-sys-elevation-1: 0 1px 3px 0 rgba(0, 0, 0, 0.3), 0 1px 2px -1px rgba(0, 0, 0, 0.2);
+  --md-sys-elevation-2: 0 3px 6px -2px rgba(0, 0, 0, 0.3), 0 2px 4px -2px rgba(0, 0, 0, 0.2);
+
   /* Legacy aliases mapped onto M3 tokens */
   --bg: var(--md-sys-color-background);
   --panel: var(--md-sys-color-surface);
@@ -50,9 +85,34 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --house-amikoob-primary: #c31d27;
+  --house-amikoob-on-primary: #ffffff;
+  --house-amikoob-container: #ffdad9;
+  --house-amikoob-on-container: #410006;
+  --house-amikoob-crest: var(--house-amikoob-primary);
+
   --house-lita-primary: #096b2b;
+  --house-lita-on-primary: #ffffff;
+  --house-lita-container: #a2f8c0;
+  --house-lita-on-container: #00210b;
+  --house-lita-crest: var(--house-lita-primary);
+
   --house-reveurs-primary: #005fa8;
+  --house-reveurs-on-primary: #ffffff;
+  --house-reveurs-container: #d1e4ff;
+  --house-reveurs-on-container: #001d36;
+  --house-reveurs-crest: var(--house-reveurs-primary);
+
   --house-isibindi-primary: #8c6200;
+  --house-isibindi-on-primary: #ffffff;
+  --house-isibindi-container: #ffdf9c;
+  --house-isibindi-on-container: #2b1c00;
+  --house-isibindi-crest: var(--house-isibindi-primary);
+
+  --house-wis-primary: #294a99;
+  --house-wis-on-primary: #ffffff;
+  --house-wis-container: #dbe4ff;
+  --house-wis-on-container: #0c2459;
+  --house-wis-crest: var(--wis-royal-blue);
 
   --md-sys-color-background: #f4f6fb;
   --md-sys-color-surface: #ffffff;
@@ -74,88 +134,98 @@
   --md-sys-color-primary-container: #dbe4ff;
   --md-sys-color-on-primary-container: #0c2459;
 
+  /* M3 Secondary & Tonal Tokens (Light Default) */
+  --md-sys-color-secondary: #575e71;
+  --md-sys-color-on-secondary: #ffffff;
+  --md-sys-color-secondary-container: #dbe2f9;
+  --md-sys-color-on-secondary-container: #141b2c;
+
+  /* M3 Elevations (Light) */
+  --md-sys-elevation-1: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.08);
+  --md-sys-elevation-2: 0 3px 6px -2px rgba(0, 0, 0, 0.12), 0 2px 4px -2px rgba(0, 0, 0, 0.08);
+
   --warn: #b45309;
 }
 
 /* 4 WIS Houses + WIS Default (Dark and Light) */
 /* WIS Lions (Default) */
 body[data-house="wis"] {
-  --house-crest: var(--wis-royal-blue);
-  --md-sys-color-primary: #5b8cff;
-  --md-sys-color-on-primary: #081c45;
-  --md-sys-color-primary-container: #1b3266;
-  --md-sys-color-on-primary-container: #d8e4ff;
+  --house-crest: var(--house-wis-crest);
+  --md-sys-color-primary: var(--house-wis-primary);
+  --md-sys-color-on-primary: var(--house-wis-on-primary);
+  --md-sys-color-primary-container: var(--house-wis-container);
+  --md-sys-color-on-primary-container: var(--house-wis-on-container);
 }
 :root[data-theme="light"] body[data-house="wis"] {
-  --house-crest: var(--wis-royal-blue);
-  --md-sys-color-primary: #294a99;
-  --md-sys-color-on-primary: #ffffff;
-  --md-sys-color-primary-container: #dbe4ff;
-  --md-sys-color-on-primary-container: #0c2459;
+  --house-crest: var(--house-wis-crest);
+  --md-sys-color-primary: var(--house-wis-primary);
+  --md-sys-color-on-primary: var(--house-wis-on-primary);
+  --md-sys-color-primary-container: var(--house-wis-container);
+  --md-sys-color-on-primary-container: var(--house-wis-on-container);
 }
 
 /* Red House - Amikoób */
 body[data-house="red"] {
-  --house-crest: var(--house-amikoob-primary);
-  --md-sys-color-primary: #ff545d;
-  --md-sys-color-on-primary: #410006;
-  --md-sys-color-primary-container: #7a0011;
-  --md-sys-color-on-primary-container: #ffdad9;
+  --house-crest: var(--house-amikoob-crest);
+  --md-sys-color-primary: var(--house-amikoob-primary);
+  --md-sys-color-on-primary: var(--house-amikoob-on-primary);
+  --md-sys-color-primary-container: var(--house-amikoob-container);
+  --md-sys-color-on-primary-container: var(--house-amikoob-on-container);
 }
 :root[data-theme="light"] body[data-house="red"] {
-  --house-crest: var(--house-amikoob-primary);
-  --md-sys-color-primary: #c31d27;
-  --md-sys-color-on-primary: #ffffff;
-  --md-sys-color-primary-container: #ffdad9;
-  --md-sys-color-on-primary-container: #410006;
+  --house-crest: var(--house-amikoob-crest);
+  --md-sys-color-primary: var(--house-amikoob-primary);
+  --md-sys-color-on-primary: var(--house-amikoob-on-primary);
+  --md-sys-color-primary-container: var(--house-amikoob-container);
+  --md-sys-color-on-primary-container: var(--house-amikoob-on-container);
 }
 
 /* Green House - Lì Tā Zhǔ Yì */
 body[data-house="green"] {
-  --house-crest: var(--house-lita-primary);
-  --md-sys-color-primary: #2ad178;
-  --md-sys-color-on-primary: #003918;
-  --md-sys-color-primary-container: #005a27;
-  --md-sys-color-on-primary-container: #83fdb5;
+  --house-crest: var(--house-lita-crest);
+  --md-sys-color-primary: var(--house-lita-primary);
+  --md-sys-color-on-primary: var(--house-lita-on-primary);
+  --md-sys-color-primary-container: var(--house-lita-container);
+  --md-sys-color-on-primary-container: var(--house-lita-on-container);
 }
 :root[data-theme="light"] body[data-house="green"] {
-  --house-crest: var(--house-lita-primary);
-  --md-sys-color-primary: #096b2b;
-  --md-sys-color-on-primary: #ffffff;
-  --md-sys-color-primary-container: #a2f8c0;
-  --md-sys-color-on-primary-container: #00210b;
+  --house-crest: var(--house-lita-crest);
+  --md-sys-color-primary: var(--house-lita-primary);
+  --md-sys-color-on-primary: var(--house-lita-on-primary);
+  --md-sys-color-primary-container: var(--house-lita-container);
+  --md-sys-color-on-primary-container: var(--house-lita-on-container);
 }
 
 /* Blue House - Rêveurs */
 body[data-house="blue"] {
-  --house-crest: var(--house-reveurs-primary);
-  --md-sys-color-primary: #4db3ff;
-  --md-sys-color-on-primary: #00335c;
-  --md-sys-color-primary-container: #004b82;
-  --md-sys-color-on-primary-container: #cbe6ff;
+  --house-crest: var(--house-reveurs-crest);
+  --md-sys-color-primary: var(--house-reveurs-primary);
+  --md-sys-color-on-primary: var(--house-reveurs-on-primary);
+  --md-sys-color-primary-container: var(--house-reveurs-container);
+  --md-sys-color-on-primary-container: var(--house-reveurs-on-container);
 }
 :root[data-theme="light"] body[data-house="blue"] {
-  --house-crest: var(--house-reveurs-primary);
-  --md-sys-color-primary: #005fa8;
-  --md-sys-color-on-primary: #ffffff;
-  --md-sys-color-primary-container: #d1e4ff;
-  --md-sys-color-on-primary-container: #001d36;
+  --house-crest: var(--house-reveurs-crest);
+  --md-sys-color-primary: var(--house-reveurs-primary);
+  --md-sys-color-on-primary: var(--house-reveurs-on-primary);
+  --md-sys-color-primary-container: var(--house-reveurs-container);
+  --md-sys-color-on-primary-container: var(--house-reveurs-on-container);
 }
 
 /* Yellow House - Isibindi */
 body[data-house="yellow"] {
-  --house-crest: var(--house-isibindi-primary);
-  --md-sys-color-primary: #ffc746;
-  --md-sys-color-on-primary: #422d00;
-  --md-sys-color-primary-container: #624300;
-  --md-sys-color-on-primary-container: #ffe08a;
+  --house-crest: var(--house-isibindi-crest);
+  --md-sys-color-primary: var(--house-isibindi-primary);
+  --md-sys-color-on-primary: var(--house-isibindi-on-primary);
+  --md-sys-color-primary-container: var(--house-isibindi-container);
+  --md-sys-color-on-primary-container: var(--house-isibindi-on-container);
 }
 :root[data-theme="light"] body[data-house="yellow"] {
-  --house-crest: var(--house-isibindi-primary);
-  --md-sys-color-primary: #8c6200;
-  --md-sys-color-on-primary: #ffffff;
-  --md-sys-color-primary-container: #ffdf9c;
-  --md-sys-color-on-primary-container: #2b1c00;
+  --house-crest: var(--house-isibindi-crest);
+  --md-sys-color-primary: var(--house-isibindi-primary);
+  --md-sys-color-on-primary: var(--house-isibindi-on-primary);
+  --md-sys-color-primary-container: var(--house-isibindi-container);
+  --md-sys-color-on-primary-container: var(--house-isibindi-on-container);
 }
 
 * {
@@ -186,9 +256,13 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 0 16px;
-  background: var(--panel);
+  background: var(--md-sys-color-surface-container-low);
+  border-top: 3px solid var(--wis-royal-blue);
   border-bottom: 1px solid var(--border);
+  box-shadow: var(--md-sys-elevation-1);
   gap: 12px;
+  position: relative;
+  z-index: 10;
 }
 
 .brand {
@@ -219,9 +293,14 @@ body {
 
 select,
 button,
-input[type="file"] {
+input[type="file"],
+input[type="range"] {
   font-family: inherit;
   font-size: 13px;
+}
+
+input[type="range"] {
+  accent-color: var(--md-sys-color-primary);
 }
 
 select,
@@ -229,13 +308,27 @@ select,
   background: var(--panel-alt);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 6px 10px;
+  border-radius: 9999px;
+  padding: 6px 14px;
   cursor: pointer;
+  transition: all 0.15s ease;
 }
 
-.btn:hover {
-  border-color: #465870;
+.btn:hover,
+select:hover {
+  border-color: var(--md-sys-color-outline);
+}
+
+#themeModeBtn {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  border-color: transparent;
+}
+
+#themeModeBtn:hover {
+  background: var(--md-sys-color-secondary-container);
+  border-color: transparent;
+  filter: brightness(1.08);
 }
 
 .btn-primary {
@@ -332,6 +425,29 @@ select,
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.sidebar .card {
+  border-top: 3px solid var(--md-sys-color-primary);
+  border-radius: 16px;
+  background: var(--md-sys-color-surface-container);
+  box-shadow: var(--md-sys-elevation-2);
+}
+
+.sidebar .card:nth-of-type(2) {
+  border-top-color: var(--house-isibindi-crest);
+}
+
+.sidebar .card:nth-of-type(3) {
+  border-top-color: var(--house-lita-crest);
+}
+
+.sidebar .card:nth-of-type(4) {
+  border-top-color: var(--md-sys-color-primary);
+}
+
+.sidebar .card:nth-of-type(5) {
+  border-top-color: var(--house-isibindi-crest);
 }
 
 .card-header {
@@ -810,8 +926,8 @@ select,
   background: var(--panel-alt);
   color: var(--muted);
   border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 4px 10px;
+  border-radius: 9999px;
+  padding: 4px 12px;
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
@@ -829,6 +945,41 @@ select,
   color: var(--md-sys-color-on-primary-container);
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
+}
+
+.house-chip[data-house-color="red"].active {
+  background: var(--house-amikoob-container);
+  color: var(--house-amikoob-on-container);
+  border-color: var(--house-amikoob-primary);
+  box-shadow: 0 0 0 1px var(--house-amikoob-primary);
+}
+
+.house-chip[data-house-color="green"].active {
+  background: var(--house-lita-container);
+  color: var(--house-lita-on-container);
+  border-color: var(--house-lita-primary);
+  box-shadow: 0 0 0 1px var(--house-lita-primary);
+}
+
+.house-chip[data-house-color="blue"].active {
+  background: var(--house-reveurs-container);
+  color: var(--house-reveurs-on-container);
+  border-color: var(--house-reveurs-primary);
+  box-shadow: 0 0 0 1px var(--house-reveurs-primary);
+}
+
+.house-chip[data-house-color="yellow"].active {
+  background: var(--house-isibindi-container);
+  color: var(--house-isibindi-on-container);
+  border-color: var(--house-isibindi-primary);
+  box-shadow: 0 0 0 1px var(--house-isibindi-primary);
+}
+
+.house-chip[data-house-color="wis"].active {
+  background: var(--house-wis-container);
+  color: var(--house-wis-on-container);
+  border-color: var(--house-wis-primary);
+  box-shadow: 0 0 0 1px var(--house-wis-primary);
 }
 
 .house-chip-dot {
@@ -909,6 +1060,41 @@ select,
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
   border-color: var(--accent);
+}
+
+[data-theme="light"] .house-chip[data-house-color="red"].active {
+  background: var(--house-amikoob-container);
+  color: var(--house-amikoob-on-container);
+  border-color: var(--house-amikoob-primary);
+  box-shadow: 0 0 0 1px var(--house-amikoob-primary);
+}
+
+[data-theme="light"] .house-chip[data-house-color="green"].active {
+  background: var(--house-lita-container);
+  color: var(--house-lita-on-container);
+  border-color: var(--house-lita-primary);
+  box-shadow: 0 0 0 1px var(--house-lita-primary);
+}
+
+[data-theme="light"] .house-chip[data-house-color="blue"].active {
+  background: var(--house-reveurs-container);
+  color: var(--house-reveurs-on-container);
+  border-color: var(--house-reveurs-primary);
+  box-shadow: 0 0 0 1px var(--house-reveurs-primary);
+}
+
+[data-theme="light"] .house-chip[data-house-color="yellow"].active {
+  background: var(--house-isibindi-container);
+  color: var(--house-isibindi-on-container);
+  border-color: var(--house-isibindi-primary);
+  box-shadow: 0 0 0 1px var(--house-isibindi-primary);
+}
+
+[data-theme="light"] .house-chip[data-house-color="wis"].active {
+  background: var(--house-wis-container);
+  color: var(--house-wis-on-container);
+  border-color: var(--house-wis-primary);
+  box-shadow: 0 0 0 1px var(--house-wis-primary);
 }
 
 [data-theme="light"] .dsl-editor {

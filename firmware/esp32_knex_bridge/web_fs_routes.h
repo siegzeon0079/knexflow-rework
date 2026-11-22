@@ -15,10 +15,10 @@ struct WebFsRoute {
 static constexpr size_t WEB_FS_ROUTE_COUNT = 76;
 
 static const WebFsRoute WEB_FS_ROUTES[] = {
-  { "/css/custom.css", "/w/000.gz", "text/css; charset=utf-8", 9701u },
+  { "/css/custom.css", "/w/000.gz", "text/css; charset=utf-8", 10708u },
   { "/css/tailwind.src.css", "/w/001.gz", "text/css; charset=utf-8", 63u },
   { "/favicon.ico", "/w/002.gz", "image/x-icon", 43838u },
-  { "/index.html", "/w/003.gz", "text/html; charset=utf-8", 29505u },
+  { "/index.html", "/w/003.gz", "text/html; charset=utf-8", 29555u },
   { "/js/android-bridge.js", "/w/004.gz", "application/javascript; charset=utf-8", 2192u },
   { "/js/app.js", "/w/005.gz", "application/javascript; charset=utf-8", 17738u },
   { "/js/arena-controller.js", "/w/006.gz", "application/javascript; charset=utf-8", 3940u },
