@@ -51,12 +51,12 @@
   --house-isibindi-container: #5c4308;
   --house-isibindi-on-container: #ffdf9b;
   --house-isibindi-crest: #ffc746;
-  /* Default House Accent (Amikoób Red, matching esp32-edge pilot) */
-  --md-sys-color-primary: var(--house-amikoob-primary);
-  --md-sys-color-on-primary: var(--house-amikoob-on-primary);
-  --md-sys-color-primary-container: var(--house-amikoob-container);
-  --md-sys-color-on-primary-container: var(--house-amikoob-on-container);
-  --house-crest-accent: var(--house-amikoob-crest);
+  /* Default Primary Accent (WIS Blue / Rêveurs, matching CAD Viewer) */
+  --md-sys-color-primary: var(--house-reveurs-primary);
+  --md-sys-color-on-primary: var(--house-reveurs-on-primary);
+  --md-sys-color-primary-container: var(--house-reveurs-container);
+  --md-sys-color-on-primary-container: var(--house-reveurs-on-container);
+  --house-crest-accent: var(--house-reveurs-crest);
 }
 
 html[data-theme="light"] {
@@ -512,9 +512,9 @@ body {
 
 /* Studio 2.0 Segmented Mode Control Track */
 .program-mode-tabs {
-  background-color: #0b1322 !important;
-  border: 1px solid #1e293b !important;
-  border-radius: 0.55rem !important;
+  background-color: var(--md-sys-color-surface-container-lowest) !important;
+  border: 1px solid var(--md-sys-color-outline-variant) !important;
+  border-radius: 9999px !important;
   padding: 3px !important;
   display: inline-flex !important;
   align-items: center !important;
@@ -527,15 +527,15 @@ body {
 
 .editor-mode-button {
   height: 100%;
-  padding: 0 0.5rem;
+  padding: 0 0.65rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-  color: #94a3b8;
+  color: var(--md-sys-color-on-surface-variant);
   background-color: transparent;
   border: 1px solid transparent;
-  border-radius: 0.38rem;
+  border-radius: 9999px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -548,33 +548,33 @@ body {
 }
 
 .editor-mode-button:hover:not(.active) {
-  color: #f1f5f9;
-  background-color: rgba(255, 255, 255, 0.05);
+  color: var(--md-sys-color-on-surface);
+  background-color: var(--md-sys-color-surface-container-high);
 }
 
 /* Active Segmented Tab Pill (Blocks, KinexBasic, SFC) */
 .editor-mode-button.active {
-  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%) !important;
-  border: 1px solid rgba(249, 115, 22, 0.5) !important;
-  color: #fb923c !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 10px rgba(249, 115, 22, 0.22) !important;
+  background: var(--md-sys-color-secondary-container) !important;
+  border: 1px solid var(--md-sys-color-primary) !important;
+  color: var(--md-sys-color-on-secondary-container) !important;
+  box-shadow: none !important;
 }
 
 /* Debugger Tab Pill */
 #debuggerModeBtn {
-  color: #38bdf8;
+  color: var(--md-sys-color-primary);
 }
 
 #debuggerModeBtn:hover:not(.active) {
-  color: #7dd3fc;
-  background-color: rgba(56, 189, 248, 0.08);
+  color: var(--md-sys-color-on-surface);
+  background-color: var(--md-sys-color-surface-container-high);
 }
 
 #debuggerModeBtn.active {
-  background: linear-gradient(180deg, #0e2a38 0%, #081d26 100%) !important;
-  border: 1px solid rgba(6, 182, 212, 0.6) !important;
-  color: #22d3ee !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 10px rgba(6, 182, 212, 0.25) !important;
+  background: var(--md-sys-color-primary-container) !important;
+  border: 1px solid var(--md-sys-color-primary) !important;
+  color: var(--md-sys-color-on-primary-container) !important;
+  box-shadow: none !important;
 }
 
 /* Eliminate Harsh Browser White Focus Rings */
@@ -586,18 +586,18 @@ body {
 }
 
 .editor-mode-button:focus-visible {
-  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.4) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--md-sys-color-primary) 40%, transparent) !important;
 }
 
 /* Hardware Dock Toggle Button */
 #toggleHardwareDockBtn {
   height: 2.15rem;
-  padding: 0 0.75rem;
+  padding: 0 0.8rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.04em;
-  border-radius: 0.5rem;
+  border-radius: 9999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -609,22 +609,22 @@ body {
 
 /* Dock Open (Active State) */
 #toggleHardwareDockBtn.active {
-  background: linear-gradient(180deg, rgba(249, 115, 22, 0.18) 0%, rgba(194, 65, 12, 0.25) 100%) !important;
-  border: 1px solid rgba(249, 115, 22, 0.55) !important;
-  color: #fb923c !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 10px rgba(249, 115, 22, 0.2) !important;
+  background: var(--house-lita-container) !important;
+  border: 1px solid var(--house-lita-primary) !important;
+  color: var(--house-lita-on-container) !important;
+  box-shadow: none !important;
 }
 
 #toggleHardwareDockBtn:not(.active) {
-  background-color: #0b1322 !important;
-  border: 1px solid #1e293b !important;
-  color: #94a3b8 !important;
+  background-color: var(--md-sys-color-surface-container-high) !important;
+  border: 1px solid var(--md-sys-color-outline-variant) !important;
+  color: var(--md-sys-color-on-surface-variant) !important;
   box-shadow: none !important;
 }
 
 #toggleHardwareDockBtn:hover {
-  border-color: rgba(249, 115, 22, 0.75) !important;
-  color: #fdba74 !important;
+  border-color: var(--md-sys-color-primary) !important;
+  color: var(--md-sys-color-on-surface) !important;
 }
 
 .text-editor-layout {
@@ -1272,7 +1272,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   z-index: 1;
 }
 
-/* Hero RUN Button Tactical Styling */
+/* Hero RUN Button M3 Primary Pill Styling */
 #runProgramBtn {
   min-width: 5.25rem;
   height: 2.15rem;
@@ -1284,32 +1284,29 @@ input[type="range"]::-webkit-slider-thumb:hover {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  border-radius: 0.5rem;
-  border: 1px solid #10b981;
-  background: linear-gradient(180deg, #10b981 0%, #059669 100%);
-  color: #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 10px rgba(16, 185, 129, 0.35);
+  border-radius: 9999px;
+  border: 1px solid var(--md-sys-color-primary);
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  box-shadow: var(--md-sys-elevation-1);
   cursor: pointer;
   transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
   box-sizing: border-box;
 }
 
 #runProgramBtn:hover:not(:disabled) {
-  background: linear-gradient(180deg, #34d399 0%, #059669 100%);
-  border-color: #34d399;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4), 0 0 16px rgba(52, 211, 153, 0.5);
+  filter: brightness(1.08);
   transform: translateY(-1px);
 }
 
 #runProgramBtn:active:not(:disabled) {
   transform: translateY(1px);
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
 }
 
 #runProgramBtn:disabled {
-  background: #06190f !important;
-  border-color: #0d381e !important;
-  color: #34d399 !important;
+  background: var(--md-sys-color-surface-container-high) !important;
+  border-color: var(--md-sys-color-outline-variant) !important;
+  color: var(--md-sys-color-on-surface-variant) !important;
   box-shadow: none !important;
   cursor: not-allowed;
   opacity: 0.65 !important;
@@ -1317,11 +1314,11 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
 #runProgramBtn:disabled svg,
 #runProgramBtn:disabled i {
-  color: #34d399 !important;
-  fill: #34d399 !important;
+  color: var(--md-sys-color-on-surface-variant) !important;
+  fill: var(--md-sys-color-on-surface-variant) !important;
 }
 
-/* STOP Button Hardware Styling */
+/* STOP Button M3 Error-Container Pill Styling */
 #editorStopProgramBtn {
   min-width: 5.25rem;
   height: 2.15rem;
@@ -1333,20 +1330,18 @@ input[type="range"]::-webkit-slider-thumb:hover {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  border-radius: 0.5rem;
-  border: 1px solid #f43f5e;
-  background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%);
-  color: #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 10px rgba(244, 63, 94, 0.35);
+  border-radius: 9999px;
+  border: 1px solid var(--md-sys-color-error);
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+  box-shadow: var(--md-sys-elevation-1);
   cursor: pointer;
   transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
   box-sizing: border-box;
 }
 
 #editorStopProgramBtn:hover:not(:disabled) {
-  background: linear-gradient(180deg, #fb7185 0%, #be123c 100%);
-  border-color: #fb7185;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4), 0 0 16px rgba(251, 113, 133, 0.5);
+  filter: brightness(1.08);
   transform: translateY(-1px);
 }
 
@@ -1355,18 +1350,18 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 #editorStopProgramBtn:disabled {
-  background: #17070a !important;
-  border-color: #380f18 !important;
-  color: #9f1239 !important;
+  background: var(--md-sys-color-error-container) !important;
+  border-color: var(--md-sys-color-error) !important;
+  color: var(--md-sys-color-on-error-container) !important;
   box-shadow: none !important;
   cursor: not-allowed;
-  opacity: 0.65 !important;
+  opacity: 0.5 !important;
 }
 
 #editorStopProgramBtn:disabled svg,
 #editorStopProgramBtn:disabled i {
-  color: #9f1239 !important;
-  fill: #9f1239 !important;
+  color: var(--md-sys-color-on-error-container) !important;
+  fill: var(--md-sys-color-on-error-container) !important;
 }
 
 /* Action Bar Height Uniformity & Proportions */
@@ -2210,5 +2205,66 @@ html[data-theme="light"] .text-blue-300,
 html[data-theme="light"] .text-blue-400 {
   color: #1d4ed8;
 }
+
+/* M3 Primary Action Pills (aligned with CAD Viewer & esp32-edge) */
+body #saveProgramBtn,
+body #headerFlashBtn,
+body #compileUploadProgramBtn,
+body #sendRotationRequestBtn {
+  border-radius: 9999px;
+  background-image: none !important;
+  background-color: var(--md-sys-color-primary) !important;
+  border-color: var(--md-sys-color-primary) !important;
+  color: var(--md-sys-color-on-primary) !important;
+}
+
+body #clearProgramBtn,
+body #libraryDropdownBtn,
+body #packageDropdownBtn,
+body #arenaResetBtn,
+body #arenaClearTrailBtn {
+  border-radius: 9999px;
+  background-image: none;
+  background-color: var(--md-sys-color-surface-container-high);
+  border-color: var(--md-sys-color-outline);
+  color: var(--md-sys-color-on-surface);
+}
+
+body #stopProgramBtn {
+  border-radius: 9999px;
+  background-color: var(--md-sys-color-error-container);
+  border-color: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error-container);
+}
+
+/* Signature 3px WIS Casas de Valores Card Top Borders (placed last to win over border-slate-800) */
+body .m3-panel,
+html[data-theme="light"] .m3-panel {
+  background-color: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 16px;
+  box-shadow: var(--md-sys-elevation-2);
+}
+
+body .m3-panel-red,
+html[data-theme="light"] .m3-panel-red {
+  border-top: 3px solid var(--house-amikoob-primary) !important;
+}
+
+body .m3-panel-gold,
+html[data-theme="light"] .m3-panel-gold {
+  border-top: 3px solid var(--house-isibindi-crest) !important;
+}
+
+body .m3-panel-green,
+html[data-theme="light"] .m3-panel-green {
+  border-top: 3px solid var(--house-lita-crest) !important;
+}
+
+body .m3-panel-blue,
+html[data-theme="light"] .m3-panel-blue {
+  border-top: 3px solid var(--house-reveurs-primary) !important;
+}
+
 
 
