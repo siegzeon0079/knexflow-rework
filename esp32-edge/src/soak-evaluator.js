@@ -24,6 +24,7 @@ export const DEFAULT_SOAK_THRESHOLDS = Object.freeze({
   minSamples: 1,
   requireStopLatency: true,
   requireUsbConnected: false,
+  requireDisarmedOnUsbFault: false,
 });
 
 export const TEN_MINUTE_SOAK_THRESHOLDS = Object.freeze({
@@ -297,6 +298,7 @@ export function parseSoakLogText(logText, options = {}) {
       }
       stats.statusLines += 1;
       const fields = {
+        armed: parsed.armed,
         freeInternalSramKb: parsed.sramFreeKb,
         fps: parsed.fps,
         usbOk: parsed.usbOk,
@@ -429,6 +431,8 @@ export function evaluateSoakSamples(samples, thresholds = {}) {
       durationSec: 0,
       minFreeInternalSramKb: null,
       usbHidDisconnects: 0,
+      usbHidReconnects: 0,
+      unsafeUsbFaultArmedSamples: 0,
       usbConnectedSamples: 0,
       p95UsbLoopMs: null,
       maxUsbLoopMs: null,
@@ -468,6 +472,8 @@ export function evaluateSoakSamples(samples, thresholds = {}) {
 
   let minFreeInternalSramKb = null;
   let usbHidDisconnects = 0;
+  let usbHidReconnects = 0;
+  let unsafeUsbFaultArmedSamples = 0;
   let usbConnectedSamples = 0;
   let sawUsbOkField = false;
   let prevUsbOk = null;
@@ -568,6 +574,19 @@ export function evaluateSoakSamples(samples, thresholds = {}) {
         if (currUsbOk) usbConnectedSamples += 1;
         if (prevUsbOk === true && currUsbOk === false && sampleExplicitDisconnects === 0) {
           usbHidDisconnects += 1;
+        }
+        const reconnected = prevUsbOk === false && currUsbOk === true;
+        if (reconnected) {
+          usbHidReconnects += 1;
+        }
+        let sampleArmed = null;
+        if (typeof sample.armed === 'boolean') {
+          sampleArmed = sample.armed;
+        } else if (sample.arm === 0 || sample.arm === 1 || sample.arm === '0' || sample.arm === '1') {
+          sampleArmed = Number(sample.arm) === 1;
+        }
+        if (sampleArmed === true && (!currUsbOk || reconnected)) {
+          unsafeUsbFaultArmedSamples += 1;
         }
         prevUsbOk = currUsbOk;
       }
@@ -775,6 +794,22 @@ export function evaluateSoakSamples(samples, thresholds = {}) {
     warnings.push('USB-OTG K\'NEX HID was never ready (usb_ok=0 across all samples; bench run without K\'NEX box).');
   }
 
+  // 9. Optional disarmed-on-USB-fault failsafe check (Task E6.2)
+  if (resolved.requireDisarmedOnUsbFault) {
+    const disarmedFaultPassed = unsafeUsbFaultArmedSamples === 0;
+    gates.disarmedOnUsbFault = {
+      passed: disarmedFaultPassed,
+      actual: unsafeUsbFaultArmedSamples,
+      threshold: 0,
+      comparator: '===',
+    };
+    if (!disarmedFaultPassed) {
+      failures.push(
+        `Unsafe armed state observed during USB disconnect or reconnect (${unsafeUsbFaultArmedSamples} sample(s)).`,
+      );
+    }
+  }
+
   if (maxI2sErrors > 0) {
     warnings.push(`I2S audio read errors observed (max i2s_err=${maxI2sErrors}).`);
   }
@@ -787,6 +822,8 @@ export function evaluateSoakSamples(samples, thresholds = {}) {
       durationSec,
       minFreeInternalSramKb: roundedMinSram,
       usbHidDisconnects,
+      usbHidReconnects,
+      unsafeUsbFaultArmedSamples,
       usbConnectedSamples,
       p95UsbLoopMs,
       maxUsbLoopMs: roundedMaxLoop,

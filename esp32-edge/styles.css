@@ -1,14 +1,207 @@
+/* ============================================================================
+ * K'NEX Flow // ESP32-S3 Edge Workbench
+ * Material Design 3 + WIS "Casas de Valores" (4 Houses) Color System
+ * Reference: https://www.wis.edu.hn/en/casas-de-valores
+ * ========================================================================== */
+
 :root {
-  --bg: #0f141c;
-  --panel: #171f2b;
-  --panel-border: #283447;
-  --text: #e6edf7;
-  --muted: #8fa3bf;
-  --accent: #38bdf8;
-  --ok: #22c55e;
-  --warn: #f59e0b;
-  --danger: #ef4444;
+  color-scheme: dark;
+
+  /* WIS Institutional Anchors */
+  --wis-royal-blue: #294a99;
+  --wis-lion-gold: #ffdc0e;
+
+  /* M3 Typography & Shape Tokens */
+  --md-sys-typescale-font: "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --md-sys-shape-corner-small: 8px;
+  --md-sys-shape-corner-medium: 12px;
+  --md-sys-shape-corner-large: 16px;
+  --md-sys-shape-corner-full: 9999px;
+  --md-sys-elevation-1: 0 1px 3px rgba(0, 0, 0, 0.36), 0 1px 2px rgba(0, 0, 0, 0.24);
+  --md-sys-elevation-2: 0 4px 12px rgba(0, 0, 0, 0.42), 0 2px 4px rgba(0, 0, 0, 0.28);
+
+  /* M3 Dark Surface Hierarchy (WIS Deep Navy) */
+  --md-sys-color-background: #0b101b;
+  --md-sys-color-surface: #0f1624;
+  --md-sys-color-surface-container-lowest: #080c15;
+  --md-sys-color-surface-container-low: #131c2e;
+  --md-sys-color-surface-container: #182338;
+  --md-sys-color-surface-container-high: #1f2d47;
+  --md-sys-color-surface-container-highest: #283856;
+  --md-sys-color-on-surface: #e4e9f4;
+  --md-sys-color-on-surface-variant: #9aa8c2;
+  --md-sys-color-outline: #4b5c7b;
+  --md-sys-color-outline-variant: #29364f;
+
+  /* M3 Semantic Status & Error Roles */
+  --md-sys-color-secondary: #8fb4ff;
+  --md-sys-color-secondary-container: #1b3266;
+  --md-sys-color-on-secondary-container: #d8e4ff;
+  --md-sys-color-tertiary: #ffc746;
+  --md-sys-color-tertiary-container: #5c4308;
+  --md-sys-color-on-tertiary-container: #ffe299;
+  --md-sys-color-error: #ff545d;
+  --md-sys-color-on-error: #ffffff;
+  --md-sys-color-error-container: #7a141c;
+  --md-sys-color-on-error-container: #ffd9db;
+  --md-sys-color-success: #2ad178;
+  --md-sys-color-success-container: #0c4d28;
+  --md-sys-color-on-success-container: #c2f7d8;
+
+  /* 4 WIS Houses of Values (Dark Mode M3 Roles) */
+  /* 1. Amikoob (Red - Convivencia & Lions Identity) */
+  --house-amikoob-primary: #ff545d;
+  --house-amikoob-on-primary: #2a0408;
+  --house-amikoob-container: #5a141d;
+  --house-amikoob-on-container: #ffdad9;
+  --house-amikoob-crest: #e41e26;
+
+  /* 2. Li Ta Zhu Yi (Green - Altruism & Solidarity) */
+  --house-lita-primary: #2ad178;
+  --house-lita-on-primary: #032612;
+  --house-lita-container: #095e1a;
+  --house-lita-on-container: #b6f2cb;
+  --house-lita-crest: #13af5e;
+
+  /* 3. Reveurs (Blue - Creativity & Leadership) */
+  --house-reveurs-primary: #4db3ff;
+  --house-reveurs-on-primary: #03213c;
+  --house-reveurs-container: #04437a;
+  --house-reveurs-on-container: #d4e3ff;
+  --house-reveurs-crest: #0074d3;
+
+  /* 4. Isibindi (Gold / Yellow - Courage & Integrity) */
+  --house-isibindi-primary: #ffc746;
+  --house-isibindi-on-primary: #2b1d00;
+  --house-isibindi-container: #5c4308;
+  --house-isibindi-on-container: #ffdf9b;
+  --house-isibindi-crest: #ffc746;
+
+  /* Active Primary (defaults to Amikoob; overridden by body[data-house]) */
+  --md-sys-color-primary: var(--house-amikoob-primary);
+  --md-sys-color-on-primary: var(--house-amikoob-on-primary);
+  --md-sys-color-primary-container: var(--house-amikoob-container);
+  --md-sys-color-on-primary-container: var(--house-amikoob-on-container);
+  --house-crest-accent: var(--house-amikoob-crest);
+
+  /* Legacy Aliases */
+  --bg: var(--md-sys-color-background);
+  --panel: var(--md-sys-color-surface-container);
+  --panel-border: var(--md-sys-color-outline-variant);
+  --text: var(--md-sys-color-on-surface);
+  --muted: var(--md-sys-color-on-surface-variant);
+  --accent: var(--md-sys-color-primary);
+  --ok: var(--md-sys-color-success);
+  --warn: var(--house-isibindi-primary);
+  --danger: var(--md-sys-color-error);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* M3 Light Surface Hierarchy (WIS Crisp Institutional) */
+  --md-sys-color-background: #f4f6fb;
+  --md-sys-color-surface: #ffffff;
+  --md-sys-color-surface-container-lowest: #ffffff;
+  --md-sys-color-surface-container-low: #eef2f9;
+  --md-sys-color-surface-container: #eaedf5;
+  --md-sys-color-surface-container-high: #dfe4f0;
+  --md-sys-color-surface-container-highest: #d3dae9;
+  --md-sys-color-on-surface: #171c26;
+  --md-sys-color-on-surface-variant: #4c5870;
+  --md-sys-color-outline: #77839b;
+  --md-sys-color-outline-variant: #c8d0e0;
+  --md-sys-elevation-1: 0 1px 3px rgba(17, 28, 56, 0.10), 0 1px 2px rgba(17, 28, 56, 0.06);
+  --md-sys-elevation-2: 0 4px 12px rgba(17, 28, 56, 0.12), 0 2px 4px rgba(17, 28, 56, 0.06);
+
+  --md-sys-color-secondary: #294a99;
+  --md-sys-color-secondary-container: #dbe4ff;
+  --md-sys-color-on-secondary-container: #0c2459;
+  --md-sys-color-tertiary: #8c6200;
+  --md-sys-color-tertiary-container: #ffdf9b;
+  --md-sys-color-on-tertiary-container: #2b1d00;
+  --md-sys-color-error: #ba1a22;
+  --md-sys-color-on-error: #ffffff;
+  --md-sys-color-error-container: #ffd9db;
+  --md-sys-color-on-error-container: #410006;
+  --md-sys-color-success: #0d7a3e;
+  --md-sys-color-success-container: #b6f2cb;
+  --md-sys-color-on-success-container: #032612;
+
+  /* 4 WIS Houses of Values (Light Mode M3 Roles) */
+  --house-amikoob-primary: #c31d27;
+  --house-amikoob-on-primary: #ffffff;
+  --house-amikoob-container: #ffdad9;
+  --house-amikoob-on-container: #410006;
+  --house-amikoob-crest: #c31d27;
+
+  --house-lita-primary: #096b2b;
+  --house-lita-on-primary: #ffffff;
+  --house-lita-container: #b6f2cb;
+  --house-lita-on-container: #00210b;
+  --house-lita-crest: #13af5e;
+
+  --house-reveurs-primary: #005fa8;
+  --house-reveurs-on-primary: #ffffff;
+  --house-reveurs-container: #d4e3ff;
+  --house-reveurs-on-container: #001c38;
+  --house-reveurs-crest: #0074d3;
+
+  --house-isibindi-primary: #8c6200;
+  --house-isibindi-on-primary: #ffffff;
+  --house-isibindi-container: #ffdf9b;
+  --house-isibindi-on-container: #2b1d00;
+  --house-isibindi-crest: #d29d20;
+}
+
+/* Active House Mapping */
+body[data-house="red"] {
+  --md-sys-color-primary: var(--house-amikoob-primary);
+  --md-sys-color-on-primary: var(--house-amikoob-on-primary);
+  --md-sys-color-primary-container: var(--house-amikoob-container);
+  --md-sys-color-on-primary-container: var(--house-amikoob-on-container);
+  --house-crest-accent: var(--house-amikoob-crest);
+}
+
+body[data-house="green"] {
+  --md-sys-color-primary: var(--house-lita-primary);
+  --md-sys-color-on-primary: var(--house-lita-on-primary);
+  --md-sys-color-primary-container: var(--house-lita-container);
+  --md-sys-color-on-primary-container: var(--house-lita-on-container);
+  --house-crest-accent: var(--house-lita-crest);
+}
+
+body[data-house="blue"] {
+  --md-sys-color-primary: var(--house-reveurs-primary);
+  --md-sys-color-on-primary: var(--house-reveurs-on-primary);
+  --md-sys-color-primary-container: var(--house-reveurs-container);
+  --md-sys-color-on-primary-container: var(--house-reveurs-on-container);
+  --house-crest-accent: var(--house-reveurs-crest);
+}
+
+body[data-house="yellow"] {
+  --md-sys-color-primary: var(--house-isibindi-primary);
+  --md-sys-color-on-primary: var(--house-isibindi-on-primary);
+  --md-sys-color-primary-container: var(--house-isibindi-container);
+  --md-sys-color-on-primary-container: var(--house-isibindi-on-container);
+  --house-crest-accent: var(--house-isibindi-crest);
+}
+
+body[data-house="orange"] {
+  --md-sys-color-primary: #fb923c;
+  --md-sys-color-on-primary: #2b1400;
+  --md-sys-color-primary-container: #5c2a00;
+  --md-sys-color-on-primary-container: #ffdfbf;
+  --house-crest-accent: #f97316;
+}
+
+:root[data-theme="light"] body[data-house="orange"] {
+  --md-sys-color-primary: #b84a00;
+  --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: #ffdbc7;
+  --md-sys-color-on-primary-container: #381400;
+  --house-crest-accent: #e65c00;
 }
 
 * {
@@ -17,16 +210,18 @@
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-  background: var(--bg);
-  color: var(--text);
+  font-family: var(--md-sys-typescale-font);
+  background: var(--md-sys-color-background);
+  color: var(--md-sys-color-on-surface);
   font-size: 13px;
+  transition: background-color 160ms ease, color 160ms ease;
 }
 
 .hidden {
   display: none !important;
 }
 
+/* M3 Top App Bar */
 .safety-topbar {
   display: flex;
   flex-wrap: wrap;
@@ -34,8 +229,10 @@ body {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 16px;
-  background: #121822;
-  border-bottom: 1px solid var(--panel-border);
+  background: var(--md-sys-color-surface-container-low);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  border-top: 3px solid var(--wis-royal-blue);
+  box-shadow: var(--md-sys-elevation-1);
 }
 
 .brand-block {
@@ -48,20 +245,21 @@ body {
   margin: 0;
   font-size: 15px;
   font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
 .subtitle {
   margin: 2px 0 0;
   font-size: 11px;
-  color: var(--muted);
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .badge-side {
-  background: #1e293b;
-  color: var(--accent);
-  border: 1px solid #334155;
-  padding: 4px 8px;
-  border-radius: 4px;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  border: 1px solid var(--wis-royal-blue);
+  padding: 4px 10px;
+  border-radius: var(--md-sys-shape-corner-full);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -79,38 +277,58 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  background: #0b0f16;
-  border: 1px solid var(--panel-border);
+  padding: 4px 10px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid var(--md-sys-color-outline-variant);
   font-family: var(--mono);
   font-size: 11px;
+  color: var(--md-sys-color-on-surface);
 }
 
 .neopixel-dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #1f2937;
-  box-shadow: 0 0 0 1px #374151;
+  background: var(--md-sys-color-surface-container-highest);
+  box-shadow: 0 0 0 1px var(--md-sys-color-outline);
 }
 
 .inline-field {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--muted);
+  color: var(--md-sys-color-on-surface-variant);
   font-size: 11px;
 }
 
 input,
 select {
-  background: #0d121a;
-  color: var(--text);
-  border: 1px solid #2e3b50;
-  border-radius: 5px;
-  padding: 5px 7px;
+  background: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface);
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-corner-small);
+  padding: 5px 8px;
   font-size: 12px;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+input:focus,
+select:focus {
+  outline: none;
+  border-color: var(--md-sys-color-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--md-sys-color-primary) 28%, transparent);
+}
+
+input[type="range"] {
+  accent-color: var(--md-sys-color-primary);
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--md-sys-color-primary);
 }
 
 .ws-input {
@@ -118,77 +336,119 @@ select {
   font-family: var(--mono);
 }
 
+/* M3 Buttons */
 .btn {
-  border: 1px solid #334155;
-  background: #1e293b;
-  color: var(--text);
-  padding: 6px 10px;
-  border-radius: 5px;
+  border: 1px solid var(--md-sys-color-outline);
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  padding: 6px 12px;
+  border-radius: var(--md-sys-shape-corner-full);
   cursor: pointer;
   font-size: 12px;
   font-weight: 600;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 80ms ease;
 }
 
 .btn:hover {
-  filter: brightness(1.12);
+  background: var(--md-sys-color-surface-container-highest);
+}
+
+.btn:active {
+  transform: scale(0.98);
+}
+
+.btn-secondary {
+  background: var(--md-sys-color-surface-container-high);
+  border-color: var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface);
+}
+
+.btn-tonal {
+  background: var(--md-sys-color-secondary-container);
+  border-color: transparent;
+  color: var(--md-sys-color-on-secondary-container);
 }
 
 .btn-primary {
-  background: #0284c7;
-  border-color: #0ea5e9;
+  background: var(--md-sys-color-primary);
+  border-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.btn-primary:hover {
+  background: var(--md-sys-color-primary);
+  filter: brightness(1.08);
 }
 
 .btn-arm {
-  background: #1e293b;
-  border-color: var(--warn);
-  color: var(--warn);
+  background: var(--md-sys-color-tertiary-container);
+  border-color: var(--house-isibindi-crest);
+  color: var(--md-sys-color-on-tertiary-container);
 }
 
 .btn-arm.armed {
-  background: #14532d;
-  border-color: var(--ok);
-  color: #dcfce7;
+  background: var(--house-lita-container);
+  border-color: var(--house-lita-primary);
+  color: var(--house-lita-on-container);
 }
 
 .btn-estop {
-  background: #991b1b;
-  border-color: var(--danger);
-  color: #fff;
+  background: var(--house-amikoob-crest);
+  border-color: var(--house-amikoob-primary);
+  color: #ffffff;
   font-weight: 800;
+  box-shadow: var(--md-sys-elevation-1);
+}
+
+.btn-estop:hover {
+  background: var(--house-amikoob-crest);
+  filter: brightness(1.1);
 }
 
 .btn-cmd-stop {
-  border-color: var(--danger);
-  color: #fecaca;
-  background: #450a0a;
+  border-color: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error-container);
+  background: var(--md-sys-color-error-container);
 }
 
 .status-pill,
-.chip {
-  padding: 3px 8px;
-  border-radius: 4px;
+.chip,
+.toggle-chip {
+  padding: 4px 10px;
+  border-radius: var(--md-sys-shape-corner-full);
   font-size: 11px;
   font-family: var(--mono);
-  background: #0d121a;
-  border: 1px solid var(--panel-border);
+  background: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface);
+}
+
+.toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  font-family: var(--md-sys-typescale-font);
 }
 
 .chip-ok {
-  color: var(--ok);
-  border-color: #14532d;
+  color: var(--md-sys-color-on-success-container);
+  background: var(--md-sys-color-success-container);
+  border-color: var(--md-sys-color-success);
 }
 
 .chip-err {
-  color: #fecaca;
-  border-color: var(--danger);
-  background: #450a0a;
+  color: var(--md-sys-color-on-error-container);
+  border-color: var(--md-sys-color-error);
+  background: var(--md-sys-color-error-container);
 }
 
+/* M3 3-Column Card Grid */
 .workbench-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(310px, 1fr));
-  gap: 12px;
-  padding: 12px 16px;
+  gap: 14px;
+  padding: 14px 16px;
 }
 
 @media (max-width: 1150px) {
@@ -198,13 +458,23 @@ select {
 }
 
 .panel {
-  background: var(--panel);
-  border: 1px solid var(--panel-border);
-  border-radius: 8px;
-  padding: 12px;
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-top: 3px solid var(--md-sys-color-primary);
+  border-radius: var(--md-sys-shape-corner-large);
+  padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  box-shadow: var(--md-sys-elevation-2);
+}
+
+#voicePanel {
+  border-top-color: var(--house-isibindi-crest);
+}
+
+#budgetPanel {
+  border-top-color: var(--house-lita-crest);
 }
 
 .panel-header {
@@ -217,12 +487,14 @@ select {
 .panel-header h2 {
   margin: 0;
   font-size: 14px;
+  font-weight: 700;
 }
 
 .controls-row {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  align-items: flex-end;
 }
 
 .controls-row label {
@@ -230,18 +502,123 @@ select {
   flex-direction: column;
   gap: 3px;
   font-size: 11px;
-  color: var(--muted);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.controls-row label.toggle-chip {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  color: var(--md-sys-color-on-surface);
 }
 
 .controls-row label.grow {
+  display: block;
   flex: 1 1 120px;
 }
 
+.controls-row label.grow > input,
+.controls-row label.grow > select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+
+/* 4 WIS Casas de Valores M3 Filter Chips */
+.house-selector-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium);
+}
+
+.house-selector-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--md-sys-color-on-surface-variant);
+  margin-right: 2px;
+}
+
+.house-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--md-sys-shape-corner-full);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.house-chip:hover {
+  background: var(--md-sys-color-surface-container-high);
+}
+
+.house-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.house-chip[data-house-color="red"] .house-swatch {
+  background: var(--house-amikoob-crest);
+}
+
+.house-chip[data-house-color="green"] .house-swatch {
+  background: var(--house-lita-crest);
+}
+
+.house-chip[data-house-color="blue"] .house-swatch {
+  background: var(--house-reveurs-crest);
+}
+
+.house-chip[data-house-color="yellow"] .house-swatch {
+  background: var(--house-isibindi-crest);
+}
+
+.house-chip[data-house-color="red"].active {
+  background: var(--house-amikoob-container);
+  color: var(--house-amikoob-on-container);
+  border-color: var(--house-amikoob-primary);
+}
+
+.house-chip[data-house-color="green"].active {
+  background: var(--house-lita-container);
+  color: var(--house-lita-on-container);
+  border-color: var(--house-lita-primary);
+}
+
+.house-chip[data-house-color="blue"].active {
+  background: var(--house-reveurs-container);
+  color: var(--house-reveurs-on-container);
+  border-color: var(--house-reveurs-primary);
+}
+
+.house-chip[data-house-color="yellow"].active {
+  background: var(--house-isibindi-container);
+  color: var(--house-isibindi-on-container);
+  border-color: var(--house-isibindi-primary);
+}
+
+/* Vision Stage */
 .canvas-stage {
   position: relative;
-  background: #090d12;
-  border: 1px solid var(--panel-border);
-  border-radius: 6px;
+  background: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -259,11 +636,12 @@ select {
 
 .canvas-hint {
   font-size: 10px;
-  color: var(--muted);
-  padding: 4px 8px;
+  color: var(--md-sys-color-on-surface-variant);
+  padding: 5px 8px;
   width: 100%;
   text-align: center;
-  background: #0d131b;
+  background: var(--md-sys-color-surface-container-low);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .telemetry-split,
@@ -276,10 +654,10 @@ select {
 .motor-card,
 .meter-item,
 .lease-box {
-  background: #101620;
-  border: 1px solid var(--panel-border);
-  border-radius: 6px;
-  padding: 7px 9px;
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium);
+  padding: 8px 10px;
 }
 
 .motor-label,
@@ -293,42 +671,42 @@ select {
 
 .meter-label-sub {
   font-size: 11px;
-  color: var(--muted);
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .bar-track {
   height: 8px;
-  background: #070a0f;
-  border-radius: 999px;
+  background: var(--md-sys-color-surface-container-lowest);
+  border-radius: var(--md-sys-shape-corner-full);
   overflow: hidden;
 }
 
 .bar-fill {
   height: 100%;
   width: 0%;
-  background: var(--accent);
-  transition: width 90ms linear;
+  background: var(--md-sys-color-primary);
+  transition: width 90ms linear, background-color 140ms ease;
 }
 
 .bar-alt {
-  background: var(--ok);
+  background: var(--house-lita-crest);
 }
 
 .bar-warn {
-  background: var(--warn);
+  background: var(--house-isibindi-crest);
 }
 
 .bar-danger {
-  background: var(--danger);
+  background: var(--house-amikoob-crest);
 }
 
 .packet-box,
 .log-box,
 .alerts-box {
-  background: #0b1017;
-  border: 1px solid var(--panel-border);
-  border-radius: 6px;
-  padding: 8px;
+  background: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium);
+  padding: 9px 10px;
 }
 
 .packet-meta {
@@ -338,14 +716,14 @@ select {
   gap: 6px;
   margin-bottom: 6px;
   font-size: 11px;
-  color: var(--muted);
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .hex-readout {
   display: block;
   font-family: var(--mono);
   font-size: 10px;
-  color: #7dd3fc;
+  color: var(--md-sys-color-primary);
   word-break: break-all;
 }
 
@@ -363,7 +741,8 @@ select {
 
 .log-title {
   font-size: 11px;
-  color: var(--muted);
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface-variant);
   margin-bottom: 4px;
 }
 
@@ -373,14 +752,14 @@ select {
   overflow-y: auto;
   font-family: var(--mono);
   font-size: 10.5px;
-  line-height: 1.4;
-  color: #cbd5e1;
+  line-height: 1.45;
+  color: var(--md-sys-color-on-surface);
 }
 
 .toggle-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 5px;
+  gap: 6px;
 }
 
 .toggle-item {
@@ -388,35 +767,35 @@ select {
   align-items: center;
   gap: 6px;
   font-size: 11px;
-  background: #101620;
-  border: 1px solid var(--panel-border);
-  padding: 5px 7px;
-  border-radius: 5px;
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  padding: 6px 8px;
+  border-radius: var(--md-sys-shape-corner-small);
   cursor: pointer;
 }
 
 .alerts-box {
   font-size: 11px;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .alert-ok {
-  color: var(--ok);
+  color: var(--md-sys-color-success);
 }
 
 .alert-err {
-  color: #fca5a5;
+  color: var(--md-sys-color-error);
 }
 
 .alert-warn {
-  color: #fde68a;
+  color: var(--md-sys-color-tertiary);
 }
 
 .pin-table-wrap {
   max-height: 195px;
   overflow-y: auto;
-  border: 1px solid var(--panel-border);
-  border-radius: 6px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium);
 }
 
 .pin-table {
@@ -427,14 +806,15 @@ select {
 
 .pin-table th,
 .pin-table td {
-  padding: 4px 7px;
-  border-bottom: 1px solid #1e293b;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
   text-align: left;
   font-family: var(--mono);
 }
 
 .pin-table th {
-  background: #101620;
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface-variant);
   position: sticky;
   top: 0;
 }

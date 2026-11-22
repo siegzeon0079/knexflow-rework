@@ -66,6 +66,7 @@
 #if EDGE_ENABLE_WIFI_MJPEG
 #include <Network.h>
 #include <WiFi.h>
+#include <esp_wifi.h>
 #endif
 
 #include "edge_ws_server.h"
@@ -157,11 +158,17 @@ static knex_edge::EdgeWsServer g_ws_server;
 static bool g_softap_active = false;
 static char g_softap_ssid[32] = {0};
 
+static bool has_saved_sta_ssid() {
+  wifi_config_t sta_cfg{};
+  return (esp_wifi_get_config(WIFI_IF_STA, &sta_cfg) == ESP_OK) && (sta_cfg.sta.ssid[0] != 0);
+}
+
 static bool start_edge_softap() {
   const uint64_t mac = ESP.getEfuseMac();
   const uint16_t suffix = static_cast<uint16_t>((mac >> 32) & 0xFFFFu);
   std::snprintf(g_softap_ssid, sizeof(g_softap_ssid), "KNEXFlow-Edge-%04X", static_cast<unsigned>(suffix));
-  WiFi.mode(WIFI_AP_STA);
+  WiFi.disconnect(false, false);
+  WiFi.mode(WIFI_AP);
   WiFi.setSleep(false);
   WiFi.setTxPower(WIFI_POWER_15dBm);
   const bool ok = WiFi.softAP(g_softap_ssid);
@@ -208,10 +215,14 @@ static void on_usb_device_connected(const EspUsbHostDeviceInfo &info) {
 }
 
 static void on_usb_device_disconnected(const EspUsbHostDeviceInfo &info) {
-  if (g_hid_ready.load(std::memory_order_acquire) &&
-      info.address == g_knex_addr.load(std::memory_order_relaxed)) {
+  const uint8_t tracked_addr = g_knex_addr.load(std::memory_order_relaxed);
+  const bool matches_knex = (tracked_addr != 0 && info.address == tracked_addr) ||
+      (info.vid == KNEX_VID && info.pid == KNEX_PID);
+  if (g_hid_ready.load(std::memory_order_acquire) && matches_knex) {
     g_hid_ready.store(false, std::memory_order_release);
     g_knex_addr.store(0, std::memory_order_relaxed);
+    // Failsafe: disarm immediately on USB-OTG hot-unplug so motors stay stopped on reconnect.
+    g_edge_armed.store(false, std::memory_order_release);
     g_pending_usb_disconnect.store(true, std::memory_order_release);
   }
 }
@@ -609,6 +620,9 @@ static void handle_edge_ascii_command_line(const char *line, uint32_t now_ms) {
       WiFi.mode(WIFI_STA);
       WiFi.setSleep(false);
       WiFi.setTxPower(WIFI_POWER_15dBm);
+      if (WiFi.status() != WL_CONNECTED && has_saved_sta_ssid()) {
+        WiFi.begin();
+      }
       emit_serial_cstr("OK AP OFF\n");
 #else
       emit_serial_cstr("ERR wifi_disabled\n");
@@ -708,11 +722,21 @@ static void drain_sr_events(uint32_t now_ms) {
 
 #if EDGE_ENABLE_USB_HOST
 static void drain_usb_host_notifications() {
-  if (g_pending_usb_connect.exchange(false, std::memory_order_acq_rel)) {
-    emit_serial_cstr("HID READY 2A3A:03E8\n");
-  }
   if (g_pending_usb_disconnect.exchange(false, std::memory_order_acq_rel)) {
+    g_edge_armed.store(false, std::memory_order_release);
+    (void)g_voice_ctrl.on_intent(knex_edge::VoiceIntent::Stop, millis());
+    if (g_hid_rx_queue != nullptr) {
+      xQueueReset(g_hid_rx_queue);
+    }
     emit_serial_cstr("HID DISCONNECTED\n");
+  }
+  if (g_pending_usb_connect.exchange(false, std::memory_order_acq_rel)) {
+    // Guarantee disarmed state and zero-speed stop packet on USB-OTG re-enumeration.
+    g_edge_armed.store(false, std::memory_order_release);
+    (void)g_voice_ctrl.on_intent(knex_edge::VoiceIntent::Stop, millis());
+    (void)send_knex_hid(knex_edge::knex_build_cb_report());
+    (void)send_knex_hid(knex_edge::knex_build_ii_report(0, 0, 0, 0));
+    emit_serial_cstr("HID READY 2A3A:03E8\n");
   }
   if (g_hid_rx_queue != nullptr) {
     static constexpr char HEX_DIGITS[] = "0123456789abcdef";
@@ -956,12 +980,19 @@ static void vision_worker_task(void *) {
       g_vision_fps.store(0.0f, std::memory_order_relaxed);
     }
 
-    // Update GPIO48 NeoPixel status indicator (packed 0x00RRGGBB)
-    const uint32_t next_color = drive.detected
-        ? 0x00FFFFFFu // White (255, 255, 255)
-        : (g_edge_armed.load(std::memory_order_relaxed)
-              ? 0x00201000u // Amber (32, 16, 0)
-              : 0u);
+    // Update GPIO48 NeoPixel status indicator (packed 0x00RRGGBB):
+    //   - White (255,255,255): camera in use, target detected, or tracking active
+    //   - Amber (32,16,0):     armed with camera idle
+    //   - Off   (0,0,0):       camera idle and disarmed
+#if EDGE_ENABLE_CAMERA
+    const bool camera_in_use = frame_processed;
+#else
+    const bool camera_in_use = false;
+#endif
+    const uint32_t next_color =
+        (camera_in_use || drive.detected || mode != knex_edge::EdgeVisionMode::Off)
+            ? 0x00FFFFFFu
+            : (g_edge_armed.load(std::memory_order_relaxed) ? 0x00201000u : 0u);
     if (next_color != last_pixel_color) {
       write_status_rgb(
           static_cast<uint8_t>((next_color >> 16) & 0xFFu),
@@ -1009,7 +1040,9 @@ void setup() {
   (void)g_usb.begin(usb_cfg);
 #endif
 
-  (void)init_s3_eye_camera();
+  if (init_s3_eye_camera()) {
+    write_status_rgb(255, 255, 255);
+  }
 
 #if EDGE_ENABLE_WIFI_MJPEG
   (void)start_edge_softap();

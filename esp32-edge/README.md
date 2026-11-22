@@ -2,7 +2,7 @@
 
 Standalone investigation and workbench for **on-board ESP-SR offline voice recognition** (`WakeNet9` + `MultiNet6`) and **DVP camera MJPEG streaming & native Edge Vision** (Wi-Fi `:82/stream` MJPEG, fast integer color-blob tracking, 3-band optical line centroid following, and generic fiducial/bounding-box visual servoing) on the **ESP32-S3-DevKitC-1 N16R8** (`CAMERA_MODEL_ESP32S3_EYE`), driving the K'NEX Robotics Control Box (`VID: 0x2A3A`, `PID: 0x03E8`) over 12 Mbps USB-OTG (`EspUsbHost`).
 
-> **Status:** Stage A (Vision Bench Soak) and Stage B (K'NEX USB-OTG `usb_ok=1` + `:81` RFC 6455 WebSocket + `:82/stream` MJPEG coexistence) are verified live on hardware (`PASS`). Stage C (`INMP441` I2S microphone) remains pending hardware availability.
+> **Status:** Stage A (Vision Bench Soak), Stage B (K'NEX USB-OTG `usb_ok=1` + `:81` RFC 6455 WebSocket + `:82/stream` MJPEG coexistence, `1-hop SoftAP 192.168.4.1 :81 P95 = 19.12 ms < 25 ms`, multi-client `:81` stress), and Chrome browser workbench E2E verification are verified live on hardware (`PASS`). Tasks `E6.2.1` (physical USB hot-unplug), `E6.3.1` (physical prop/track lighting sweep), and Stage C (`INMP441` I2S microphone) remain pending hardware availability.
 
 **Zero existing repository files are modified**—this side project lives completely inside `esp32-edge/` (modeled after `cad-viewer/`).
 
@@ -47,9 +47,16 @@ http://localhost:8080/esp32-edge/
 
 The workbench starts **DISARMED (DRY-RUN ONLY)** by default. Press **Spacebar** or click **E-STOP** at any time to dispatch `'CB'` + zero-speed `'II'` packets.
 
+- **Material Design 3 + WIS "Casas de Valores" Workbench Theme:** Styled with Western International School ([WIS Casas de Valores](https://www.wis.edu.hn/en/casas-de-valores)) institutional branding (Royal Blue `#294A99`, Lion Gold `#FFDC0E`), M3 Dark & Light theme toggle (`#themeModeBtn`), and `#houseSelectorBar` filter chips mapping the 4 values houses directly to vision target color tracking:
+  - **Amikoób** (`red`, `#FF545D` / `#E41E26` Crimson)
+  - **Lì Tā Zhǔ Yì** (`green`, `#2AD178` / `#13AF5E` Emerald)
+  - **Rêveurs** (`blue`, `#4DB3FF` / `#0074D3` Sapphire)
+  - **Isibindi** (`yellow`, `#FFC746` Gold)
+- **Verified Live in Chrome & Hardware:** End-to-end headless Chrome E2E and live hardware testing confirmed against `COM6` (@ `921600` baud) and SoftAP `192.168.4.1`: Web Serial `0x02..0x03` preview streaming (`10.8 FPS • 35.1 KB/s • P95 93 ms`), `:82/stream` CORS MJPEG (`320x240`, `15.7 FPS`), `#visionFpsBadge` telemetry, Ambient WB Tare (`#tareAmbientBtn`), `:81` WebSocket telemetry (`WS <- PONG`, `WS <- STATUS`), Spacebar E-STOP (`DISARMED (SAFE)`), and live `EDGE_COLOR RED|GREEN|BLUE|YELLOW` bidirectional house filter chip sync (`4/4` `STATUS` confirmed, `0` console/CORS errors).
+
 ## Running Automated Unit Tests
 
-All 9 isolated test suites (`64/64` tests passing, pure Node.js):
+All 9 isolated test suites (`72/72` tests passing, pure Node.js):
 
 ```powershell
 node --test esp32-edge/tests/edge-vision.test.js esp32-edge/tests/mjpeg-server-parity.test.js esp32-edge/tests/mjpeg-stream-parser.test.js esp32-edge/tests/pinmap-and-budget.test.js esp32-edge/tests/serial-frame-codec.test.js esp32-edge/tests/soak-evaluator.test.js esp32-edge/tests/sr-audio-parity.test.js esp32-edge/tests/stream-metrics.test.js esp32-edge/tests/voice-commands.test.js

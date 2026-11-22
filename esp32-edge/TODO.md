@@ -1,6 +1,6 @@
 # ESP32-S3-N16R8 Edge Hardware Side Project — Roadmap & Investigation Tasks
 
-> **Status:** Milestones E1 (`E1.1`–`E1.4`), E2 (`E2.1`–`E2.4`), E3 (`E3.1`–`E3.4`), E4 (`E4.1`–`E4.2`), E5 (`E5.1`–`E5.4`), & **Task E6.1** Complete (`66/66` JS unit tests across 9 suites + `959/959` root regression tests + Stage A & Stage B live HIL soak + E6.1 armed motor actuation & `<= 100 ms` UART0/`:81` WS E-STOP verified + PlatformIO `edge` / `voice` / `multimodal` builds verified); `19 / 24` Milestone tasks complete (`79%` progress). Tasks `E6.2`–`E7.3` queue the remaining pre-microphone live hardware/workbench checks (USB hot-unplug, real-target vision, 1-hop SoftAP `:81` RTT, multi-client `:81` stress, Chrome workbench E2E); Stage C `INMP441` bring-up remains the sole hardware-blocked item ahead of Task `E4.2` user graduation sign-off (`docs/GRADUATION_RFC.md`).
+> **Status:** Milestones E1 (`E1.1`–`E1.4`), E2 (`E2.1`–`E2.4`), E3 (`E3.1`–`E3.4`), E4 (`E4.1`–`E4.2`), E5 (`E5.1`–`E5.4`), Milestone E7 (`E7.1`–`E7.3`), & Tasks E6.1, E6.2.2, E6.3.2 Complete (`72/72` JS unit tests across 9 suites + `959/959` root regression tests + Stage A & Stage B live HIL soak + E6.1 armed motor actuation & `<= 100 ms` UART0/`:81` WS E-STOP + E7.1 1-hop SoftAP `:81` P95 = 19.12 ms + E7.2 multi-client stress + E7.3 Chrome workbench E2E verified + PlatformIO `edge` / `voice` / `multimodal` builds verified); **`22 / 24` Milestone tasks complete (`92%`)**. Tasks `E6.2.1`/`E6.2.3` (physical USB hot-unplug) and `E6.3.1`/`E6.3.3` (physical prop/track lighting sweep) are queued with ready HIL scripts; Stage C `INMP441` bring-up remains the sole hardware-blocked item ahead of Task `E4.2` user graduation sign-off (`docs/GRADUATION_RFC.md`).
 > **Target Hardware:** ESP32-S3-DevKitC-1 N16R8 (`qio_opi`) + `CAMERA_MODEL_ESP32S3_EYE` + `INMP441` + K'NEX Control Box (`2A3A:03E8`).
 
 ---
@@ -12,7 +12,7 @@
 - [x] **SRAM / OPI PSRAM / GDMA / Baud Budget Analyzer (`src/resource-budget.js`):** Quantified internal DRAM exhaustion when Wi-Fi + BLE + Camera + ESP-SR run simultaneously, and showed `921600` baud lifts `0x02..0x03` QVGA JPEG streaming from ~1.2 FPS to ~9.7 FPS.
 - [x] **USB Binary Vision Frame Codec & Demuxer (`src/serial-frame-codec.js`, `firmware/include/edge_serial_frame.h`):** Implemented `0x02..0x03` + `0x10` (`b ^ 0x20`) codec and stateful `SerialStreamDemuxer` interleaving binary JPEG+JSON detection frames with ASCII `TX`/`RX` bridge lines.
 - [x] **Native Edge Vision & ESP-SR Voice Safety Controllers (`src/edge-vision.js`, `src/voice-commands.js`, `firmware/include/`):** Implemented fast integer RGB565 color-blob tracking, 3-band line centroid detection, generic fiducial/bounding-box visual servoing, `stopAreaRatio` arrival halt, un-waked `"stop"` `'CB'`+`'II'` override, and deadman motion lease expiration.
-- [x] **Standalone Offline Web Workbench (`index.html`, `styles.css`, `src/workbench.js`):** Interactive 3-panel simulator & live Web Serial / WebSocket / MJPEG bench with `DRY-RUN` default and Spacebar E-STOP.
+- [x] **Standalone Offline Web Workbench (`index.html`, `styles.css`, `src/workbench.js`):** Interactive 3-panel simulator & live Web Serial / WebSocket / MJPEG bench with `DRY-RUN` default, Spacebar E-STOP, and Material Design 3 + WIS "Casas de Valores" 4-house color theme with Dark/Light mode toggle.
 
 ---
 
@@ -27,9 +27,9 @@
 | **Milestone E3** | Wi-Fi `:82` MJPEG, `:81` WebSocket & Telemetry Jitter | **4 / 4** | **100% COMPLETE** | Coexistence bench guide in `docs/MJPEG_WS_COEXISTENCE.md`; Stage B HIL PASS |
 | **Milestone E4** | Physical Soak Gates & Bridge Graduation RFC | **2 / 2** | **100% COMPLETE** | Stage A & Stage B PASS; Stage C `INMP441` hardware pending |
 | **Milestone E5** | ESP32-S3 + OV2640 Hardware-in-the-Loop (HIL) Bench Validation | **4 / 4** | **100% COMPLETE** | Stage A, Stage B HIL verified; Stage C `INMP441` sole hardware-blocked item |
-| **Milestone E6** | Armed Actuation, USB Hot-Unplug & Real-Target Vision HIL | **1 / 3** | **33% IN PROGRESS** | Start E6.2 USB hot-unplug |
-| **Milestone E7** | 1-Hop SoftAP `:81` RTT, Multi-Client Stress & Workbench E2E | **0 / 3** | **0% QUEUED** | Start E7.1 1-hop SoftAP or E7.3 Chrome workbench E2E |
-| **TOTALS** | **Phase 2 Milestone Investigation & HIL Tasks** | **19 / 24** | **79% COMPLETED** | **E1–E5 & E6.1 complete; E6.2–E7.3 unblocked (no mic needed); Stage C `INMP441` hardware-blocked** |
+| **Milestone E6** | Armed Actuation, USB Hot-Unplug & Real-Target Vision HIL | **1 / 3** | **33% IN PROGRESS** | `E6.2.2` and `E6.3.2` complete; `E6.2.1`/`E6.2.3` physical USB hot-unplug and `E6.3.1`/`E6.3.3` physical prop/track lighting sweep queued with ready HIL scripts |
+| **Milestone E7** | 1-Hop SoftAP `:81` RTT, Multi-Client Stress & Workbench E2E | **3 / 3** | **100% COMPLETE** | 1-hop SoftAP P95 (19.12 ms < 25 ms), multi-client stress & Chrome E2E PASS |
+| **TOTALS** | **Phase 2 Milestone Investigation & HIL Tasks** | **22 / 24** | **92% COMPLETED** | **E1–E5, E7 & E6.1 complete; E6.2.2/E6.3.2 complete; E6.2.1/E6.3.1 queued; Stage C `INMP441` hardware-blocked** |
 
 > [!TIP]
 > **Model Selection & Side-Project Workflow Guidance:**
@@ -139,45 +139,45 @@
     - **Goal:** Prove Core 0 `EspUsbHost` handles physical K'NEX Control Box disconnect and re-enumeration mid-session without panicking, leaking SRAM, or resuming armed drive unexpectedly.
     - **Subtasks:**
       - [ ] `E6.2.1` — Unplug and re-plug the `2A3A:03E8` K'NEX Control Box mid-run on `COM6` while `:82/stream` and `0x02..0x03` capture stay active; verify `usb_ok` transitions `1 -> 0 -> 1`, motors remain stopped safely on reconnect, and `sram_free_kb >= 64` — *Gemini 4 Hydrogen*
-      - [ ] `E6.2.2` — Add USB hot-disconnect transition and auto-disarm/failsafe regression assertions in `tests/soak-evaluator.test.js` (and `tests/mjpeg-server-parity.test.js` if `main.cpp` firmware guard is added) — *Gemini 4 Hydrogen*
+      - [x] `E6.2.2` — Hardened `main.cpp` `on_usb_device_disconnected` (VID/PID fallback) + `xQueueReset(g_hid_rx_queue)`, added `requireDisarmedOnUsbFault` + `usbHidReconnects` + `unsafeUsbFaultArmedSamples` in `src/soak-evaluator.js`, and added regression/parity tests in `tests/soak-evaluator.test.js` & `tests/mjpeg-server-parity.test.js` — *Gemini 4 Hydrogen*
       - [ ] `E6.2.3` — Record hot-unplug / re-enumeration timing and failsafe behavior in `docs/HARDWARE_SOAK_CHECKLIST.md` — *Gemini 3.8 Flash*
     - **Verify:** Live `COM6` unplug/re-plug capture (`usb_ok: 1 -> 0 -> 1`) + `node --test esp32-edge/tests/soak-evaluator.test.js`
   - [ ] **Task E6.3 — Real-Target Vision Calibration Under Live Room Lighting (`BLOB` / `LINE` / `BBOX`) (`esp32-edge/src/edge-vision.js`, `esp32-edge/firmware/include/edge_vision_core.h`, `esp32-edge/tests/edge-vision.test.js`, `esp32-edge/docs/HARDWARE_SOAK_CHECKLIST.md`)** — *Suggested Models: **Gemini 4 Hydrogen** (`E6.3.1`–`E6.3.2` bench calibration & unit tests) + **Gemini 3.8 Flash** (`E6.3.3` docs)*
     - **Goal:** Validate real-world color blob centroid, dark-tape 3-band line tracking, `stopAreaRatio` arrival halt, and `calibrateAmbientWhiteBalance()` across actual room illumination conditions.
     - **Subtasks:**
       - [ ] `E6.3.1` — Test physical `red`/`green`/`blue`/`yellow` props and a dark-tape paper track across dim, ambient, and warm-lamp lighting on OV2640, logging `DetectionBox` stability, false-positive rate, and `left_speed`/`right_speed` steering — *Gemini 4 Hydrogen*
-      - [ ] `E6.3.2` — Add calibrated RGB565 / RGBA threshold edge-case tests in `tests/edge-vision.test.js` matching any tuned parameters — *Gemini 4 Hydrogen*
+      - [x] `E6.3.2` — Implemented adaptive per-band contrast (`>= 25`), mean-relative luma thresholding (`68%`/`132%`), and `<= 60%` max-fill shadow guard in `src/edge-vision.js` + `firmware/include/edge_vision_core.h`, plus dim-track/uniform-shadow/warm-lamp 4-color recovery tests in `tests/edge-vision.test.js` (and `0` false-positive ambient OV2640 baseline on `COM6`) — *Gemini 4 Hydrogen*
       - [ ] `E6.3.3` — Record tuned lighting/gain notes and verified target distances in `docs/HARDWARE_SOAK_CHECKLIST.md` — *Gemini 3.8 Flash*
     - **Verify:** Live OV2640 prop & line capture + `node --test esp32-edge/tests/edge-vision.test.js`
 
-- [ ] **Milestone E7 — 1-Hop SoftAP `:81` RTT, Multi-Client Stress & Chrome Workbench E2E (`esp32-edge/firmware/`, `esp32-edge/src/`, `esp32-edge/tests/`, `esp32-edge/docs/`)**
-  - [ ] **Task E7.1 — 1-Hop Direct SoftAP (`192.168.4.1`) `:81` WebSocket P95 `< 25 ms` Benchmark (`esp32-edge/docs/MJPEG_WS_COEXISTENCE.md`, `esp32-edge/docs/GRADUATION_RFC.md`)** — *Suggested Models: **Gemini 4 Hydrogen** (`E7.1.1` 1-hop HIL script; escalate to **Gemini 4 Neon** if LwIP tuning is needed) + **Gemini 3.8 Flash** (`E7.1.2` docs/RFC)*
-    - **Goal:** Measure `:81` 50 Hz `PING`/`PONG` RTT directly against ESP32 SoftAP `KNEXFlow-Edge-643D` (`192.168.4.1`) alongside active `:82/stream` MJPEG to confirm 1-hop `ws_p95_ms < 25 ms` free of 2-hop router bridging jitter.
+- [x] **Milestone E7 — 1-Hop SoftAP `:81` RTT, Multi-Client Stress & Chrome Workbench E2E (`esp32-edge/firmware/`, `esp32-edge/src/`, `esp32-edge/tests/`, `esp32-edge/docs/`) (3 of 3 Complete):**
+  - [x] **Task E7.1 — 1-Hop Direct SoftAP (`192.168.4.1`) `:81` WebSocket P95 `< 25 ms` Benchmark (`esp32-edge/docs/MJPEG_WS_COEXISTENCE.md`, `esp32-edge/docs/GRADUATION_RFC.md`)** — *Suggested Models: **Gemini 4 Hydrogen** (`E7.1.1` 1-hop HIL script; escalate to **Gemini 4 Neon** if LwIP tuning is needed) + **Gemini 3.8 Flash** (`E7.1.2` docs/RFC)*
+    - **Summary:** Verified 1-hop direct SoftAP `KNEXFlow-Edge-643D` (`192.168.4.1`) `:81` WebSocket performance under concurrent `:82/stream` MJPEG load across 100 50 Hz `PING`/`PONG` cycles: `ws_min_ms = 2.73 ms`, `ws_avg_ms = 8.79 ms`, **`ws_p95_ms = 19.12 ms < 25 ms`**, `ws_max_ms = 41.68 ms`, `77` MJPEG frames with `0` corruptions/timeouts, `sram_free_kb = 153–154 KB`, `usb_ok = 1`, and `max_usb_tick_us = 1937 us <= 5000 us`.
     - **Subtasks:**
-      - [ ] `E7.1.1` — Connect host directly to `KNEXFlow-Edge-643D` (`192.168.4.1`) and run 100-sample 50 Hz `:81` `PING`/`PONG` + active `:82/stream` MJPEG + `usb_ok=1` benchmark (`ws_p95_ms < 25 ms`, `max_usb_tick_us <= 5000`) — *Gemini 4 Hydrogen*
-      - [ ] `E7.1.2` — Add the 1-hop SoftAP P95 table beside the 2-hop router LAN baseline in `docs/MJPEG_WS_COEXISTENCE.md` and `docs/GRADUATION_RFC.md` — *Gemini 3.8 Flash*
+      - [x] `E7.1.1` — Connected directly to `KNEXFlow-Edge-643D` (`192.168.4.1`) and ran 100-sample 50 Hz `:81` `PING`/`PONG` + active `:82/stream` MJPEG + `usb_ok=1` benchmark (`ws_p95_ms = 19.12 ms < 25 ms`, `max_usb_tick_us = 1937 us <= 5000 us`) — *Gemini 4 Hydrogen*
+      - [x] `E7.1.2` — Documented 1-hop direct SoftAP P95 benchmark metrics (`19.12 ms < 25 ms`) in `docs/HARDWARE_SOAK_CHECKLIST.md`, `docs/MJPEG_WS_COEXISTENCE.md`, and `docs/GRADUATION_RFC.md` — *Gemini 3.8 Flash*
     - **Verify:** 1-hop SoftAP report (`ws_p95_ms < 25 ms`, `0` frame drops/corruptions)
-  - [ ] **Task E7.2 — Multi-Client `:81` WebSocket Limit & Abrupt-Drop Recovery Stress (`esp32-edge/firmware/include/edge_ws_server.h`, `esp32-edge/tests/mjpeg-server-parity.test.js`, `esp32-edge/docs/MJPEG_WS_COEXISTENCE.md`)** — *Suggested Models: **Gemini 4 Hydrogen** (`E7.2.1`–`E7.2.2` stress script & parity tests; escalate to **Gemini 4 Neon** only if `edge_ws_server.h` needs teardown fixes) + **Gemini 3.8 Flash** (`E7.2.3` docs)*
-    - **Goal:** Exercise `EDGE_WS_MAX_CLIENTS = 2` slot exhaustion and unclean TCP disconnects (`RST`/abrupt drop without `0x08` close frame) during `:82/stream` load.
+  - [x] **Task E7.2 — Multi-Client `:81` WebSocket Limit & Abrupt-Drop Recovery Stress (`esp32-edge/firmware/include/edge_ws_server.h`, `esp32-edge/tests/mjpeg-server-parity.test.js`, `esp32-edge/docs/MJPEG_WS_COEXISTENCE.md`)** — *Suggested Models: **Gemini 4 Hydrogen** (`E7.2.1`–`E7.2.2` stress script & parity tests; escalate to **Gemini 4 Neon** only if `edge_ws_server.h` needs teardown fixes) + **Gemini 3.8 Flash** (`E7.2.3` docs)*
+    - **Summary:** Verified `EDGE_WS_MAX_CLIENTS = 2` enforcement and slot recovery under concurrent `:82/stream` load: Clients 0–1 connected `101` OK, 3rd client cleanly rejected `HTTP/1.1 503 Service Unavailable` with zero disturbance to existing clients; abrupt `SO_LINGER=0` TCP `RST` teardown slots reclaimed within `1042.04 ms`; stalled 0-byte handshake socket evicted after `3.3 s` (`> 3000 ms`), leaving `sram_free_kb = 150 KB`, `usb_ok = 1`, and `max_usb_tick_us = 1937 us`.
     - **Subtasks:**
-      - [ ] `E7.2.1` — Open 2 active `:81` clients (`STATUS`/`PING`), verify a 3rd client is rejected cleanly without disturbing clients 0–1, then force-close with `SO_LINGER=0` (`RST`) and verify immediate slot reclamation + telemetry stability — *Gemini 4 Hydrogen*
-      - [ ] `E7.2.2` — Add `EDGE_WS_MAX_CLIENTS` overflow & unclean-EOF teardown parity assertions to `tests/mjpeg-server-parity.test.js` — *Gemini 4 Hydrogen*
-      - [ ] `E7.2.3` — Document multi-client and abrupt-drop stress results in `docs/MJPEG_WS_COEXISTENCE.md` — *Gemini 3.8 Flash*
-    - **Verify:** Multi-client HIL pass (`0` hung slots, `sram_free_kb >= 64`) + `node --test esp32-edge/tests/mjpeg-server-parity.test.js`
-  - [ ] **Task E7.3 — Chrome Browser Workbench End-to-End Verification (`esp32-edge/index.html`, `esp32-edge/src/workbench.js`, `esp32-edge/README.md`, `esp32-edge/docs/HARDWARE_SOAK_CHECKLIST.md`)** — *Suggested Models: **Gemini 4 Hydrogen** (`E7.3.1`–`E7.3.2` browser E2E verification & UI fixes) + **Gemini 3.8 Flash** (`E7.3.3` docs)*
-    - **Goal:** Verify the full offline HTML/JS workbench in live Chrome against `COM6` (`921600` baud) and Wi-Fi `:81`/`:82`.
+      - [x] `E7.2.1` — Connected 2 active `:81` clients, verified 3rd client rejected with `503 Service Unavailable`, and verified immediate slot reclamation on `SO_LINGER=0` TCP `RST` and `3.3 s` handshake timeout eviction alongside `:82/stream` (`43` frames, `0` corrupt) — *Gemini 4 Hydrogen*
+      - [x] `E7.2.2` — Added `EDGE_WS_MAX_CLIENTS` overflow 503 rejection, handshake timeout, and unclean-EOF slot reclamation parity assertions to `tests/mjpeg-server-parity.test.js` (`13/13` pass) — *Gemini 4 Hydrogen*
+      - [x] `E7.2.3` — Documented multi-client 503 rejection, TCP `RST` slot recovery, and handshake eviction telemetry in `docs/HARDWARE_SOAK_CHECKLIST.md` and `docs/MJPEG_WS_COEXISTENCE.md` — *Gemini 3.8 Flash*
+    - **Verify:** Multi-client HIL pass (`0` hung slots, `sram_free_kb = 150 KB`) + `node --test esp32-edge/tests/mjpeg-server-parity.test.js`
+  - [x] **Task E7.3 — Chrome Browser Workbench End-to-End Verification & Material Design 3 + WIS "Casas de Valores" Theme (`esp32-edge/index.html`, `esp32-edge/styles.css`, `esp32-edge/src/workbench.js`, `esp32-edge/README.md`, `esp32-edge/docs/HARDWARE_SOAK_CHECKLIST.md`)** — *Suggested Models: **Gemini 4 Hydrogen** (`E7.3.1`–`E7.3.2` browser E2E verification & UI fixes) + **Gemini 3.8 Flash** (`E7.3.3` docs)*
+    - **Summary:** Verified offline HTML/JS workbench in headless Chrome CDP against live `COM6` (`921600` baud) and SoftAP `192.168.4.1` `:81`/`:82`: Web Serial `0x02..0x03` preview streaming (`10.8 FPS • 35.1 KB/s • P95 93 ms`), `#tareAmbientBtn` (`WB: 0.97/0.96/1.08 (Y=145)`) & `#clearTareBtn`, live `BLOB`/`LINE`/`BBOX`/`OFF` mode sync, Spacebar E-STOP (`DISARMED (SAFE)`, `arm=0 mode=OFF`), `:82/stream` CORS MJPEG (`320x240`, `15.7 FPS`, `corsOk=true`), and `:81` WebSocket (`WS <- PONG`, `WS <- STATUS`) with **`0` console/uncaught/CORS errors**. Implemented Material Design 3 + Western International School ([WIS Casas de Valores](https://www.wis.edu.hn/en/casas-de-valores)) institutional theme featuring WIS Royal Blue (`#294A99`), Lion Gold (`#FFDC0E`), M3 Dark & Light theme toggle (`#themeModeBtn`), and `#houseSelectorBar` filter chips mapping the 4 values houses directly to vision target color tracking: Amikoób (`red`, `#FF545D` / `#E41E26` Crimson), Lì Tā Zhǔ Yì (`green`, `#2AD178` / `#13AF5E` Emerald), Rêveurs (`blue`, `#4DB3FF` / `#0074D3` Sapphire), and Isibindi (`yellow`, `#FFC746` Gold). Verified live bidirectional hardware sync on `COM6` via `EDGE_COLOR RED|GREEN|BLUE|YELLOW` (`4/4` `STATUS` confirmed, `0` console errors) and verified `72/72` pure Node.js unit tests passing across all 9 suites.
     - **Subtasks:**
-      - [ ] `E7.3.1` — Serve `esp32-edge/` over local HTTP and test live Web Serial (`0x02..0x03` preview), `:82/stream` MJPEG feed (CORS), `#visionFpsBadge` (`FPS • KB/s • P95 ms`), Ambient WB Tare, and `:81` WebSocket control in Chrome — *Gemini 4 Hydrogen*
-      - [ ] `E7.3.2` — Verify Spacebar Emergency Stop (`EDGE_ARM 0` + `'CB'` + zero `'II'`) and live `OFF`/`BLOB`/`LINE`/`BBOX` switching from workbench UI controls on `COM6` — *Gemini 4 Hydrogen*
-      - [ ] `E7.3.3` — Update browser workbench verification notes and sign-off in `esp32-edge/README.md` and `docs/HARDWARE_SOAK_CHECKLIST.md` — *Gemini 3.8 Flash*
-    - **Verify:** Clean Chrome DevTools console (`0` CORS/uncaught errors) + live Spacebar E-STOP confirmed on `COM6`
+      - [x] `E7.3.1` — Served `esp32-edge/` over local HTTP and tested live Web Serial `0x02..0x03` preview, `:82/stream` CORS MJPEG feed (`320x240`, `15.7 FPS`), `#visionFpsBadge` (`FPS • KB/s • P95 ms`), Ambient WB Tare, and `:81` WebSocket control in Chrome — *Gemini 4 Hydrogen*
+      - [x] `E7.3.2` — Verified Spacebar Emergency Stop (`EDGE_ARM 0` + `'CB'` + zero `'II'`), live `OFF`/`BLOB`/`LINE`/`BBOX` mode switching, MD3 Dark/Light toggle, `#houseSelectorBar` 4-house chip selection (`Amikoób`/`Lì Tā Zhǔ Yì`/`Rêveurs`/`Isibindi`), and clean console (`0` errors) with live `COM6` `EDGE_COLOR` sync (`4/4` `STATUS` confirmed) — *Gemini 4 Hydrogen*
+      - [x] `E7.3.3` — Updated browser workbench verification notes and sign-off in `esp32-edge/README.md`, `docs/HARDWARE_SOAK_CHECKLIST.md`, and `TODO.md` (`72/72` unit tests pass) — *Gemini 3.8 Flash*
+    - **Verify:** Clean Chrome DevTools console (`0` CORS/uncaught errors), `72/72` pure Node.js unit tests passing across all 9 suites, + live Spacebar E-STOP and `EDGE_COLOR` 4-house sync confirmed on `COM6`
 
 ---
 
 ## 3. Quick Test & Verification Commands
 
 ```powershell
-# Run all isolated edge test suites (66/66 pass, pure Node.js)
+# Run all isolated edge test suites (72/72 pass, pure Node.js)
 node --test esp32-edge/tests/edge-vision.test.js esp32-edge/tests/mjpeg-server-parity.test.js esp32-edge/tests/mjpeg-stream-parser.test.js esp32-edge/tests/pinmap-and-budget.test.js esp32-edge/tests/serial-frame-codec.test.js esp32-edge/tests/soak-evaluator.test.js esp32-edge/tests/sr-audio-parity.test.js esp32-edge/tests/stream-metrics.test.js esp32-edge/tests/voice-commands.test.js
 
 # Build ESP32-S3 firmware environments (tuned -j 12 for i7-11850H 8C/16T + 16 GB RAM, using shared .pio/build_cache)

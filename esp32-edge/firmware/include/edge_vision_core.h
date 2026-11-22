@@ -174,9 +174,12 @@ inline LineCentroidResult detect_rgb565_line_centroid(
   float weight_total = 0.0f;
 
   for (int i = 0; i < 3; ++i) {
-    uint64_t sum_x = 0;
-    uint32_t count = 0;
+    uint64_t luma_sum = 0;
+    int min_luma = 255;
+    int max_luma = 0;
+    uint32_t band_pixels = 0;
     const uint16_t y_end = std::min(bands[i].y_end, height);
+
     for (uint16_t y = bands[i].y_start; y < y_end; ++y) {
       const uint32_t row = static_cast<uint32_t>(y) * width;
       for (uint16_t x = 0; x < width; ++x) {
@@ -185,14 +188,38 @@ inline LineCentroidResult detect_rgb565_line_centroid(
         const int g = ((p >> 5) & 0x3F) * 255 / 63;
         const int b = (p & 0x1F) * 255 / 31;
         const int luma = (r * 77 + g * 150 + b * 29) >> 8;
-        const bool hit = dark_line ? (luma <= luma_threshold) : (luma >= luma_threshold);
-        if (hit) {
-          sum_x += x;
-          ++count;
+        luma_sum += static_cast<uint64_t>(luma);
+        if (luma < min_luma) min_luma = luma;
+        if (luma > max_luma) max_luma = luma;
+        ++band_pixels;
+      }
+    }
+
+    uint64_t sum_x = 0;
+    uint32_t count = 0;
+    if (band_pixels > 0 && (max_luma - min_luma) >= 25) {
+      const int mean_luma = static_cast<int>(luma_sum / band_pixels);
+      const int eff_threshold = dark_line
+          ? std::min(static_cast<int>(luma_threshold), (mean_luma * 68) / 100)
+          : std::max(static_cast<int>(luma_threshold), (mean_luma * 132 + 99) / 100);
+      for (uint16_t y = bands[i].y_start; y < y_end; ++y) {
+        const uint32_t row = static_cast<uint32_t>(y) * width;
+        for (uint16_t x = 0; x < width; ++x) {
+          const uint16_t p = rgb565[row + x];
+          const int r = ((p >> 11) & 0x1F) * 255 / 31;
+          const int g = ((p >> 5) & 0x3F) * 255 / 63;
+          const int b = (p & 0x1F) * 255 / 31;
+          const int luma = (r * 77 + g * 150 + b * 29) >> 8;
+          const bool hit = dark_line ? (luma <= eff_threshold) : (luma >= eff_threshold);
+          if (hit) {
+            sum_x += x;
+            ++count;
+          }
         }
       }
     }
-    if (count >= 6) {
+
+    if (band_pixels > 0 && count >= 6 && (count * 100u) <= (band_pixels * 60u)) {
       band_detected[i] = true;
       band_cx[i] = (static_cast<float>(sum_x) / static_cast<float>(count) / static_cast<float>(width)) * 2.0f - 1.0f;
       weighted_sum += band_cx[i] * bands[i].weight;

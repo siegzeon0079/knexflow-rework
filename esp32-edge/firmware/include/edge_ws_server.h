@@ -19,6 +19,7 @@ constexpr size_t EDGE_WS_MAX_CLIENTS = 2;
 constexpr size_t EDGE_WS_MAX_PAYLOAD_BYTES = 512;
 constexpr uint32_t EDGE_WS_SNDTIMEO_MS = 25;
 constexpr uint32_t EDGE_WS_RX_MIN_INTERVAL_MS = 200;
+constexpr uint32_t EDGE_WS_HANDSHAKE_TIMEOUT_MS = 3000;
 constexpr const char *EDGE_WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
 } // namespace knex_edge
@@ -44,6 +45,7 @@ namespace knex_edge {
 struct WsClientSlot {
   int fd = -1;
   bool handshake_done = false;
+  uint32_t connect_ms = 0;
   char handshake_buf[512]{};
   size_t handshake_len = 0;
   uint8_t rx_buf[1024]{};
@@ -100,29 +102,7 @@ public:
     if (!started_) return;
     if (!open_listen_socket()) return;
 
-    // Accept up to EDGE_WS_MAX_CLIENTS pending connections non-blockingly
-    for (size_t a = 0; a < EDGE_WS_MAX_CLIENTS; ++a) {
-      struct sockaddr_in client_addr{};
-      socklen_t addr_len = sizeof(client_addr);
-      const int client_fd =
-          lwip_accept(listen_fd_, reinterpret_cast<struct sockaddr *>(&client_addr), &addr_len);
-      if (client_fd < 0) break;
-
-      configure_client_socket(client_fd);
-      bool placed = false;
-      for (size_t i = 0; i < EDGE_WS_MAX_CLIENTS; ++i) {
-        if (clients_[i].fd < 0) {
-          reset_slot(clients_[i]);
-          clients_[i].fd = client_fd;
-          placed = true;
-          break;
-        }
-      }
-      if (!placed) {
-        lwip_close(client_fd);
-      }
-    }
-
+    // Drain active/closed/timed-out slots BEFORE accept() so RST-dropped slots reopen immediately.
     for (size_t i = 0; i < EDGE_WS_MAX_CLIENTS; ++i) {
       WsClientSlot &slot = clients_[i];
       if (slot.fd < 0) continue;
@@ -144,6 +124,34 @@ public:
       }
 
       process_rx_frames(slot, on_line);
+    }
+
+    // Accept up to EDGE_WS_MAX_CLIENTS pending connections non-blockingly
+    for (size_t a = 0; a < EDGE_WS_MAX_CLIENTS; ++a) {
+      struct sockaddr_in client_addr{};
+      socklen_t addr_len = sizeof(client_addr);
+      const int client_fd =
+          lwip_accept(listen_fd_, reinterpret_cast<struct sockaddr *>(&client_addr), &addr_len);
+      if (client_fd < 0) break;
+
+      configure_client_socket(client_fd);
+      bool placed = false;
+      for (size_t i = 0; i < EDGE_WS_MAX_CLIENTS; ++i) {
+        if (clients_[i].fd < 0) {
+          reset_slot(clients_[i]);
+          clients_[i].fd = client_fd;
+          clients_[i].connect_ms = static_cast<uint32_t>(esp_timer_get_time() / 1000LL);
+          try_handshake(clients_[i]);
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) {
+        static constexpr char kBusyResp[] =
+            "HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n";
+        (void)lwip_send(client_fd, kBusyResp, sizeof(kBusyResp) - 1u, MSG_DONTWAIT);
+        lwip_close(client_fd);
+      }
     }
   }
 
@@ -198,6 +206,7 @@ private:
       slot.fd = -1;
     }
     slot.handshake_done = false;
+    slot.connect_ms = 0;
     slot.handshake_len = 0;
     slot.handshake_buf[0] = '\0';
     slot.rx_len = 0;
@@ -277,6 +286,12 @@ private:
         reset_slot(slot);
         return;
       }
+    }
+
+    const uint32_t now_ms = static_cast<uint32_t>(esp_timer_get_time() / 1000LL);
+    if ((now_ms - slot.connect_ms) > EDGE_WS_HANDSHAKE_TIMEOUT_MS) {
+      reset_slot(slot);
+      return;
     }
 
     if (slot.handshake_len == 0) {

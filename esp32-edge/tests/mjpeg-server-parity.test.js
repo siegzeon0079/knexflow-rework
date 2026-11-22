@@ -429,3 +429,31 @@ test('edge_ws_server.h rate-limits droppable RX broadcasts (EDGE_WS_RX_MIN_INTER
   const sendAllBody = extractFunctionBody(wsHeaderSource, 'int send_all(');
   assert.match(sendAllBody, /return\s*\(sent\s*>\s*0\)\s*\?\s*-1\s*:\s*0;/);
 });
+
+test('main.cpp USB-OTG disconnect/reconnect handlers enforce disarm failsafe, queue reset, and zero-speed stop (Task E6.2.2)', () => {
+  const disconnectBody = extractFunctionBody(mainCppSource, 'on_usb_device_disconnected(');
+  assert.match(disconnectBody, /g_edge_armed\.store\(false/);
+  assert.match(disconnectBody, /g_pending_usb_disconnect\.store\(true/);
+
+  const drainBody = extractFunctionBody(mainCppSource, 'drain_usb_host_notifications(');
+  assert.match(drainBody, /g_edge_armed\.store\(false/);
+  assert.match(drainBody, /xQueueReset\(g_hid_rx_queue\)/);
+  assert.match(drainBody, /knex_build_cb_report\(\)/);
+  assert.match(drainBody, /knex_build_ii_report\(0,\s*0,\s*0,\s*0\)/);
+});
+
+test('edge_ws_server.h enforces EDGE_WS_MAX_CLIENTS overflow 503 rejection, handshake timeout, and unclean-EOF slot reclamation (Task E7.2.2)', () => {
+  const timeoutMatch = wsHeaderSource.match(/EDGE_WS_HANDSHAKE_TIMEOUT_MS\s*=\s*(\d+)/);
+  assert.ok(timeoutMatch, 'Expected EDGE_WS_HANDSHAKE_TIMEOUT_MS in edge_ws_server.h');
+  assert.equal(Number.parseInt(timeoutMatch[1], 10), 3000);
+
+  const pollBody = extractFunctionBody(wsHeaderSource, 'void poll(');
+  assert.match(pollBody, /503 Service Unavailable/);
+  assert.match(pollBody, /lwip_close\(client_fd\)/);
+  assert.match(pollBody, /n\s*==\s*0\s*\|\|\s*\(n\s*<\s*0\s*&&\s*errno\s*!=\s*EAGAIN\s*&&\s*errno\s*!=\s*EWOULDBLOCK\)/);
+  assert.match(pollBody, /reset_slot\(slot\)/);
+
+  const handshakeBody = extractFunctionBody(wsHeaderSource, 'void try_handshake(');
+  assert.match(handshakeBody, /EDGE_WS_HANDSHAKE_TIMEOUT_MS/);
+  assert.match(handshakeBody, /reset_slot\(slot\)/);
+});

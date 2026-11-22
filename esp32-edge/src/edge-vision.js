@@ -296,21 +296,44 @@ export function detectLineCentroid(
   let weightTotal = 0;
 
   for (const spec of bandSpecs) {
-    let sumX = 0;
-    let count = 0;
+    let lumaSum = 0;
+    let minLuma = 255;
+    let maxLuma = 0;
+    let bandPixels = 0;
     for (let y = spec.yStart; y < spec.yEnd; y++) {
       const rowBase = y * width * 4;
       for (let x = 0; x < width; x++) {
         const idx = rowBase + x * 4;
         const luma = (rgba[idx] * 77 + rgba[idx + 1] * 150 + rgba[idx + 2] * 29) >> 8;
-        const hit = darkLine ? luma <= lumaThreshold : luma >= lumaThreshold;
-        if (hit) {
-          sumX += x;
-          count++;
+        lumaSum += luma;
+        if (luma < minLuma) minLuma = luma;
+        if (luma > maxLuma) maxLuma = luma;
+        bandPixels++;
+      }
+    }
+
+    let sumX = 0;
+    let count = 0;
+    if (bandPixels > 0 && (maxLuma - minLuma) >= 25) {
+      const meanLuma = lumaSum / bandPixels;
+      const effThreshold = darkLine
+        ? Math.min(lumaThreshold, Math.floor((meanLuma * 68) / 100))
+        : Math.max(lumaThreshold, Math.ceil((meanLuma * 132) / 100));
+      for (let y = spec.yStart; y < spec.yEnd; y++) {
+        const rowBase = y * width * 4;
+        for (let x = 0; x < width; x++) {
+          const idx = rowBase + x * 4;
+          const luma = (rgba[idx] * 77 + rgba[idx + 1] * 150 + rgba[idx + 2] * 29) >> 8;
+          const hit = darkLine ? luma <= effThreshold : luma >= effThreshold;
+          if (hit) {
+            sumX += x;
+            count++;
+          }
         }
       }
     }
-    const detected = count >= 6;
+
+    const detected = bandPixels > 0 && count >= 6 && (count * 100) <= (bandPixels * 60);
     const cxNorm = detected ? (sumX / count / width) * 2 - 1 : 0;
     bands.push({
       name: spec.name,
@@ -420,14 +443,16 @@ export function renderSyntheticScene(
     lineCurve = 0,
   } = {}
 ) {
-  // Subtle dark slate studio floor background
+  // Subtle WIS deep-navy studio floor background
   for (let y = 0; y < height; y++) {
-    const grad = 26 + ((y * 18) / Math.max(1, height)) | 0;
+    const rGrad = 18 + ((y * 18) / Math.max(1, height)) | 0;
+    const gGrad = 24 + ((y * 18) / Math.max(1, height)) | 0;
+    const bGrad = 31 + ((y * 18) / Math.max(1, height)) | 0;
     for (let x = 0; x < width; x++) {
       const i = (y * width + x) * 4;
-      rgba[i] = grad;
-      rgba[i + 1] = grad + 3;
-      rgba[i + 2] = grad + 8;
+      rgba[i] = rGrad;
+      rgba[i + 1] = gGrad;
+      rgba[i + 2] = bGrad;
       rgba[i + 3] = 255;
     }
   }
@@ -453,10 +478,10 @@ export function renderSyntheticScene(
   }
 
   const palette = {
-    red: [232, 42, 42],
-    green: [36, 210, 74],
-    blue: [44, 118, 240],
-    yellow: [240, 216, 36],
+    red: [228, 30, 38],     // Amikoób Crimson
+    green: [22, 184, 98],   // Lì Tā Zhǔ Yì Emerald
+    blue: [10, 108, 236],   // Rêveurs Sapphire
+    yellow: [247, 198, 49], // Isibindi Gold
     orange: [244, 128, 28],
   };
   const [cr, cg, cb] = palette[targetColor] || palette.red;

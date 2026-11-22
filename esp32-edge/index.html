@@ -6,7 +6,7 @@
   <title>K'NEX Flow // ESP32-S3 Edge Hardware Workbench (Side Project)</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
+<body data-house="red">
   <header class="safety-topbar">
     <div class="brand-block">
       <span class="badge-side">SIDE PROJECT</span>
@@ -33,6 +33,7 @@
 
       <input id="wsUrlInput" class="ws-input" type="text" value="ws://192.168.4.1:81" aria-label="ESP32 WebSocket URL" />
       <button id="connectWsBtn" class="btn btn-secondary">Connect WS</button>
+      <button id="themeModeBtn" class="btn btn-tonal" type="button" title="Toggle Material Dark / Light theme">Light Theme</button>
       <span id="transportStatus" class="status-pill status-idle">DRY-RUN ONLY</span>
     </div>
 
@@ -74,13 +75,29 @@
         <label>
           Target
           <select id="targetColorSelect">
-            <option value="red" selected>Red Target</option>
-            <option value="green">Green Target</option>
-            <option value="blue">Blue Target</option>
-            <option value="yellow">Yellow Target</option>
-            <option value="orange">Orange Target</option>
+            <option value="red" selected>Amikoób (Red)</option>
+            <option value="green">Lì Tā Zhǔ Yì (Green)</option>
+            <option value="blue">Rêveurs (Blue)</option>
+            <option value="yellow">Isibindi (Gold / Yellow)</option>
+            <option value="orange">Aux (Orange)</option>
           </select>
         </label>
+      </div>
+
+      <div id="houseSelectorBar" class="house-selector-bar" role="group" aria-label="WIS Casas de Valores">
+        <span class="house-selector-label">Casas de Valores</span>
+        <button type="button" class="house-chip active" data-house-color="red" aria-pressed="true" title="Amikoób — Convivencia &amp; Lions Identity (Red)">
+          <span class="house-swatch"></span>Amikoób
+        </button>
+        <button type="button" class="house-chip" data-house-color="green" aria-pressed="false" title="Lì Tā Zhǔ Yì — Altruismo &amp; Solidaridad (Green)">
+          <span class="house-swatch"></span>Lì Tā Zhǔ Yì
+        </button>
+        <button type="button" class="house-chip" data-house-color="blue" aria-pressed="false" title="Rêveurs — Creatividad &amp; Liderazgo (Blue)">
+          <span class="house-swatch"></span>Rêveurs
+        </button>
+        <button type="button" class="house-chip" data-house-color="yellow" aria-pressed="false" title="Isibindi — Coraje &amp; Integridad (Gold)">
+          <span class="house-swatch"></span>Isibindi
+        </button>
       </div>
 
       <div class="controls-row">

@@ -267,3 +267,60 @@ test('formatSoakReport produces readable PASS and FAIL summaries', () => {
   assert.match(failSummary, /Failures:/);
   assert.match(failSummary, /No soak samples provided/);
 });
+
+test('USB hot-unplug / re-plug (1 -> 0 -> 1) tracks reconnects and enforces auto-disarm failsafe (Task E6.2.2)', () => {
+  const safeHotplugLog = [
+    '[0] STATUS arm=1 mode=BLOB color=red sram_free_kb=154 fps=12.6 usb_ok=1 max_usb_tick_us=56',
+    '[1000] HID DISCONNECTED',
+    '[1020] STATUS arm=0 mode=BLOB color=red sram_free_kb=154 fps=12.6 usb_ok=0 max_usb_tick_us=42',
+    '[3500] HID READY 2A3A:03E8',
+    '[3520] STATUS arm=0 mode=BLOB color=red sram_free_kb=153 fps=12.6 usb_ok=1 max_usb_tick_us=88',
+    'STOP_LAT_MS 22',
+  ].join('\n');
+
+  const parsedSafe = parseSoakLogText(safeHotplugLog);
+  assert.equal(parsedSafe.stats.hidDisconnectEvents, 1);
+  assert.equal(parsedSafe.stats.hidReadyEvents, 1);
+
+  const evalSafe = evaluateSoakSamples(parsedSafe.samples, {
+    maxUsbHidDisconnects: 1,
+    requireDisarmedOnUsbFault: true,
+  });
+  assert.equal(evalSafe.passed, true);
+  assert.equal(evalSafe.metrics.usbHidDisconnects, 1);
+  assert.equal(evalSafe.metrics.usbHidReconnects, 1);
+  assert.equal(evalSafe.metrics.unsafeUsbFaultArmedSamples, 0);
+  assert.equal(evalSafe.gates.disarmedOnUsbFault.passed, true);
+
+  // Failsafe violation 1: arm=1 remains active while usb_ok=0
+  const armedWhileDisconnected = [
+    '[0] STATUS arm=1 mode=BLOB color=red sram_free_kb=154 fps=12.6 usb_ok=1 max_usb_tick_us=56',
+    '[1000] HID DISCONNECTED',
+    '[1020] STATUS arm=1 mode=BLOB color=red sram_free_kb=154 fps=12.6 usb_ok=0 max_usb_tick_us=42',
+    'STOP_LAT_MS 22',
+  ].join('\n');
+  const failDisconnected = evaluateSoakSamples(parseSoakLogText(armedWhileDisconnected).samples, {
+    maxUsbHidDisconnects: 1,
+    requireDisarmedOnUsbFault: true,
+  });
+  assert.equal(failDisconnected.passed, false);
+  assert.equal(failDisconnected.gates.disarmedOnUsbFault.passed, false);
+  assert.equal(failDisconnected.metrics.unsafeUsbFaultArmedSamples, 1);
+
+  // Failsafe violation 2: arm=1 immediately upon 0 -> 1 reconnect
+  const armedOnReconnect = [
+    '[0] STATUS arm=1 mode=BLOB color=red sram_free_kb=154 fps=12.6 usb_ok=1 max_usb_tick_us=56',
+    '[1000] HID DISCONNECTED',
+    '[1020] STATUS arm=0 mode=BLOB color=red sram_free_kb=154 fps=12.6 usb_ok=0 max_usb_tick_us=42',
+    '[3500] HID READY 2A3A:03E8',
+    '[3520] STATUS arm=1 mode=BLOB color=red sram_free_kb=153 fps=12.6 usb_ok=1 max_usb_tick_us=88',
+    'STOP_LAT_MS 22',
+  ].join('\n');
+  const failReconnect = evaluateSoakSamples(parseSoakLogText(armedOnReconnect).samples, {
+    maxUsbHidDisconnects: 1,
+    requireDisarmedOnUsbFault: true,
+  });
+  assert.equal(failReconnect.passed, false);
+  assert.equal(failReconnect.gates.disarmedOnUsbFault.passed, false);
+  assert.equal(failReconnect.metrics.unsafeUsbFaultArmedSamples, 1);
+});

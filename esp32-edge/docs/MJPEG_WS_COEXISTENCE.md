@@ -126,3 +126,47 @@ pio run -d esp32-edge/firmware -e esp32s3_n16r8_edge -j 12 -t upload
   - **Firmware Determinism Confirmed**: `max_usb_tick_us = 601 us <= 5000 us` (`0.601 ms` << `5.0 ms` budget limit) across both tests, and `ws_min_ms = 3.43 ms` (`13.75 ms` under active `:82` streaming) `< 25 ms`. Core 0 USB control loop execution and K'NEX USB-OTG dispatch (`usb_ok=1`) remained completely unblocked during concurrent video streaming and dead-client socket tear-down.
   - **2-Hop Router LAN Queuing/Jitter**: The combined `p95 = 880.35 ms` across the 2-hop consumer Wi-Fi link (`PC 5 GHz <-> Router <-> ESP32 2.4 GHz`) reflects consumer Wi-Fi router bridge queuing/jitter (idle baseline `avg = 135 ms, max = 408 ms`), reduced substantially from earlier unpaced runs by the `10 ms` post-frame MJPEG pacing (`vTaskDelay(pdMS_TO_TICKS(10))`).
   - **1-Hop Direct SoftAP Target**: When low-latency browser control (< 25 ms P95) is required over Wi-Fi, direct connection to the ESP32 SoftAP (`KNEXFlow-Edge-643D` @ `192.168.4.1`) or a dedicated low-latency AP without dual-band bridging eliminates consumer router queuing.
+
+## 8. Live E7.1 1-Hop Direct SoftAP (`192.168.4.1`) `:81` WebSocket Benchmark (Pure Single-Radio `WIFI_AP`)
+
+- **Firmware Radio Isolation & OS Sleep Mitigations (`esp32-edge/firmware/src/main.cpp`)**:
+  - `start_edge_softap()` switches to pure single-radio `WIFI_AP` (`ap=1, sta=0`) without `WIFI_AP_STA` channel-switch contention (`AP OFF` switches cleanly to pure `WIFI_STA` when router STA mode is explicitly desired).
+  - On Windows (`Intel AX201`), enabling handle-scoped 802.11 `media_streaming_mode` (`WlanSetInterface` opcode `3`) avoids `102.4 ms` PSM beacon sleep cycles.
+- **Topology Comparison & Benchmark Results**:
+  - **1-Hop Direct SoftAP (`KNEXFlow-Edge-643D` @ `192.168.4.1`, `ap=1 sta=0`)**:
+    - `100 / 100` `:81` `PING`/`PONG` cycles at `50 Hz` pacing alongside active `:82/stream` MJPEG (`77` QVGA JPEG frames, `263,418 B`, `0` corrupt frames, `drops=3`, `timeouts=0`, `Access-Control-Allow-Origin: *`, `HTTP/1.1 200 OK`):
+      - `ws_min_ms = 2.73 ms`
+      - `ws_avg_ms = 8.79 ms`
+      - **`ws_p95_ms = 19.12 ms`** (**PASS `< 25 ms` gate**)
+      - `ws_max_ms = 41.68 ms`
+      - `ws_rx_interleaved = 0`
+    - Telemetry: `sram_free_kb = 153–154 KB`, `fps = 26.6–27.8`, `usb_ok = 1`, `max_usb_tick_us = 1937 us <= 5000 us`.
+  - **2-Hop Router LAN (`PC 5 GHz -> Router -> ESP32 2.4 GHz STA` @ `<lan-ip>`)**:
+    - Combined `200` samples from Stage B (`ws_min_ms = 3.43 ms`, `ws_avg_ms = 222.15 ms`, `ws_p95_ms = 880.35 ms`, `ws_max_ms = 1582.36 ms`, `usb_ok = 1`, `max_usb_tick_us = 601 us`).
+
+| Metric | 1-Hop Direct SoftAP (`192.168.4.1`, Pure `WIFI_AP`) | 2-Hop Router LAN (`<lan-ip>`, `WIFI_STA`) | Gate / Target |
+| :--- | :---: | :---: | :---: |
+| **Topology** | PC Wi-Fi -> ESP32 SoftAP (`192.168.4.1`) | PC 5 GHz -> Router -> ESP32 2.4 GHz (`<lan-ip>`) | Direct 1-hop |
+| **Concurrent Load** | 50 Hz `:81` WS + Active `:82/stream` (77 frames) | 50 Hz `:81` WS + Active/Stalled `:82/stream` (134 frames) | Concurrent WS + MJPEG |
+| **ws_min_ms** | **2.73 ms** | 3.43 ms | < 25 ms |
+| **ws_avg_ms** | **8.79 ms** | 222.15 ms | — |
+| **ws_p95_ms** | **19.12 ms** | 880.35 ms | **< 25 ms (PASS)** |
+| **ws_max_ms** | **41.68 ms** | 1582.36 ms | — |
+| **ws_rx_interleaved** | **0** | 3 (during stall test) | 0 |
+| **Core 0 max_usb_tick_us** | **1937 us** (`1.94 ms`) | 601 us (`0.60 ms`) | <= 5000 us (PASS) |
+| **SRAM Free** | **153–154 KB** | 151–155 KB | >= 64 KB (PASS) |
+| **Camera FPS** | **26.6–27.8 FPS** | 26.8–27.7 FPS | >= 20 FPS |
+| **USB-OTG Bridge** | **`usb_ok = 1`** | `usb_ok = 1` | `1` |
+
+## 9. Live E7.2 Multi-Client `:81` WebSocket Limit & Abrupt-Drop (`RST`) Recovery Stress (`192.168.4.1` + `:82/stream`)
+
+- **Firmware Hardening (`esp32-edge/firmware/include/edge_ws_server.h`)**:
+  - `EdgeWsServer::poll()` drains/receives active client slots **before** `lwip_accept()` and invokes `try_handshake()` immediately upon slot placement so `RST`-dropped slots reopen on the same `2 ms` tick.
+  - Overflow connections beyond `EDGE_WS_MAX_CLIENTS = 2` receive non-blocking `HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n` before `lwip_close()`.
+  - Added `EDGE_WS_HANDSHAKE_TIMEOUT_MS = 3000` (`connect_ms` tracked per `WsClientSlot`) to evict half-open/stalled TCP sockets that send 0 handshake bytes.
+- **Live HIL Stress Results (`192.168.4.1` alongside active `:82/stream` `43` frames, `148,447 B`, `0` corrupt)**:
+  - Clients 0 & 1 connected (`101 Switching Protocols`, `PING`->`PONG` OK).
+  - Client 2 (3rd concurrent connection) rejected with **`HTTP/1.1 503 Service Unavailable`** while Clients 0 & 1 remained undisturbed (`PING`->`PONG` OK).
+  - Forced abrupt TCP `RST` (`SO_LINGER = (1, 0)`, no `0x08` close frame) on Clients 0 & 1 -> immediate replacement Clients 3 & 4 reconnected cleanly (`rst_reclaim_ms = 1042.04 ms`, `PING`->`PONG` OK).
+  - Opened a raw 0-byte TCP connection on an open slot, waited `3.3 s` (`> 3000 ms` `EDGE_WS_HANDSHAKE_TIMEOUT_MS`), and confirmed automatic eviction & slot reclamation (`Client 5` `101` + `PING`/`PONG` OK).
+  - Post-test telemetry: `sram_free_kb = 150 KB >= 64 KB`, `fps = 27.8`, `usb_ok = 1`, `max_usb_tick_us = 1937 us <= 5000 us`.

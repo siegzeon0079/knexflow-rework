@@ -72,6 +72,7 @@ const els = {
   connectSerialBtn: document.getElementById('connectSerialBtn'),
   wsUrlInput: document.getElementById('wsUrlInput'),
   connectWsBtn: document.getElementById('connectWsBtn'),
+  themeModeBtn: document.getElementById('themeModeBtn'),
   transportStatus: document.getElementById('transportStatus'),
   armBtn: document.getElementById('armBtn'),
   estopBtn: document.getElementById('estopBtn'),
@@ -80,6 +81,7 @@ const els = {
   visionFpsBadge: document.getElementById('visionFpsBadge'),
   visionModeSelect: document.getElementById('visionModeSelect'),
   targetColorSelect: document.getElementById('targetColorSelect'),
+  houseSelectorBar: document.getElementById('houseSelectorBar'),
   tareAmbientBtn: document.getElementById('tareAmbientBtn'),
   clearTareBtn: document.getElementById('clearTareBtn'),
   pollStatusBtn: document.getElementById('pollStatusBtn'),
@@ -157,6 +159,24 @@ function setNeoPixelColor([r, g, b]) {
 }
 
 const FIRMWARE_SUPPORTED_COLORS = new Set(['red', 'green', 'blue', 'yellow']);
+
+export const HOUSE_META = Object.freeze({
+  red: { name: 'Amikoób', stroke: '#ff545d' },
+  green: { name: 'Lì Tā Zhǔ Yì', stroke: '#2ad178' },
+  blue: { name: 'Rêveurs', stroke: '#4db3ff' },
+  yellow: { name: 'Isibindi', stroke: '#ffc746' },
+  orange: { name: 'Aux Orange', stroke: '#fb923c' },
+});
+
+function syncHouseThemeUi() {
+  document.body.dataset.house = state.targetColor;
+  if (!els.houseSelectorBar) return;
+  for (const chip of els.houseSelectorBar.querySelectorAll('.house-chip[data-house-color]')) {
+    const active = chip.dataset.houseColor === state.targetColor;
+    chip.classList.toggle('active', active);
+    chip.setAttribute('aria-pressed', active ? 'true' : 'false');
+  }
+}
 
 async function sendControlLines(lines) {
   for (const line of lines) {
@@ -372,12 +392,16 @@ function renderVisionOverlay(obs, isLine) {
   }
   if (obs.detected && obs.bbox) {
     const { minX, minY, maxX, maxY } = obs.bbox;
-    ctx.strokeStyle = '#22c55e';
+    const house = HOUSE_META[state.targetColor];
+    const stroke = house ? house.stroke : '#2ad178';
+    ctx.strokeStyle = stroke;
     ctx.lineWidth = 2;
     ctx.strokeRect(minX, minY, Math.max(2, maxX - minX), Math.max(2, maxY - minY));
-    ctx.fillStyle = '#22c55e';
+    ctx.fillStyle = stroke;
     ctx.font = '11px monospace';
-    const tag = obs.label ? `${obs.label} ${(obs.confidence * 100).toFixed(0)}%` : `${obs.color}`;
+    const tag = obs.label
+      ? `${obs.label} ${(obs.confidence * 100).toFixed(0)}%`
+      : (house ? `${house.name} • ${obs.color}` : `${obs.color}`);
     ctx.fillText(tag, minX, Math.max(12, minY - 4));
   }
 }
@@ -587,7 +611,30 @@ els.visionModeSelect.addEventListener('change', () => {
 });
 els.targetColorSelect.addEventListener('change', () => {
   state.targetColor = els.targetColorSelect.value;
+  syncHouseThemeUi();
   syncEdgeVisionConfig();
+});
+els.houseSelectorBar?.addEventListener('click', (e) => {
+  const chip = e.target.closest('.house-chip[data-house-color]');
+  if (!chip) return;
+  const nextColor = chip.dataset.houseColor;
+  if (!nextColor) return;
+  state.targetColor = nextColor;
+  els.targetColorSelect.value = nextColor;
+  syncHouseThemeUi();
+  syncEdgeVisionConfig();
+  const houseName = HOUSE_META[nextColor]?.name || nextColor;
+  appendLog(`Casa de Valores -> ${houseName} (${nextColor})`);
+});
+els.themeModeBtn?.addEventListener('click', () => {
+  const isLight = document.documentElement.dataset.theme === 'light';
+  if (isLight) {
+    delete document.documentElement.dataset.theme;
+    els.themeModeBtn.textContent = 'Light Theme';
+  } else {
+    document.documentElement.dataset.theme = 'light';
+    els.themeModeBtn.textContent = 'Dark Theme';
+  }
 });
 els.tareAmbientBtn?.addEventListener('click', () => {
   const sampleRgba = hasRawFrame ? rawFrameRgba : ctx.getImageData(0, 0, WIDTH, HEIGHT).data;
@@ -708,6 +755,7 @@ els.boardPresetSelect.addEventListener('change', () => {
 
 buildSubsystemCheckboxes();
 renderBudgetAndPinmap();
+syncHouseThemeUi();
 updateArmUi();
 
 setInterval(() => {

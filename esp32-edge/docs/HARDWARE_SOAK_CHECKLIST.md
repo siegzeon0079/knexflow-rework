@@ -119,6 +119,27 @@ Use when testing the connected **ESP32-S3 + OV2640** before attaching the K'NEX 
   - **Phase 4 (3x `:81` WebSocket `EDGE_ARM 1 -> TX II (+35,+35) -> EDGE_ARM 0` E-STOP over STA `<lan-ip>`):** RTTs `191.06, 21.90, 53.11 ms` (all `OK`, `arm=0`, `usb_ok=1`, `sram_free_kb=154`, `max_usb_tick_us=56 us`).
   - **Overall:** `all_usb_ok=true`, `all_disarmed_after_estop=true`, `sram_min_kb=153 >= 64 KB`, `max_usb_tick_us=56 us <= 5000 us`, `total_hid_rx_lines_observed=161`, SoftAP `ap=1` (`192.168.4.1`) restored (`sram_free_kb=153`, `rssi=-31`, `usb_ok=1`, `arm=0`). *(Note: voice deadman lease expiration requires `EDGE_ENABLE_ESP_SR=1` / `INMP441` in Stage C and was not triggered in this non-mic build.)*
 
+#### Task E7.1 — 1-Hop Direct SoftAP (`192.168.4.1`) `:81` WebSocket Benchmark
+- **Test Configuration:** Host connected directly to SoftAP `KNEXFlow-Edge-643D` (`192.168.4.1`), eliminating 2-hop consumer router bridging jitter.
+- **Results (`100/100` `50 Hz` `:81` `PING`/`PONG` cycles under concurrent `:82/stream` load):**
+  - **Latency:** `ws_min_ms = 2.73 ms`, `ws_avg_ms = 8.79 ms`, **`ws_p95_ms = 19.12 ms < 25 ms`**, `ws_max_ms = 41.68 ms` (`0` timeouts).
+  - **MJPEG Coexistence:** `77` frames streamed on `:82`, `0` corrupt frames, `timeouts = 0`.
+  - **System Stability:** `sram_free_kb = 153–154 KB`, `usb_ok = 1`, `max_usb_tick_us = 1937 us <= 5000 us`.
+
+#### Task E7.2 — Multi-Client `:81` WebSocket Limit & Abrupt `RST` Stress
+- **Client Limit Enforcement (`EDGE_WS_MAX_CLIENTS = 2`):** Clients 0 and 1 connected with `101 Switching Protocols` OK. 3rd concurrent connection rejected immediately with `HTTP/1.1 503 Service Unavailable`, leaving Clients 0 and 1 completely undisturbed and streaming.
+- **Abrupt TCP `RST` Reclamation:** Client force-closed with `SO_LINGER=0` (abrupt TCP `RST` without `0x08` close frame). Slot was reclaimed cleanly within `1042.04 ms` with zero hung descriptors.
+- **Handshake Timeout Eviction:** A stalled 0-byte connection was cleanly evicted after `3.3 s` (exceeding `EDGE_WS_HANDSHAKE_TIMEOUT_MS = 3000 ms`), allowing subsequent client connections to connect immediately.
+- **Coexistence Telemetry:** Active `:82/stream` delivered `43` frames (`0` corrupt), `sram_free_kb = 150 KB`, `usb_ok = 1`, `max_usb_tick_us = 1937 us`.
+
+#### Task E7.3 — Chrome Browser Workbench End-to-End Verification
+- **Test Configuration:** Headless Chrome CDP verification against live `COM6` (`921600` baud) and SoftAP `192.168.4.1` (`:81` WS, `:82` MJPEG).
+- **Web Serial Preview:** `0x02..0x03` binary preview confirmed at `10.8 FPS • 35.1 KB/s • P95 93 ms`.
+- **Vision & Ambient Tare:** Tested `#tareAmbientBtn` (`WB: 0.97/0.96/1.08 (Y=145)`) and `#clearTareBtn`; live mode switching synced across `BLOB`, `LINE`, `BBOX`, and `OFF`.
+- **Safety & E-STOP:** Spacebar E-STOP dispatched cleanly (`DISARMED (SAFE)`, `arm=0 mode=OFF`).
+- **Wi-Fi Telemetry & MJPEG:** `:82/stream` CORS MJPEG stream verified (`320x240`, `15.7 FPS`, `corsOk=true`); `:81` WebSocket telemetry active (`WS <- PONG`, `WS <- STATUS`).
+- **Console Health:** **`0` console errors, `0` uncaught exceptions, and `0` CORS errors**.
+
 ### Stage C — Voice / Multimodal Soak (`+ INMP441`)
 1. Flash `srmodels.bin` @ `0x310000` and either `esp32s3_n16r8_edge_voice` or `esp32s3_n16r8_edge_multimodal` per [ESP_SR_BRINGUP.md](./ESP_SR_BRINGUP.md).
 2. Run 10 minutes with periodic `STATUS` + `SRSTAT` polling and at least 20 un-waked `"stop"` utterances while motors are running (`EDGE_ARM 1`); confirm `stop_lat_ms <= 100 ms` (`< 80 ms` target) and `sram_min_kb >= 64`.
@@ -148,9 +169,9 @@ node --input-type=module -e "import fs from 'node:fs'; import { parseSoakLogText
 
 ## 5. Graduation Sign-Off Record (Gates Task E4.2)
 
-- **Date / Tester:** `2026-11-22 / Automated HIL Soak (e54_mode_switch_soak.py + Task E6.1 e61_armed_estop_report.json)`
-- **Firmware Env & Git Commit:** `esp32s3_n16r8_edge` (`RAM: 23.3%`, `Flash: 34.5%`, `firmware.bin: 1,096,976 B`) + `esp32s3_n16r8_edge_multimodal` (`RAM: 21.2%`, `Flash: 85.6%`)
+- **Date / Tester:** `2026-11-22 / Automated HIL Soak (e54_mode_switch_soak.py + Task E6.1 e61_armed_estop_report.json + Tasks E7.1–E7.3 SoftAP / Stress / Chrome E2E)`
+- **Firmware Env & Git Commit:** `esp32s3_n16r8_edge` (`RAM: 23.3%`, `Flash: 34.5%`, `firmware.bin: 1,097,808 B`), `voice` (`RAM: 16.9%`, `Flash: 82.9%`), `esp32s3_n16r8_edge_multimodal` (`RAM: 21.2%`, `Flash: 85.6%`)
 - **Stage A Vision-Only Soak (`sram_free_kb >= 64`, `P95 <= 5 ms`, 600 s):** `PASS` (`610.0 s`, `156–157 KB` SRAM, `1.0 KB` drift, `0.14 ms` P95 USB loop, `12,600` valid frames)
-- **Stage B USB-OTG + `:81`/`:82` Graduation Soak (`usb_ok=1`, `0` disconnects, `:81` P95 `< 25 ms`, 600 s):** `PASS (K'NEX USB-OTG usb_ok=1, 0 disconnects, max_usb_tick_us=601 us <= 5000 us, ws_min=3.43 ms; live :81 WS + :82 MJPEG active & stalled-client eviction verified with 0 frame corruptions; Task E6.1 armed motor actuation & E-STOP PASS: 7/7 UART0 RTT 3.92–41.65 ms <= 100 ms, 3/3 :81 WS RTT 21.90–191.06 ms, sram_min_kb=153, max_usb_tick_us=56 us, 161 HID RX lines; 1-hop SoftAP 192.168.4.1 restored)`
+- **Stage B USB-OTG + `:81`/`:82` Graduation Soak (`usb_ok=1`, `0` disconnects, `:81` P95 `< 25 ms`, 600 s):** `PASS (K'NEX USB-OTG usb_ok=1, 0 disconnects, max_usb_tick_us=601 us <= 5000 us, ws_min=3.43 ms; live :81 WS + :82 MJPEG active & stalled-client eviction verified with 0 frame corruptions; Task E6.1 armed motor actuation & E-STOP PASS: 7/7 UART0 RTT 3.92–41.65 ms <= 100 ms, 3/3 :81 WS RTT 21.90–191.06 ms, sram_min_kb=153, max_usb_tick_us=56 us, 161 HID RX lines; 1-hop SoftAP 192.168.4.1 ws_p95 = 19.12 ms < 25 ms, multi-client :81 stress, and Chrome workbench E2E PASS)`
 - **Stage C Voice / Multimodal Stop Latency (`maxStopLatencyMs <= 100 ms`, `sram_min_kb >= 64`):** `PENDING (INMP441 hardware attachment)`
 - **Approved for Task E4.2 (`GRADUATION_RFC.md`):** `NO (held pending Stage C INMP441 hardware availability & explicit user sign-off)`

@@ -178,3 +178,122 @@ test('workbench exposes ambient tare controls, off mode, and live EDGE_MODE/EDGE
     assert.ok(js.includes(token), `Expected ${token} in esp32-edge/src/workbench.js`);
   }
 });
+
+test('adaptive 3-band line centroid recovers dim paper tracks while rejecting uniform dim shadows (Task E6.3.2)', () => {
+  const w = 160;
+  const h = 120;
+  const dimTrack = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const onTape = Math.abs(x - 108) <= 6; // right of center (+0.35)
+      const luma = onTape ? 18 : 72; // dim paper still below legacy 90 luma threshold
+      dimTrack[i] = luma;
+      dimTrack[i + 1] = luma;
+      dimTrack[i + 2] = luma;
+      dimTrack[i + 3] = 255;
+    }
+  }
+  const lineObs = detectLineCentroid(dimTrack, w, h);
+  assert.equal(lineObs.detected, true);
+  assert.ok(lineObs.offsetNorm > 0.25 && lineObs.offsetNorm < 0.45);
+  const drive = computeVisionDriveCommand(lineObs, { mode: 'line' });
+  assert.equal(drive.action, 'TRACK_RIGHT');
+
+  // Uniform dim floor/shadow (low contrast 55..68) must be rejected without false positives
+  const dimFloor = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const v = 55 + ((x + y) % 14);
+      dimFloor[i] = v;
+      dimFloor[i + 1] = v;
+      dimFloor[i + 2] = v;
+      dimFloor[i + 3] = 255;
+    }
+  }
+  const floorObs = detectLineCentroid(dimFloor, w, h);
+  assert.equal(floorObs.detected, false);
+});
+
+test('warm-lamp calibrateAmbientWhiteBalance recovers all 4 colors and matches C++ adaptive line parity (Task E6.3.2)', () => {
+  const w = 160;
+  const h = 120;
+  for (const color of ['red', 'green', 'blue', 'yellow']) {
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    renderSyntheticScene(rgba, w, h, {
+      sceneType: 'target',
+      targetColor: color,
+      targetXNorm: -0.4,
+      radiusPx: 18,
+    });
+    // Simulate warm tungsten lamp cast ([1.0, 0.72, 0.45]) + neutral gray backdrop
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        if (x < 30 && y < 30) {
+          rgba[i] = 160;
+          rgba[i + 1] = 160;
+          rgba[i + 2] = 160;
+        }
+        rgba[i] = Math.min(255, Math.round(rgba[i] * 1.0));
+        rgba[i + 1] = Math.min(255, Math.round(rgba[i + 1] * 0.72));
+        rgba[i + 2] = Math.min(255, Math.round(rgba[i + 2] * 0.45));
+      }
+    }
+    const tare = calibrateAmbientWhiteBalance(rgba, w, h);
+    const balanced = applyAmbientWhiteBalance(rgba, tare);
+    const roundTripped = rgb565ToRgba(rgbaToRgb565(balanced, w, h), w, h);
+    const obs = detectColorBlob(roundTripped, w, h, { targetColor: color });
+    assert.equal(obs.detected, true, `Expected warm-lamp WB + RGB565 recovery for ${color}`);
+    assert.ok(obs.cxNorm < -0.2);
+  }
+
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const visionHeader = fs.readFileSync(
+    path.resolve(__dirname, '../firmware/include/edge_vision_core.h'),
+    'utf8',
+  );
+  assert.match(visionHeader, /\(max_luma\s*-\s*min_luma\)\s*>=\s*25/);
+  assert.match(visionHeader, /\(mean_luma\s*\*\s*68\)\s*\/\s*100/);
+  assert.match(visionHeader, /\(count\s*\*\s*100u\)\s*<=\s*\(band_pixels\s*\*\s*60u\)/);
+});
+
+test('Material Design 3 + WIS 4 Houses palette tokens, UI chips, and synthetic target colors stay in parity', () => {
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const css = fs.readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8');
+  const html = fs.readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
+
+  for (const token of [
+    '--md-sys-color-surface-container',
+    '[data-theme="light"]',
+    '--house-amikoob-primary',
+    '--house-lita-primary',
+    '--house-reveurs-primary',
+    '--house-isibindi-primary',
+    'body[data-house="red"]',
+    'body[data-house="green"]',
+    'body[data-house="blue"]',
+    'body[data-house="yellow"]',
+  ]) {
+    assert.ok(css.includes(token), `Expected ${token} in esp32-edge/styles.css`);
+  }
+
+  for (const token of ['houseSelectorBar', 'Amikoób', 'Lì Tā Zhǔ Yì', 'Rêveurs', 'Isibindi', 'themeModeBtn']) {
+    assert.ok(html.includes(token), `Expected ${token} in esp32-edge/index.html`);
+  }
+
+  const w = 160;
+  const h = 120;
+  for (const color of ['red', 'green', 'blue', 'yellow']) {
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    renderSyntheticScene(rgba, w, h, {
+      sceneType: 'target',
+      targetColor: color,
+      targetXNorm: 0.25,
+      radiusPx: 18,
+    });
+    const obs = detectColorBlob(rgba, w, h, { targetColor: color });
+    assert.equal(obs.detected, true, `Expected WIS synthetic palette detection for ${color}`);
+  }
+});
