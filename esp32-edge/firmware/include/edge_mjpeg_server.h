@@ -360,6 +360,7 @@ private:
       if (r3 == 1) {
         consecutive_timeouts = 0;
         telemetry_.sent_frames.fetch_add(1, std::memory_order_relaxed);
+        vTaskDelay(pdMS_TO_TICKS(10));
       } else if (r3 == 0) {
         telemetry_.send_timeouts.fetch_add(1, std::memory_order_relaxed);
         telemetry_.dropped_frames.fetch_add(1, std::memory_order_relaxed);

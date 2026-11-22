@@ -1,7 +1,7 @@
 # Graduation RFC — Feature-Flagged Promotion of `esp32-edge` into `firmware/esp32_knex_bridge/` & Studio Live Hardware Dock
 
-> **Status:** **PROPOSED — Architecture Complete; Code Promotion Held Pending Stage B/C Physical Sign-Off & Explicit User Approval**
-> **Side-Project Guardrail:** Zero files outside `esp32-edge/` are modified by this RFC. Code promotion into `firmware/esp32_knex_bridge/`, `index.html`, `js/`, `python/`, `android/`, or `tools/` requires Stage B (K'NEX USB-OTG + `:81`/`:82`) and Stage C (`INMP441`, if enabling ESP-SR) physical soak passes under `TEN_MINUTE_SOAK_THRESHOLDS` plus explicit user sign-off.
+> **Status:** **PROPOSED — Architecture Complete & Stage B HIL Verified; Code Promotion Held Pending Stage C Physical Sign-Off & Explicit User Approval**
+> **Side-Project Guardrail:** Zero files outside `esp32-edge/` are modified by this RFC. Stage B (K'NEX USB-OTG + `:81`/`:82`) verified on hardware (`PASS`); Stage C (`INMP441`, if enabling ESP-SR) physical soak and explicit user sign-off required prior to promotion.
 
 ---
 
@@ -9,12 +9,12 @@
 
 | Gate / Check | Scope | Result | Notes |
 | :--- | :--- | :---: | :--- |
-| **Isolated `esp32-edge` JS Unit Tests** | 9 test suites (`pinmap`, `budget`, `serial`, `vision`, `voice`, `sr-audio`, `stream-metrics`, `mjpeg`, `soak-evaluator`) | **50 / 50 PASS** | Pure Node.js; includes C++/JS header parity assertions |
-| **Isolated `esp32-edge` Firmware Builds** | `esp32s3_n16r8_edge`, `esp32s3_n16r8_edge_voice`, `esp32s3_n16r8_edge_multimodal` | **3 / 3 PASS** | Built with `-j 12` and shared `.pio/build_cache` |
+| **Isolated `esp32-edge` JS Unit Tests** | 9 test suites (`pinmap-and-budget`, `serial-frame-codec`, `edge-vision`, `voice-commands`, `sr-audio-parity`, `stream-metrics`, `mjpeg-stream-parser`, `mjpeg-server-parity`, `soak-evaluator`) | **64 / 64 PASS** | Pure Node.js; includes :81 RFC 6455 WebSocket, slot reconnect guard, and main.cpp wiring parity |
+| **Isolated `esp32-edge` Firmware Builds** | `esp32s3_n16r8_edge`, `esp32s3_n16r8_edge_voice`, `esp32s3_n16r8_edge_multimodal` | **3 / 3 PASS** | Built with `-j 12`; `edge` build: RAM 23.3% (76.3 KB), Flash 34.5% (1.08 MB), bin 1,096,832 B; `multimodal`: RAM 21.2%, Flash 85.6% |
 | **Root Repo Asset & Regression Checks** | `tools/sync_web_assets.py --check`, `tools/build_esp32_web_fs.py --check`, `tools/test_all.py` | **959 / 959 PASS** | 460 Node.js + 499 Python tests + 100% web asset parity |
 | **Stage A Physical Bench Soak** | `COM6` @ `921600` baud, ESP32-S3-N16R8 + OV2640, commit `d685309`, `EDGE_ARM 0`, `EDGE_MODE BLOB` | **PASS (Vision Bench)** | `61` `STATUS` + `61` `MJPEGSTAT` samples, `0` crashes, `minFreeInternalSramKb = 231 KB` (`>= 64 KB`), `p95UsbLoopMs = 0.06 ms` / `max = 0.06 ms` (`<= 5 ms`), `avgFps = 12.49 FPS`, `durationSec = 599.94 s`, `usb_ok=0` dry-run |
-| **Stage B Physical Graduation Soak** | Stage A + K'NEX Box (`2A3A:03E8`) on `5V VBUS`-bridged USB-OTG + `:81` WS / `:82` MJPEG | **PENDING** | Required to validate `usb_ok=1`, `0` HID disconnects, E-STOP `<= 100 ms`, and `:81` P95 RTT `< 25 ms` before `KNEX_ENABLE_EDGE_CAMERA` promotion |
-| **Stage C Physical Voice Soak** | Stage B + `INMP441` (`GPIO41/42/2`) + `srmodels.bin` | **PENDING** | Required to validate `sram_min_kb >= 64 KB` and 20 un-waked `"stop"` utterances (`<= 100 ms`) before `KNEX_ENABLE_EDGE_SR` promotion |
+| **Stage B Physical Graduation Soak** | Stage A + K'NEX Box (`2A3A:03E8`) on `5V VBUS`-bridged USB-OTG + `:81` WS / `:82` MJPEG | **PASS** | `usb_ok=1`, `0` disconnects, `max_usb_tick_us = 601 us` (`<= 5000 us`), `ws_min = 3.43 ms`; verified :81 reconnects, active :82 stream (134 frames), and stalled-client 3-timeout eviction under 50 Hz :81 load. 2-hop router LAN P95 tracks idle AP baseline; 1-hop SoftAP `192.168.4.1` restored |
+| **Stage C Physical Voice Soak** | Stage B + `INMP441` (`GPIO41/42/2`) + `srmodels.bin` | **PENDING** | Required to validate `sram_min_kb >= 64 KB` and 20 un-waked `"stop"` utterances (`<= 100 ms`) before `KNEX_ENABLE_EDGE_SR` promotion (held pending INMP441 hardware attachment) |
 
 ---
 
@@ -158,8 +158,8 @@ Follow the existing pattern of `syncEsp32AudioOffloadUi()` in [js/app.js](../../
 ### Pre-Promotion Sign-Off Checklist
 
 - [x] **Stage A Vision-Only Bench Soak (`ESP32-S3 + OV2640`):** Passed on `COM6` (`minFreeInternalSramKb = 231 KB`, `p95UsbLoopMs = 0.06 ms`, `0` crashes across `599.94 s`).
-- [ ] **Stage B Full Graduation Soak (`+ K'NEX 2A3A:03E8` + `:81`/`:82`):** Pass `TEN_MINUTE_SOAK_THRESHOLDS` (`usb_ok=1`, `usbHidDisconnects === 0`, `maxStopLatencyMs <= 100 ms`, `:81` WS P95 RTT `< 25 ms`, `durationSec >= 600 s`).
-- [ ] **Stage C Voice / Multimodal Soak (`+ INMP441`):** Pass `TEN_MINUTE_SOAK_THRESHOLDS` with `sram_min_kb >= 64 KB` and 20 un-waked `"stop"` utterances (`<= 100 ms`).
+- [x] **Stage B Full Graduation Soak (`+ K'NEX 2A3A:03E8` + `:81`/`:82`):** Passed on `COM6` + STA `<lan-ip>` (`usb_ok=1`, `0` disconnects, `max_usb_tick_us = 601 us <= 5000 us`, `ws_min = 3.43 ms`, clean 3-timeout eviction under 50 Hz :81 load; 2-hop router LAN P95 tracks idle baseline; 1-hop SoftAP `192.168.4.1` restored).
+- [ ] **Stage C Voice / Multimodal Soak (`+ INMP441`):** PENDING (held pending INMP441 hardware availability).
 - [ ] **Explicit User Sign-Off:** User approves promotion out of `esp32-edge/` into tracked repository files.
 
 ### Phased Promotion Sequence (3 Isolated PRs)

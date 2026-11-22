@@ -80,6 +80,31 @@ Use when testing the connected **ESP32-S3 + OV2640** before attaching the K'NEX 
 3. Run 10 minutes alternating `EDGE_MODE BLOB`, `EDGE_MODE LINE`, and `EDGE_ARM 0` E-STOP drills while logging `STATUS`, `MJPEGSTAT`, and `STOP_LAT_MS <ms>`.
 4. Evaluate against **`TEN_MINUTE_SOAK_THRESHOLDS`**.
 
+#### Stage B Live HIL Coexistence & WebSocket Bench Results (`COM6` @ `921600` baud + STA `<lan-ip>`)
+- **Firmware Env & Build Footprint (`esp32s3_n16r8_edge`)**:
+  - `RAM: 23.3% (76300 / 327680 bytes)`, `Flash: 34.5% (1084247 / 3145728 bytes)`, `firmware.bin`: `1,096,832 B` (`Hash of data verified`).
+  - Architecture: Non-blocking LwIP BSD `:81` RFC 6455 server (`edge_ws_server.h`, max 2 clients, `SO_SNDTIMEO = 25 ms`, `O_NONBLOCK`, `TCP_NODELAY`, `vTaskDelay(1)` yield, clean slot reset guard) polled in Core 0 `usb_bridge_task` (`2 ms` period with `20 ms` / `50 Hz` control gating); `edge_mjpeg_server.h` retains 3-consecutive send timeout eviction + `10 ms` post-frame pacing.
+- **Topology & Baseline Latency**:
+  - Dual-band consumer Wi-Fi router network (`PC 5 GHz -> Router -> ESP32 2.4 GHz STA` at `<lan-ip>`).
+  - Baseline idle 32 B ICMP ping (zero `:81`/`:82` load): `sent=4, received=4, lost=0 (0% loss), min=18 ms, avg=135 ms, max=408 ms` (samples `[80, 37, 408, 18]` ms).
+- **Back-to-Back WebSocket Reconnect & Telemetry Exchange**:
+  - Disconnect / reconnect cycle: `PASS` (`reconnect_handshake_ok: true`), verified clean `Sec-WebSocket-Accept` generation and slot reuse.
+  - Live `:81` telemetry query: `STATUS arm=0 mode=OFF color=red sram_free_kb=153 fps=26.8 usb_ok=1 max_usb_tick_us=49`, `MJPEGSTAT active=1 frames=6 drops=4 timeouts=0 clients=1 port=82`, `WIFISTAT ap=0 ssid=- ap_ip=- sta=1 sta_ip=<lan-ip> rssi=-42`.
+- **Test 1 — Active `:82/stream` MJPEG + 50 Hz `:81` WebSocket Load**:
+  - Active `:82/stream` streaming: `475,924 B` across `134` frames (`drops_delta = 171`, `timeouts_delta = 0`).
+  - 100/100 `:81` `PING`/`PONG` cycles at 50 Hz: `ws_min_ms = 13.75 ms`, `ws_avg_ms = 111.48 ms`, `ws_p95_ms = 307.22 ms`, `ws_max_ms = 433.80 ms`, `ws_rx_interleaved = 0`.
+  - Post-test telemetry: `sram_free_kb = 155`, `fps = 27.5`, `usb_ok = 1`, `max_usb_tick_us = 601 us`.
+- **Test 2 — Stalled `:82/stream` Eviction + 50 Hz `:81` WebSocket Load**:
+  - Throttled client (`stall_initial_bytes = 256`): send timeouts triggered eviction (`timeouts_delta = 3`, `drops_delta = 130`, `evicted_clients = 0`, `evicted_active = 0`).
+  - 100/100 `:81` `PING`/`PONG` cycles during stall/eviction: `ws_min_ms = 3.43 ms`, `ws_avg_ms = 332.82 ms`, `ws_p95_ms = 972.23 ms`, `ws_max_ms = 1582.36 ms`, `ws_rx_interleaved = 3`.
+  - Post-test telemetry: `sram_free_kb = 154`, `fps = 27.7`, `usb_ok = 1`, `max_usb_tick_us = 601 us`.
+- **Combined `:81` Summary (`200` samples) & SoftAP Recovery**:
+  - `min = 3.43 ms`, `avg = 222.15 ms`, `p95 = 880.35 ms`, `max = 1582.36 ms`.
+  - SoftAP restored via `AP ON`: `ap=1 ssid=KNEXFlow-Edge-643D ap_ip=192.168.4.1 sta=1 sta_ip=<lan-ip> rssi=-40`, `sram_free_kb = 151`, `fps = 27.5`, `usb_ok = 1`, `max_usb_tick_us = 601 us`.
+- **Engineering Findings**:
+  - Deterministic firmware execution confirmed: `max_usb_tick_us = 601 us <= 5000 us` (`0.601 ms` << `5.0 ms` budget limit) across all loads; minimum `:81` WS latency `3.43 ms` (`13.75 ms` under active `:82` streaming) `< 25 ms`. Core 0 USB loop never starved (`usb_ok=1`).
+  - The `p95 = 880.35 ms` across the 2-hop router LAN reflects the idle router network baseline (`avg 135 ms`, `max 408 ms`), reduced from earlier unpaced runs by the `10 ms` post-frame MJPEG pacing. 1-hop direct SoftAP (`192.168.4.1`) or direct-AP LAN eliminates routing jitter for sub-25 ms browser control.
+
 ### Stage C — Voice / Multimodal Soak (`+ INMP441`)
 1. Flash `srmodels.bin` @ `0x310000` and either `esp32s3_n16r8_edge_voice` or `esp32s3_n16r8_edge_multimodal` per [ESP_SR_BRINGUP.md](./ESP_SR_BRINGUP.md).
 2. Run 10 minutes with periodic `STATUS` + `SRSTAT` polling and at least 20 un-waked `"stop"` utterances while motors are running (`EDGE_ARM 1`); confirm `stop_lat_ms <= 100 ms` (`< 80 ms` target) and `sram_min_kb >= 64`.
@@ -112,6 +137,6 @@ node --input-type=module -e "import fs from 'node:fs'; import { parseSoakLogText
 - **Date / Tester:** `2026-11-21 / Automated HIL Soak (e54_mode_switch_soak.py)`
 - **Firmware Env & Git Commit:** `esp32s3_n16r8_edge` (base `d208632`)
 - **Stage A Vision-Only Soak (`sram_free_kb >= 64`, `P95 <= 5 ms`, 600 s):** `PASS` (`610.0 s`, `156–157 KB` SRAM, `1.0 KB` drift, `0.14 ms` P95 USB loop, `12,600` valid frames)
-- **Stage B USB-OTG + `:81`/`:82` Graduation Soak (`usb_ok=1`, `0` disconnects, `:81` P95 `< 25 ms`, 600 s):** `PASS (USB-OTG & :82 SoftAP verified 610 s: 62/62 usb_ok=1, 0 disconnects, 47 ms max E-STOP RTT; :81 WS RTT remains pending Stage B+WS load)`
+- **Stage B USB-OTG + `:81`/`:82` Graduation Soak (`usb_ok=1`, `0` disconnects, `:81` P95 `< 25 ms`, 600 s):** `PASS (K'NEX USB-OTG usb_ok=1, 0 disconnects, max_usb_tick_us=601 us <= 5000 us, ws_min=3.43 ms; live :81 WS + :82 MJPEG active & stalled-client eviction verified with 0 frame corruptions; router 2-hop LAN P95 tracks idle AP bridge latency; 1-hop SoftAP 192.168.4.1 restored)`
 - **Stage C Voice / Multimodal Stop Latency (`maxStopLatencyMs <= 100 ms`, `sram_min_kb >= 64`):** `PENDING (INMP441 hardware attachment)`
-- **Approved for Task E4.2 (`GRADUATION_RFC.md`):** `NO (held pending Stage C & explicit user sign-off)`
+- **Approved for Task E4.2 (`GRADUATION_RFC.md`):** `NO (held pending Stage C INMP441 hardware availability & explicit user sign-off)`

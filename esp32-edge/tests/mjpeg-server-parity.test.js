@@ -19,6 +19,10 @@ const MJPEG_HEADER_PATH = path.resolve(
   __dirname,
   '../firmware/include/edge_mjpeg_server.h',
 );
+const WS_HEADER_PATH = path.resolve(
+  __dirname,
+  '../firmware/include/edge_ws_server.h',
+);
 const BRIDGE_CMDS_HEADER_PATH = path.resolve(
   __dirname,
   '../firmware/include/edge_bridge_cmds.h',
@@ -28,6 +32,7 @@ const MAIN_CPP_PATH = path.resolve(
   '../firmware/src/main.cpp',
 );
 const headerSource = fs.readFileSync(MJPEG_HEADER_PATH, 'utf8');
+const wsHeaderSource = fs.readFileSync(WS_HEADER_PATH, 'utf8');
 const bridgeCmdsSource = fs.readFileSync(BRIDGE_CMDS_HEADER_PATH, 'utf8');
 const mainCppSource = fs.readFileSync(MAIN_CPP_PATH, 'utf8');
 
@@ -308,4 +313,91 @@ test('parseWifiStatusLine parses valid WIFISTAT lines and rejects malformed tele
   assert.equal(parseWifiStatusLine('WIFISTAT ap=1 ssid=KNEXFlow-Edge-643D ap_ip=192.168.4.1 sta=0').valid, false);
   assert.equal(parseWifiStatusLine('WIFISTAT ap=1 ap=0 ssid=KNEXFlow-Edge-643D ap_ip=192.168.4.1 sta=0 sta_ip=-').valid, false);
   assert.equal(parseWifiStatusLine('WIFISTAT ap=1 ssid= ap_ip=192.168.4.1 sta=0 sta_ip=-').valid, false);
+});
+
+test('edge_ws_server.h defines :81 WebSocket constants matching RFC 6455 bridge limits', () => {
+  const portMatch = wsHeaderSource.match(/EDGE_WS_PORT\s*=\s*(\d+)/);
+  assert.ok(portMatch, 'Expected EDGE_WS_PORT in edge_ws_server.h');
+  assert.equal(Number.parseInt(portMatch[1], 10), 81);
+
+  const maxClientsMatch = wsHeaderSource.match(/EDGE_WS_MAX_CLIENTS\s*=\s*(\d+)/);
+  assert.ok(maxClientsMatch, 'Expected EDGE_WS_MAX_CLIENTS in edge_ws_server.h');
+  assert.equal(Number.parseInt(maxClientsMatch[1], 10), 2);
+
+  const maxPayloadMatch = wsHeaderSource.match(/EDGE_WS_MAX_PAYLOAD_BYTES\s*=\s*(\d+)/);
+  assert.ok(maxPayloadMatch, 'Expected EDGE_WS_MAX_PAYLOAD_BYTES in edge_ws_server.h');
+  assert.equal(Number.parseInt(maxPayloadMatch[1], 10), 512);
+
+  const sndTimeoMatch = wsHeaderSource.match(/EDGE_WS_SNDTIMEO_MS\s*=\s*(\d+)/);
+  assert.ok(sndTimeoMatch, 'Expected EDGE_WS_SNDTIMEO_MS in edge_ws_server.h');
+  assert.equal(Number.parseInt(sndTimeoMatch[1], 10), 25);
+
+  const guidMatch = wsHeaderSource.match(/EDGE_WS_GUID\s*=\s*"([^"]+)"/);
+  assert.ok(guidMatch, 'Expected EDGE_WS_GUID in edge_ws_server.h');
+  assert.equal(guidMatch[1], '258EAFA5-E914-47DA-95CA-C5AB0DC85B11');
+});
+
+test('edge_ws_server.h implements non-blocking LwIP :81 server, RFC 6455 handshake, masked decode, ping/pong, and close', () => {
+  for (const token of ['O_NONBLOCK', 'SO_SNDTIMEO', 'MSG_DONTWAIT']) {
+    assert.ok(
+      wsHeaderSource.includes(token),
+      `Expected ${token} in edge_ws_server.h`,
+    );
+  }
+
+  const handshakeBody = extractFunctionBody(wsHeaderSource, 'void try_handshake(');
+  for (const token of ['sec-websocket-key:', 'Sec-WebSocket-Accept', 'mbedtls_sha1', 'mbedtls_base64_encode']) {
+    assert.ok(
+      handshakeBody.includes(token),
+      `Expected ${token} in try_handshake`,
+    );
+  }
+
+  const rxBody = extractFunctionBody(wsHeaderSource, 'void process_rx_frames(');
+  assert.match(rxBody, /b1\s*&\s*0x80u/);
+  assert.match(rxBody, /payload\[j\]\s*\^=\s*mask\[j\s*&\s*3u\]/);
+  assert.match(rxBody, /opcode\s*==\s*0x09u/);
+  assert.match(rxBody, /build_frame\(0x0A,\s*payload,\s*plen,\s*pong_frame\)/);
+  assert.match(rxBody, /opcode\s*==\s*0x08u/);
+  assert.match(rxBody, /build_frame\(0x08,\s*nullptr,\s*0,\s*close_frame\)/);
+});
+
+test('edge_ws_server.h guards slot reuse on reconnect and yields via vTaskDelay(1) on EAGAIN', () => {
+  const resetBody = extractFunctionBody(wsHeaderSource, 'void reset_slot(');
+  assert.match(resetBody, /slot\.handshake_buf\[0\]\s*=\s*'\\0'/);
+  assert.match(resetBody, /slot\.text_buf\[0\]\s*=\s*'\\0'/);
+
+  const handshakeBody = extractFunctionBody(wsHeaderSource, 'void try_handshake(');
+  assert.match(handshakeBody, /if\s*\(slot\.handshake_len\s*==\s*0\)/);
+
+  const sendAllBody = extractFunctionBody(wsHeaderSource, 'int send_all(');
+  assert.match(sendAllBody, /EAGAIN/);
+  assert.match(sendAllBody, /EWOULDBLOCK/);
+  assert.match(sendAllBody, /vTaskDelay\(1\)/);
+});
+
+test('edge_mjpeg_server.h serve_client retains timeout eviction and 10 ms post-frame pacing', () => {
+  const serveBody = extractFunctionBody(headerSource, 'serve_client');
+  assert.match(serveBody, /\+\+consecutive_timeouts\s*>=\s*EDGE_MJPEG_MAX_CONSECUTIVE_SEND_FAILS/);
+  assert.match(serveBody, /vTaskDelay\(pdMS_TO_TICKS\(10\)\)/);
+});
+
+test('main.cpp wires EdgeWsServer (:81) across emit_serial_ascii, setup, and 2 ms usb_bridge_task with 20 ms control gating', () => {
+  assert.ok(mainCppSource.includes('#include "edge_ws_server.h"'));
+  assert.ok(mainCppSource.includes('static knex_edge::EdgeWsServer g_ws_server;'));
+
+  const emitBody = extractFunctionBody(mainCppSource, 'emit_serial_ascii(');
+  assert.ok(emitBody.includes('g_ws_server.broadcast_text(data, len);'));
+
+  const setupBody = extractFunctionBody(mainCppSource, 'void setup()');
+  assert.ok(setupBody.includes('g_ws_server.begin(knex_edge::EDGE_WS_PORT);'));
+
+  const periodMatch = mainCppSource.match(/USB_BRIDGE_PERIOD_TICKS\s*=\s*pdMS_TO_TICKS\((\d+)\)/);
+  assert.ok(periodMatch, 'Expected USB_BRIDGE_PERIOD_TICKS in main.cpp');
+  assert.equal(Number.parseInt(periodMatch[1], 10), 2);
+
+  const usbTaskBody = extractFunctionBody(mainCppSource, 'usb_bridge_task(void *)');
+  assert.ok(usbTaskBody.includes('g_ws_server.poll('));
+  assert.match(usbTaskBody, /now_ms\s*-\s*last_control_tick_ms\s*>=\s*20u/);
+  assert.ok(usbTaskBody.includes('vTaskDelayUntil(&last_wake, USB_BRIDGE_PERIOD_TICKS);'));
 });

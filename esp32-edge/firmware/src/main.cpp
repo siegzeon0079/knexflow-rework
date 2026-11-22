@@ -68,6 +68,8 @@
 #include <WiFi.h>
 #endif
 
+#include "edge_ws_server.h"
+
 #if EDGE_ENABLE_CAMERA
 #include "esp_camera.h"
 #if __has_include("img_converters.h")
@@ -94,7 +96,7 @@ constexpr size_t MAX_DETECTION_BOXES = 10;
 constexpr UBaseType_t USB_BRIDGE_TASK_PRIORITY = 5;
 constexpr BaseType_t USB_BRIDGE_TASK_CORE = 0;
 constexpr uint32_t USB_BRIDGE_STACK_BYTES = 6144;
-constexpr TickType_t USB_BRIDGE_PERIOD_TICKS = pdMS_TO_TICKS(20); // 50 Hz
+constexpr TickType_t USB_BRIDGE_PERIOD_TICKS = pdMS_TO_TICKS(2); // 500 Hz poll (:81 WS + UART0 RX), 20 ms motor gate
 
 constexpr UBaseType_t VISION_WORKER_TASK_PRIORITY = 3;
 constexpr BaseType_t VISION_WORKER_TASK_CORE = 1;
@@ -151,6 +153,7 @@ static knex_edge::EdgeMjpegServer g_mjpeg_server;
 #endif
 
 #if EDGE_ENABLE_WIFI_MJPEG
+static knex_edge::EdgeWsServer g_ws_server;
 static bool g_softap_active = false;
 static char g_softap_ssid[32] = {0};
 
@@ -271,6 +274,9 @@ static void emit_serial_ascii(const char *data, size_t len) {
   if (g_serial_mutex) {
     xSemaphoreGive(g_serial_mutex);
   }
+#if EDGE_ENABLE_WIFI_MJPEG
+  g_ws_server.broadcast_text(data, len);
+#endif
 }
 
 static void emit_serial_cstr(const char *str) {
@@ -735,6 +741,7 @@ static void usb_bridge_task(void *) {
   size_t rx_len = 0;
   bool rx_overflow = false;
   knex_edge::VisionDriveResult cached_drive{};
+  uint32_t last_control_tick_ms = millis();
 
   for (;;) {
     // 1. Poll EspUsbHost and record worst-case USB tick latency in microseconds
@@ -752,7 +759,7 @@ static void usb_bridge_task(void *) {
     drain_usb_host_notifications();
 #endif
 
-    // 2. Drain non-blocking UART0 ASCII command lines (bounded per 20 ms tick)
+    // 2. Drain non-blocking UART0 ASCII command lines and :81 WebSocket bridge frames
     const uint32_t now_ms = millis();
     int budget = 512;
     while (budget-- > 0 && Serial.available() > 0) {
@@ -776,20 +783,30 @@ static void usb_bridge_task(void *) {
         }
       }
     }
-
-    // 3. Drain ESP-SR voice events, then the periodic deadman safety tick for voice leases
-    const bool armed = g_edge_armed.load(std::memory_order_acquire);
-#if EDGE_ENABLE_ESP_SR
-    drain_sr_events(now_ms);
+#if EDGE_ENABLE_WIFI_MJPEG
+    g_ws_server.poll([&](const char *ws_line) {
+      if (ws_line != nullptr && ws_line[0] != '\0') {
+        handle_edge_ascii_command_line(ws_line, now_ms);
+      }
+    });
 #endif
-    (void)apply_voice_lease_step(g_voice_ctrl.tick(now_ms), armed);
 
-    // 4. Consume latest Core 1 VisionDriveResult without blocking on g_camera_mutex
-    (void)try_read_latest_drive(cached_drive);
-    const knex_edge::EdgeVisionMode mode = g_vision_mode.load(std::memory_order_acquire);
-    if (armed && mode != knex_edge::EdgeVisionMode::Off && !g_voice_ctrl.has_active_lease()) {
-      (void)send_knex_hid(knex_edge::knex_build_ii_report(
-          cached_drive.left_speed, 0, 0, cached_drive.right_speed));
+    // 3 & 4. Run 50 Hz (20 ms) voice deadman safety tick and armed motor HID dispatch
+    if (now_ms - last_control_tick_ms >= 20u) {
+      last_control_tick_ms = now_ms;
+      const bool armed = g_edge_armed.load(std::memory_order_acquire);
+#if EDGE_ENABLE_ESP_SR
+      drain_sr_events(now_ms);
+#endif
+      (void)apply_voice_lease_step(g_voice_ctrl.tick(now_ms), armed);
+
+      // Consume latest Core 1 VisionDriveResult without blocking on g_camera_mutex
+      (void)try_read_latest_drive(cached_drive);
+      const knex_edge::EdgeVisionMode mode = g_vision_mode.load(std::memory_order_acquire);
+      if (armed && mode != knex_edge::EdgeVisionMode::Off && !g_voice_ctrl.has_active_lease()) {
+        (void)send_knex_hid(knex_edge::knex_build_ii_report(
+            cached_drive.left_speed, 0, 0, cached_drive.right_speed));
+      }
     }
 
     vTaskDelayUntil(&last_wake, USB_BRIDGE_PERIOD_TICKS);
@@ -989,6 +1006,7 @@ void setup() {
 
 #if EDGE_ENABLE_WIFI_MJPEG
   (void)start_edge_softap();
+  g_ws_server.begin(knex_edge::EDGE_WS_PORT);
 #endif
 
 #if EDGE_ENABLE_WIFI_MJPEG && EDGE_ENABLE_CAMERA

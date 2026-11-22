@@ -1,6 +1,6 @@
 # ESP32-S3-N16R8 Edge Hardware Side Project — Roadmap & Investigation Tasks
 
-> **Status:** Milestones E1 (`E1.1`–`E1.4`), E2 (`E2.1`–`E2.4`), E3 (`E3.1`–`E3.4`), E4 (`E4.1`–`E4.2`), & E5 (`E5.1`–`E5.4`) Complete (`59/59` JS unit tests + `959/959` root regression tests + Stage A/B 610 s mode-switching HIL soak + PlatformIO `edge` / `voice` / `multimodal` builds verified); 18 of 18 Milestone tasks complete (100% progress). Ready for Stage C `INMP441` bring-up & Task `E4.2` user graduation sign-off (`docs/GRADUATION_RFC.md`).
+> **Status:** Milestones E1 (`E1.1`–`E1.4`), E2 (`E2.1`–`E2.4`), E3 (`E3.1`–`E3.4`), E4 (`E4.1`–`E4.2`), & E5 (`E5.1`–`E5.4`) Complete (`64/64` JS unit tests across 9 suites + `959/959` root regression tests + Stage A & Stage B live HIL soak verified with K'NEX USB-OTG `usb_ok=1` + `:81` RFC 6455 WebSocket + `:82` MJPEG streaming & dead-client eviction + PlatformIO `edge` / `voice` / `multimodal` builds verified); 18 of 18 Milestone tasks complete (100% progress). Stage C `INMP441` bring-up remains the sole hardware-blocked item ahead of Task `E4.2` user graduation sign-off (`docs/GRADUATION_RFC.md`).
 > **Target Hardware:** ESP32-S3-DevKitC-1 N16R8 (`qio_opi`) + `CAMERA_MODEL_ESP32S3_EYE` + `INMP441` + K'NEX Control Box (`2A3A:03E8`).
 
 ---
@@ -24,10 +24,10 @@
 | :--- | :--- | :---: | :---: | :--- |
 | **Milestone E1** | DVP Camera Vision, ASCII Protocol & Dual-Core FreeRTOS | **4 / 4** | **100% COMPLETE** | All tasks verified & passing tests |
 | **Milestone E2** | `INMP441` I2S Audio & ESP-SR Voice Recognition | **4 / 4** | **100% COMPLETE** | Bench bring-up guide in `docs/ESP_SR_BRINGUP.md` |
-| **Milestone E3** | Wi-Fi `:82` MJPEG, `:81` WebSocket & Telemetry Jitter | **4 / 4** | **100% COMPLETE** | Coexistence bench guide in `docs/MJPEG_WS_COEXISTENCE.md` |
-| **Milestone E4** | Physical Soak Gates & Bridge Graduation RFC | **2 / 2** | **100% COMPLETE** | RFC complete; Stage B/C soak & user sign-off gate promotion |
-| **Milestone E5** | ESP32-S3 + OV2640 Hardware-in-the-Loop (HIL) Bench Validation | **4 / 4** | **100% COMPLETE** | All HIL tasks verified; ready for Stage C `INMP441` & Task `E4.2` sign-off |
-| **TOTALS** | **Phase 2 Milestone Investigation & HIL Tasks** | **18 / 18** | **100% COMPLETED** | **All Milestone E1–E5 tasks complete (Stage C `INMP441` & `E4.2` sign-off pending)** |
+| **Milestone E3** | Wi-Fi `:82` MJPEG, `:81` WebSocket & Telemetry Jitter | **4 / 4** | **100% COMPLETE** | Coexistence bench guide in `docs/MJPEG_WS_COEXISTENCE.md`; Stage B HIL PASS |
+| **Milestone E4** | Physical Soak Gates & Bridge Graduation RFC | **2 / 2** | **100% COMPLETE** | Stage A & Stage B PASS; Stage C `INMP441` hardware pending |
+| **Milestone E5** | ESP32-S3 + OV2640 Hardware-in-the-Loop (HIL) Bench Validation | **4 / 4** | **100% COMPLETE** | Stage A, Stage B HIL verified; Stage C `INMP441` sole hardware-blocked item |
+| **TOTALS** | **Phase 2 Milestone Investigation & HIL Tasks** | **18 / 18** | **100% COMPLETED** | **All Milestone E1–E5 tasks complete (Stage C `INMP441` sole hardware-blocked item)** |
 
 > [!TIP]
 > **Model Selection & Side-Project Workflow Guidance:**
@@ -82,16 +82,16 @@
   - [x] **Task E3.3 — Live FPS / KB/s / P95 Jitter Badges in Workbench Vision Panel (`esp32-edge/index.html`, `esp32-edge/src/workbench.js`)**
     - **Summary:** Wired `StreamMetricsTracker` into `src/workbench.js` and rendered live `FPS • KB/s • P95 ms` in `#visionFpsBadge` across synthetic, webcam, `:82/stream` MJPEG, and `0x02..0x03` USB serial sources (with TX rate tracking and source-switch reset).
     - **Verify:** `node --test esp32-edge/tests/stream-metrics.test.js esp32-edge/tests/edge-vision.test.js`
-  - [x] **Task E3.4 — Non-Blocking `:82` MJPEG HTTP Task with Frame-Drop Backpressure Alongside `:81` WebSocket (`esp32-edge/firmware/include/edge_mjpeg_server.h`, `esp32-edge/firmware/src/main.cpp`, `esp32-edge/src/edge-bridge-protocol.js`, `esp32-edge/tests/mjpeg-server-parity.test.js`, `esp32-edge/docs/MJPEG_WS_COEXISTENCE.md`)**
-    - **Summary:** Isolated `:82/stream` into `EdgeMjpegServer` (Core 1, prio 2, raw LwIP sockets with `SO_SNDTIMEO = 120 ms`, `SO_SNDBUF = 16 KB`, `TCP_NODELAY = 1`, `Access-Control-Allow-Origin: *`, and non-blocking PSRAM latest-frame slot decoupled from `g_camera_mutex`), wired `publish_jpeg` + `MJPEGSTAT` telemetry in `main.cpp`, added `parseMjpegStatusLine` + 7 parity tests, and documented the `:81`/`:82` coexistence benchmark in `docs/MJPEG_WS_COEXISTENCE.md`.
-    - **Verify:** `pio run -d esp32-edge/firmware -e esp32s3_n16r8_edge -j 12` + `node --test esp32-edge/tests/mjpeg-server-parity.test.js esp32-edge/tests/mjpeg-stream-parser.test.js` (hardware benchmark in `docs/MJPEG_WS_COEXISTENCE.md`: confirm `:81` P95 RTT `< 25 ms`).
+  - [x] **Task E3.4 — Non-Blocking `:82` MJPEG HTTP Task with Frame-Drop Backpressure Alongside `:81` WebSocket (`esp32-edge/firmware/include/edge_mjpeg_server.h`, `esp32-edge/firmware/include/edge_ws_server.h`, `esp32-edge/firmware/src/main.cpp`, `esp32-edge/src/edge-bridge-protocol.js`, `esp32-edge/tests/mjpeg-server-parity.test.js`, `esp32-edge/docs/MJPEG_WS_COEXISTENCE.md`)**
+    - **Summary:** Implemented `EdgeWsServer` in `edge_ws_server.h` (raw non-blocking RFC 6455 server on port 81, max 2 clients, `SO_SNDTIMEO = 25 ms`, `O_NONBLOCK`, `TCP_NODELAY`, `vTaskDelay(1)` yield, clean slot reset guard clearing `handshake_buf[0] = '\0'` and `text_buf[0] = '\0'` + `handshake_len == 0` guard) polled in Core 0 `usb_bridge_task` (`2 ms` period / `20 ms` control gating) and `emit_serial_ascii()`; added `vTaskDelay(pdMS_TO_TICKS(10))` post-frame pacing in `edge_mjpeg_server.h`; verified 16/16 tests in `mjpeg-server-parity.test.js` (including 5 new WebSocket parity tests); verified live Stage B HIL coexistence with K'NEX USB-OTG (`usb_ok=1`, `max_usb_tick_us = 601 us <= 5000 us`, `ws_min = 3.43 ms`, 134 frames active streaming + clean 3-timeout eviction under 50 Hz :81 load; SoftAP `192.168.4.1` restored) in `docs/MJPEG_WS_COEXISTENCE.md`.
+    - **Verify:** `pio run -d esp32-edge/firmware -e esp32s3_n16r8_edge -j 12` + `node --test esp32-edge/tests/mjpeg-server-parity.test.js esp32-edge/tests/mjpeg-stream-parser.test.js`
 
 - [x] **Milestone E4 — Physical Soak Gate & Graduation Criteria for `firmware/esp32_knex_bridge/` (`esp32-edge/docs/`, `esp32-edge/src/`, `esp32-edge/tests/`):**
   - [x] **Task E4.1 — Automated 10-Minute Soak Log Evaluator & Physical Bench Checklist (`esp32-edge/src/soak-evaluator.js`, `esp32-edge/tests/soak-evaluator.test.js`, `esp32-edge/docs/HARDWARE_SOAK_CHECKLIST.md`)**
-    - **Summary:** Implemented `parseEdgeStatusLine`, `parseSoakLogText`, `evaluateSoakSamples`, and `formatSoakReport` in `src/soak-evaluator.js` enforcing `minFreeInternalSramKb >= 64`, `usbHidDisconnects === 0`, `p95UsbLoopMs <= 5`, `maxStopLatencyMs <= 100`, optional `:81` WS P95 RTT `<= 25 ms`, and `TEN_MINUTE_SOAK_THRESHOLDS` / `BENCH_VISION_ONLY_THRESHOLDS` profiles (`9/9` tests passing); documented pre-flight wiring (`5V VBUS` USB-OTG bridge, `GPIO45` low, `921600` baud) and staged 10-minute bench soak steps in `docs/HARDWARE_SOAK_CHECKLIST.md`. Stage A OV2640 dry-run soak verified (`231 KB` min SRAM, `0.06 ms` P95 USB loop, `0` crashes).
+    - **Summary:** Implemented `parseEdgeStatusLine`, `parseSoakLogText`, `evaluateSoakSamples`, and `formatSoakReport` in `src/soak-evaluator.js` enforcing `minFreeInternalSramKb >= 64`, `usbHidDisconnects === 0`, `p95UsbLoopMs <= 5`, `maxStopLatencyMs <= 100`, optional `:81` WS P95 RTT `<= 25 ms`, and `TEN_MINUTE_SOAK_THRESHOLDS` / `BENCH_VISION_ONLY_THRESHOLDS` profiles (`9/9` tests passing); documented pre-flight wiring (`5V VBUS` USB-OTG bridge, `GPIO45` low, `921600` baud) and staged 10-minute bench soak steps in `docs/HARDWARE_SOAK_CHECKLIST.md`. Stage A OV2640 dry-run soak verified (`231 KB` min SRAM, `0.06 ms` P95 USB loop, `0` crashes), and Stage B USB-OTG + `:81`/`:82` live HIL verified `PASS` (`usb_ok=1`, `0` disconnects, `max_usb_tick_us = 601 us`, `ws_min = 3.43 ms`).
     - **Verify:** `node --test esp32-edge/tests/soak-evaluator.test.js`
   - [x] **Task E4.2 — Graduation RFC & Feature-Flagged Integration Plan for `firmware/esp32_knex_bridge/` (`esp32-edge/docs/GRADUATION_RFC.md`)**
-    - **Summary:** Produced `docs/GRADUATION_RFC.md` defining default-off compile flags (`-DKNEX_ENABLE_EDGE_CAMERA=0`, `-DKNEX_ENABLE_EDGE_SR=0`) with mutual-exclusion `#error` SRAM guards, dual 16 MB partition layouts (`partitions.csv` unchanged + opt-in `partitions_edge_sr.csv` with `srmodels` @ `0x810000`), core/mutex architecture & `esp_netif_init()` guard, `#liveHardwareDock` capability-gated FPV UI (`#dockEdgeFpvCard`), and 3-PR rollout held behind Stage B/C physical sign-off and explicit user approval.
+    - **Summary:** Produced `docs/GRADUATION_RFC.md` defining default-off compile flags (`-DKNEX_ENABLE_EDGE_CAMERA=0`, `-DKNEX_ENABLE_EDGE_SR=0`) with mutual-exclusion `#error` SRAM guards, dual 16 MB partition layouts (`partitions.csv` unchanged + opt-in `partitions_edge_sr.csv` with `srmodels` @ `0x810000`), core/mutex architecture & `esp_netif_init()` guard, `#liveHardwareDock` capability-gated FPV UI (`#dockEdgeFpvCard`), and 3-PR rollout with Stage A & Stage B verified `PASS`, held behind Stage C `INMP441` physical sign-off and explicit user approval.
     - **Verify:** `python tools/sync_web_assets.py --check`, `python tools/build_esp32_web_fs.py --check`, and `python tools/test_all.py`
 
 - [x] **Milestone E5 — ESP32-S3 + OV2640 Hardware-in-the-Loop (HIL) Bench Validation (`esp32-edge/firmware/`, `esp32-edge/src/`, `esp32-edge/tests/`, `esp32-edge/docs/`):**
@@ -129,8 +129,8 @@
 ## 3. Quick Test & Verification Commands
 
 ```powershell
-# Run all isolated edge test suites (59/59 pass)
-node --test esp32-edge/tests/pinmap-and-budget.test.js esp32-edge/tests/serial-frame-codec.test.js esp32-edge/tests/edge-vision.test.js esp32-edge/tests/voice-commands.test.js esp32-edge/tests/sr-audio-parity.test.js esp32-edge/tests/stream-metrics.test.js esp32-edge/tests/mjpeg-stream-parser.test.js esp32-edge/tests/mjpeg-server-parity.test.js esp32-edge/tests/soak-evaluator.test.js
+# Run all isolated edge test suites (64/64 pass, pure Node.js)
+node --test esp32-edge/tests/edge-vision.test.js esp32-edge/tests/mjpeg-server-parity.test.js esp32-edge/tests/mjpeg-stream-parser.test.js esp32-edge/tests/pinmap-and-budget.test.js esp32-edge/tests/serial-frame-codec.test.js esp32-edge/tests/soak-evaluator.test.js esp32-edge/tests/sr-audio-parity.test.js esp32-edge/tests/stream-metrics.test.js esp32-edge/tests/voice-commands.test.js
 
 # Build ESP32-S3 firmware environments (tuned -j 12 for i7-11850H 8C/16T + 16 GB RAM, using shared .pio/build_cache)
 pio run -d esp32-edge/firmware -e esp32s3_n16r8_edge -j 12

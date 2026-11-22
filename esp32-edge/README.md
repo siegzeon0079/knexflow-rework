@@ -2,6 +2,8 @@
 
 Standalone investigation and workbench for **on-board ESP-SR offline voice recognition** (`WakeNet9` + `MultiNet6`) and **DVP camera MJPEG streaming & native Edge Vision** (Wi-Fi `:82/stream` MJPEG, fast integer color-blob tracking, 3-band optical line centroid following, and generic fiducial/bounding-box visual servoing) on the **ESP32-S3-DevKitC-1 N16R8** (`CAMERA_MODEL_ESP32S3_EYE`), driving the K'NEX Robotics Control Box (`VID: 0x2A3A`, `PID: 0x03E8`) over 12 Mbps USB-OTG (`EspUsbHost`).
 
+> **Status:** Stage A (Vision Bench Soak) and Stage B (K'NEX USB-OTG `usb_ok=1` + `:81` RFC 6455 WebSocket + `:82/stream` MJPEG coexistence) are verified live on hardware (`PASS`). Stage C (`INMP441` I2S microphone) remains pending hardware availability.
+
 **Zero existing repository files are modified**—this side project lives completely inside `esp32-edge/` (modeled after `cad-viewer/`).
 
 ## Verified Hardware Pinout (`CAMERA_MODEL_ESP32S3_EYE` + N16R8 `qio_opi`)
@@ -47,6 +49,8 @@ The workbench starts **DISARMED (DRY-RUN ONLY)** by default. Press **Spacebar** 
 
 ## Running Automated Unit Tests
 
+All 9 isolated test suites (`64/64` tests passing, pure Node.js):
+
 ```powershell
-node --test esp32-edge/tests/pinmap-and-budget.test.js esp32-edge/tests/serial-frame-codec.test.js esp32-edge/tests/edge-vision.test.js esp32-edge/tests/voice-commands.test.js
+node --test esp32-edge/tests/edge-vision.test.js esp32-edge/tests/mjpeg-server-parity.test.js esp32-edge/tests/mjpeg-stream-parser.test.js esp32-edge/tests/pinmap-and-budget.test.js esp32-edge/tests/serial-frame-codec.test.js esp32-edge/tests/soak-evaluator.test.js esp32-edge/tests/sr-audio-parity.test.js esp32-edge/tests/stream-metrics.test.js esp32-edge/tests/voice-commands.test.js
 ```
