@@ -84,8 +84,22 @@ Status updated: 2026-11-18 15:37
 > 3. **Full Unified Test Gate:** Every task must run its targeted unit tests first and then pass `python tools/test_all.py` with **0 failures** (`100% synchronized` + all Node.js and Python tests passing) before committing.
 > 4. **Clean Working Tree & Atomic Commits:** Run `git status --short` and `git diff --stat` before each commit to verify zero untracked build caches (`build/`, `dist/`, `*.egg-info/`, `.pio/`, `*.ino.cpp`, `src-tauri/target/`). Use clear conventional commit messages (`feat(beacon): ...`, `fix(tauri): ...`, `docs(todo): ...`).
 
-*No active tasks are currently queued. All phases through **Phase 35 (Milestones 0–92)** are complete and archived in Section 7.*
-*Standalone line-of-sight state visibility for rovers operating 10–20 feet away across a classroom, driving both TriLED outputs synchronously via single-instruction Opcode `0x08` (`SET_OUTPUTS [ch0_val] [ch1_val]`) with zero register pressure.*
+### Phase 36 — Material Design 3 + WIS "Casas de Valores" (4 Houses) Theme Rollout (Milestone 93)
+*Roll out the Material Design 3 `--md-sys-color-*` token system, Dark/Light `[data-theme="light"]` surfaces, and [WIS Casas de Valores](https://www.wis.edu.hn/en/casas-de-valores) 4-Houses accent palette (`#294A99` Royal Blue, `#FFDC0E` Lion Gold, **Amikoób** Red, **Lì Tā Zhǔ Yì** Green, **Rêveurs** Blue, **Isibindi** Gold) across the main Web Studio, 3D CAD Viewer, and Android Material 3 wrapper.*
+
+- [ ] **Milestone 93 — Material Design 3 + WIS "Casas de Valores" (4 Houses) Theme Rollout (`index.html`, `css/custom.css`, `cad-viewer/`, `android/`, `tools/`):**
+  - **Reference Pilot (`esp32-edge/`):** Already verified on `feat/esp32-edge-investigation` (`72/72` unit tests + live Chrome/COM6 E2E) using [WIS Casas de Valores](https://www.wis.edu.hn/en/casas-de-valores) (`#294A99` Royal Blue, `#FFDC0E` Lion Gold, M3 Dark/Light `[data-theme="light"]` surfaces, and 4 House accents: **Amikoób** Red `#FF545D`/`#C31D27`, **Lì Tā Zhǔ Yì** Green `#2AD178`/`#096B2B`, **Rêveurs** Blue `#4DB3FF`/`#005FA8`, **Isibindi** Gold `#FFC746`/`#8C6200`).
+  - [ ] **Task 93.1 — Main Web Studio M3 + WIS 4-Houses Theme (`index.html`, `css/custom.css`, `js/telemetry-ui.js`, `js/app.js`, `tests/webpage-integration.test.js`)** — *Suggested Model: **Gemini 4 Hydrogen** (Medium / High)*
+    - **Goal:** Port the Material Design 3 `--md-sys-color-*` token system, Dark/Light theme toggle (`#themeModeBtn`), and 4-House accent selector (`#houseSelectorBar`) into the main Web Studio while keeping Blockly workspace, SFC charts, oscilloscope canvases, and Live Hardware Dock (`#liveHardwareDock`) contrast WCAG-AA compliant without GPU blur/pulse triggers.
+    - **Verify:** `node --test tests/webpage-integration.test.js tests/telemetry-ui.test.js` + headless Chrome Dark/Light screenshot check (`0` console errors).
+  - [ ] **Task 93.2 — 3D CAD Viewer M3 + WIS Theme Port (`cad-viewer/index.html`, `cad-viewer/styles.css`, `cad-viewer/src/viewer.js`, `cad-viewer/tests/theme-parity.test.js`)** — *Suggested Model: **Gemini 3.8 Flash** (High) or **Gemini 4 Hydrogen***
+    - **Goal:** Align `cad-viewer/` CSS custom properties (`--bg`, `--panel`, `--accent`, Dark/Light surfaces, and `#houseSelectorBar`) with the M3 + WIS Royal Blue / 4-Houses token system.
+    - **Verify:** `node --test cad-viewer/tests/*.test.js`
+  - [ ] **Task 93.3 — Android Wrapper Material 3 Resources, Asset Sync & Unified Test Gate (`android/`, `tests/android-bridge.test.js`, `tools/sync_web_assets.py`, `tools/build_esp32_web_fs.py`, `tools/test_all.py`)** — *Suggested Model: **Orchestrator** + **Gemini 3.8 Flash** (docs)*
+    - **Goal:** Align `android/` Material 3 theme resources (`values/themes.xml`, `values-night/themes.xml`, `values/colors.xml`, `AndroidManifest.xml`), sync updated web assets into Python/Android/ESP32-S3 LittleFS, and pass the full repository test gate.
+    - **Verify:** `python tools/sync_web_assets.py --check`, `python tools/build_esp32_web_fs.py --check`, and `python tools/test_all.py`
+
+*All earlier phases through **Phase 35 (Milestones 0–92)** are complete and archived in Section 7.*
 
 ---
 
