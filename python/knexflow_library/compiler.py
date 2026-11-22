@@ -294,6 +294,7 @@ def compile_workspace(
             "knex_if_sensor_distance",
             "knex_if_sensor_light",
             "knex_if_sensor_color",
+            "controls_if",
         }
         has_proc_control_flow = any(
             _local_name(b.tag) == "block" and b.get("type") in control_flow_types

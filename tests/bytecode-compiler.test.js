@@ -479,3 +479,88 @@ test('compiles knex_beacon to single SET_OUTPUTS (0x08) with [val, val] and outp
   assert.equal(raw[entry + 6], 4);
   assert.equal(raw[entry + 7], 4);
 });
+
+test('compiles Blockly controls_if (if / elseif / else) inside threads and main program', () => {
+  const xml = `
+    <xml xmlns="https://developers.google.com/blockly/xml">
+      <block type="knex_start">
+        <statement name="DO">
+          <block type="knex_motor_run">
+            <field name="MOTOR">B</field>
+            <field name="DIRECTION">rev</field>
+            <field name="SPEED">100</field>
+            <next>
+              <block type="knex_wait">
+                <field name="SECONDS">1</field>
+                <next>
+                  <block type="knex_stop_motors">
+                    <field name="MOTOR">all</field>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </statement>
+      </block>
+      <block type="knex_thread_def">
+        <field name="NAME">thread_1</field>
+        <statement name="DO">
+          <block type="controls_if">
+            <mutation elseif="1" else="1"></mutation>
+            <value name="IF0">
+              <block type="logic_compare">
+                <field name="OP">EQ</field>
+                <value name="A">
+                  <block type="knex_button_value">
+                    <field name="PORT">4</field>
+                  </block>
+                </value>
+                <value name="B">
+                  <shadow type="math_number"><field name="NUM">0</field></shadow>
+                  <block type="math_number"><field name="NUM">1</field></block>
+                </value>
+              </block>
+            </value>
+            <statement name="DO0">
+              <block type="knex_play_melody">
+                <field name="MELODY">oiia_cat</field>
+                <field name="VOLUME">100</field>
+              </block>
+            </statement>
+            <value name="IF1">
+              <block type="logic_compare">
+                <field name="OP">LT</field>
+                <value name="A">
+                  <block type="knex_sensor_value">
+                    <field name="PORT">1</field>
+                  </block>
+                </value>
+                <value name="B">
+                  <block type="math_number"><field name="NUM">120</field></block>
+                </value>
+              </block>
+            </value>
+            <statement name="DO1">
+              <block type="knex_beacon">
+                <field name="VALUE">green</field>
+              </block>
+            </statement>
+            <statement name="ELSE">
+              <block type="knex_beacon">
+                <field name="VALUE">red</field>
+              </block>
+            </statement>
+          </block>
+        </statement>
+      </block>
+    </xml>
+  `;
+
+  const manifest = compiler.compileWorkspace(xml, 'Controls If Test');
+  assert.equal(manifest.sounds.length, 1);
+  const raw = Buffer.from(manifest.controlProgram, 'base64');
+  const bytecode = raw.subarray(raw.readUInt16BE(0));
+  assert.ok(bytecode.includes(0x8E), 'expected DECISION (0x8E) for controls_if');
+  assert.ok(bytecode.includes(0x0A) || bytecode.includes(0x8A), 'expected OUTPUT_SOUND (0x0A/0x8A) inside DO0');
+  assert.ok(bytecode.includes(0x08) || bytecode.includes(0x88), 'expected SET_OUTPUTS (0x08/0x88) inside DO1/ELSE');
+});
