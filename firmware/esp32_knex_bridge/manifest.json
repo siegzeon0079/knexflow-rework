@@ -1,7 +1,7 @@
 {
   "file_count": 76,
-  "total_raw_bytes": 3322228,
-  "total_gz_bytes": 863946,
+  "total_raw_bytes": 3331077,
+  "total_gz_bytes": 865716,
   "routes": [
     {
       "url_path": "/css/custom.css",
@@ -34,10 +34,10 @@
       "url_path": "/index.html",
       "fs_path": "/w/003.gz",
       "mime_type": "text/html; charset=utf-8",
-      "raw_size": 161838,
-      "gz_size": 28906,
-      "raw_sha256": "5f8b8134722977400515d31c530d21f36d932fedf89570acabe1bd516d6bb39d",
-      "gz_sha256": "a64ca4d0e283671608a5d16c53632697e2a5d75869686c46b42296f63a450af8"
+      "raw_size": 165168,
+      "gz_size": 29159,
+      "raw_sha256": "caa150a6191f922f82c5647bd5ee04a750702cf30bc9d9635372c9540dea731b",
+      "gz_sha256": "5da9aff00eea2f1824bd62abef580c4998ed0cac79a247a63127f2332f652caa"
     },
     {
       "url_path": "/js/android-bridge.js",
@@ -331,10 +331,10 @@
       "url_path": "/js/programming.js",
       "fs_path": "/w/036.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 78604,
-      "gz_size": 15440,
-      "raw_sha256": "5eac43074c0c0ab03f92d6c1b5021c12827defcbe34142d4237781a8ca1e94a6",
-      "gz_sha256": "3a3559155ef1bc232193a903f17f26bee8ab945c609e3470cf31b82a98ed73ab"
+      "raw_size": 83315,
+      "gz_size": 16622,
+      "raw_sha256": "35e5ff123180718721e69fa2ed55887ddf27d376ccbcccefafc3d25044485370",
+      "gz_sha256": "7f1a9dd026f4c645e84ad75c34d45a0413ac818147081b6faf5120937daf4797"
     },
     {
       "url_path": "/js/project-bundler.js",
@@ -511,10 +511,10 @@
       "url_path": "/js/text-runtime.js",
       "fs_path": "/w/056.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 9564,
-      "gz_size": 2855,
-      "raw_sha256": "684abfdf50bef80715c18dacb20859b6f9802ff3bb328636574ce2b78e62692a",
-      "gz_sha256": "a5e75ddcae57b8cb54087d10a2ceea693dfc4eab0a02e730622d41b08ad57e07"
+      "raw_size": 10372,
+      "gz_size": 3190,
+      "raw_sha256": "8b0c33841a9b5f337e6df5d54f9e856d75b498c88f95bb4554f37890182f31cd",
+      "gz_sha256": "cd838c6becb2ff5e17bb3439ff0f3d640938692df2c77c1dd6081b79dc9cdb9a"
     },
     {
       "url_path": "/js/text-xml-compiler.js",

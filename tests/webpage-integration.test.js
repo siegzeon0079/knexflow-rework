@@ -137,6 +137,12 @@ function createMockElement(tagName = 'div', id = '') {
     closest() {
       return null;
     },
+    contains(node) {
+      return node === el || children.includes(node);
+    },
+    getBoundingClientRect() {
+      return { left: 0, right: 260, top: 0, bottom: 200, width: 260, height: 200 };
+    },
     cloneNode() {
       return createMockElement(tagName);
     },
@@ -210,6 +216,14 @@ function buildAppDomEnvironment(options = {}) {
     return sel;
   });
 
+  const kbasExampleButtons = [];
+  const kbasRegex = /\bdata-kbas-example="([^"]+)"/g;
+  while ((match = kbasRegex.exec(html)) !== null) {
+    const btn = createMockElement('button');
+    btn.setAttribute('data-kbas-example', match[1]);
+    kbasExampleButtons.push(btn);
+  }
+
   const docListeners = new Map();
   const winListeners = new Map();
   const storage = new Map();
@@ -238,6 +252,7 @@ function buildAppDomEnvironment(options = {}) {
     querySelectorAll(sel) {
       if (sel === '.motor-card') return motorCards;
       if (sel === '.sensor-assignment-select') return sensorSelects;
+      if (sel === '[data-kbas-example]') return kbasExampleButtons;
       if (sel === '.synth-preset-pill') return [];
       return [];
     },
@@ -405,6 +420,7 @@ function buildAppDomEnvironment(options = {}) {
     elementsById,
     sentReports,
     dockMotorItems,
+    kbasExampleButtons,
     mockHidDevice,
     setRequestDeviceBehavior(fn) {
       requestDeviceBehavior = fn;
@@ -691,4 +707,111 @@ test('webpage integration: ESP32 wireless bridge UI controls are present and wir
   await env.document.getElementById('esp32WifiApplyBtn').click();
   assert.deepEqual(wifiCalls, [{ ssid: 'ClassroomWiFi', pass: 'robotics2026' }]);
   assert.equal(env.document.getElementById('esp32WsUrlInput').value, 'ws://192.168.1.99:81');
+});
+
+test('webpage integration: 1-click runnable KinexBasic examples exist, load into Studio UI, and compile cleanly', async () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const detailsMatch = html.match(/<details[^>]*class="[^"]*text-language-reference[^"]*"[^>]*>([\s\S]*?)<\/details>/i);
+  assert.ok(detailsMatch, 'index.html should contain <details class="text-language-reference">');
+  const detailsHtml = detailsMatch[1];
+
+  const expectedIds = ['obstacle-nav', 'event-threads', 'eyes-audio', 'state-switch'];
+  for (const id of expectedIds) {
+    assert.ok(
+      detailsHtml.includes(`data-kbas-example="${id}"`),
+      `<details class="text-language-reference"> missing button for data-kbas-example="${id}"`
+    );
+  }
+
+  const KnexBytecodeCompiler = require('../js/bytecode-compiler.js');
+  const env = buildAppDomEnvironment();
+
+  const mockWorkspace = {
+    getTopBlocks: () => [],
+    getAllBlocks: () => [],
+    clear: () => {},
+    addChangeListener: () => {}
+  };
+  const mockBlockly = {
+    Blocks: {},
+    FieldDropdown: function () {},
+    FieldTextInput: function () {},
+    FieldNumber: function () {},
+    Workspace: function () {
+      this.dispose = () => {};
+      this.getTopBlocks = () => [];
+    },
+    svgResize: () => {},
+    JavaScript: {
+      ORDER_NONE: 99,
+      ORDER_ATOMIC: 0,
+      forBlock: {},
+      valueToCode: () => '',
+      statementToCode: () => '',
+      workspaceToCode: () => ''
+    },
+    inject: () => mockWorkspace,
+    Xml: {
+      domToWorkspace: () => {},
+      workspaceToDom: () => createMockElement('xml'),
+      domToText: () => '<xml></xml>'
+    },
+    utils: {
+      xml: {
+        textToDom: () => createMockElement('xml')
+      }
+    }
+  };
+
+  env.context.Blockly = mockBlockly;
+  env.window.Blockly = mockBlockly;
+
+  const extraScripts = [
+    'js/text-formatter.js',
+    'js/text-editor-ui.js',
+    'js/program-repository.js',
+    'js/blocks.js',
+    'js/generators.js',
+    'js/sfc-model.js',
+    'js/sfc-view.js',
+    'js/programming.js'
+  ];
+  for (const rel of extraScripts) {
+    const code = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
+    vm.runInContext(code, env.context, { filename: rel });
+  }
+
+  await env.document.fireDOMContentLoaded();
+
+  const examples = env.window.BUILTIN_KBAS_EXAMPLES;
+  assert.ok(examples, 'window.BUILTIN_KBAS_EXAMPLES should be registered by js/programming.js');
+  assert.deepEqual(Object.keys(examples), expectedIds);
+
+  for (const id of expectedIds) {
+    const ex = examples[id];
+    assert.ok(ex.name && ex.title && ex.code, `Example ${id} must define name, title, and code`);
+
+    // Verify clean parsing, linting, XML compilation, and native offline bytecode compilation
+    const xml = env.window.KnexTextProgramming.compileToXml(ex.code);
+    assert.ok(xml.includes('<block type="knex_start"'), `Example ${id} should compile to Blockly XML`);
+    const lints = env.window.KnexTextFormatter.lintKinexBasic(ex.code);
+    assert.equal(lints.length, 0, `Example ${id} should produce zero lint diagnostics: ${JSON.stringify(lints)}`);
+    const compiled = KnexBytecodeCompiler.compileWorkspace(xml, { programName: ex.name });
+    assert.ok(compiled.controlProgramLength > 0, `Example ${id} should compile to native bytecode`);
+
+    // Switch to blocks mode first, then click the example button to verify automatic switch back to text mode
+    await env.document.getElementById('blocksModeBtn').click();
+    assert.equal(env.document.getElementById('textEditorPanel').classList.contains('hidden'), true);
+
+    const btn = env.kbasExampleButtons.find(b => b.getAttribute('data-kbas-example') === id);
+    assert.ok(btn, `Mock DOM should include [data-kbas-example="${id}"] button`);
+    await btn.click();
+
+    assert.equal(env.document.getElementById('textEditorPanel').classList.contains('hidden'), false);
+    assert.equal(env.document.getElementById('textProgramEditor').value, ex.code);
+    assert.equal(env.document.getElementById('programNameInput').value, ex.name);
+    assert.match(env.document.getElementById('programStatus').textContent, new RegExp(ex.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.ok(env.document.getElementById('textCodeGutter').innerHTML.includes('gutter-line'));
+    assert.ok(env.document.getElementById('textCodeHighlightInner').innerHTML.length > 0);
+  }
 });
