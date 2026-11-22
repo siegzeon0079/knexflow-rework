@@ -831,28 +831,24 @@ test('Material Design 3 and WIS Casas de Valores markup and CSS tokens are prese
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'custom.css'), 'utf8');
 
-  assert.match(html, /<body[^>]*\bdata-house="red"/);
-  assert.match(html, /css\/custom\.css\?v=20261122b/);
+  assert.match(html, /<body[^>]*\bdata-house="blue"/);
+  assert.match(html, /css\/custom\.css\?v=20261122c/);
   assert.match(html, /\bid="themeModeBtn"/);
-  assert.match(html, /\bid="houseSelectorBar"/);
-
-  for (const houseChipId of ['houseChipWis', 'houseChipRed', 'houseChipGreen', 'houseChipBlue', 'houseChipYellow']) {
-    assert.ok(html.includes(`id="${houseChipId}"`), `index.html should include #${houseChipId}`);
-  }
-  for (const houseLabel of ['WIS Lions', 'Amikoób', 'Lì Tā Zhǔ Yì', 'Rêveurs', 'Isibindi']) {
-    assert.ok(html.includes(houseLabel), `index.html should include house label ${houseLabel}`);
-  }
+  assert.equal(html.includes('id="houseSelectorBar"'), false, 'index.html should not render unneeded houseSelectorBar');
 
   assert.ok(css.includes('--md-sys-color-surface-container'), 'css/custom.css should define M3 surface container tokens');
   assert.ok(css.includes('--wis-royal-blue'), 'css/custom.css should define WIS Royal Blue token');
-  assert.ok(css.includes('.m3-panel'), 'css/custom.css should define M3 elevated panel rules');
+  assert.ok(css.includes('.m3-panel-red'), 'css/custom.css should define .m3-panel-red');
+  assert.ok(css.includes('.m3-panel-gold'), 'css/custom.css should define .m3-panel-gold');
+  assert.ok(css.includes('.m3-panel-green'), 'css/custom.css should define .m3-panel-green');
+  assert.ok(css.includes('.m3-panel-blue'), 'css/custom.css should define .m3-panel-blue');
   assert.ok(css.includes('html[data-theme="light"]'), 'css/custom.css should define light theme overrides');
   for (const house of ['wis', 'red', 'green', 'blue', 'yellow']) {
     assert.ok(css.includes(`body[data-house="${house}"]`), `css/custom.css should define body[data-house="${house}"]`);
   }
 });
 
-test('Theme toggle button and WIS house chips update DOM state and persist in localStorage', async () => {
+test('Theme toggle button updates DOM state and persists in localStorage', async () => {
   const env = buildAppDomEnvironment();
   await env.document.fireDOMContentLoaded();
 
@@ -860,7 +856,7 @@ test('Theme toggle button and WIS house chips update DOM state and persist in lo
   assert.equal(env.document.documentElement.getAttribute('data-theme'), null);
   assert.equal(env.document.documentElement.classList.contains('dark'), true);
   assert.equal(themeBtn.textContent, 'Light Theme');
-  assert.equal(env.document.body.dataset.house, 'red');
+  assert.equal(env.document.body.dataset.house, 'blue');
 
   // Toggle to light theme
   await themeBtn.click();
@@ -875,21 +871,4 @@ test('Theme toggle button and WIS house chips update DOM state and persist in lo
   assert.equal(env.document.documentElement.classList.contains('dark'), true);
   assert.equal(themeBtn.textContent, 'Light Theme');
   assert.equal(env.window.localStorage.getItem('knexflow.theme'), 'dark');
-
-  // Switch across all 4 WIS Casas de Valores and back to WIS Lions
-  const houseChecks = [
-    ['houseChipRed', 'red'],
-    ['houseChipGreen', 'green'],
-    ['houseChipBlue', 'blue'],
-    ['houseChipYellow', 'yellow'],
-    ['houseChipWis', 'wis']
-  ];
-  for (const [chipId, expectedHouse] of houseChecks) {
-    await env.document.getElementById(chipId).click();
-    assert.equal(env.document.body.dataset.house, expectedHouse);
-    assert.equal(env.document.body.getAttribute('data-house'), expectedHouse);
-    assert.equal(env.window.localStorage.getItem('knexflow.house'), expectedHouse);
-    assert.equal(env.document.getElementById(chipId).getAttribute('aria-pressed'), 'true');
-    assert.equal(env.document.getElementById(chipId).classList.contains('active'), true);
-  }
 });

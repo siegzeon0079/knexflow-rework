@@ -364,29 +364,16 @@ document.addEventListener('DOMContentLoaded', () => {
     settingsTray.classList.toggle('hidden');
   });
 
-  // Material Design 3 Theme & WIS Casas de Valores House System
+  // Material Design 3 Theme & WIS Accents
   const THEME_STORAGE_KEY = 'knexflow.theme';
-  const HOUSE_STORAGE_KEY = 'knexflow.house';
-  const HOUSE_CHIP_IDS = {
-    wis: 'houseChipWis',
-    red: 'houseChipRed',
-    green: 'houseChipGreen',
-    blue: 'houseChipBlue',
-    yellow: 'houseChipYellow'
-  };
   const themeModeBtn = document.getElementById('themeModeBtn');
   let activeTheme = 'dark';
-  let activeHouse = 'red';
 
   try {
     if (typeof localStorage !== 'undefined' && localStorage) {
       const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
       if (savedTheme === 'light' || savedTheme === 'dark') {
         activeTheme = savedTheme;
-      }
-      const savedHouse = localStorage.getItem(HOUSE_STORAGE_KEY);
-      if (savedHouse && Object.prototype.hasOwnProperty.call(HOUSE_CHIP_IDS, savedHouse)) {
-        activeHouse = savedHouse;
       }
     }
   } catch (_) {}
@@ -408,29 +395,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  const applyHouse = (house) => {
-    activeHouse = Object.prototype.hasOwnProperty.call(HOUSE_CHIP_IDS, house) ? house : 'red';
-    if (document.body) {
-      if (document.body.dataset) document.body.dataset.house = activeHouse;
-      if (typeof document.body.setAttribute === 'function') {
-        document.body.setAttribute('data-house', activeHouse);
-      }
+  if (document.body) {
+    if (document.body.dataset) document.body.dataset.house = 'blue';
+    if (typeof document.body.setAttribute === 'function') {
+      document.body.setAttribute('data-house', 'blue');
     }
-    Object.entries(HOUSE_CHIP_IDS).forEach(([houseKey, chipId]) => {
-      const chipEl = document.getElementById(chipId);
-      if (!chipEl) return;
-      const isSelected = houseKey === activeHouse;
-      if (chipEl.classList && typeof chipEl.classList.toggle === 'function') {
-        chipEl.classList.toggle('active', isSelected);
-      }
-      if (typeof chipEl.setAttribute === 'function') {
-        chipEl.setAttribute('aria-pressed', String(isSelected));
-      }
-    });
-  };
+  }
 
   applyTheme(activeTheme);
-  applyHouse(activeHouse);
   if (activeTheme === 'light' && typeof telemetryUi !== 'undefined' && telemetryUi && typeof telemetryUi.invalidateCanvases === 'function') {
     telemetryUi.invalidateCanvases();
   }
@@ -448,22 +420,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
-
-  Object.entries(HOUSE_CHIP_IDS).forEach(([houseKey, chipId]) => {
-    const chipEl = document.getElementById(chipId);
-    if (!chipEl) return;
-    chipEl.addEventListener('click', () => {
-      applyHouse(houseKey);
-      try {
-        if (typeof localStorage !== 'undefined' && localStorage) {
-          localStorage.setItem(HOUSE_STORAGE_KEY, activeHouse);
-        }
-      } catch (_) {}
-      if (typeof telemetryUi !== 'undefined' && telemetryUi && typeof telemetryUi.invalidateCanvases === 'function') {
-        telemetryUi.invalidateCanvases();
-      }
-    });
-  });
 
   if (transportSelect) {
     transportSelect.value = state.transportMode;

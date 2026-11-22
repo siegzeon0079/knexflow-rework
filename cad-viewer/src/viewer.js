@@ -207,8 +207,8 @@ const THEME_STORAGE_KEY = 'knexflow.theme';
 const HOUSE_STORAGE_KEY = 'knexflow.house';
 
 let currentTheme = 'dark';
-let currentHouse = 'red';
-let activeHouse = 'red';
+let currentHouse = 'blue';
+let activeHouse = 'blue';
 
 try {
   const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);

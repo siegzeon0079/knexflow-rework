@@ -75,33 +75,15 @@ test('styles.css contains house-selector-bar and light theme surface overrides',
   assert.ok(stylesContent.includes('[data-theme="light"] .badge'), 'overrides badge for light mode');
 });
 
-test('index.html contains themeModeBtn, houseSelectorBar, and all 4 Casas de Valores', () => {
-  assert.ok(htmlContent.includes('<body data-house="red">'), 'body defaults to data-house="red"');
+test('index.html contains themeModeBtn without unneeded houseSelectorBar and defaults to WIS Blue', () => {
+  assert.ok(htmlContent.includes('<body data-house="blue">'), 'body defaults to data-house="blue"');
   assert.ok(htmlContent.includes('id="themeModeBtn"'), 'contains themeModeBtn in topbar');
-  assert.ok(htmlContent.includes('id="houseSelectorBar"'), 'contains houseSelectorBar');
-  assert.ok(htmlContent.includes('class="house-selector-bar"'), 'contains house-selector-bar class');
-  assert.ok(htmlContent.includes('id="houseChipRed"'), 'contains houseChipRed id');
-  assert.ok(htmlContent.includes('id="houseChipWis"'), 'contains houseChipWis id');
-
-  assert.ok(htmlContent.includes('Amikoób'), 'contains Amikoób (Red House)');
-  assert.ok(htmlContent.includes('Lì Tā Zhǔ Yì'), 'contains Lì Tā Zhǔ Yì (Green House)');
-  assert.ok(htmlContent.includes('Rêveurs'), 'contains Rêveurs (Blue House)');
-  assert.ok(htmlContent.includes('Isibindi'), 'contains Isibindi (Yellow House)');
-  assert.ok(htmlContent.includes('WIS Lions'), 'contains WIS Lions');
-
-  assert.ok(htmlContent.includes('data-house-color="wis"'), 'contains data-house-color="wis"');
-  assert.ok(htmlContent.includes('data-house-color="red"'), 'contains data-house-color="red"');
-  assert.ok(htmlContent.includes('data-house-color="green"'), 'contains data-house-color="green"');
-  assert.ok(htmlContent.includes('data-house-color="blue"'), 'contains data-house-color="blue"');
-  assert.ok(htmlContent.includes('data-house-color="yellow"'), 'contains data-house-color="yellow"');
+  assert.equal(htmlContent.includes('id="houseSelectorBar"'), false, 'omits unneeded houseSelectorBar from CAD Viewer');
 });
 
-test('viewer.js wires themeModeBtn and houseSelectorBar with localStorage persistence', () => {
+test('viewer.js wires themeModeBtn with localStorage persistence', () => {
   assert.ok(viewerJsContent.includes('themeModeBtn: document.getElementById(\'themeModeBtn\')'), 'binds themeModeBtn in el');
-  assert.ok(viewerJsContent.includes('houseSelectorBar: document.getElementById(\'houseSelectorBar\')'), 'binds houseSelectorBar in el');
   assert.ok(viewerJsContent.includes('knexflow.theme'), 'uses localStorage key knexflow.theme');
-  assert.ok(viewerJsContent.includes('knexflow.house'), 'uses localStorage key knexflow.house');
   assert.ok(viewerJsContent.includes('document.documentElement.dataset.theme = currentTheme'), 'sets dataset.theme');
   assert.ok(viewerJsContent.includes('document.body.dataset.house = currentHouse'), 'sets body dataset.house');
-  assert.ok(viewerJsContent.includes('aria-pressed'), 'manages aria-pressed state on chips');
 });
