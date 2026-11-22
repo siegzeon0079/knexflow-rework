@@ -11,6 +11,8 @@
   /* WIS Institutional Anchors */
   --wis-royal-blue: #294a99;
   --wis-lion-gold: #ffdc0e;
+  --md-sys-elevation-1: 0 1px 3px rgba(0, 0, 0, 0.36), 0 1px 2px rgba(0, 0, 0, 0.24);
+  --md-sys-elevation-2: 0 4px 12px rgba(0, 0, 0, 0.42), 0 2px 4px rgba(0, 0, 0, 0.28);
   /* Material Design 3 Dark Surfaces */
   --md-sys-color-background: #0b101b;
   --md-sys-color-surface: #0f1624;
@@ -23,16 +25,44 @@
   --md-sys-color-on-surface-variant: #9aa8c2;
   --md-sys-color-outline: #4b5c7b;
   --md-sys-color-outline-variant: #29364f;
-  /* Default House Accent (WIS Lions) */
-  --md-sys-color-primary: #5b8cff;
-  --md-sys-color-on-primary: #081c45;
-  --md-sys-color-primary-container: #1b3266;
-  --md-sys-color-on-primary-container: #d8e4ff;
-  --house-crest-accent: #ffdc0e;
+  --md-sys-color-secondary-container: #1b3266;
+  --md-sys-color-on-secondary-container: #d8e4ff;
+  --md-sys-color-error: #ff545d;
+  --md-sys-color-error-container: #7a141c;
+  --md-sys-color-on-error-container: #ffd9db;
+  /* 4 WIS Houses of Values (Dark Mode M3 Roles) */
+  --house-amikoob-primary: #ff545d;
+  --house-amikoob-on-primary: #2a0408;
+  --house-amikoob-container: #5a141d;
+  --house-amikoob-on-container: #ffdad9;
+  --house-amikoob-crest: #e41e26;
+  --house-lita-primary: #2ad178;
+  --house-lita-on-primary: #032612;
+  --house-lita-container: #095e1a;
+  --house-lita-on-container: #b6f2cb;
+  --house-lita-crest: #13af5e;
+  --house-reveurs-primary: #4db3ff;
+  --house-reveurs-on-primary: #03213c;
+  --house-reveurs-container: #04437a;
+  --house-reveurs-on-container: #d4e3ff;
+  --house-reveurs-crest: #0074d3;
+  --house-isibindi-primary: #ffc746;
+  --house-isibindi-on-primary: #2b1d00;
+  --house-isibindi-container: #5c4308;
+  --house-isibindi-on-container: #ffdf9b;
+  --house-isibindi-crest: #ffc746;
+  /* Default House Accent (Amikoób Red, matching esp32-edge pilot) */
+  --md-sys-color-primary: var(--house-amikoob-primary);
+  --md-sys-color-on-primary: var(--house-amikoob-on-primary);
+  --md-sys-color-primary-container: var(--house-amikoob-container);
+  --md-sys-color-on-primary-container: var(--house-amikoob-on-container);
+  --house-crest-accent: var(--house-amikoob-crest);
 }
 
 html[data-theme="light"] {
   color-scheme: light;
+  --md-sys-elevation-1: 0 1px 3px rgba(17, 28, 56, 0.10), 0 1px 2px rgba(17, 28, 56, 0.06);
+  --md-sys-elevation-2: 0 4px 12px rgba(17, 28, 56, 0.12), 0 2px 4px rgba(17, 28, 56, 0.06);
   --md-sys-color-background: #f4f6fb;
   --md-sys-color-surface: #ffffff;
   --md-sys-color-surface-container-lowest: #ffffff;
@@ -44,6 +74,31 @@ html[data-theme="light"] {
   --md-sys-color-on-surface-variant: #4c5870;
   --md-sys-color-outline: #77839b;
   --md-sys-color-outline-variant: #c8d0e0;
+  --md-sys-color-secondary-container: #dbe4ff;
+  --md-sys-color-on-secondary-container: #0c2459;
+  --md-sys-color-error: #ba1a22;
+  --md-sys-color-error-container: #ffd9db;
+  --md-sys-color-on-error-container: #410006;
+  --house-amikoob-primary: #c31d27;
+  --house-amikoob-on-primary: #ffffff;
+  --house-amikoob-container: #ffdad9;
+  --house-amikoob-on-container: #410006;
+  --house-amikoob-crest: #c31d27;
+  --house-lita-primary: #096b2b;
+  --house-lita-on-primary: #ffffff;
+  --house-lita-container: #b6f2cb;
+  --house-lita-on-container: #00210b;
+  --house-lita-crest: #13af5e;
+  --house-reveurs-primary: #005fa8;
+  --house-reveurs-on-primary: #ffffff;
+  --house-reveurs-container: #d4e3ff;
+  --house-reveurs-on-container: #001c38;
+  --house-reveurs-crest: #0074d3;
+  --house-isibindi-primary: #8c6200;
+  --house-isibindi-on-primary: #ffffff;
+  --house-isibindi-container: #ffdf9b;
+  --house-isibindi-on-container: #2b1d00;
+  --house-isibindi-crest: #d29d20;
 }
 
 /* WIS Casas de Valores House Accents (Dark) */
@@ -129,12 +184,11 @@ html[data-theme="light"] body[data-house="yellow"] {
 }
 
 body {
+  font-family: "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif;
   background-color: var(--md-sys-color-background);
   color: var(--md-sys-color-on-surface);
-  background-image:
-    radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--md-sys-color-primary) 12%, transparent) 0%, transparent 45%),
-    radial-gradient(rgba(75, 92, 123, 0.28) 1px, transparent 1px);
-  background-size: 100% 100%, 24px 24px;
+  background-image: none;
+  transition: background-color 160ms ease, color 160ms ease;
 }
 
 .app-tab.active {
@@ -1122,8 +1176,8 @@ body {
 /* Custom Range Input (Slider) Styling */
 input[type="range"] {
   -webkit-appearance: none;
-  background: #1e293b;
-  border-radius: 4px;
+  background: var(--md-sys-color-surface-container-highest);
+  border-radius: 9999px;
   height: 6px;
   outline: none;
 }
@@ -1133,11 +1187,11 @@ input[type="range"]::-webkit-slider-thumb {
   appearance: none;
   width: 16px;
   height: 16px;
-  border-radius: 4px;
-  background: #ff5e00;
+  border-radius: 9999px;
+  background: var(--md-sys-color-primary);
   cursor: pointer;
-  border: 1px solid #ffedd5;
-  box-shadow: 0 0 8px rgba(255, 94, 0, 0.8);
+  border: 2px solid var(--md-sys-color-on-primary);
+  box-shadow: var(--md-sys-elevation-1);
   transition: transform 0.1s ease;
 }
 
@@ -1645,19 +1699,142 @@ html[data-workspace-view="debugging"] #resourceProfileBar {
    Material Design 3 + WIS Casas de Valores Theme Controls & Light Mode
    ==================================================================== */
 
-#themeModeBtn {
-  background-color: var(--md-sys-color-surface-container-high);
+body .app-shell-header {
+  background-color: var(--md-sys-color-surface-container-low);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  border-top: 3px solid var(--wis-royal-blue);
   color: var(--md-sys-color-on-surface);
+  box-shadow: var(--md-sys-elevation-1);
+}
+
+.m3-header-emblem {
+  background: var(--wis-royal-blue);
+}
+
+.m3-header-emblem-inner {
+  background-color: var(--md-sys-color-surface-container-lowest);
+}
+
+.m3-brand-icon {
+  color: var(--wis-lion-gold);
+}
+
+.m3-brand-accent {
+  color: var(--md-sys-color-primary);
+}
+
+.m3-badge-side {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  border: 1px solid var(--wis-royal-blue);
+}
+
+body .m3-panel {
+  background-color: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 16px;
+  box-shadow: var(--md-sys-elevation-2);
+}
+
+body .m3-panel-primary {
+  border-top: 3px solid var(--md-sys-color-primary);
+}
+
+body .m3-panel-gold {
+  border-top: 3px solid var(--house-isibindi-crest);
+}
+
+body .m3-panel-green {
+  border-top: 3px solid var(--house-lita-crest);
+}
+
+/* M3 Dark Mode Surface Parity (matches esp32-edge Deep Navy hierarchy) */
+body .bg-slate-900 {
+  background-color: var(--md-sys-color-surface-container);
+}
+
+body .bg-slate-900\/95 {
+  background-color: var(--md-sys-color-surface-container-low);
+}
+
+body .bg-slate-950 {
+  background-color: var(--md-sys-color-surface-container-lowest);
+}
+
+body .bg-slate-950\/70,
+body .bg-slate-950\/80,
+body .bg-slate-950\/90 {
+  background-color: var(--md-sys-color-surface-container-low);
+}
+
+body .bg-slate-800 {
+  background-color: var(--md-sys-color-surface-container-high);
+}
+
+body .border-slate-800,
+body .border-slate-800\/80 {
+  border-color: var(--md-sys-color-outline-variant);
+}
+
+body .border-slate-700 {
   border-color: var(--md-sys-color-outline);
 }
 
-#themeModeBtn:hover {
+body .text-slate-100,
+body .text-slate-200 {
+  color: var(--md-sys-color-on-surface);
+}
+
+body .text-slate-400,
+body .text-slate-500 {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+body input[type="range"],
+body input[type="checkbox"] {
+  accent-color: var(--md-sys-color-primary);
+}
+
+body .dir-btn,
+body #probeMotorBtn,
+body #allStopBtn,
+body #allFwdBtn,
+body #teleopToggleBtn,
+body #synthStudioBtn,
+body #toggleSettingsBtn {
+  border-radius: 9999px;
+}
+
+body .dir-btn[data-dir="stop"] {
+  background-color: var(--md-sys-color-error-container);
+  border-color: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error-container);
+}
+
+body #eStopBtn {
+  border-radius: 9999px;
+  background-image: none;
+  background-color: var(--house-amikoob-crest);
+  border-color: var(--house-amikoob-primary);
+  color: #ffffff;
+  box-shadow: var(--md-sys-elevation-1);
+}
+
+body #themeModeBtn {
+  border-radius: 9999px;
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  border-color: transparent;
+}
+
+body #themeModeBtn:hover {
   background-color: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
   border-color: var(--md-sys-color-primary);
 }
 
 #connectBtn:not(.from-rose-600) {
+  border-radius: 9999px;
   background-image: none;
   background-color: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
@@ -1675,18 +1852,31 @@ html[data-workspace-view="debugging"] #resourceProfileBar {
 }
 
 .house-selector-bar {
-  border-top-color: var(--md-sys-color-outline-variant);
+  background-color: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 12px;
+  padding: 6px 10px;
+}
+
+.house-selector-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--md-sys-color-on-surface-variant);
+  margin-right: 4px;
 }
 
 .house-chip {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.3rem 0.7rem;
+  padding: 0.28rem 0.7rem;
   border-radius: 9999px;
   border: 1px solid var(--md-sys-color-outline-variant);
-  background-color: var(--md-sys-color-surface-container);
+  background-color: var(--md-sys-color-surface-container-lowest);
   color: var(--md-sys-color-on-surface);
+  font-size: 11px;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
@@ -1698,29 +1888,50 @@ html[data-workspace-view="debugging"] #resourceProfileBar {
 }
 
 .house-chip .house-swatch {
-  width: 0.625rem;
-  height: 0.625rem;
+  width: 9px;
+  height: 9px;
   border-radius: 9999px;
   display: inline-block;
-  border: 1px solid rgba(255, 255, 255, 0.35);
   flex-shrink: 0;
 }
 
-.house-chip.active {
-  background-color: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
-  border-color: var(--house-crest-accent);
-  box-shadow: 0 0 0 1px var(--house-crest-accent);
+.house-chip[data-house-color="red"] .house-swatch { background-color: var(--house-amikoob-crest); }
+.house-chip[data-house-color="green"] .house-swatch { background-color: var(--house-lita-crest); }
+.house-chip[data-house-color="blue"] .house-swatch { background-color: var(--house-reveurs-crest); }
+.house-chip[data-house-color="yellow"] .house-swatch { background-color: var(--house-isibindi-crest); }
+.house-chip[data-house-color="wis"] .house-swatch { background-color: var(--wis-royal-blue); }
+
+.house-chip[data-house-color="red"].active {
+  background-color: var(--house-amikoob-container);
+  color: var(--house-amikoob-on-container);
+  border-color: var(--house-amikoob-primary);
+}
+.house-chip[data-house-color="green"].active {
+  background-color: var(--house-lita-container);
+  color: var(--house-lita-on-container);
+  border-color: var(--house-lita-primary);
+}
+.house-chip[data-house-color="blue"].active {
+  background-color: var(--house-reveurs-container);
+  color: var(--house-reveurs-on-container);
+  border-color: var(--house-reveurs-primary);
+}
+.house-chip[data-house-color="yellow"].active {
+  background-color: var(--house-isibindi-container);
+  color: var(--house-isibindi-on-container);
+  border-color: var(--house-isibindi-primary);
+}
+.house-chip[data-house-color="wis"].active {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  border-color: var(--wis-royal-blue);
 }
 
 /* Light Theme Overrides (specificity >= 0,2,1 to beat Tailwind utilities) */
 html[data-theme="light"] body.bg-slate-950 {
   background-color: var(--md-sys-color-background);
   color: var(--md-sys-color-on-surface);
-  background-image:
-    radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--md-sys-color-primary) 10%, transparent) 0%, transparent 45%),
-    radial-gradient(rgba(76, 88, 112, 0.18) 1px, transparent 1px);
-  background-size: 100% 100%, 24px 24px;
+  background-image: none;
 }
 
 html[data-theme="light"] .app-shell-header {
