@@ -222,6 +222,127 @@ def _first_statement_block(block: ET.Element, name: str) -> ET.Element | None:
     return nested_blocks[0] if nested_blocks else None
 
 
+def _first_value_block(block: ET.Element, name: str) -> ET.Element | None:
+    values = [
+        item for item in block
+        if _local_name(item.tag) == "value" and item.get("name") == name
+    ]
+    if not values:
+        return None
+    real_blocks = [item for item in values[0] if _local_name(item.tag) == "block"]
+    if real_blocks:
+        return real_blocks[0]
+    shadow_blocks = [item for item in values[0] if _local_name(item.tag) == "shadow"]
+    return shadow_blocks[0] if shadow_blocks else None
+
+
+_LOGIC_COMPARE_OPS = {
+    "EQ": "==",
+    "NEQ": "!=",
+    "LT": "<",
+    "LTE": "<=",
+    "GT": ">",
+    "GTE": ">=",
+}
+
+_MATH_ARITH_OPS = {
+    "ADD": "+",
+    "MINUS": "-",
+    "MULTIPLY": "*",
+    "DIVIDE": "/",
+}
+
+
+def _value_block_to_expr(val_block: ET.Element | None, *, as_condition: bool = False) -> str:
+    if val_block is None:
+        return "1 == 0" if as_condition else "0"
+    btype = val_block.get("type", "")
+    if btype == "logic_compare":
+        op = _LOGIC_COMPARE_OPS.get(_field(val_block, "OP", "EQ"), "==")
+        left = _value_block_to_expr(_first_value_block(val_block, "A"), as_condition=False)
+        right = _value_block_to_expr(_first_value_block(val_block, "B"), as_condition=False)
+        return f"{left} {op} {right}"
+    if btype == "logic_operation":
+        op = "and" if _field(val_block, "OP", "AND").upper() == "AND" else "or"
+        left = _value_block_to_expr(_first_value_block(val_block, "A"), as_condition=True)
+        right = _value_block_to_expr(_first_value_block(val_block, "B"), as_condition=True)
+        return f"({left}) {op} ({right})"
+    if btype == "logic_negate":
+        inner = _value_block_to_expr(_first_value_block(val_block, "BOOL"), as_condition=True)
+        return f"not ({inner})"
+    if btype == "logic_boolean":
+        is_true = _field(val_block, "BOOL", "TRUE").upper() == "TRUE"
+        if as_condition:
+            return "1 == 1" if is_true else "1 == 0"
+        return "1" if is_true else "0"
+
+    if btype == "math_number":
+        expr = _field(val_block, "NUM", "0") or "0"
+    elif btype == "math_arithmetic":
+        op = _MATH_ARITH_OPS.get(_field(val_block, "OP", "ADD"))
+        if op is None:
+            raise ValueError(f'Unsupported math operator "{_field(val_block, "OP", "")}" in controls_if.')
+        left = _value_block_to_expr(_first_value_block(val_block, "A"), as_condition=False)
+        right = _value_block_to_expr(_first_value_block(val_block, "B"), as_condition=False)
+        expr = f"({left} {op} {right})"
+    elif btype == "variables_get":
+        expr = _field(val_block, "VAR", "x") or "x"
+    elif btype == "knex_button_value":
+        expr = f"button({_field(val_block, 'PORT', '1')})"
+    elif btype == "knex_sensor_value":
+        expr = f"distance({_field(val_block, 'PORT', '1')})"
+    elif btype == "knex_light_value":
+        ch = _field(val_block, "CHANNEL", "light").lower()
+        expr = f"{ch}({_field(val_block, 'PORT', '1')})"
+    elif btype == "knex_timer_value":
+        expr = "timer()"
+    elif btype == "knex_random_value":
+        expr = "random()"
+    else:
+        raise ValueError(f'Unsupported value block "{btype}" inside "controls_if".')
+
+    return f"{expr} != 0" if as_condition else expr
+
+
+def _desugar_controls_if(block: ET.Element) -> ET.Element:
+    indices: set[int] = set()
+    for child in block:
+        tag = _local_name(child.tag)
+        name = child.get("name", "")
+        if tag == "value" and name.startswith("IF") and name[2:].isdigit():
+            indices.add(int(name[2:]))
+        elif tag == "statement" and name.startswith("DO") and name[2:].isdigit():
+            indices.add(int(name[2:]))
+    sorted_indices = sorted(indices) if indices else [0]
+
+    else_head = _first_statement_block(block, "ELSE")
+    current_else: ET.Element | None = else_head
+
+    for idx in reversed(sorted_indices):
+        if_val = _first_value_block(block, f"IF{idx}")
+        if if_val is None:
+            raise ValueError(f'Block "controls_if" is missing a condition in IF{idx}.')
+        cond_str = _value_block_to_expr(if_val, as_condition=True)
+
+        if_node = ET.Element("block", {"type": "knex_if_condition"})
+        cond_field = ET.SubElement(if_node, "field", {"name": "CONDITION"})
+        cond_field.text = cond_str
+
+        do_head = _first_statement_block(block, f"DO{idx}")
+        if do_head is not None:
+            then_stmt = ET.SubElement(if_node, "statement", {"name": "THEN"})
+            then_stmt.append(do_head)
+
+        if current_else is not None:
+            else_stmt = ET.SubElement(if_node, "statement", {"name": "ELSE"})
+            else_stmt.append(current_else)
+
+        current_else = if_node
+
+    assert current_else is not None
+    return current_else
+
+
 def _expand_navigation_block(
     cur: ET.Element,
     context: dict[str, Any] | None = None,
@@ -499,6 +620,8 @@ def _straight_chain(start: ET.Element) -> list[ET.Element]:
                     se1.append(else_node)
 
                 expanded.append(if1)
+            elif current.get("type") == "controls_if":
+                expanded.append(_desugar_controls_if(current))
             elif current.get("type") in (
                 "knex_if_variable",
                 "knex_if_sensor_distance",

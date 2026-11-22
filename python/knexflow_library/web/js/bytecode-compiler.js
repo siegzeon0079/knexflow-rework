@@ -460,6 +460,120 @@
   // Block Helpers & Navigation Expansion
   // ---------------------------------------------------------------------------
 
+  const LOGIC_COMPARE_OPS = Object.freeze({
+    EQ: '==',
+    NEQ: '!=',
+    LT: '<',
+    LTE: '<=',
+    GT: '>',
+    GTE: '>=',
+  });
+
+  const MATH_ARITH_OPS = Object.freeze({
+    ADD: '+',
+    MINUS: '-',
+    MULTIPLY: '*',
+    DIVIDE: '/',
+  });
+
+  function firstValueBlock(block, name) {
+    const values = (block.children || []).filter(
+      (c) => c.tag === 'value' && c.attrs && c.attrs.name === name
+    );
+    if (values.length === 0) return null;
+    const real = (values[0].children || []).filter((c) => c.tag === 'block');
+    if (real.length > 0) return real[0];
+    const shadows = (values[0].children || []).filter((c) => c.tag === 'shadow');
+    return shadows[0] || null;
+  }
+
+  function valueBlockToExpr(valBlock, asCondition = false) {
+    if (!valBlock) return asCondition ? '1 == 0' : '0';
+    const btype = (valBlock.attrs && valBlock.attrs.type) || '';
+    if (btype === 'logic_compare') {
+      const op = LOGIC_COMPARE_OPS[fieldValue(valBlock, 'OP', 'EQ')] || '==';
+      const left = valueBlockToExpr(firstValueBlock(valBlock, 'A'), false);
+      const right = valueBlockToExpr(firstValueBlock(valBlock, 'B'), false);
+      return `${left} ${op} ${right}`;
+    }
+    if (btype === 'logic_operation') {
+      const op = fieldValue(valBlock, 'OP', 'AND').toUpperCase() === 'AND' ? 'and' : 'or';
+      const left = valueBlockToExpr(firstValueBlock(valBlock, 'A'), true);
+      const right = valueBlockToExpr(firstValueBlock(valBlock, 'B'), true);
+      return `(${left}) ${op} (${right})`;
+    }
+    if (btype === 'logic_negate') {
+      const inner = valueBlockToExpr(firstValueBlock(valBlock, 'BOOL'), true);
+      return `not (${inner})`;
+    }
+    if (btype === 'logic_boolean') {
+      const isTrue = fieldValue(valBlock, 'BOOL', 'TRUE').toUpperCase() === 'TRUE';
+      if (asCondition) return isTrue ? '1 == 1' : '1 == 0';
+      return isTrue ? '1' : '0';
+    }
+
+    let expr;
+    if (btype === 'math_number') {
+      expr = fieldValue(valBlock, 'NUM', '0') || '0';
+    } else if (btype === 'math_arithmetic') {
+      const rawOp = fieldValue(valBlock, 'OP', 'ADD');
+      const op = MATH_ARITH_OPS[rawOp];
+      if (!op) throw new Error(`Unsupported math operator "${rawOp}" in controls_if.`);
+      const left = valueBlockToExpr(firstValueBlock(valBlock, 'A'), false);
+      const right = valueBlockToExpr(firstValueBlock(valBlock, 'B'), false);
+      expr = `(${left} ${op} ${right})`;
+    } else if (btype === 'variables_get') {
+      expr = fieldValue(valBlock, 'VAR', 'x') || 'x';
+    } else if (btype === 'knex_button_value') {
+      expr = `button(${fieldValue(valBlock, 'PORT', '1')})`;
+    } else if (btype === 'knex_sensor_value') {
+      expr = `distance(${fieldValue(valBlock, 'PORT', '1')})`;
+    } else if (btype === 'knex_light_value') {
+      const ch = fieldValue(valBlock, 'CHANNEL', 'light').toLowerCase();
+      expr = `${ch}(${fieldValue(valBlock, 'PORT', '1')})`;
+    } else if (btype === 'knex_timer_value') {
+      expr = 'timer()';
+    } else if (btype === 'knex_random_value') {
+      expr = 'random()';
+    } else {
+      throw new Error(`Unsupported value block "${btype}" inside "controls_if".`);
+    }
+    return asCondition ? `${expr} != 0` : expr;
+  }
+
+  function desugarControlsIf(block) {
+    const indices = new Set();
+    for (const child of block.children || []) {
+      const name = (child.attrs && child.attrs.name) || '';
+      if (child.tag === 'value' && /^IF\d+$/.test(name)) {
+        indices.add(parseInt(name.slice(2), 10));
+      } else if (child.tag === 'statement' && /^DO\d+$/.test(name)) {
+        indices.add(parseInt(name.slice(2), 10));
+      }
+    }
+    const sortedIndices = indices.size > 0 ? Array.from(indices).sort((a, b) => a - b) : [0];
+
+    let currentElse = firstStatementBlock(block, 'ELSE');
+    for (let k = sortedIndices.length - 1; k >= 0; k--) {
+      const idx = sortedIndices[k];
+      const ifVal = firstValueBlock(block, `IF${idx}`);
+      if (!ifVal) {
+        throw new Error(`Block "controls_if" is missing a condition in IF${idx}.`);
+      }
+      const condStr = valueBlockToExpr(ifVal, true);
+      const ifNode = makeBlockNode('knex_if_condition', { CONDITION: condStr });
+      const doHead = firstStatementBlock(block, `DO${idx}`);
+      if (doHead) {
+        ifNode.children.push({ tag: 'statement', attrs: { name: 'THEN' }, children: [doHead], text: '' });
+      }
+      if (currentElse) {
+        ifNode.children.push({ tag: 'statement', attrs: { name: 'ELSE' }, children: [currentElse], text: '' });
+      }
+      currentElse = ifNode;
+    }
+    return currentElse;
+  }
+
   function expandChain(startBlock, context) {
     const out = [];
     let cur = startBlock;
@@ -531,6 +645,8 @@
         const whileNode = makeBlockNode('knex_while', { CONDITION: `${flagVar} != 1` });
         whileNode.children.push({ tag: 'statement', attrs: { name: 'DO' }, children: [waitNode], text: '' });
         out.push(whileNode);
+      } else if (btype === 'controls_if') {
+        out.push(desugarControlsIf(cur));
       } else if (btype === 'knex_repeat') {
         const times = parseInt(fieldValue(cur, 'TIMES', '1'), 10);
         if (!Number.isFinite(times) || times < 1 || times > 100) {

@@ -1,7 +1,7 @@
 {
   "file_count": 76,
-  "total_raw_bytes": 3331077,
-  "total_gz_bytes": 865716,
+  "total_raw_bytes": 3335868,
+  "total_gz_bytes": 866828,
   "routes": [
     {
       "url_path": "/css/custom.css",
@@ -106,10 +106,10 @@
       "url_path": "/js/bytecode-compiler.js",
       "fs_path": "/w/011.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 63480,
-      "gz_size": 14393,
-      "raw_sha256": "1e9c93301c135e884be06b5dd00d019917a30a455cd11c9f24c882da8b2b593d",
-      "gz_sha256": "36d4e2f2377ce796aa766f2fdc947c47bcda1baff78bfb46b9ae2c0b9650f1be"
+      "raw_size": 68271,
+      "gz_size": 15505,
+      "raw_sha256": "6d5cd820f311e948967a1fefd1a03c63c104ed9bddda3f315241af09e3d4b473",
+      "gz_sha256": "02fa114ed6a8787e343847573cc10886f5774935d6f3793cd5e7c2c98c04c098"
     },
     {
       "url_path": "/js/bytecode-ir.js",
