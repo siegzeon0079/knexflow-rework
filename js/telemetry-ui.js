@@ -294,6 +294,13 @@
       return true;
     }
 
+    _isLightTheme() {
+      return typeof document !== 'undefined' &&
+        document.documentElement &&
+        typeof document.documentElement.getAttribute === 'function' &&
+        document.documentElement.getAttribute('data-theme') === 'light';
+    }
+
     renderDockMiniOscilloscope(val) {
       if (!this.dockMiniCanvas || !this.dockMiniCtx) return;
       if (
@@ -318,8 +325,9 @@
       const w = this.dockMiniCanvas.width;
       const h = this.dockMiniCanvas.height;
       const ctx = this.dockMiniCtx;
+      const isLightTheme = this._isLightTheme();
 
-      ctx.fillStyle = '#020617';
+      ctx.fillStyle = isLightTheme ? '#eef2f9' : '#020617';
       ctx.fillRect(0, 0, w, h);
 
       const maxVal = 200;
@@ -335,7 +343,7 @@
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
-      ctx.strokeStyle = '#22d3ee';
+      ctx.strokeStyle = isLightTheme ? '#294a99' : '#22d3ee';
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
@@ -351,13 +359,14 @@
       const w = this.canvas.width;
       const h = this.canvas.height;
       const ctx = this.ctx;
+      const isLightTheme = this._isLightTheme();
 
-      // Dark grid background
-      ctx.fillStyle = '#020617';
+      // Grid background
+      ctx.fillStyle = isLightTheme ? '#eef2f9' : '#020617';
       ctx.fillRect(0, 0, w, h);
 
       // Subtle Grid Lines
-      ctx.strokeStyle = '#1e293b';
+      ctx.strokeStyle = isLightTheme ? '#c8d0e0' : '#1e293b';
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let y = 15; y < h; y += 20) {
@@ -389,8 +398,8 @@
       ctx.lineTo(w, h);
       ctx.closePath();
       const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, 'rgba(6, 182, 212, 0.3)');
-      grad.addColorStop(1, 'rgba(6, 182, 212, 0.0)');
+      grad.addColorStop(0, isLightTheme ? 'rgba(41, 74, 153, 0.25)' : 'rgba(6, 182, 212, 0.3)');
+      grad.addColorStop(1, isLightTheme ? 'rgba(41, 74, 153, 0.0)' : 'rgba(6, 182, 212, 0.0)');
       ctx.fillStyle = grad;
       ctx.fill();
 
@@ -402,14 +411,14 @@
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
-      ctx.strokeStyle = '#22d3ee'; // cyan-400
+      ctx.strokeStyle = isLightTheme ? '#294a99' : '#22d3ee'; // royal blue (light) / cyan-400 (dark)
       ctx.lineWidth = 2;
       ctx.stroke();
 
       // Current Value Dot Indicator
       const lastX = w;
       const lastY = getCanvasY(this.scopeBuffer[this.scopeBuffer.length - 1]);
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = isLightTheme ? '#294a99' : '#ffffff';
       ctx.beginPath();
       ctx.arc(lastX - 2, lastY, 3.5, 0, Math.PI * 2);
       ctx.fill();

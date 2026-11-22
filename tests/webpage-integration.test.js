@@ -113,6 +113,10 @@ function createMockElement(tagName = 'div', id = '') {
     },
     removeAttribute(k) {
       attributes.delete(k);
+      if (k.startsWith('data-')) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        delete dataset[camel];
+      }
     },
     querySelector(sel) {
       if (!el._subElements) el._subElements = new Map();
@@ -228,7 +232,14 @@ function buildAppDomEnvironment(options = {}) {
   const winListeners = new Map();
   const storage = new Map();
 
+  const documentElement = createMockElement('html');
+  documentElement.classList.add('dark');
+  const body = createMockElement('body');
+  body.setAttribute('data-house', 'wis');
+
   const document = {
+    documentElement,
+    body,
     getElementById(id) {
       if (!elementsById.has(id)) {
         elementsById.set(id, createMockElement('div', id));
@@ -813,5 +824,70 @@ test('webpage integration: 1-click runnable KinexBasic examples exist, load into
     assert.match(env.document.getElementById('programStatus').textContent, new RegExp(ex.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     assert.ok(env.document.getElementById('textCodeGutter').innerHTML.includes('gutter-line'));
     assert.ok(env.document.getElementById('textCodeHighlightInner').innerHTML.length > 0);
+  }
+});
+
+test('Material Design 3 and WIS Casas de Valores markup and CSS tokens are present', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'custom.css'), 'utf8');
+
+  assert.match(html, /<body[^>]*\bdata-house="wis"/);
+  assert.match(html, /css\/custom\.css\?v=20261122a/);
+  assert.match(html, /\bid="themeModeBtn"/);
+  assert.match(html, /\bid="houseSelectorBar"/);
+
+  for (const houseChipId of ['houseChipWis', 'houseChipRed', 'houseChipGreen', 'houseChipBlue', 'houseChipYellow']) {
+    assert.ok(html.includes(`id="${houseChipId}"`), `index.html should include #${houseChipId}`);
+  }
+  for (const houseLabel of ['WIS Lions', 'Amikoób', 'Lì Tā Zhǔ Yì', 'Rêveurs', 'Isibindi']) {
+    assert.ok(html.includes(houseLabel), `index.html should include house label ${houseLabel}`);
+  }
+
+  assert.ok(css.includes('--md-sys-color-surface-container'), 'css/custom.css should define M3 surface container tokens');
+  assert.ok(css.includes('html[data-theme="light"]'), 'css/custom.css should define light theme overrides');
+  for (const house of ['wis', 'red', 'green', 'blue', 'yellow']) {
+    assert.ok(css.includes(`body[data-house="${house}"]`), `css/custom.css should define body[data-house="${house}"]`);
+  }
+});
+
+test('Theme toggle button and WIS house chips update DOM state and persist in localStorage', async () => {
+  const env = buildAppDomEnvironment();
+  await env.document.fireDOMContentLoaded();
+
+  const themeBtn = env.document.getElementById('themeModeBtn');
+  assert.equal(env.document.documentElement.getAttribute('data-theme'), null);
+  assert.equal(env.document.documentElement.classList.contains('dark'), true);
+  assert.equal(themeBtn.textContent, 'Light Theme');
+  assert.equal(env.document.body.dataset.house, 'wis');
+
+  // Toggle to light theme
+  await themeBtn.click();
+  assert.equal(env.document.documentElement.getAttribute('data-theme'), 'light');
+  assert.equal(env.document.documentElement.classList.contains('dark'), false);
+  assert.equal(themeBtn.textContent, 'Dark Theme');
+  assert.equal(env.window.localStorage.getItem('knexflow.theme'), 'light');
+
+  // Toggle back to dark theme
+  await themeBtn.click();
+  assert.equal(env.document.documentElement.getAttribute('data-theme'), null);
+  assert.equal(env.document.documentElement.classList.contains('dark'), true);
+  assert.equal(themeBtn.textContent, 'Light Theme');
+  assert.equal(env.window.localStorage.getItem('knexflow.theme'), 'dark');
+
+  // Switch across all 4 WIS Casas de Valores and back to WIS Lions
+  const houseChecks = [
+    ['houseChipRed', 'red'],
+    ['houseChipGreen', 'green'],
+    ['houseChipBlue', 'blue'],
+    ['houseChipYellow', 'yellow'],
+    ['houseChipWis', 'wis']
+  ];
+  for (const [chipId, expectedHouse] of houseChecks) {
+    await env.document.getElementById(chipId).click();
+    assert.equal(env.document.body.dataset.house, expectedHouse);
+    assert.equal(env.document.body.getAttribute('data-house'), expectedHouse);
+    assert.equal(env.window.localStorage.getItem('knexflow.house'), expectedHouse);
+    assert.equal(env.document.getElementById(chipId).getAttribute('aria-pressed'), 'true');
+    assert.equal(env.document.getElementById(chipId).classList.contains('active'), true);
   }
 });

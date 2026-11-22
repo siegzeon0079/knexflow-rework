@@ -15,12 +15,12 @@ struct WebFsRoute {
 static constexpr size_t WEB_FS_ROUTE_COUNT = 76;
 
 static const WebFsRoute WEB_FS_ROUTES[] = {
-  { "/css/custom.css", "/w/000.gz", "text/css; charset=utf-8", 7607u },
+  { "/css/custom.css", "/w/000.gz", "text/css; charset=utf-8", 9701u },
   { "/css/tailwind.src.css", "/w/001.gz", "text/css; charset=utf-8", 63u },
   { "/favicon.ico", "/w/002.gz", "image/x-icon", 43838u },
-  { "/index.html", "/w/003.gz", "text/html; charset=utf-8", 29159u },
+  { "/index.html", "/w/003.gz", "text/html; charset=utf-8", 29505u },
   { "/js/android-bridge.js", "/w/004.gz", "application/javascript; charset=utf-8", 2192u },
-  { "/js/app.js", "/w/005.gz", "application/javascript; charset=utf-8", 16902u },
+  { "/js/app.js", "/w/005.gz", "application/javascript; charset=utf-8", 17738u },
   { "/js/arena-controller.js", "/w/006.gz", "application/javascript; charset=utf-8", 3940u },
   { "/js/audio-cues.js", "/w/007.gz", "application/javascript; charset=utf-8", 3004u },
   { "/js/audio-synth.js", "/w/008.gz", "application/javascript; charset=utf-8", 6072u },
@@ -62,7 +62,7 @@ static const WebFsRoute WEB_FS_ROUTES[] = {
   { "/js/studio-client.js", "/w/044.gz", "application/javascript; charset=utf-8", 4509u },
   { "/js/synth-studio-ui.js", "/w/045.gz", "application/javascript; charset=utf-8", 3889u },
   { "/js/tauri-shell.js", "/w/046.gz", "application/javascript; charset=utf-8", 1747u },
-  { "/js/telemetry-ui.js", "/w/047.gz", "application/javascript; charset=utf-8", 8482u },
+  { "/js/telemetry-ui.js", "/w/047.gz", "application/javascript; charset=utf-8", 8623u },
   { "/js/teleop-controller.js", "/w/048.gz", "application/javascript; charset=utf-8", 3129u },
   { "/js/text-draft-recovery.js", "/w/049.gz", "application/javascript; charset=utf-8", 570u },
   { "/js/text-editor-helpers.js", "/w/050.gz", "application/javascript; charset=utf-8", 1947u },

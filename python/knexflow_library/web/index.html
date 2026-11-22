@@ -8,11 +8,11 @@
   <link rel="stylesheet" href="vendor/fonts/fonts.css">
   <script src="vendor/lucide/lucide.min.js"></script>
   <!-- Custom Laboratory CSS -->
-  <link rel="stylesheet" href="css/custom.css?v=20261109a">
+  <link rel="stylesheet" href="css/custom.css?v=20261122a">
   <!-- Precompiled Tailwind CSS (loaded after custom.css to match the former CDN injection order) -->
   <link rel="stylesheet" href="vendor/tailwind.css">
 </head>
-<body class="bg-slate-950 text-slate-100 font-tech min-h-screen selection:bg-orange-500 selection:text-black flex flex-col antialiased">
+<body data-house="wis" class="bg-slate-950 text-slate-100 font-tech min-h-screen selection:bg-orange-500 selection:text-black flex flex-col antialiased">
 
   <!-- Top Header / Navigation Bar -->
   <header class="app-shell-header border-b border-slate-800 bg-slate-900/95 sticky top-0 z-50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-y-2 shadow-xl">
@@ -141,6 +141,9 @@
         <button type="button" data-view-option="debugging" aria-pressed="false" title="Debugging view (F3)" class="workspace-view-btn px-2 py-1 rounded-md text-slate-400 hover:text-slate-100 transition">DEBUG</button>
         <button type="button" data-view-option="advanced" aria-pressed="true" title="Advanced view (F4)" class="workspace-view-btn px-2 py-1 rounded-md text-slate-400 hover:text-slate-100 transition">ADVANCED</button>
       </div>
+
+      <!-- Material Dark / Light Theme Toggle -->
+      <button id="themeModeBtn" type="button" title="Toggle Material Dark / Light theme" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-mono font-bold transition-colors">Light Theme</button>
 
       <!-- Settings Dropdown Toggle -->
       <button id="toggleSettingsBtn" title="Serial & Protocol Settings" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors">
@@ -295,6 +298,14 @@
         <span class="text-[10px] text-slate-500 block">Simulation only; does not change connected hardware.</span>
         <span class="text-[10px] text-purple-400 block border border-purple-800 bg-purple-950/40 px-1 py-0.5 rounded text-center">NO HW REQ</span>
       </div>
+    </div>
+    <div id="houseSelectorBar" class="house-selector-bar max-w-7xl mx-auto mt-3 pt-3 border-t border-slate-800 flex flex-wrap items-center gap-2 text-xs font-mono" role="group" aria-label="WIS Casas de Valores">
+      <span class="text-slate-400 font-semibold uppercase tracking-wider mr-1">WIS Casas de Valores:</span>
+      <button id="houseChipWis" type="button" data-house-color="wis" aria-pressed="true" class="house-chip active"><span class="house-swatch" style="background-color: #294a99;"></span>WIS Lions</button>
+      <button id="houseChipRed" type="button" data-house-color="red" aria-pressed="false" class="house-chip"><span class="house-swatch" style="background-color: #c31d27;"></span>Amikoób</button>
+      <button id="houseChipGreen" type="button" data-house-color="green" aria-pressed="false" class="house-chip"><span class="house-swatch" style="background-color: #096b2b;"></span>Lì Tā Zhǔ Yì</button>
+      <button id="houseChipBlue" type="button" data-house-color="blue" aria-pressed="false" class="house-chip"><span class="house-swatch" style="background-color: #005fa8;"></span>Rêveurs</button>
+      <button id="houseChipYellow" type="button" data-house-color="yellow" aria-pressed="false" class="house-chip"><span class="house-swatch" style="background-color: #ffdc0e;"></span>Isibindi</button>
     </div>
   </section>
 

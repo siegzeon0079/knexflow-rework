@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-18 15:37
+Status updated: 2026-11-22 08:15
 
 ---
 
@@ -73,6 +73,11 @@ Status updated: 2026-11-18 15:37
   - **Standalone On-Chip Web Studio (`SoftAP` + `LittleFS`) & PlatformIO Toolchain (`platformio.ini`):** Packages 76 gzipped Web Studio assets (~858 KB) into `/w/000.gz`–`/w/075.gz` with short-path route lookup (`web_fs_routes.h`) and 16 MB partition layout (`partitions.csv`), served from ESP32-S3 `WIFI_AP_STA` (`KNEXFlow-Bridge-XXXX`, `192.168.4.1`) with automatic WebSocket attach. Configured for reproducible builds via PlatformIO (`[env:esp32-s3-n16r8]`: `espressif32@8.0.0`, Arduino-ESP32 `3.3.12`, `EspUsbHost@2.10.2`, 16 MB QIO Flash, 8 MB OPI PSRAM, `ARDUINO_USB_CDC_ON_BOOT=0`).
   - **Browser & Python Clients:** `KnexEsp32Client` (`js/esp32-client.js`) supports Web Serial, WebSocket, Web Bluetooth (`connectBle()`), and `stageAudioOffload()` (`AUDIO_STAGE`), wrapped in a WebHID-compatible `asHidDevice()` adapter integrated into Web Studio (`#esp32BleConnectBtn`, `#esp32WsConnectBtn`, `#esp32SerialConnectBtn`, `#esp32AudioOffloadToggle`). Python SDK provides `Esp32SerialTransport`, `Esp32TcpTransport`, `Esp32BleTransport` (`bleak`), and `knexflow esp32 --build-fw/--flash-fw/--build-fs/--flash-fs/--ble-scan/--ble`.
 
+- **Material Design 3 + WIS "Casas de Valores" (4 Houses) Theme System (`css/custom.css`, `index.html`, `js/app.js`, `js/telemetry-ui.js`, `cad-viewer/`, `android/app/src/main/res/values*/`):**
+  - **Full M3 Semantic Palette & Dark/Light Surfaces:** Standardized Material Design 3 `--md-sys-color-*` tokens and high-contrast dark and light (`[data-theme="light"]`) surfaces toggled via `#themeModeBtn`, complete with dynamic Light/Dark oscilloscope canvas palettes, WCAG-AA compliant Blockly/SFC workspace contrast, and zero GPU blur/pulse overhead.
+  - **WIS "Casas de Valores" Accent Selector (`#houseSelectorBar`):** Live accent switching across default `WIS Lions` (`#294A99` Royal Blue / `#FFDC0E` Lion Gold) and the 4 student houses: **Amikoób** Red (`#FF545D`/`#C31D27`), **Lì Tā Zhǔ Yì** Green (`#2AD178`/`#096B2B`), **Rêveurs** Blue (`#4DB3FF`/`#005FA8`), and **Isibindi** Gold (`#FFC746`/`#8C6200`), persisted to `localStorage` across the Web Studio and 3D CAD Viewer.
+  - **Unified Android Material 3 DayNight Resources:** Aligned native Android app theme `Theme.KnexFlow` (`Theme.Material3.DayNight.NoActionBar`) with M3 DayNight resources, color palettes, and translucent navigation/status bars.
+
 ---
 
 ## 2. Active Roadmap
@@ -84,8 +89,22 @@ Status updated: 2026-11-18 15:37
 > 3. **Full Unified Test Gate:** Every task must run its targeted unit tests first and then pass `python tools/test_all.py` with **0 failures** (`100% synchronized` + all Node.js and Python tests passing) before committing.
 > 4. **Clean Working Tree & Atomic Commits:** Run `git status --short` and `git diff --stat` before each commit to verify zero untracked build caches (`build/`, `dist/`, `*.egg-info/`, `.pio/`, `*.ino.cpp`, `src-tauri/target/`). Use clear conventional commit messages (`feat(beacon): ...`, `fix(tauri): ...`, `docs(todo): ...`).
 
-*No active tasks are currently queued. All phases through **Phase 35 (Milestones 0–92)** are complete and archived in Section 7.*
-*Standalone line-of-sight state visibility for rovers operating 10–20 feet away across a classroom, driving both TriLED outputs synchronously via single-instruction Opcode `0x08` (`SET_OUTPUTS [ch0_val] [ch1_val]`) with zero register pressure.*
+### Phase 36 — Material Design 3 + WIS "Casas de Valores" (4 Houses) Theme Rollout (Milestone 93) [COMPLETED]
+*Roll out the Material Design 3 `--md-sys-color-*` token system, Dark/Light `[data-theme="light"]` surfaces, and [WIS Casas de Valores](https://www.wis.edu.hn/en/casas-de-valores) 4-Houses accent palette (`#294A99` Royal Blue, `#FFDC0E` Lion Gold, **Amikoób** Red, **Lì Tā Zhǔ Yì** Green, **Rêveurs** Blue, **Isibindi** Gold) across the main Web Studio, 3D CAD Viewer, and Android Material 3 wrapper.*
+
+- [x] **Milestone 93 — Material Design 3 + WIS "Casas de Valores" (4 Houses) Theme Rollout (`index.html`, `css/custom.css`, `cad-viewer/`, `android/`, `tools/`):**
+  - **Reference Pilot (`esp32-edge/`):** Already verified on `feat/esp32-edge-investigation` (`72/72` unit tests + live Chrome/COM6 E2E) using [WIS Casas de Valores](https://www.wis.edu.hn/en/casas-de-valores) (`#294A99` Royal Blue, `#FFDC0E` Lion Gold, M3 Dark/Light `[data-theme="light"]` surfaces, and 4 House accents: **Amikoób** Red `#FF545D`/`#C31D27`, **Lì Tā Zhǔ Yì** Green `#2AD178`/`#096B2B`, **Rêveurs** Blue `#4DB3FF`/`#005FA8`, **Isibindi** Gold `#FFC746`/`#8C6200`).
+  - [x] **Task 93.1 — Main Web Studio M3 + WIS 4-Houses Theme (`index.html`, `css/custom.css`, `js/telemetry-ui.js`, `js/app.js`, `tests/webpage-integration.test.js`):**
+    - **Goal:** Port the Material Design 3 `--md-sys-color-*` token system, Dark/Light theme toggle (`#themeModeBtn`), and 4-House accent selector (`#houseSelectorBar`) into the main Web Studio while keeping Blockly workspace, SFC charts, oscilloscope canvases, and Live Hardware Dock (`#liveHardwareDock`) contrast WCAG-AA compliant without GPU blur/pulse triggers.
+    - **Observed Completion:** Ported `--md-sys-color-*` semantic tokens and Dark/Light mode styles to `css/custom.css` and `index.html`; implemented `#themeModeBtn` toggle and `#houseSelectorBar` (`WIS Lions`, `Amikoób`, `Lì Tā Zhǔ Yì`, `Rêveurs`, `Isibindi`) with `localStorage` persistence in `js/app.js`; adjusted dark/light oscilloscope grid and trace palettes in `js/telemetry-ui.js`. Passed integration test gate (`node --test tests/webpage-integration.test.js tests/telemetry-ui.test.js` `14/14` passing) and verified headless Chrome Dark/Light screenshots with `0` console errors.
+  - [x] **Task 93.2 — 3D CAD Viewer M3 + WIS Theme Port (`cad-viewer/index.html`, `cad-viewer/styles.css`, `cad-viewer/src/viewer.js`, `cad-viewer/tests/theme-parity.test.js`):**
+    - **Goal:** Align `cad-viewer/` CSS custom properties (`--bg`, `--panel`, `--accent`, Dark/Light surfaces, and `#houseSelectorBar`) with the M3 + WIS Royal Blue / 4-Houses token system.
+    - **Observed Completion:** Aligned `cad-viewer/styles.css` and `cad-viewer/index.html` with Material Design 3 tokens and the WIS 4-Houses palette, wired `#houseSelectorBar` and dark/light switching in `cad-viewer/src/viewer.js`, and verified theme parity tests (`node --test cad-viewer/tests/*.test.js` `19/19` passing).
+  - [x] **Task 93.3 — Android Wrapper Material 3 Resources, Asset Sync & Unified Test Gate (`android/`, `tests/android-bridge.test.js`, `tools/sync_web_assets.py`, `tools/build_esp32_web_fs.py`, `tools/test_all.py`):**
+    - **Goal:** Align `android/` Material 3 theme resources (`values/themes.xml`, `values-night/themes.xml`, `values/colors.xml`, `AndroidManifest.xml`), sync updated web assets into Python/Android/ESP32-S3 LittleFS, and pass the full repository test gate.
+    - **Observed Completion:** Created Android Material 3 theme resources (`Theme.KnexFlow` inheriting from `Theme.Material3.DayNight.NoActionBar` in `values/themes.xml` and `values-night/themes.xml` with M3 colors in `values/colors.xml`); verified Android bridge suite (`node --test tests/android-bridge.test.js` `5/5` passing); synced web assets across Python, Android, and ESP32-S3 LittleFS (`python tools/sync_web_assets.py --check` and `python tools/build_esp32_web_fs.py --check` clean); and passed full unified repository gate (`python tools/test_all.py` `0` failures).
+
+*All earlier phases through **Phase 35 (Milestones 0–92)** are complete and archived in Section 7.*
 
 ---
 
