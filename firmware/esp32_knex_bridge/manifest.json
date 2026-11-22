@@ -1,16 +1,16 @@
 {
   "file_count": 76,
-  "total_raw_bytes": 3363546,
-  "total_gz_bytes": 871302,
+  "total_raw_bytes": 3362347,
+  "total_gz_bytes": 870641,
   "routes": [
     {
       "url_path": "/css/custom.css",
       "fs_path": "/w/000.gz",
       "mime_type": "text/css; charset=utf-8",
-      "raw_size": 57007,
-      "gz_size": 10708,
-      "raw_sha256": "7cb1c93ffc06749b5a8b8093eb33493f688c4072530864d89563286ca0147044",
-      "gz_sha256": "e2a52766def28d722d58a8c453b23c0b9d5a22ee3717993334194f6e20524951"
+      "raw_size": 59028,
+      "gz_size": 10802,
+      "raw_sha256": "927c6a617969784803eeb73266a83e1ac27df1798e239576500df8cf9cf45ee2",
+      "gz_sha256": "5a22c1224752db249c44f17d1dd9bc683be0e77de09312205bd956550cf712b9"
     },
     {
       "url_path": "/css/tailwind.src.css",
@@ -34,10 +34,10 @@
       "url_path": "/index.html",
       "fs_path": "/w/003.gz",
       "mime_type": "text/html; charset=utf-8",
-      "raw_size": 166852,
-      "gz_size": 29555,
-      "raw_sha256": "fe13ce51f3ae3c62fc08d31f6af89c5ed10d107c00874b6fc64cd64d9ae041eb",
-      "gz_sha256": "d38c37618c7e825ca9c9447c917a532e8ed4cc7dc7936671f62ca95e78876e1e"
+      "raw_size": 165376,
+      "gz_size": 29189,
+      "raw_sha256": "d6b189e7ee26b5a8726a9a37b4a4b06ed93d9ea5a45564c72b0d14a8c727210a",
+      "gz_sha256": "ef9e0a5caaf68cff2fcdb6f4cecb90ebb98a04cd038839363ab1b02d1a6b0f6c"
     },
     {
       "url_path": "/js/android-bridge.js",
@@ -52,10 +52,10 @@
       "url_path": "/js/app.js",
       "fs_path": "/w/005.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 89364,
-      "gz_size": 17738,
-      "raw_sha256": "c91988bcf6480871e1f39eae49d78e3f084d4a7981339432b2be6491908484b4",
-      "gz_sha256": "22c8863484530e8d4c0ecae277f54e5841199e823cb18d70aa870851cd1240fb"
+      "raw_size": 87620,
+      "gz_size": 17349,
+      "raw_sha256": "5d8bf397e3524503eb57aa7ced308ae69e074e6e6628996b73f5d6eeb51fef3f",
+      "gz_sha256": "34924707ccfad501a6eb3c67ca1fd4add0535c45662997dd10dd045169358c68"
     },
     {
       "url_path": "/js/arena-controller.js",
