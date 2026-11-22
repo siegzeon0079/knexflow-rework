@@ -376,7 +376,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   const themeModeBtn = document.getElementById('themeModeBtn');
   let activeTheme = 'dark';
-  let activeHouse = 'wis';
+  let activeHouse = 'red';
 
   try {
     if (typeof localStorage !== 'undefined' && localStorage) {
@@ -409,7 +409,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const applyHouse = (house) => {
-    activeHouse = Object.prototype.hasOwnProperty.call(HOUSE_CHIP_IDS, house) ? house : 'wis';
+    activeHouse = Object.prototype.hasOwnProperty.call(HOUSE_CHIP_IDS, house) ? house : 'red';
     if (document.body) {
       if (document.body.dataset) document.body.dataset.house = activeHouse;
       if (typeof document.body.setAttribute === 'function') {

@@ -831,8 +831,8 @@ test('Material Design 3 and WIS Casas de Valores markup and CSS tokens are prese
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'custom.css'), 'utf8');
 
-  assert.match(html, /<body[^>]*\bdata-house="wis"/);
-  assert.match(html, /css\/custom\.css\?v=20261122a/);
+  assert.match(html, /<body[^>]*\bdata-house="red"/);
+  assert.match(html, /css\/custom\.css\?v=20261122b/);
   assert.match(html, /\bid="themeModeBtn"/);
   assert.match(html, /\bid="houseSelectorBar"/);
 
@@ -844,6 +844,8 @@ test('Material Design 3 and WIS Casas de Valores markup and CSS tokens are prese
   }
 
   assert.ok(css.includes('--md-sys-color-surface-container'), 'css/custom.css should define M3 surface container tokens');
+  assert.ok(css.includes('--wis-royal-blue'), 'css/custom.css should define WIS Royal Blue token');
+  assert.ok(css.includes('.m3-panel'), 'css/custom.css should define M3 elevated panel rules');
   assert.ok(css.includes('html[data-theme="light"]'), 'css/custom.css should define light theme overrides');
   for (const house of ['wis', 'red', 'green', 'blue', 'yellow']) {
     assert.ok(css.includes(`body[data-house="${house}"]`), `css/custom.css should define body[data-house="${house}"]`);
@@ -858,7 +860,7 @@ test('Theme toggle button and WIS house chips update DOM state and persist in lo
   assert.equal(env.document.documentElement.getAttribute('data-theme'), null);
   assert.equal(env.document.documentElement.classList.contains('dark'), true);
   assert.equal(themeBtn.textContent, 'Light Theme');
-  assert.equal(env.document.body.dataset.house, 'wis');
+  assert.equal(env.document.body.dataset.house, 'red');
 
   // Toggle to light theme
   await themeBtn.click();

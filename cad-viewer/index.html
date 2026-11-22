@@ -13,7 +13,7 @@
     }
   </script>
 </head>
-<body data-house="wis">
+<body data-house="red">
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
@@ -46,23 +46,23 @@
 
     <aside class="sidebar">
       <div id="houseSelectorBar" class="house-selector-bar" role="group" aria-label="WIS Casas de Valores">
-        <button type="button" class="house-chip active" data-house-color="wis" title="WIS Lions (Default)" aria-pressed="true">
+        <button type="button" id="houseChipWis" class="house-chip" data-house-color="wis" title="WIS Lions (Default)" aria-pressed="false">
           <span class="house-chip-dot"></span>
           <span>WIS Lions</span>
         </button>
-        <button type="button" class="house-chip" data-house-color="red" title="Amikoób (Red House)" aria-pressed="false">
+        <button type="button" id="houseChipRed" class="house-chip active" data-house-color="red" title="Amikoób (Red House)" aria-pressed="true">
           <span class="house-chip-dot"></span>
           <span>Amikoób</span>
         </button>
-        <button type="button" class="house-chip" data-house-color="green" title="Lì Tā Zhǔ Yì (Green House)" aria-pressed="false">
+        <button type="button" id="houseChipGreen" class="house-chip" data-house-color="green" title="Lì Tā Zhǔ Yì (Green House)" aria-pressed="false">
           <span class="house-chip-dot"></span>
           <span>Lì Tā Zhǔ Yì</span>
         </button>
-        <button type="button" class="house-chip" data-house-color="blue" title="Rêveurs (Blue House)" aria-pressed="false">
+        <button type="button" id="houseChipBlue" class="house-chip" data-house-color="blue" title="Rêveurs (Blue House)" aria-pressed="false">
           <span class="house-chip-dot"></span>
           <span>Rêveurs</span>
         </button>
-        <button type="button" class="house-chip" data-house-color="yellow" title="Isibindi (Yellow House)" aria-pressed="false">
+        <button type="button" id="houseChipYellow" class="house-chip" data-house-color="yellow" title="Isibindi (Yellow House)" aria-pressed="false">
           <span class="house-chip-dot"></span>
           <span>Isibindi</span>
         </button>

@@ -1,16 +1,16 @@
 {
   "file_count": 76,
-  "total_raw_bytes": 3356760,
-  "total_gz_bytes": 870245,
+  "total_raw_bytes": 3363546,
+  "total_gz_bytes": 871302,
   "routes": [
     {
       "url_path": "/css/custom.css",
       "fs_path": "/w/000.gz",
       "mime_type": "text/css; charset=utf-8",
-      "raw_size": 50228,
-      "gz_size": 9701,
-      "raw_sha256": "8bf29a272dff1b9d478e470f98c267703a5bd44cacc4a154d68d6eea4feb5ac5",
-      "gz_sha256": "d67f6a9818495eb36f58a1e8c23fc6593ad5a501d36aefff136573976bb6749d"
+      "raw_size": 57007,
+      "gz_size": 10708,
+      "raw_sha256": "7cb1c93ffc06749b5a8b8093eb33493f688c4072530864d89563286ca0147044",
+      "gz_sha256": "e2a52766def28d722d58a8c453b23c0b9d5a22ee3717993334194f6e20524951"
     },
     {
       "url_path": "/css/tailwind.src.css",
@@ -34,10 +34,10 @@
       "url_path": "/index.html",
       "fs_path": "/w/003.gz",
       "mime_type": "text/html; charset=utf-8",
-      "raw_size": 166845,
-      "gz_size": 29505,
-      "raw_sha256": "039082c9ba7cd87926cbca1879bd260cca2ee75b9f0c5e1e635d98a265fa2321",
-      "gz_sha256": "55d2d05e25ccdeaaa265acbcd0b0c2b1e4bf0636d9aaa39846f6bce73fe58b87"
+      "raw_size": 166852,
+      "gz_size": 29555,
+      "raw_sha256": "fe13ce51f3ae3c62fc08d31f6af89c5ed10d107c00874b6fc64cd64d9ae041eb",
+      "gz_sha256": "d38c37618c7e825ca9c9447c917a532e8ed4cc7dc7936671f62ca95e78876e1e"
     },
     {
       "url_path": "/js/android-bridge.js",
@@ -54,8 +54,8 @@
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 89364,
       "gz_size": 17738,
-      "raw_sha256": "9d69fd6a2c0451a10e36c092e1299368b15f14567ee75e751ceba64dc4fae87a",
-      "gz_sha256": "0cbbb7032926c94c80e3037be27de91b25c373e391490d5f0c2c18625e8a43b0"
+      "raw_sha256": "c91988bcf6480871e1f39eae49d78e3f084d4a7981339432b2be6491908484b4",
+      "gz_sha256": "22c8863484530e8d4c0ecae277f54e5841199e823cb18d70aa870851cd1240fb"
     },
     {
       "url_path": "/js/arena-controller.js",

@@ -8,27 +8,27 @@
   <link rel="stylesheet" href="vendor/fonts/fonts.css">
   <script src="vendor/lucide/lucide.min.js"></script>
   <!-- Custom Laboratory CSS -->
-  <link rel="stylesheet" href="css/custom.css?v=20261122a">
+  <link rel="stylesheet" href="css/custom.css?v=20261122b">
   <!-- Precompiled Tailwind CSS (loaded after custom.css to match the former CDN injection order) -->
   <link rel="stylesheet" href="vendor/tailwind.css">
 </head>
-<body data-house="wis" class="bg-slate-950 text-slate-100 font-tech min-h-screen selection:bg-orange-500 selection:text-black flex flex-col antialiased">
+<body data-house="red" class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased">
 
   <!-- Top Header / Navigation Bar -->
   <header class="app-shell-header border-b border-slate-800 bg-slate-900/95 sticky top-0 z-50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-y-2 shadow-xl">
     <div class="flex items-center space-x-3">
-      <!-- K'NEX Gear Emblem -->
-      <div class="relative w-9 h-9 rounded-lg bg-gradient-to-tr from-orange-600 via-amber-500 to-yellow-400 p-[1px] shadow-lg shadow-orange-900/40">
-        <div class="w-full h-full bg-slate-950 rounded-lg flex items-center justify-center">
-          <i data-lucide="cpu" class="w-5 h-5 text-orange-400"></i>
+      <!-- K'NEX / WIS M3 Emblem -->
+      <div class="m3-header-emblem relative w-9 h-9 rounded-full p-[1px] shadow-md">
+        <div class="w-full h-full rounded-full flex items-center justify-center m3-header-emblem-inner">
+          <i data-lucide="cpu" class="w-5 h-5 m3-brand-icon"></i>
         </div>
       </div>
       <div>
         <div class="flex items-center gap-2">
-          <h1 class="text-lg font-bold tracking-wider text-slate-100 uppercase flex items-center gap-1.5">
-            K'NEX <span class="text-orange-500 font-extrabold">CONTROL BOX</span>
+          <h1 class="text-base sm:text-lg font-bold tracking-wider uppercase flex items-center gap-1.5">
+            K'NEX <span class="m3-brand-accent font-extrabold">CONTROL BOX</span>
           </h1>
-          <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-400 font-semibold tracking-normal">ARM9 / USB INTERFACE</span>
+          <span class="m3-badge-side text-[10px] font-mono px-2.5 py-0.5 rounded-full font-bold tracking-wider">ARM9 / USB INTERFACE</span>
         </div>
         <p class="text-xs text-slate-400 font-mono flex items-center gap-2">
           <span>WEB SERIAL CONTROLLER</span>
@@ -299,24 +299,27 @@
         <span class="text-[10px] text-purple-400 block border border-purple-800 bg-purple-950/40 px-1 py-0.5 rounded text-center">NO HW REQ</span>
       </div>
     </div>
-    <div id="houseSelectorBar" class="house-selector-bar max-w-7xl mx-auto mt-3 pt-3 border-t border-slate-800 flex flex-wrap items-center gap-2 text-xs font-mono" role="group" aria-label="WIS Casas de Valores">
-      <span class="text-slate-400 font-semibold uppercase tracking-wider mr-1">WIS Casas de Valores:</span>
-      <button id="houseChipWis" type="button" data-house-color="wis" aria-pressed="true" class="house-chip active"><span class="house-swatch" style="background-color: #294a99;"></span>WIS Lions</button>
-      <button id="houseChipRed" type="button" data-house-color="red" aria-pressed="false" class="house-chip"><span class="house-swatch" style="background-color: #c31d27;"></span>Amikoób</button>
-      <button id="houseChipGreen" type="button" data-house-color="green" aria-pressed="false" class="house-chip"><span class="house-swatch" style="background-color: #096b2b;"></span>Lì Tā Zhǔ Yì</button>
-      <button id="houseChipBlue" type="button" data-house-color="blue" aria-pressed="false" class="house-chip"><span class="house-swatch" style="background-color: #005fa8;"></span>Rêveurs</button>
-      <button id="houseChipYellow" type="button" data-house-color="yellow" aria-pressed="false" class="house-chip"><span class="house-swatch" style="background-color: #ffdc0e;"></span>Isibindi</button>
-    </div>
   </section>
 
-  <!-- Main Content Layout -->
-  <nav class="app-section-tabs max-w-7xl w-full mx-auto px-4 sm:px-6 pt-4 flex gap-2" aria-label="App sections">
-    <button id="directTab" type="button" role="tab" aria-selected="true" aria-controls="directControlPanel" class="app-tab active px-4 py-2 rounded-t-lg border border-slate-700 bg-slate-900 text-sm font-bold text-orange-300">
-      Direct Control
-    </button>
-    <button id="programmingTab" type="button" role="tab" aria-selected="false" aria-controls="programmingPanel" class="app-tab px-4 py-2 rounded-t-lg border border-slate-800 bg-slate-950 text-sm font-bold text-slate-400 hover:text-slate-100">
-      Programming
-    </button>
+  <!-- Main Content Layout + Always-Visible WIS Casas de Valores Selector -->
+  <nav class="app-section-tabs max-w-7xl w-full mx-auto px-4 sm:px-6 pt-3 pb-1 flex flex-wrap items-center justify-between gap-3" aria-label="App sections">
+    <div class="flex items-center gap-2">
+      <button id="directTab" type="button" role="tab" aria-selected="true" aria-controls="directControlPanel" class="app-tab active px-4 py-2 rounded-full border border-slate-700 bg-slate-900 text-sm font-bold text-orange-300">
+        Direct Control
+      </button>
+      <button id="programmingTab" type="button" role="tab" aria-selected="false" aria-controls="programmingPanel" class="app-tab px-4 py-2 rounded-full border border-slate-800 bg-slate-950 text-sm font-bold text-slate-400 hover:text-slate-100">
+        Programming
+      </button>
+    </div>
+
+    <div id="houseSelectorBar" class="house-selector-bar flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label="WIS Casas de Valores">
+      <span class="house-selector-label">Casas de Valores</span>
+      <button id="houseChipRed" type="button" data-house-color="red" aria-pressed="true" class="house-chip active" title="Amikoób — Convivencia &amp; Lions Identity (Red)"><span class="house-swatch"></span>Amikoób</button>
+      <button id="houseChipGreen" type="button" data-house-color="green" aria-pressed="false" class="house-chip" title="Lì Tā Zhǔ Yì — Altruismo &amp; Solidaridad (Green)"><span class="house-swatch"></span>Lì Tā Zhǔ Yì</button>
+      <button id="houseChipBlue" type="button" data-house-color="blue" aria-pressed="false" class="house-chip" title="Rêveurs — Creatividad &amp; Liderazgo (Blue)"><span class="house-swatch"></span>Rêveurs</button>
+      <button id="houseChipYellow" type="button" data-house-color="yellow" aria-pressed="false" class="house-chip" title="Isibindi — Coraje &amp; Integridad (Gold)"><span class="house-swatch"></span>Isibindi</button>
+      <button id="houseChipWis" type="button" data-house-color="wis" aria-pressed="false" class="house-chip" title="WIS Lions Royal Blue &amp; Gold"><span class="house-swatch"></span>WIS Lions</button>
+    </div>
   </nav>
 
   <main id="directControlPanel" role="tabpanel" aria-labelledby="directTab" class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -325,9 +328,7 @@
     <div class="lg:col-span-7 space-y-6 flex flex-col">
       
       <!-- Panel Header & Motor Controls -->
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-2xl relative overflow-hidden flex-1">
-        <!-- Background decorative circuit glow -->
-        <div class="absolute -right-16 -top-16 w-52 h-52 bg-orange-600/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="m3-panel m3-panel-primary bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-2xl relative overflow-hidden flex-1">
 
         <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-5">
           <div class="flex items-center gap-2.5">
@@ -588,7 +589,7 @@
       </div>
 
       <!-- Quick Automation / Pulse Macro Runner -->
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl">
+      <div class="m3-panel m3-panel-gold bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
         <div class="flex items-center justify-between mb-3">
           <div class="flex items-center gap-2">
             <i data-lucide="play-circle" class="w-4 h-4 text-emerald-400"></i>
@@ -622,7 +623,7 @@
     <div class="lg:col-span-5 space-y-6 flex flex-col">
       
       <!-- Sensor Dashboard (Inputs 1 - 6 + Port 7 Internal Sound) -->
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-2xl relative">
+      <div class="m3-panel m3-panel-green bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-2xl relative">
         <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
           <div class="flex items-center gap-2.5">
             <div class="p-1.5 rounded-md bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
@@ -940,7 +941,7 @@
       </div>
 
       <!-- Live Serial Monitor (TX/RX Console) -->
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-2xl flex-1 flex flex-col min-h-[300px]">
+      <div class="m3-panel m3-panel-green bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-2xl flex-1 flex flex-col min-h-[300px]">
         <div class="flex items-center justify-between border-b border-slate-800 pb-2.5 mb-3">
           <div class="flex items-center gap-2">
             <i data-lucide="terminal" class="w-4 h-4 text-emerald-400"></i>
@@ -991,7 +992,7 @@
   <main id="programmingPanel" role="tabpanel" aria-labelledby="programmingTab" class="hidden flex-1 max-w-[1840px] w-full mx-auto p-3 sm:p-4 flex flex-col xl:flex-row gap-4 items-start">
 
     <!-- MAIN IDE WORKBENCH SHELL (Studio 2.0 Unified Layout) -->
-    <section class="program-editor-shell flex-1 min-w-0 w-full bg-slate-900 border border-slate-800 rounded-xl p-4 sm:p-5 shadow-2xl space-y-3.5">
+    <section class="m3-panel m3-panel-primary program-editor-shell flex-1 min-w-0 w-full bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-3.5">
       <div class="program-editor-heading flex items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
         <div class="min-w-0">
           <h2 class="text-sm sm:text-base font-bold text-slate-100 uppercase tracking-wide flex items-center gap-2">
@@ -1559,7 +1560,7 @@
     <div id="arenaSplitHandle" class="arena-split-handle" role="separator" aria-orientation="vertical" aria-controls="arenaSplitPane" aria-label="Resize 2D arena (arrow keys, double-click to reset)" tabindex="0" title="Drag to resize the 2D arena"></div>
 
     <!-- ALWAYS-VISIBLE RESIZABLE 2D ARENA PANE (decoupled from the hardware dock) -->
-    <aside id="arenaSplitPane" class="arena-split-pane shrink-0 bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-2xl font-mono text-xs space-y-3" aria-label="2D robot arena">
+    <aside id="arenaSplitPane" class="m3-panel m3-panel-gold arena-split-pane shrink-0 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-2xl font-mono text-xs space-y-3" aria-label="2D robot arena">
       <div class="flex items-center gap-2 border-b border-slate-800 pb-2.5">
         <i data-lucide="bot" class="w-4 h-4 text-cyan-400"></i>
         <h3 class="text-xs font-bold text-slate-200 uppercase tracking-wider font-tech">2D Arena</h3>
@@ -1644,7 +1645,7 @@
     </aside>
 
     <!-- PERSISTENT COLLAPSIBLE LIVE HARDWARE & TELEMETRY DOCK (Studio 2.0 Pillar 2) -->
-    <aside id="liveHardwareDock" class="w-full xl:w-80 2xl:w-96 shrink-0 bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-2xl font-mono text-xs space-y-3.5">
+    <aside id="liveHardwareDock" class="m3-panel m3-panel-green w-full xl:w-80 2xl:w-96 shrink-0 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-2xl font-mono text-xs space-y-3.5">
       <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
         <div class="flex items-center gap-2">
           <span class="relative flex h-2 w-2">
