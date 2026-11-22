@@ -199,6 +199,128 @@ class CompilerIRTests(unittest.TestCase):
         # Bytecode payload at offset 136
         self.assertEqual(package[136:139], bytes([0x04, 0x00, 100]))
 
+    def test_controls_if_in_thread_and_main(self) -> None:
+        import base64
+        from knexflow_library.compiler import compile_workspace
+
+        xml = """
+        <xml xmlns="https://developers.google.com/blockly/xml">
+          <block type="knex_start">
+            <statement name="DO">
+              <block type="knex_motor_run">
+                <field name="MOTOR">B</field>
+                <field name="DIRECTION">rev</field>
+                <field name="SPEED">100</field>
+                <next>
+                  <block type="knex_motor_run">
+                    <field name="MOTOR">D</field>
+                    <field name="DIRECTION">rev</field>
+                    <field name="SPEED">100</field>
+                    <next>
+                      <block type="knex_wait">
+                        <field name="SECONDS">1</field>
+                        <next>
+                          <block type="knex_stop_motors">
+                            <field name="MOTOR">all</field>
+                          </block>
+                        </next>
+                      </block>
+                    </next>
+                  </block>
+                </next>
+              </block>
+            </statement>
+          </block>
+          <block type="knex_thread_def">
+            <field name="NAME">thread_1</field>
+            <statement name="DO">
+              <block type="controls_if">
+                <mutation elseif="1" else="1"></mutation>
+                <value name="IF0">
+                  <block type="logic_compare">
+                    <field name="OP">EQ</field>
+                    <value name="A">
+                      <block type="knex_button_value">
+                        <field name="PORT">4</field>
+                      </block>
+                    </value>
+                    <value name="B">
+                      <shadow type="math_number"><field name="NUM">0</field></shadow>
+                      <block type="math_number"><field name="NUM">1</field></block>
+                    </value>
+                  </block>
+                </value>
+                <statement name="DO0">
+                  <block type="knex_play_melody">
+                    <field name="MELODY">oiia_cat</field>
+                    <field name="VOLUME">100</field>
+                  </block>
+                </statement>
+                <value name="IF1">
+                  <block type="logic_compare">
+                    <field name="OP">LT</field>
+                    <value name="A">
+                      <block type="knex_sensor_value">
+                        <field name="PORT">1</field>
+                      </block>
+                    </value>
+                    <value name="B">
+                      <block type="math_number"><field name="NUM">120</field></block>
+                    </value>
+                  </block>
+                </value>
+                <statement name="DO1">
+                  <block type="knex_beacon">
+                    <field name="VALUE">green</field>
+                  </block>
+                </statement>
+                <statement name="ELSE">
+                  <block type="knex_beacon">
+                    <field name="VALUE">red</field>
+                  </block>
+                </statement>
+              </block>
+            </statement>
+          </block>
+        </xml>
+        """
+        manifest = compile_workspace(xml, "Controls If Thread Test")
+        raw = base64.b64decode(manifest["controlProgram"])
+        self.assertEqual(len(raw), 32768)
+        self.assertTrue(0x0E in raw[136:] or 0x8E in raw[136:])
+        self.assertTrue(0x0A in raw[136:] or 0x8A in raw[136:])
+        self.assertGreater(manifest.get("soundLength", 0), 0)
+
+        # Also verify single-thread controls_if directly beneath knex_start
+        single_xml = """
+        <xml xmlns="https://developers.google.com/blockly/xml">
+          <block type="knex_start">
+            <statement name="DO">
+              <block type="controls_if">
+                <value name="IF0">
+                  <block type="logic_compare">
+                    <field name="OP">EQ</field>
+                    <value name="A">
+                      <block type="knex_button_value"><field name="PORT">4</field></block>
+                    </value>
+                    <value name="B">
+                      <block type="math_number"><field name="NUM">1</field></block>
+                    </value>
+                  </block>
+                </value>
+                <statement name="DO0">
+                  <block type="knex_wait"><field name="SECONDS">1</field></block>
+                </statement>
+              </block>
+            </statement>
+          </block>
+        </xml>
+        """
+        single_manifest = compile_workspace(single_xml, "Controls If Main Test")
+        single_raw = base64.b64decode(single_manifest["controlProgram"])
+        self.assertEqual(len(single_raw), 32768)
+        self.assertTrue(0x0E in single_raw[136:] or 0x8E in single_raw[136:])
+
 
 if __name__ == "__main__":
     unittest.main()

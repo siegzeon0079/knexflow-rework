@@ -174,7 +174,9 @@ const el = {
   catalogSearchInput: document.getElementById('catalogSearchInput'),
   catalogGroupFilters: document.getElementById('catalogGroupFilters'),
   catalogTableBody: document.getElementById('catalogTableBody'),
-  catalogCountBadge: document.getElementById('catalogCountBadge')
+  catalogCountBadge: document.getElementById('catalogCountBadge'),
+  themeModeBtn: document.getElementById('themeModeBtn'),
+  houseSelectorBar: document.getElementById('houseSelectorBar')
 };
 
 // Populate dropdowns
@@ -200,6 +202,31 @@ try {
   el.dslEditor.value = DSL_PRESETS[0].code;
 }
 
+// Material Design 3 + WIS Casas de Valores Theme Management
+const THEME_STORAGE_KEY = 'knexflow.theme';
+const HOUSE_STORAGE_KEY = 'knexflow.house';
+
+let currentTheme = 'dark';
+let currentHouse = 'wis';
+
+try {
+  const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+  if (savedTheme === 'light' || savedTheme === 'dark') {
+    currentTheme = savedTheme;
+  }
+} catch {
+  // localStorage blocked or unavailable
+}
+
+try {
+  const savedHouse = localStorage.getItem(HOUSE_STORAGE_KEY);
+  if (savedHouse && ['wis', 'red', 'green', 'blue', 'yellow'].includes(savedHouse)) {
+    currentHouse = savedHouse;
+  }
+} catch {
+  // localStorage blocked or unavailable
+}
+
 // Three.js scene setup
 const renderer = new THREE.WebGLRenderer({
   canvas: el.canvas,
@@ -214,7 +241,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x101620);
+scene.background = new THREE.Color(currentTheme === 'light' ? 0xf4f6fb : 0x101620);
 
 const camera = new THREE.PerspectiveCamera(45, 1, 1, 8000);
 camera.position.set(220, 210, 290);
@@ -279,6 +306,61 @@ const partMeshMap = new Map();
 function requestRender() {
   needsRender = true;
 }
+
+function applyTheme(theme) {
+  currentTheme = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = currentTheme;
+  if (el.themeModeBtn) {
+    el.themeModeBtn.textContent = currentTheme === 'light' ? 'Dark Theme' : 'Light Theme';
+    el.themeModeBtn.title = currentTheme === 'light'
+      ? 'Switch to Material Dark Theme'
+      : 'Switch to Material Light Theme';
+  }
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, currentTheme);
+  } catch {
+    // localStorage blocked or unavailable
+  }
+  if (scene) {
+    scene.background = new THREE.Color(currentTheme === 'light' ? 0xf4f6fb : 0x101620);
+    requestRender();
+  }
+}
+
+function applyHouse(house) {
+  const validHouses = ['wis', 'red', 'green', 'blue', 'yellow'];
+  currentHouse = validHouses.includes(house) ? house : 'wis';
+  document.body.dataset.house = currentHouse;
+  if (el.houseSelectorBar) {
+    el.houseSelectorBar.querySelectorAll('.house-chip').forEach((chip) => {
+      const match = chip.dataset.houseColor === currentHouse;
+      chip.classList.toggle('active', match);
+      chip.setAttribute('aria-pressed', match ? 'true' : 'false');
+    });
+  }
+  try {
+    localStorage.setItem(HOUSE_STORAGE_KEY, currentHouse);
+  } catch {
+    // localStorage blocked or unavailable
+  }
+}
+
+if (el.themeModeBtn) {
+  el.themeModeBtn.addEventListener('click', () => {
+    applyTheme(currentTheme === 'light' ? 'dark' : 'light');
+  });
+}
+
+if (el.houseSelectorBar) {
+  el.houseSelectorBar.addEventListener('click', (e) => {
+    const chip = e.target.closest('.house-chip');
+    if (!chip || !chip.dataset.houseColor) return;
+    applyHouse(chip.dataset.houseColor);
+  });
+}
+
+applyTheme(currentTheme);
+applyHouse(currentHouse);
 const portBindings = new Map(); // 'A'..'D' -> binding
 const portRowCache = new Map(); // 'A'..'D' -> { nameEl, subEl }
 const lcdLines = ['', ''];

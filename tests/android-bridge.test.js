@@ -122,3 +122,25 @@ test('KnexAndroidBridge - state changes and device status', async () => {
 
   bridge.removeStateListener(stateListener);
 });
+
+test('Android wrapper configures Material Design 3 + WIS 4 Houses theme resources', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const resRoot = path.join(__dirname, '..', 'android', 'app', 'src', 'main');
+
+  const manifest = fs.readFileSync(path.join(resRoot, 'AndroidManifest.xml'), 'utf8');
+  const colorsXml = fs.readFileSync(path.join(resRoot, 'res', 'values', 'colors.xml'), 'utf8');
+  const dayThemes = fs.readFileSync(path.join(resRoot, 'res', 'values', 'themes.xml'), 'utf8');
+  const nightThemes = fs.readFileSync(path.join(resRoot, 'res', 'values-night', 'themes.xml'), 'utf8');
+
+  assert.match(manifest, /android:theme="@style\/Theme\.KnexFlow"/);
+  assert.match(dayThemes, /parent="Theme\.Material3\.DayNight\.NoActionBar"/);
+  assert.match(nightThemes, /parent="Theme\.Material3\.DayNight\.NoActionBar"/);
+
+  for (const hex of ['#294A99', '#FFDC0E', '#C31D27', '#FF545D', '#096B2B', '#2AD178', '#005FA8', '#4DB3FF', '#8C6200', '#FFC746']) {
+    assert.ok(colorsXml.includes(hex), `Expected ${hex} in android colors.xml`);
+  }
+  for (const name of ['house_amikoob_light', 'house_lita_light', 'house_reveurs_light', 'house_isibindi_light']) {
+    assert.ok(colorsXml.includes(name), `Expected ${name} in android colors.xml`);
+  }
+});

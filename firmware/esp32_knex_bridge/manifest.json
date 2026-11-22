@@ -1,16 +1,16 @@
 {
   "file_count": 76,
-  "total_raw_bytes": 3322228,
-  "total_gz_bytes": 863946,
+  "total_raw_bytes": 3356760,
+  "total_gz_bytes": 870245,
   "routes": [
     {
       "url_path": "/css/custom.css",
       "fs_path": "/w/000.gz",
       "mime_type": "text/css; charset=utf-8",
-      "raw_size": 35549,
-      "gz_size": 7607,
-      "raw_sha256": "d7f9ff10a0f119e86293b38197596bc97907d72632bc6e63357a12550830c2c3",
-      "gz_sha256": "ce11c9a800c1a3ead6f234558a20be1cb46776b5242af61c065def57f88d1a2a"
+      "raw_size": 50228,
+      "gz_size": 9701,
+      "raw_sha256": "8bf29a272dff1b9d478e470f98c267703a5bd44cacc4a154d68d6eea4feb5ac5",
+      "gz_sha256": "d67f6a9818495eb36f58a1e8c23fc6593ad5a501d36aefff136573976bb6749d"
     },
     {
       "url_path": "/css/tailwind.src.css",
@@ -34,10 +34,10 @@
       "url_path": "/index.html",
       "fs_path": "/w/003.gz",
       "mime_type": "text/html; charset=utf-8",
-      "raw_size": 161838,
-      "gz_size": 28906,
-      "raw_sha256": "5f8b8134722977400515d31c530d21f36d932fedf89570acabe1bd516d6bb39d",
-      "gz_sha256": "a64ca4d0e283671608a5d16c53632697e2a5d75869686c46b42296f63a450af8"
+      "raw_size": 166845,
+      "gz_size": 29505,
+      "raw_sha256": "039082c9ba7cd87926cbca1879bd260cca2ee75b9f0c5e1e635d98a265fa2321",
+      "gz_sha256": "55d2d05e25ccdeaaa265acbcd0b0c2b1e4bf0636d9aaa39846f6bce73fe58b87"
     },
     {
       "url_path": "/js/android-bridge.js",
@@ -52,10 +52,10 @@
       "url_path": "/js/app.js",
       "fs_path": "/w/005.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 85462,
-      "gz_size": 16902,
-      "raw_sha256": "c800aab97136564f0c98e0f44c445a3e5110e064bbfcecc2a0ef3484ff95a500",
-      "gz_sha256": "ef6298f26d057f81e06d916307dbca90022ebb6cd6562fbd7cda6c9b4bd662a8"
+      "raw_size": 89364,
+      "gz_size": 17738,
+      "raw_sha256": "9d69fd6a2c0451a10e36c092e1299368b15f14567ee75e751ceba64dc4fae87a",
+      "gz_sha256": "0cbbb7032926c94c80e3037be27de91b25c373e391490d5f0c2c18625e8a43b0"
     },
     {
       "url_path": "/js/arena-controller.js",
@@ -106,10 +106,10 @@
       "url_path": "/js/bytecode-compiler.js",
       "fs_path": "/w/011.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 63480,
-      "gz_size": 14393,
-      "raw_sha256": "1e9c93301c135e884be06b5dd00d019917a30a455cd11c9f24c882da8b2b593d",
-      "gz_sha256": "36d4e2f2377ce796aa766f2fdc947c47bcda1baff78bfb46b9ae2c0b9650f1be"
+      "raw_size": 68271,
+      "gz_size": 15505,
+      "raw_sha256": "6d5cd820f311e948967a1fefd1a03c63c104ed9bddda3f315241af09e3d4b473",
+      "gz_sha256": "02fa114ed6a8787e343847573cc10886f5774935d6f3793cd5e7c2c98c04c098"
     },
     {
       "url_path": "/js/bytecode-ir.js",
@@ -331,10 +331,10 @@
       "url_path": "/js/programming.js",
       "fs_path": "/w/036.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 78604,
-      "gz_size": 15440,
-      "raw_sha256": "5eac43074c0c0ab03f92d6c1b5021c12827defcbe34142d4237781a8ca1e94a6",
-      "gz_sha256": "3a3559155ef1bc232193a903f17f26bee8ab945c609e3470cf31b82a98ed73ab"
+      "raw_size": 83315,
+      "gz_size": 16622,
+      "raw_sha256": "35e5ff123180718721e69fa2ed55887ddf27d376ccbcccefafc3d25044485370",
+      "gz_sha256": "7f1a9dd026f4c645e84ad75c34d45a0413ac818147081b6faf5120937daf4797"
     },
     {
       "url_path": "/js/project-bundler.js",
@@ -430,10 +430,10 @@
       "url_path": "/js/telemetry-ui.js",
       "fs_path": "/w/047.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 39045,
-      "gz_size": 8482,
-      "raw_sha256": "eccd58889c1c910115bcded4181378719e13a6c345a58c70a7b255f0ffd0b95f",
-      "gz_sha256": "fd604e3610aed82fae33fabd23c420b705e88cec6e5e2897e7939d8d0743b834"
+      "raw_size": 39679,
+      "gz_size": 8623,
+      "raw_sha256": "f7a4ca381bc5d16a156cae2bdf04950d9608de256b3e4bc379833dbe4750b439",
+      "gz_sha256": "e7f83ebb7e17ceba490abbf2a51e23eb8e59e95b2ade8ebb27aaf20c001d7e30"
     },
     {
       "url_path": "/js/teleop-controller.js",
@@ -511,10 +511,10 @@
       "url_path": "/js/text-runtime.js",
       "fs_path": "/w/056.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 9564,
-      "gz_size": 2855,
-      "raw_sha256": "684abfdf50bef80715c18dacb20859b6f9802ff3bb328636574ce2b78e62692a",
-      "gz_sha256": "a5e75ddcae57b8cb54087d10a2ceea693dfc4eab0a02e730622d41b08ad57e07"
+      "raw_size": 10372,
+      "gz_size": 3190,
+      "raw_sha256": "8b0c33841a9b5f337e6df5d54f9e856d75b498c88f95bb4554f37890182f31cd",
+      "gz_sha256": "cd838c6becb2ff5e17bb3439ff0f3d640938692df2c77c1dd6081b79dc9cdb9a"
     },
     {
       "url_path": "/js/text-xml-compiler.js",

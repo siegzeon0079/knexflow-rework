@@ -113,6 +113,10 @@ function createMockElement(tagName = 'div', id = '') {
     },
     removeAttribute(k) {
       attributes.delete(k);
+      if (k.startsWith('data-')) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        delete dataset[camel];
+      }
     },
     querySelector(sel) {
       if (!el._subElements) el._subElements = new Map();
@@ -136,6 +140,12 @@ function createMockElement(tagName = 'div', id = '') {
     },
     closest() {
       return null;
+    },
+    contains(node) {
+      return node === el || children.includes(node);
+    },
+    getBoundingClientRect() {
+      return { left: 0, right: 260, top: 0, bottom: 200, width: 260, height: 200 };
     },
     cloneNode() {
       return createMockElement(tagName);
@@ -210,11 +220,26 @@ function buildAppDomEnvironment(options = {}) {
     return sel;
   });
 
+  const kbasExampleButtons = [];
+  const kbasRegex = /\bdata-kbas-example="([^"]+)"/g;
+  while ((match = kbasRegex.exec(html)) !== null) {
+    const btn = createMockElement('button');
+    btn.setAttribute('data-kbas-example', match[1]);
+    kbasExampleButtons.push(btn);
+  }
+
   const docListeners = new Map();
   const winListeners = new Map();
   const storage = new Map();
 
+  const documentElement = createMockElement('html');
+  documentElement.classList.add('dark');
+  const body = createMockElement('body');
+  body.setAttribute('data-house', 'wis');
+
   const document = {
+    documentElement,
+    body,
     getElementById(id) {
       if (!elementsById.has(id)) {
         elementsById.set(id, createMockElement('div', id));
@@ -238,6 +263,7 @@ function buildAppDomEnvironment(options = {}) {
     querySelectorAll(sel) {
       if (sel === '.motor-card') return motorCards;
       if (sel === '.sensor-assignment-select') return sensorSelects;
+      if (sel === '[data-kbas-example]') return kbasExampleButtons;
       if (sel === '.synth-preset-pill') return [];
       return [];
     },
@@ -405,6 +431,7 @@ function buildAppDomEnvironment(options = {}) {
     elementsById,
     sentReports,
     dockMotorItems,
+    kbasExampleButtons,
     mockHidDevice,
     setRequestDeviceBehavior(fn) {
       requestDeviceBehavior = fn;
@@ -691,4 +718,176 @@ test('webpage integration: ESP32 wireless bridge UI controls are present and wir
   await env.document.getElementById('esp32WifiApplyBtn').click();
   assert.deepEqual(wifiCalls, [{ ssid: 'ClassroomWiFi', pass: 'robotics2026' }]);
   assert.equal(env.document.getElementById('esp32WsUrlInput').value, 'ws://192.168.1.99:81');
+});
+
+test('webpage integration: 1-click runnable KinexBasic examples exist, load into Studio UI, and compile cleanly', async () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const detailsMatch = html.match(/<details[^>]*class="[^"]*text-language-reference[^"]*"[^>]*>([\s\S]*?)<\/details>/i);
+  assert.ok(detailsMatch, 'index.html should contain <details class="text-language-reference">');
+  const detailsHtml = detailsMatch[1];
+
+  const expectedIds = ['obstacle-nav', 'event-threads', 'eyes-audio', 'state-switch'];
+  for (const id of expectedIds) {
+    assert.ok(
+      detailsHtml.includes(`data-kbas-example="${id}"`),
+      `<details class="text-language-reference"> missing button for data-kbas-example="${id}"`
+    );
+  }
+
+  const KnexBytecodeCompiler = require('../js/bytecode-compiler.js');
+  const env = buildAppDomEnvironment();
+
+  const mockWorkspace = {
+    getTopBlocks: () => [],
+    getAllBlocks: () => [],
+    clear: () => {},
+    addChangeListener: () => {}
+  };
+  const mockBlockly = {
+    Blocks: {},
+    FieldDropdown: function () {},
+    FieldTextInput: function () {},
+    FieldNumber: function () {},
+    Workspace: function () {
+      this.dispose = () => {};
+      this.getTopBlocks = () => [];
+    },
+    svgResize: () => {},
+    JavaScript: {
+      ORDER_NONE: 99,
+      ORDER_ATOMIC: 0,
+      forBlock: {},
+      valueToCode: () => '',
+      statementToCode: () => '',
+      workspaceToCode: () => ''
+    },
+    inject: () => mockWorkspace,
+    Xml: {
+      domToWorkspace: () => {},
+      workspaceToDom: () => createMockElement('xml'),
+      domToText: () => '<xml></xml>'
+    },
+    utils: {
+      xml: {
+        textToDom: () => createMockElement('xml')
+      }
+    }
+  };
+
+  env.context.Blockly = mockBlockly;
+  env.window.Blockly = mockBlockly;
+
+  const extraScripts = [
+    'js/text-formatter.js',
+    'js/text-editor-ui.js',
+    'js/program-repository.js',
+    'js/blocks.js',
+    'js/generators.js',
+    'js/sfc-model.js',
+    'js/sfc-view.js',
+    'js/programming.js'
+  ];
+  for (const rel of extraScripts) {
+    const code = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
+    vm.runInContext(code, env.context, { filename: rel });
+  }
+
+  await env.document.fireDOMContentLoaded();
+
+  const examples = env.window.BUILTIN_KBAS_EXAMPLES;
+  assert.ok(examples, 'window.BUILTIN_KBAS_EXAMPLES should be registered by js/programming.js');
+  assert.deepEqual(Object.keys(examples), expectedIds);
+
+  for (const id of expectedIds) {
+    const ex = examples[id];
+    assert.ok(ex.name && ex.title && ex.code, `Example ${id} must define name, title, and code`);
+
+    // Verify clean parsing, linting, XML compilation, and native offline bytecode compilation
+    const xml = env.window.KnexTextProgramming.compileToXml(ex.code);
+    assert.ok(xml.includes('<block type="knex_start"'), `Example ${id} should compile to Blockly XML`);
+    const lints = env.window.KnexTextFormatter.lintKinexBasic(ex.code);
+    assert.equal(lints.length, 0, `Example ${id} should produce zero lint diagnostics: ${JSON.stringify(lints)}`);
+    const compiled = KnexBytecodeCompiler.compileWorkspace(xml, { programName: ex.name });
+    assert.ok(compiled.controlProgramLength > 0, `Example ${id} should compile to native bytecode`);
+
+    // Switch to blocks mode first, then click the example button to verify automatic switch back to text mode
+    await env.document.getElementById('blocksModeBtn').click();
+    assert.equal(env.document.getElementById('textEditorPanel').classList.contains('hidden'), true);
+
+    const btn = env.kbasExampleButtons.find(b => b.getAttribute('data-kbas-example') === id);
+    assert.ok(btn, `Mock DOM should include [data-kbas-example="${id}"] button`);
+    await btn.click();
+
+    assert.equal(env.document.getElementById('textEditorPanel').classList.contains('hidden'), false);
+    assert.equal(env.document.getElementById('textProgramEditor').value, ex.code);
+    assert.equal(env.document.getElementById('programNameInput').value, ex.name);
+    assert.match(env.document.getElementById('programStatus').textContent, new RegExp(ex.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.ok(env.document.getElementById('textCodeGutter').innerHTML.includes('gutter-line'));
+    assert.ok(env.document.getElementById('textCodeHighlightInner').innerHTML.length > 0);
+  }
+});
+
+test('Material Design 3 and WIS Casas de Valores markup and CSS tokens are present', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'custom.css'), 'utf8');
+
+  assert.match(html, /<body[^>]*\bdata-house="wis"/);
+  assert.match(html, /css\/custom\.css\?v=20261122a/);
+  assert.match(html, /\bid="themeModeBtn"/);
+  assert.match(html, /\bid="houseSelectorBar"/);
+
+  for (const houseChipId of ['houseChipWis', 'houseChipRed', 'houseChipGreen', 'houseChipBlue', 'houseChipYellow']) {
+    assert.ok(html.includes(`id="${houseChipId}"`), `index.html should include #${houseChipId}`);
+  }
+  for (const houseLabel of ['WIS Lions', 'Amikoób', 'Lì Tā Zhǔ Yì', 'Rêveurs', 'Isibindi']) {
+    assert.ok(html.includes(houseLabel), `index.html should include house label ${houseLabel}`);
+  }
+
+  assert.ok(css.includes('--md-sys-color-surface-container'), 'css/custom.css should define M3 surface container tokens');
+  assert.ok(css.includes('html[data-theme="light"]'), 'css/custom.css should define light theme overrides');
+  for (const house of ['wis', 'red', 'green', 'blue', 'yellow']) {
+    assert.ok(css.includes(`body[data-house="${house}"]`), `css/custom.css should define body[data-house="${house}"]`);
+  }
+});
+
+test('Theme toggle button and WIS house chips update DOM state and persist in localStorage', async () => {
+  const env = buildAppDomEnvironment();
+  await env.document.fireDOMContentLoaded();
+
+  const themeBtn = env.document.getElementById('themeModeBtn');
+  assert.equal(env.document.documentElement.getAttribute('data-theme'), null);
+  assert.equal(env.document.documentElement.classList.contains('dark'), true);
+  assert.equal(themeBtn.textContent, 'Light Theme');
+  assert.equal(env.document.body.dataset.house, 'wis');
+
+  // Toggle to light theme
+  await themeBtn.click();
+  assert.equal(env.document.documentElement.getAttribute('data-theme'), 'light');
+  assert.equal(env.document.documentElement.classList.contains('dark'), false);
+  assert.equal(themeBtn.textContent, 'Dark Theme');
+  assert.equal(env.window.localStorage.getItem('knexflow.theme'), 'light');
+
+  // Toggle back to dark theme
+  await themeBtn.click();
+  assert.equal(env.document.documentElement.getAttribute('data-theme'), null);
+  assert.equal(env.document.documentElement.classList.contains('dark'), true);
+  assert.equal(themeBtn.textContent, 'Light Theme');
+  assert.equal(env.window.localStorage.getItem('knexflow.theme'), 'dark');
+
+  // Switch across all 4 WIS Casas de Valores and back to WIS Lions
+  const houseChecks = [
+    ['houseChipRed', 'red'],
+    ['houseChipGreen', 'green'],
+    ['houseChipBlue', 'blue'],
+    ['houseChipYellow', 'yellow'],
+    ['houseChipWis', 'wis']
+  ];
+  for (const [chipId, expectedHouse] of houseChecks) {
+    await env.document.getElementById(chipId).click();
+    assert.equal(env.document.body.dataset.house, expectedHouse);
+    assert.equal(env.document.body.getAttribute('data-house'), expectedHouse);
+    assert.equal(env.window.localStorage.getItem('knexflow.house'), expectedHouse);
+    assert.equal(env.document.getElementById(chipId).getAttribute('aria-pressed'), 'true');
+    assert.equal(env.document.getElementById(chipId).classList.contains('active'), true);
+  }
 });

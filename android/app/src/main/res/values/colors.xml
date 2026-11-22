@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- WIS Casas de Valores Institutional Anchors -->
+    <color name="wis_royal_blue">#294A99</color>
+    <color name="wis_lion_gold">#FFDC0E</color>
+
+    <!-- Material Design 3 Light Palette -->
+    <color name="md_theme_light_primary">#294A99</color>
+    <color name="md_theme_light_onPrimary">#FFFFFF</color>
+    <color name="md_theme_light_primaryContainer">#DBE4FF</color>
+    <color name="md_theme_light_onPrimaryContainer">#0C2459</color>
+    <color name="md_theme_light_secondary">#8C6200</color>
+    <color name="md_theme_light_onSecondary">#FFFFFF</color>
+    <color name="md_theme_light_secondaryContainer">#FFDF9B</color>
+    <color name="md_theme_light_onSecondaryContainer">#2B1D00</color>
+    <color name="md_theme_light_tertiary">#096B2B</color>
+    <color name="md_theme_light_onTertiary">#FFFFFF</color>
+    <color name="md_theme_light_tertiaryContainer">#B6F2CB</color>
+    <color name="md_theme_light_onTertiaryContainer">#00210B</color>
+    <color name="md_theme_light_error">#BA1A22</color>
+    <color name="md_theme_light_onError">#FFFFFF</color>
+    <color name="md_theme_light_background">#F4F6FB</color>
+    <color name="md_theme_light_onBackground">#171C26</color>
+    <color name="md_theme_light_surface">#FFFFFF</color>
+    <color name="md_theme_light_onSurface">#171C26</color>
+    <color name="md_theme_light_surfaceVariant">#EAEDF5</color>
+    <color name="md_theme_light_onSurfaceVariant">#4C5870</color>
+    <color name="md_theme_light_outline">#77839B</color>
+
+    <!-- Material Design 3 Dark Palette (WIS Deep Navy) -->
+    <color name="md_theme_dark_primary">#5B8CFF</color>
+    <color name="md_theme_dark_onPrimary">#081C45</color>
+    <color name="md_theme_dark_primaryContainer">#1B3266</color>
+    <color name="md_theme_dark_onPrimaryContainer">#D8E4FF</color>
+    <color name="md_theme_dark_secondary">#FFC746</color>
+    <color name="md_theme_dark_onSecondary">#2B1D00</color>
+    <color name="md_theme_dark_secondaryContainer">#5C4308</color>
+    <color name="md_theme_dark_onSecondaryContainer">#FFDF9B</color>
+    <color name="md_theme_dark_tertiary">#2AD178</color>
+    <color name="md_theme_dark_onTertiary">#032612</color>
+    <color name="md_theme_dark_tertiaryContainer">#095E1A</color>
+    <color name="md_theme_dark_onTertiaryContainer">#B6F2CB</color>
+    <color name="md_theme_dark_error">#FF545D</color>
+    <color name="md_theme_dark_onError">#2A0408</color>
+    <color name="md_theme_dark_background">#0B101B</color>
+    <color name="md_theme_dark_onBackground">#E4E9F4</color>
+    <color name="md_theme_dark_surface">#0F1624</color>
+    <color name="md_theme_dark_onSurface">#E4E9F4</color>
+    <color name="md_theme_dark_surfaceVariant">#182338</color>
+    <color name="md_theme_dark_onSurfaceVariant">#9AA8C2</color>
+    <color name="md_theme_dark_outline">#4B5C7B</color>
+
+    <!-- 4 WIS Houses of Values (Casas de Valores) -->
+    <color name="house_amikoob_light">#C31D27</color>
+    <color name="house_amikoob_dark">#FF545D</color>
+    <color name="house_lita_light">#096B2B</color>
+    <color name="house_lita_dark">#2AD178</color>
+    <color name="house_reveurs_light">#005FA8</color>
+    <color name="house_reveurs_dark">#4DB3FF</color>
+    <color name="house_isibindi_light">#8C6200</color>
+    <color name="house_isibindi_dark">#FFC746</color>
+</resources>

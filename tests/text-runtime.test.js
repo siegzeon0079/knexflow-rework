@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const KnexTextLexer = require('../js/text-lexer.js');
 const KnexTextRuntime = require('../js/text-runtime.js');
+const KnexTextProgramming = require('../js/text-programming.js');
 
 test('KnexTextRuntime autocomplete suggestions', () => {
   assert.ok(Array.isArray(KnexTextRuntime.completions));
@@ -37,6 +38,39 @@ test('KnexTextRuntime autocomplete suggestions', () => {
 
   const noMatch = KnexTextRuntime.getCompletions('invalid_command_xyz');
   assert.deepEqual(noMatch, []);
+});
+
+test('KnexTextRuntime autocomplete covers newly added KinexBasic command families, presets, and Quick Reference ordering', () => {
+  assert.ok(
+    KnexTextRuntime.getCompletions('drivetrain').includes('drivetrain left=A right=D wheel_dia=6.5 track=14.0')
+  );
+  assert.ok(KnexTextRuntime.getCompletions('play cue').includes('play cue ready'));
+  assert.ok(KnexTextRuntime.getCompletions('say').includes('say "ready"'));
+  assert.ok(KnexTextRuntime.getCompletions('speak').includes('speak "warning"'));
+  assert.ok(KnexTextRuntime.getCompletions('wait for thread').includes('wait for thread beacon'));
+  assert.ok(KnexTextRuntime.getCompletions('join').includes('join beacon'));
+  assert.ok(KnexTextRuntime.getCompletions('when sound').includes('when sound > 60:'));
+  assert.ok(KnexTextRuntime.getCompletions('when timer').includes('when timer > 5.0:'));
+  assert.ok(KnexTextRuntime.getCompletions('Repeat Until').includes('Repeat Until button(1) == 1 Max 10'));
+  assert.ok(KnexTextRuntime.getCompletions('return').includes('return'));
+
+  const synthComps = KnexTextRuntime.getCompletions('play synth');
+  assert.ok(synthComps.includes('play synth square from 440 to 880 for 0.3'));
+  for (const alias of ['hit', 'beep', 'chirp', 'alert', 'click']) {
+    assert.ok(synthComps.includes(`play synth ${alias}`), `Expected play synth ${alias}`);
+  }
+
+  const imageComps = KnexTextRuntime.getCompletions('images');
+  for (const bank of ['robot_eyes', 'dashboard', 'radar', 'lion', 'cat', 'oiia', 'timer', 'reaction']) {
+    assert.ok(imageComps.includes(`images ${bank}`), `Expected images ${bank}`);
+  }
+
+  const quickRefTop60 = KnexTextRuntime.getCompletions('').slice(0, 60);
+  assert.ok(quickRefTop60.some(c => c.startsWith('drivetrain ')));
+  assert.ok(quickRefTop60.some(c => c.startsWith('play cue ')));
+  assert.ok(quickRefTop60.some(c => c.startsWith('beacon ')));
+  assert.ok(quickRefTop60.some(c => c.startsWith('thread ')));
+  assert.ok(quickRefTop60.some(c => c.startsWith('when ')));
 });
 
 test('KnexTextRuntime evaluateRuntimeExpression', () => {
@@ -100,4 +134,39 @@ test('KnexTextRuntime evaluateRuntimeCondition', () => {
   assert.equal(KnexTextRuntime.evaluateRuntimeCondition('color(1) == red', {}, mockSensors), true);
   assert.equal(KnexTextRuntime.evaluateRuntimeCondition('color(1) == blue', {}, mockSensors), false);
 });
+
+test('every standalone command in KnexTextRuntime.completions parses cleanly', () => {
+  const blockOrContextOnly = /^(?:If\s|ElseIf\s|Else$|End[A-Za-z]+$|For\s|While\s|Repeat\s|Wait Until\s|Switch\s|Case\s|Default$|Procedure\s|break$|continue$|return$|stop thread$)/;
+  let testedCount = 0;
+
+  for (const entry of KnexTextRuntime.completions) {
+    if (entry.endsWith(':') || blockOrContextOnly.test(entry)) {
+      continue;
+    }
+
+    const arrayPrefix = /\bvalues\[/i.test(entry) && !/^array\s+/i.test(entry) ? 'array values[4]\n' : '';
+    const snippet = [
+      `${arrayPrefix}set speed = 30`,
+      'set count = 3',
+      'set dist = 100',
+      'set raw_val = 50',
+      entry,
+      'thread beacon:',
+      '    wait 0.1',
+      'procedure routine:',
+      '    wait 0.1',
+      'procedure startup:',
+      '    wait 0.1'
+    ].join('\n');
+
+    assert.doesNotThrow(
+      () => KnexTextProgramming.parse(snippet),
+      `Expected completion "${entry}" to parse cleanly in KnexTextProgramming`
+    );
+    testedCount++;
+  }
+
+  assert.ok(testedCount >= 180, `Expected at least 180 standalone completions to be verified, got ${testedCount}`);
+});
+
 

@@ -22,6 +22,7 @@ from .compiler_blocks import (
     _compile_sensor_gain,
     _compile_sensor_led,
     _compile_sound_block,
+    _desugar_controls_if,
     _encode_output_bytes,
     _expand_navigation_block,
     _field,
@@ -856,6 +857,8 @@ def _compile_while_chart(
                     expanded.append(nav)
             elif t == "knex_drivetrain_config":
                 pass
+            elif t == "controls_if":
+                expanded.append(_desugar_controls_if(cur))
             elif t == "knex_repeat":
                 times_text = _field(cur, "TIMES", "3")
                 times = int(times_text)
