@@ -1,6 +1,6 @@
 # K'NEX Flow Robotics — Interactive Classroom Curriculum & Lab Manual
 
-Welcome to the **K'NEX Flow Robotics Engineering Curriculum**. This five-lab sequence takes students from basic wheel geometry and differential-drive kinematics through reactive state machines, embedded digital signal processing (ADPCM audio), dead-reckoning odometry, and industry-standard ROS 2 robotics middleware.
+Welcome to the **K'NEX Flow Robotics Engineering Curriculum**. This six-lab sequence takes students from basic wheel geometry and differential-drive kinematics through reactive state machines, embedded digital signal processing (ADPCM audio), dead-reckoning odometry, and industry-standard ROS 2 robotics middleware.
 
 ---
 

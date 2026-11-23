@@ -32,15 +32,15 @@ Originally created by a robotics teacher to rescue neglected classroom robotics 
 
 * **100% Cross-Language Parity (KinexBasic, Visual Blockly, Python SDK & SFC)**:
   Every program round-trips seamlessly across all 4 environments:
-  * **KinexBasic (`.kbas`)**: Beginner-friendly text language with natural syntax, inline completions, and BASIC-style terminators or Python-style indentation. Features math primitives (`abs`, `min`, `max`, `clamp`, `%`), parameterized procedures (`def proc(a, b)` / `call proc(10, 20)`), procedure early return (`return`), `wait until <cond> timeout <sec>`, in-code drivetrain configuration, line follower macros, thread synchronization (`wait for thread <name>`), and bounded dynamic arrays (`arr[i]`).
-  * **Visual Blocks (Blockly)**: 51 custom blocks and code generators covering motors, drivetrains, sensors, ISD2130 sound, bounded dynamic arrays (`knex_array_decl`, `knex_array_set`, `knex_array_get`, `knex_array_set_dyn`, `knex_array_get_dyn`), thread joins (`knex_thread_join`), timeout waits (`knex_wait_until`), and multi-way branching (`knex_switch_case`).
-  * **Python SDK (`KnexBox`)**: Fluent builder API with `box.motor()`, `box.drive_distance()`, `box.turn_degrees()`, `box.play_note()`, `box.procedure()`, `box.thread()`, `box.wait_for_thread()`, `box.array_decl()`, `box.switch()`, `box.loop_forever()`, and tethered hardware RPC execution (`box.run_tethered()`).
-  * **IEC 61131-3 Sequential Function Charts (SFC)**: Interactive visual state machine preview rendering concurrent threads, loop cycles with feedback paths, and 3-way decision trees.
+  * **KinexBasic (`.kbas`)**: Beginner-friendly text language with natural syntax, inline completions, and BASIC-style terminators or Python-style indentation. Features math primitives (`abs`, `min`, `max`, `clamp`, `%`, `sqrt`, `pow`, `log2`, `sin`, `cos`), parameterized procedures (`def proc(a, b)` / `call proc(10, 20)`), procedure early return (`return`), `wait until <cond> timeout <sec>`, in-code drivetrain configuration, line follower macros, thread synchronization (`wait for thread <name>`), bounded dynamic arrays (`arr[i]`), TriLED status beacon (`beacon <status|color>`), autonomous audio telemetry cues (`cue <name>`), and 3-formant robotic voice prompts (`say <prompt>`).
+  * **Visual Blocks (Blockly)**: 54 custom blocks and code generators across 9 categories covering motors, drivetrains, sensors, ISD2130 sound (`knex_audio_cue`, `knex_voice_say`), TriLED status beacons (`knex_beacon`), bounded dynamic arrays (`knex_array_decl`, `knex_array_set`, `knex_array_get`, `knex_array_set_dyn`, `knex_array_get_dyn`), thread joins (`knex_thread_join`), timeout waits (`knex_wait_until`), and multi-way branching (`knex_switch_case`), with pure offline JavaScript bytecode compilation (`js/bytecode-compiler.js`).
+  * **Python SDK (`KnexBox`)**: Fluent builder API with `box.motor()`, `box.drive_distance()`, `box.turn_degrees()`, `box.play_note()`, `box.cue()`, `box.say()`, `box.beacon()`, `box.procedure()`, `box.thread()`, `box.wait_for_thread()`, `box.array_decl()`, `box.switch()`, `box.loop_forever()`, and tethered hardware RPC execution (`box.run_tethered()`), plus a VEX-style classroom device abstraction (`knexflow_library.devices`: `Brain`, `Drivetrain`, `Motor`, `Bumper`, `DistanceSensor`, `TouchLED`).
+  * **IEC 61131-3 Sequential Function Charts (SFC)**: Interactive visual state machine preview and token stepper (`KnexSfcStepper`) with pinned companion view (`#sfcPinBtn`), rendering concurrent threads, loop cycles with feedback paths, and 3-way decision trees.
 * **USB HID Tethered Hardware RPC Execution Mode (`box.run_tethered()`)**:
   Execute complex robotics algorithms (unbounded dynamic arrays, float trigonometry/inverse kinematics, computer vision, deep call stacks) on the host PC while streaming 50 Hz control packets (`0x49 0x49 SetMotorValue`, `0x49 0x4A SetOutputValue`) and reading 50 Hz sensor telemetry over USB HID. Enables an unconstrained robotics runtime far beyond standalone microcontroller limits.
 * **Smart Compiler Lowering for Standalone Hardware**:
   Bridges advanced programming language constructs into standalone PIC16F1527 microcontroller bytecode without new firmware opcodes:
-  * **Math Functions**: `abs`, `min`, `max`, `clamp`, and modulo `%` lowered to constant folding, decision trees, or bounded decrement loops.
+  * **Math Functions & Tail-Call Optimization**: `abs`, `min`, `max`, `clamp`, and modulo `%` lowered to constant folding, decision trees, or bounded decrement loops; 4-step unrolled Heron RPN `sqrt(x)`; binary multiplication and decision trees for integer `pow(b, e)`; 4-stage binary range reduction + Padé rational approximant for `log2(x)`; discrete LUT lowering for `sin`/`cos`; and self-tail-call optimization (TCO).
   * **Dynamic Array Indexing ($N \le 8$)**: `arr[i] = val` and `val = arr[i]` lowered to native nested `switch/case` decision ladders directly on the brick.
   * **Thread Join**: Thread synchronization lowered to synthetic completion variables and bounded polling loops.
   * **Parameterized Procedures**: Argument passing lowered to static variable register allocation with pre-call assignment instructions.
@@ -57,7 +57,7 @@ Originally created by a robotics teacher to rescue neglected classroom robotics 
 * **ROS 2 & micro-ROS Educational Bridge (`knexflow ros`)**:
   Connect educational robots to standard ROS 2 (Humble, Iron, Jazzy) and Foxglove Studio or RViz2. Operates in dual mode: pure-Python standalone mode (zero external ROS dependencies required) and native `rclpy` mode. Features differential drive forward & inverse kinematics, 2nd-order midpoint dead-reckoning odometry, a 250ms communication safety watchdog, and an active ultrasonic collision auto-brake (< 15 cm). See [ROS2_EDUCATIONAL_BRIDGE.md](docs/ROS2_EDUCATIONAL_BRIDGE.md).
 * **ESP32-S3 Wireless Bridge & On-Chip Web Studio (`knexflow esp32`)**:
-  Bridge the K'NEX Control Box (`VID: 0x2A3A, PID: 0x03E8`) over an **ESP32-S3-DevKitC-1 N16R8** acting as a USB Host (`EspUsbHost`) across four transports: CH343 UART Serial (`115200` baud), Wi-Fi TCP (`:3333`), RFC 6455 WebSocket (`:81`), and BLE GATT Nordic UART Service (`KNEXFlow-Bridge`). Includes **Standalone On-Chip Web Studio** (`WIFI_AP_STA` SoftAP `192.168.4.1` + gzipped `LittleFS` partition via `knexflow esp32 --build-fs` / `--flash-fs`), 1-click Web Bluetooth / Android native BLE (`KnexBleManager.kt`) / WebSocket / Web Serial pairing, in-Studio Wi-Fi STA provisioning (`SET ESP32 WI-FI`), differential Slot 255 sound caching with pipelined `TXN` BLE framing + live upload progress bars (`0%–100%`), and Python SDK transports (`Esp32SerialTransport`, `Esp32TcpTransport`, `Esp32BleTransport`, `knexflow esp32 --ble-scan` / `--ble`). Hardware-verified on `COM5` for live Control Box probing, Dev Slot 255 upload, LCD output, ISD2130 audio playback, and Web Bluetooth pairing. See [firmware/esp32_knex_bridge/README.md](firmware/esp32_knex_bridge/README.md).
+  Bridge the K'NEX Control Box (`VID: 0x2A3A, PID: 0x03E8`) over an **ESP32-S3-DevKitC-1 N16R8** acting as a USB Host (`EspUsbHost`) across four transports: CH343 UART Serial (`115200` baud), Wi-Fi TCP (`:3333`), RFC 6455 WebSocket (`:81`), and BLE GATT Nordic UART Service (`KNEXFlow-Bridge`). Includes **Standalone On-Chip Web Studio** (`WIFI_AP_STA` SoftAP `192.168.4.1` + gzipped `LittleFS` partition via `knexflow esp32 --build-fs` / `--flash-fs`), **On-Device Melody Synthesis & ISD2130 4-bit ADPCM Encoding Offload (`AUDIO_STAGE` in 8 MB Octal PSRAM)**, **PlatformIO Toolchain (`knexflow esp32 --build-fw` / `--flash-fw`)**, 1-click Web Bluetooth / Android native BLE (`KnexBleManager.kt`) / WebSocket / Web Serial pairing, in-Studio Wi-Fi STA provisioning (`SET ESP32 WI-FI`), differential Slot 255 sound caching with pipelined `TXN` BLE framing + live upload progress bars (`0%–100%`), and Python SDK transports (`Esp32SerialTransport`, `Esp32TcpTransport`, `Esp32BleTransport`, `knexflow esp32 --ble-scan` / `--ble`). Hardware-verified on `COM5` for live Control Box probing, Dev Slot 255 upload, LCD output, ISD2130 audio playback, and Web Bluetooth pairing. See [firmware/esp32_knex_bridge/README.md](firmware/esp32_knex_bridge/README.md).
 * **Autonomous Waypoint Navigation & Closed-Loop Path Following (`knexflow_library.navigation`)**:
   Closed-loop planar trajectory tracking and 2D PID motion control with continuous shortest-arc heading wrapping in $[-\pi, \pi]$ to prevent $360^\circ$ spin-outs. Features two-phase steering (in-place alignment vs curved transit), target arrival tolerances, proportional velocity ramping, and ultrasonic obstacle safety holds. Lowers high-level Cartesian waypoints into discrete turn/drive bytecode for offline Control Box execution. See [AUTONOMOUS_NAVIGATION.md](docs/AUTONOMOUS_NAVIGATION.md).
 * **K'NEX Studio 3D CAD Integration (`knexflow cad`)**:
@@ -80,6 +80,14 @@ Originally created by a robotics teacher to rescue neglected classroom robotics 
   First-class asynchronous execution of motor rotations, differential drivetrain waypoint navigation, LCD display text, and procedures directly in the browser with 60 FPS UI responsiveness and instant E-STOP cancellation.
 * **Hardware Digital Twins & Telemetry Diagnostics**:
   Render real-time ASCII dashboards, standalone SVG vector graphics, or interactive HTML5 timeline players with Web Audio simulation. Analyze recorded controller sessions for motor stalls, voltage drops, and error stop codes.
+* **Portable Project Bundler (`.knexproj`)**:
+  Self-contained, CRC32-verified single-file archives (`js/project-bundler.js`, `KnexProject` in `python/knexflow_library/project.py`) bundling KinexBasic source, Blockly XML, up to 32 LCD frames, audio tracks, and 2D Virtual Arena state.
+* **Visual 128×64 LCD Pixel Canvas & Sprite Studio (`js/image-editor.js`, `knexflow_library.image`)**:
+  Interactive 32-frame pixel/animation studio, built-in stamps, and procedural named image banks (`robot_eyes`, `dashboard`, `radar`, `lion`).
+* **Pure-Software ISD2130 ADPCM Codec, Audio Telemetry & Robotic Voice Cues (`isd2130.py`, `js/isd2130-encoder.js`, `audio_cues.py`, `js/audio-cues.js`)**:
+  Clean-room software ADPCM encoder (zero dependency on 32-bit Windows `ISD.dll`), 17 RTTTL melodies, 12 retro synth presets, procedural telemetry cues (`cue`), and 3-formant voice prompts (`say`).
+* **Workspace Perspectives (`F1`–`F4`), Resizable 2D Arena & Material Design 3 + WIS Theme**:
+  `Simplified (F1)`, `Programming (F2)`, `Debugging (F3)`, and `Advanced (F4)` views (`js/workspace-views.js`), drag-to-resize 2D Arena split pane (`js/split-layout.js`), and Material Design 3 Dark/Light (`#themeModeBtn`) + WIS Royal Blue (`#294A99`) / Lion Gold (`#FFDC0E`) theme across Web Studio, 3D CAD Viewer, and Android Material 3 wrapper.
 
 ---
 
@@ -200,7 +208,7 @@ compiled = box.compile(hardware_sound=True)
 library.upload_program(slot=2, program=compiled)
 ```
 
-### 5. Multi-Threaded Parallel Execution (`box.thread()`)
+### 6. Multi-Threaded Parallel Execution (`box.thread()`)
 
 Leverage the PIC microcontroller's native 16-thread round-robin scheduler (Opcode `0x01 THREAD_START`) to execute asynchronous background tasks (such as visual beacons or audio sonars) in parallel with main driving routines:
 
@@ -237,7 +245,7 @@ compiled = box.compile(hardware_sound=True)
 library.upload_program(slot=1, program=compiled)
 ```
 
-### Runtime Variables & Sensor Math (Opcode 0x0D MAKE)
+### 7. Runtime Variables & Sensor Math (Opcode 0x0D MAKE)
 
 The PIC microcontroller includes 16 internal 32-bit float variable registers (`var0`..`var15`, user variables `var5`..`var15`) and an on-chip RPN arithmetic engine. You can maintain counters, implement multi-state machines, and perform runtime math directly on sensor inputs:
 
@@ -262,7 +270,7 @@ with box.loop_forever():
         box.break_loop()
 ```
 
-### Non-Blocking Timers & Random Wander (`elapsed_time()` & `random()`)
+### 8. Non-Blocking Timers & Random Wander (`elapsed_time()` & `random()`)
 
 The controller includes hardware special tokens in its RPN engine for runtime time tracking (`0x06 0xFA`) and pseudorandom number generation (`0x06 0xFB`):
 
@@ -298,6 +306,25 @@ knexflow run my_melody.knex [--name "My Song"] [--single-step]
 
 # Launch local Web Studio and live dashboard
 knexflow studio [--port 8080] [--no-browser]
+
+# Launch standalone native desktop window wrapper (--view simplified|programming|debugging|advanced)
+knexflow app [--view programming] [--port 8080]
+
+# Format and semantically lint KinexBasic (.kbas) scripts
+knexflow lint path\to\program.kbas [--format] [--write] [--json]
+
+# Run static hardware resource profiler (registers, threads, flash, audio, image memory)
+knexflow profile path\to\program.kbas
+
+# ESP32-S3 USB-Host bridge discovery, probing, and PlatformIO firmware / LittleFS build & flash
+knexflow esp32 --scan
+knexflow esp32 --ble-scan
+knexflow esp32 --port COM5 --probe
+knexflow esp32 --build-fw
+knexflow esp32 --flash-fw --flash-fs --port COM5
+
+# Install Linux/Raspberry Pi udev rules for non-root USB HID access (VID 0x2A3A, PID 0x03E8)
+knexflow setup-linux-permissions
 
 # Procedural 8-bit sound effects synthesizer and retro sound bank generator
 knexflow synth --preset coin --play
@@ -342,6 +369,9 @@ knexflow diagnostics session.json --format markdown
 ## Hardware Architecture & Protocols
 
 For full technical specifications, packet layouts, and reverse-engineered firmware documentation, see:
+* **[PYTHON_SDK_REFERENCE.md](docs/PYTHON_SDK_REFERENCE.md)**: Complete single-file Python SDK and AI-agent reference covering `KnexBox`, `devices`, compiler, transports, and robotics submodules.
+* **[KNEXFLOW_TECHNICAL_SPECIFICATION.md](docs/KNEXFLOW_TECHNICAL_SPECIFICATION.md)**: Authoritative hardware, bytecode, audio, and protocol technical specification.
+* **[OS_USB_PERMISSIONS.md](docs/OS_USB_PERMISSIONS.md)**: Cross-platform USB HID setup and `udev` permissions guide for Linux, macOS, and Windows.
 * **[REVERSE_ENGINEERING_GUIDE.md](docs/REVERSE_ENGINEERING_GUIDE.md)**: Deep dive into USB HID framing, opcode dictionaries, ISD2130 sound flash format, and flowchart bytecode back-edges.
 * **[ROS2_EDUCATIONAL_BRIDGE.md](docs/ROS2_EDUCATIONAL_BRIDGE.md)**: Guide for setting up ROS 2, Foxglove Studio, and RViz2 in classrooms and maker spaces.
 * **[KNEX_STUDIO_CAD_INTEGRATION.md](docs/KNEX_STUDIO_CAD_INTEGRATION.md)**: Guide for importing 3D K'NEX Studio CAD models, Bill of Materials calculation, and kinematics extraction.
@@ -358,14 +388,18 @@ Comprehensive unit and cross-language integration test suites:
 python tools/test_all.py
 
 # Or run individual test suites:
-# Run 489 Python unit, CLI, CAD, disassembler, ROS bridge, navigation, tethered RPC, and IR tests
+# Run 499 Python unit, CLI, CAD, disassembler, ROS bridge, navigation, tethered RPC, and IR tests
 python -m unittest discover -s tests\python -v
 
-# Run 446 Node.js protocol, compiler, virtual arena, and DSL conformance tests
+# Run 472 Node.js protocol, compiler, virtual arena, and DSL conformance tests
 node --test
+
+# Run isolated side-project test suites (3D CAD Viewer: 19 tests; ESP32-S3 Edge: 72 tests)
+node --test cad-viewer/tests/*.test.js
+node --test esp32-edge/tests/*.test.js
 ```
 
-Total: **935 / 935 tests passing (100% pass rate)**.
+Total: **971 / 971 tests passing (100% pass rate)** across the main suite, plus **19 / 19** in `cad-viewer/` and **72 / 72** in `esp32-edge/`.
 
 ---
 

@@ -82,6 +82,7 @@ with box.procedure("spin_check", params=["speed"]):
 
 box.assign("dist_cm", "distance(1) / 10")
 with box.if_sensor_distance(port=1, operator="<", threshold_mm=200):
+    box.beacon("red")
     box.cue("obstacle", volume=90)
     box.say("obstacle", volume=100)
     box.call("spin_check", args=[60])
@@ -141,7 +142,7 @@ finally:
 The library includes a clean-room, zero-dependency Python implementation of the Nuvoton ISD2130 4-bit Enhanced ADPCM codec (`isd2130_encode` / `isd2130_decode`), eliminating any dependency on legacy 32-bit Windows `ISD.dll`:
 
 - **Musical Tones & 17 Built-in RTTTL Melodies:** `box.tone()`, `box.play_note()`, `box.play_melody()`, `box.play_rtttl()`
-- **9 Procedural 8-Bit Retro SFX Presets:** `lion_roar`, `jump`, `laser`, `coin`, `alarm`, `siren`, `robot_chirp`, `powerup`, `explosion`
+- **12 Unified 8-Bit Retro SFX Presets + Lion Roar:** `laser`, `jump`, `powerup`, `coin`, `explosion`, `hit`, `alarm`, `siren`, `beep`, `chirp`, `alert`, `click`, plus procedural `lion_roar` acoustic model (`generate_lion_roar_wav()`)
 - **Autonomous Audio Telemetry Cues (`box.cue`):** `ready`, `obstacle`, `warning`, `error`, `success`, `scan`, `click`, `low_battery`
 - **3-Formant Robotic Voice Prompts (`box.say`):** `"ready"`, `"go"`, `"obstacle"`, `"warning"`, `"stop"`, `"error"`, `"complete"`
 - **ESP32-S3 Audio Offload Descriptors:** Compiled manifests (`compile_workspace`) automatically include compact `soundDescriptors` (`M:...`, `N:...`, `S:...`, `P:...`) so Web Studio and ESP32-S3 bridges can synthesize and encode ISD2130 audio directly in the ESP32-S3's 8 MB PSRAM (`AUDIO_STAGE`).
@@ -182,7 +183,7 @@ print(f"Sound entries: {len(compiled.sounds)}, Descriptors: {manifest.get('sound
 
 ## Tests
 
-Run the unified Node.js and Python test suite from the repository root:
+Run the unified Node.js and Python test suite from the repository root (**971 / 971 tests passing**: 472 Node.js + 499 Python):
 
 ```powershell
 python tools/test_all.py
