@@ -307,6 +307,24 @@
     const speed = Number(block.getFieldValue('SPEED')) || 40;
     return `${tracePrefix(block)}await knexRobot.navigateToWaypoint(${x}, ${y}, ${speed}, signal);\n`;
   };
+  Blockly.JavaScript.forBlock['knex_optical_tare'] = (block) => {
+    const port = Math.max(1, Math.min(6, Number(block.getFieldValue('PORT')) || 1));
+    const channel = block.getFieldValue('CHANNEL') || 'light';
+    const rawVar = (block.getFieldValue('VAR') || 'baseline').trim().toLowerCase();
+    if (!/^[a-z_][a-z0-9_]{0,31}$/.test(rawVar)) {
+      throw new Error('Tare variable names must start with a letter or underscore and contain at most 32 letters, digits, or underscores.');
+    }
+    const ledOn = block.getFieldValue('LED') !== 'OFF';
+    return `${tracePrefix(block)}await knexRobot.setColourSensorLED(${port - 1}, ${ledOn});\nawait waitProgram(0.1, signal);\nknexVariables[${JSON.stringify(rawVar)}] = knexRobot.lightValue(${port}, signal, ${JSON.stringify(channel)});\n`;
+  };
+  Blockly.JavaScript.forBlock['knex_follow_line_diff'] = (block) => {
+    const port = Math.max(1, Math.min(6, Number(block.getFieldValue('PORT')) || 1));
+    const margin = Math.max(1, Math.min(80, Number(block.getFieldValue('MARGIN')) || 15));
+    const speed = Math.max(10, Math.min(100, Number(block.getFieldValue('SPEED')) || 40));
+    const turnSpeed = Math.max(5, Math.min(90, Number(block.getFieldValue('TURN_SPEED')) || 15));
+    const maxIterations = Math.max(1, Math.min(100, Math.floor(Number(block.getFieldValue('MAX_ITERATIONS')) || 20)));
+    return `${tracePrefix(block)}await knexRobot.setColourSensorLED(${port - 1}, true);\nawait waitProgram(0.1, signal);\n{\n  const __diffBase = knexRobot.lightValue(${port}, signal, 'lightdiff');\n  for (let __lfIdx = 0; __lfIdx < ${maxIterations}; __lfIdx++) {\n    const __diffNow = knexRobot.lightValue(${port}, signal, 'lightdiff');\n    if (Math.abs(__diffNow - __diffBase) > ${margin}) {\n      const __lOpt = knexRobot.lightValue(${port}, signal, 'light');\n      const __rOpt = knexRobot.lightValue(${port}, signal, 'light2');\n      if (__lOpt < __rOpt) {\n        await Promise.all([knexRobot.setMotor('A', 'fwd', ${turnSpeed}, signal), knexRobot.setMotor('B', 'fwd', ${speed}, signal)]);\n      } else {\n        await Promise.all([knexRobot.setMotor('A', 'fwd', ${speed}, signal), knexRobot.setMotor('B', 'fwd', ${turnSpeed}, signal)]);\n      }\n    } else {\n      await Promise.all([knexRobot.setMotor('A', 'fwd', ${speed}, signal), knexRobot.setMotor('B', 'fwd', ${speed}, signal)]);\n    }\n    await waitProgram(0.05, signal);\n  }\n  await knexRobot.stopAllMotors(signal);\n}\n`;
+  };
   }
 
   if (typeof root !== 'undefined' && root.Blockly) {

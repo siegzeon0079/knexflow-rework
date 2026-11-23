@@ -55,6 +55,9 @@
     'output 1 red',
     'sensor-led 1 on',
     'sensor-gain 1 S1',
+    'tare light(1) into baseline',
+    'tare lightdiff(1) into baseline',
+    'follow_line_diff port 1 margin 15 speed 40 iterations 20',
     'set speed = 30',
     'array values[4]',
     'const LIMIT = 80',
@@ -241,13 +244,13 @@
     }))];
   }
 
-  function evaluateRuntimeExpression(expression, variables = {}) {
+  function evaluateRuntimeExpression(expression, variables = {}, sensorValue = null) {
     const lexer = getLexer();
     if (!lexer || typeof lexer.evaluateExpression !== 'function') {
       throw new Error('KnexTextLexer is required to evaluate expressions.');
     }
     const values = variables instanceof Map ? variables : new Map(Object.entries(variables));
-    return lexer.evaluateExpression(String(expression), 1, values, String(expression));
+    return lexer.evaluateExpression(String(expression), 1, values, String(expression), sensorValue);
   }
 
   function evaluateRuntimeCondition(expression, variables = {}, sensorValue = () => {

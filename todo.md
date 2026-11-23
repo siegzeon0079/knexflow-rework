@@ -110,11 +110,8 @@ Status updated: 2026-11-22 08:15
 
 ## 3. Open Investigations & On-Hold Items
 
-- **`[INVESTIGATION — Standalone Enhancement]` Differential Sensing & Dynamic Ambient Tare (`lightdiff` & Startup Calibrations):**
-  - **Context:** Prevent standalone line followers and optical sensors from failing when transitioning from USB desk tethering to classroom floors with variable ambient sunlight or fluorescent flicker.
-  - **Proposed Architecture:**
-    - Provide prebuilt KinexBasic and Blockly macros for automatic differential sensing via native `lightdiff(port)` token (`0x08 0x50..0x55`), which naturally cancels out common-mode ambient lighting drift across dual phototransistors.
-    - Standardize a 100 ms dynamic baseline tare routine (`set baseline = light(port)`) at program start to establish relative thresholds without hardcoded constants.
+- **`[COMPLETED — Differential Sensing & Dynamic Ambient Tare]` (`knex_optical_tare` / `tare`, `knex_follow_line_diff` / `follow_line_diff`):**
+  - **Capabilities:** Implemented dynamic 100 ms LED-stabilized ambient baseline tare (`tare light(1) into baseline`) and ambient-immune differential line follower (`follow_line_diff`) across Blockly (`js/blocks.js`, `js/generators.js`), KinexBasic (`js/text-parser-commands.js`, `js/text-xml-compiler.js`, `js/text-lexer.js`), live browser execution, JS/Python bytecode compilers (native `0x08 0x50` `lightdiff` RPN lowering with $\le 2$ scratch registers), Python SDK (`box.tare_optical()`, `box.differential_line_follower()`), SFC view, and 1-click example `'diff-line-tare'`.
 
 - **`[INVESTIGATION — Studio / Teleop Enhancement]` Host-Tethered Natural Voice Control ("Go", "Stop", "Turn") via Web Speech API & Python:**
   - **Context:** True natural language voice recognition of spoken commands offloaded to the host PC/laptop microphone, bypassing microcontroller DSP and memory constraints completely.

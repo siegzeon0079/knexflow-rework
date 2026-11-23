@@ -377,12 +377,12 @@ HIGHLIGHT_KEYWORDS = {
 
 HIGHLIGHT_ACTUATORS = {
     "motor", "motors", "forward", "reverse", "rotations", "rotations_reset_position",
-    "drive", "turn", "pivot_turn", "steer", "stop", "all", "follow_line", "navigate", "to",
+    "drive", "turn", "pivot_turn", "steer", "stop", "all", "follow_line", "follow_line_diff", "navigate", "to",
 }
 
 HIGHLIGHT_SENSORS = {
     "distance", "button", "light", "light2", "lightdiff", "color", "colour",
-    "mic", "timer", "random", "sensor-led", "sensor-gain",
+    "mic", "timer", "random", "sensor-led", "sensor-gain", "tare", "optical", "into", "margin",
 }
 
 HIGHLIGHT_OUTPUTS = {

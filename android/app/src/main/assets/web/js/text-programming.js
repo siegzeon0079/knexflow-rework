@@ -1053,6 +1053,9 @@
             fail
           });
         })())) {
+          if (match.type === 'optical-tare') {
+            variables.set(match.varName, null);
+          }
           add(match);
         } else if ((match = /^if\s+(.+)\s*:$/i.exec(text))) {
           const conditionTree = parseCondition(match[1], index + 1, variables, raw);
@@ -1225,6 +1228,8 @@
           function collectAssignedVariables(nodes) {
             for (const node of nodes) {
               if (node.type === 'variable-set') assignedVariables.add(node.name);
+        if (node.type === 'optical-tare') assignedVariables.add(node.varName);
+              if (node.type === 'optical-tare') assignedVariables.add(node.varName);
               if (node.body) collectAssignedVariables(node.body);
               if (node.thenBody) collectAssignedVariables(node.thenBody);
               if (node.elseBody) collectAssignedVariables(node.elseBody);
@@ -1271,6 +1276,8 @@
           function collectAssignedVariables(nodes) {
             for (const node of nodes) {
               if (node.type === 'variable-set') assignedVariables.add(node.name);
+        if (node.type === 'optical-tare') assignedVariables.add(node.varName);
+              if (node.type === 'optical-tare') assignedVariables.add(node.varName);
               if (node.body) collectAssignedVariables(node.body);
               if (node.thenBody) collectAssignedVariables(node.thenBody);
               if (node.elseBody) collectAssignedVariables(node.elseBody);
@@ -1592,6 +1599,7 @@
     function collectAssignedVariables(nodes) {
       for (const node of nodes) {
         if (node.type === 'variable-set') assignedVariables.add(node.name);
+        if (node.type === 'optical-tare') assignedVariables.add(node.varName);
         for (const child of [node.body, node.thenBody, node.elseBody]) {
           if (child) collectAssignedVariables(child);
         }

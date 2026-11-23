@@ -491,6 +491,91 @@ def _expand_navigation_block(
             f = ET.SubElement(sound_block, "field", {"name": k})
             f.text = v
         return sound_block
+    elif btype == "knex_optical_tare":
+        port = _compile_sensor_port(cur)
+        raw_ch = _field(cur, "CHANNEL", "light").strip().lower()
+        ch = "light" if raw_ch in ("light", "light1", "optical") else ("lightdiff" if raw_ch in ("lightdiff", "light_diff") else "light2")
+        var_name = _field(cur, "VAR", "baseline").strip().lower() or "baseline"
+        led_state = "OFF" if _field(cur, "LED", "ON").strip().upper() == "OFF" else "ON"
+
+        led_b = ET.Element("block", {"type": "knex_sensor_led"})
+        ET.SubElement(led_b, "field", {"name": "PORT"}).text = str(port)
+        ET.SubElement(led_b, "field", {"name": "STATE"}).text = led_state
+
+        wait_b = ET.Element("block", {"type": "knex_wait"})
+        ET.SubElement(wait_b, "field", {"name": "SECONDS"}).text = "0.1"
+
+        var_b = ET.Element("block", {"type": "knex_variable_set"})
+        ET.SubElement(var_b, "field", {"name": "NAME"}).text = var_name
+        ET.SubElement(var_b, "field", {"name": "VALUE"}).text = f"{ch}({port})"
+        return [led_b, wait_b, var_b]
+    elif btype == "knex_follow_line_diff":
+        port = _compile_sensor_port(cur)
+        margin = max(1, min(80, int(float(_field(cur, "MARGIN", "15")))))
+        speed = str(max(10, min(100, int(float(_field(cur, "SPEED", "40"))))))
+        turn_speed = str(max(5, min(90, int(float(_field(cur, "TURN_SPEED", "15"))))))
+        max_iter = str(max(1, min(100, int(float(_field(cur, "MAX_ITERATIONS", "20"))))))
+        left_m = str(context.get("left", "A")).upper()
+        right_m = str(context.get("right", "B")).upper()
+
+        def _make_pair(spd1: str, spd2: str) -> ET.Element:
+            pb = ET.Element("block", {"type": "knex_motor_pair"})
+            for k, v in [
+                ("MOTOR1", left_m), ("DIRECTION1", "fwd"), ("SPEED1", spd1),
+                ("MOTOR2", right_m), ("DIRECTION2", "fwd"), ("SPEED2", spd2),
+                ("ACTION", "indefinite"),
+            ]:
+                ET.SubElement(pb, "field", {"name": k}).text = v
+            return pb
+
+        def _chain(items: list[ET.Element]) -> ET.Element:
+            for idx in range(len(items) - 1):
+                nxt = ET.SubElement(items[idx], "next")
+                nxt.append(items[idx + 1])
+            return items[0]
+
+        led_b = ET.Element("block", {"type": "knex_sensor_led"})
+        ET.SubElement(led_b, "field", {"name": "PORT"}).text = str(port)
+        ET.SubElement(led_b, "field", {"name": "STATE"}).text = "ON"
+
+        wait_tare = ET.Element("block", {"type": "knex_wait"})
+        ET.SubElement(wait_tare, "field", {"name": "SECONDS"}).text = "0.1"
+
+        base_b = ET.Element("block", {"type": "knex_variable_set"})
+        ET.SubElement(base_b, "field", {"name": "NAME"}).text = "__diff_base"
+        ET.SubElement(base_b, "field", {"name": "VALUE"}).text = f"lightdiff({port})"
+
+        sample_diff = ET.Element("block", {"type": "knex_variable_set"})
+        ET.SubElement(sample_diff, "field", {"name": "NAME"}).text = "__opt_tmp"
+        ET.SubElement(sample_diff, "field", {"name": "VALUE"}).text = f"lightdiff({port})"
+
+        sample_lr = ET.Element("block", {"type": "knex_variable_set"})
+        ET.SubElement(sample_lr, "field", {"name": "NAME"}).text = "__opt_tmp"
+        ET.SubElement(sample_lr, "field", {"name": "VALUE"}).text = f"light({port}) - light2({port})"
+
+        if_lr = ET.Element("block", {"type": "knex_if_condition"})
+        ET.SubElement(if_lr, "field", {"name": "CONDITION"}).text = "__opt_tmp < 0"
+        st_lr_then = ET.SubElement(if_lr, "statement", {"name": "THEN"})
+        st_lr_then.append(_make_pair(turn_speed, speed))
+        st_lr_else = ET.SubElement(if_lr, "statement", {"name": "ELSE"})
+        st_lr_else.append(_make_pair(speed, turn_speed))
+
+        if_diff = ET.Element("block", {"type": "knex_if_condition"})
+        ET.SubElement(if_diff, "field", {"name": "CONDITION"}).text = f"__opt_tmp > __diff_base + {margin} or __opt_tmp < __diff_base - {margin}"
+        st_diff_then = ET.SubElement(if_diff, "statement", {"name": "THEN"})
+        st_diff_then.append(_chain([sample_lr, if_lr]))
+        st_diff_else = ET.SubElement(if_diff, "statement", {"name": "ELSE"})
+        st_diff_else.append(_make_pair(speed, speed))
+
+        wait_step = ET.Element("block", {"type": "knex_wait"})
+        ET.SubElement(wait_step, "field", {"name": "SECONDS"}).text = "0.05"
+
+        while_b = ET.Element("block", {"type": "knex_while"})
+        ET.SubElement(while_b, "field", {"name": "CONDITION"}).text = "1 == 1"
+        ET.SubElement(while_b, "field", {"name": "MAX_ITERATIONS"}).text = max_iter
+        st_while = ET.SubElement(while_b, "statement", {"name": "DO"})
+        st_while.append(_chain([sample_diff, if_diff, wait_step]))
+        return [led_b, wait_tare, base_b, while_b]
     elif btype == "knex_variable_set":
         vname = _field(cur, "NAME", "").strip()
         val_str = _field(cur, "VALUE", "").strip()

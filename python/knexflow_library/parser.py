@@ -995,6 +995,55 @@ def parse_text(source: str, name: str = "Text Program") -> KnexBox:
                 i += 1
                 continue
 
+            m_tare = re.match(
+                r"^tare\s+(?:(light|light1|light2|lightdiff|light_diff)\s*\(\s*([1-6])\s*\)|(optical|light|light1|light2|lightdiff|light_diff)(?:\s+port)?\s+([1-6]))(?:\s+(?:into|as|to)\s+([A-Za-z_][A-Za-z0-9_]*))?(?:\s+led\s+(on|off))?$",
+                text,
+                re.IGNORECASE,
+            )
+            if m_tare:
+                raw_ch = (m_tare.group(1) or m_tare.group(3) or "light").lower()
+                t_ch = "light" if raw_ch in ("optical", "light1") else ("lightdiff" if raw_ch == "light_diff" else raw_ch)
+                t_port = int(m_tare.group(2) or m_tare.group(4))
+                t_var = (m_tare.group(5) or "baseline").lower()
+                t_led = (m_tare.group(6) or "on").lower() == "on"
+                target_box.tare_optical(port=t_port, var_name=t_var, channel=t_ch, enable_led=t_led)
+                i += 1
+                continue
+
+            m_lfd = re.match(
+                r"^(?:follow[_\s]+line[_\s]+diff|differential[_\s]+line[_\s]+follow(?:er)?)(?:\s+(.*))?$",
+                text,
+                re.IGNORECASE,
+            )
+            if m_lfd:
+                args_txt = (m_lfd.group(1) or "").strip()
+                lfd_port, lfd_margin, lfd_spd, lfd_turn, lfd_iter = 1, 15, 40, 15, 20
+                if args_txt:
+                    pm = re.search(r"(?:^|\s)(?:port\s+)?([1-6])(?=\s|$)", args_txt, re.IGNORECASE)
+                    if pm:
+                        lfd_port = int(pm.group(1))
+                    mm = re.search(r"(?:^|\s)margin\s+(\d+)(?=\s|$)", args_txt, re.IGNORECASE)
+                    if mm:
+                        lfd_margin = int(mm.group(1))
+                    sm = re.search(r"(?:^|\s)speed\s+(\d+)(?=\s|$)", args_txt, re.IGNORECASE)
+                    if sm:
+                        lfd_spd = int(sm.group(1))
+                    tm = re.search(r"(?:^|\s)turn\s+(\d+)(?=\s|$)", args_txt, re.IGNORECASE)
+                    if tm:
+                        lfd_turn = int(tm.group(1))
+                    im = re.search(r"(?:^|\s)(?:iterations|max)\s+(\d+)(?=\s|$)", args_txt, re.IGNORECASE)
+                    if im:
+                        lfd_iter = int(im.group(1))
+                target_box.differential_line_follower(
+                    port=lfd_port,
+                    margin=lfd_margin,
+                    base_speed=lfd_spd,
+                    turn_speed=lfd_turn,
+                    max_iterations=lfd_iter,
+                )
+                i += 1
+                continue
+
             m_lf = re.match(
                 r"^(?:line[_\s]+follow(?:er)?|follow[_\s]+line)(?:\s+(?:left\s+|port\s+|sensor\s+)?(\d+))?(?:\s+(?:right\s+)?(\d+))?(?:\s+threshold\s+(\d+))?(?:\s+speed\s+(\d+))?(?:\s+iterations\s+(\d+))?$",
                 text,

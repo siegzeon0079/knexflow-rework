@@ -359,6 +359,46 @@
       return { type: 'sensor-led', port: Number(match[1]), state: match[2].toUpperCase() };
     }
 
+    if ((match = /^tare\s+(?:(light|light1|light2|lightdiff|light_diff)\s*\(\s*([1-6])\s*\)|(optical|light|light1|light2|lightdiff|light_diff)(?:\s+port)?\s+([1-6]))(?:\s+(?:into|as|to)\s+([A-Za-z_][A-Za-z0-9_]*))?(?:\s+led\s+(on|off))?$/i.exec(text))) {
+      const rawChannel = (match[1] || match[3] || 'light').toLowerCase();
+      const channel = (rawChannel === 'optical' || rawChannel === 'light1')
+        ? 'light'
+        : rawChannel === 'light_diff'
+          ? 'lightdiff'
+          : rawChannel;
+      const port = Number(match[2] || match[4]);
+      const varName = (match[5] || 'baseline').toLowerCase();
+      const led = (match[6] || 'on').toUpperCase();
+      return { type: 'optical-tare', port, channel, varName, led };
+    }
+
+    if ((match = /^(?:follow[_\s]+line[_\s]+diff|differential[_\s]+line[_\s]+follow(?:er)?)(?:\s+(.*))?$/i.exec(text))) {
+      const argsText = (match[1] || '').trim();
+      let port = 1;
+      let margin = 15;
+      let speed = 40;
+      let turnSpeed = 15;
+      let maxIterations = 20;
+      if (argsText) {
+        const portMatch = /(?:^|\s)(?:port\s+)?([1-6])(?=\s|$)/i.exec(argsText);
+        if (portMatch) port = Number(portMatch[1]);
+        const marginMatch = /(?:^|\s)margin\s+(\d+)(?=\s|$)/i.exec(argsText);
+        if (marginMatch) margin = Number(marginMatch[1]);
+        const speedMatch = /(?:^|\s)speed\s+(\d+)(?=\s|$)/i.exec(argsText);
+        if (speedMatch) speed = Number(speedMatch[1]);
+        const turnMatch = /(?:^|\s)turn\s+(\d+)(?=\s|$)/i.exec(argsText);
+        if (turnMatch) turnSpeed = Number(turnMatch[1]);
+        const iterMatch = /(?:^|\s)(?:iterations|max)\s+(\d+)(?=\s|$)/i.exec(argsText);
+        if (iterMatch) maxIterations = Number(iterMatch[1]);
+      }
+      if (port < 1 || port > 6) fail('Line follower optical port must be from 1 to 6', lineNum);
+      if (margin < 1 || margin > 80) fail('Differential margin must be from 1 to 80 percent', lineNum);
+      if (speed < 10 || speed > 100) fail('Line follower speed must be from 10 to 100 percent', lineNum);
+      if (turnSpeed < 5 || turnSpeed > 90) fail('Line follower turn speed must be from 5 to 90 percent', lineNum);
+      if (maxIterations < 1 || maxIterations > 100) fail('Line follower iterations must be from 1 to 100', lineNum);
+      return { type: 'follow-line-diff', port, margin, speed, turnSpeed, maxIterations };
+    }
+
     if ((match = /^(?:set\s+)?sensor[-_\s]gain\s+(?:port\s+)?([1-6])(?:\s+to|\s*=)?\s+(?:S([0-2])|([0-2]))$/i.exec(text))) {
       const gainVal = match[2] !== undefined ? Number(match[2]) : Number(match[3]);
       return { type: 'sensor-gain', port: Number(match[1]), gain: gainVal };

@@ -42,7 +42,7 @@
     return expression.replace(/[A-Za-z_][A-Za-z0-9_]*/g, name => name.toLowerCase()).trim();
   }
 
-  function evaluateExpression(expression, line, variables, sourceLine) {
+  function evaluateExpression(expression, line, variables, sourceLine, sensorValue = null) {
     if (expression.length > 128) fail('Expressions are limited to 128 characters', line, sourceLine.indexOf(expression) + 1);
     const tokens = [];
     const pattern = /\s*(?:(\d+(?:\.\d*)?|\.\d+)|([A-Za-z_][A-Za-z0-9_]*)|([(),+\-*/%]))/y;
@@ -234,6 +234,19 @@
             if (port < 1 || port > 6) fail('Sensor port must be from 1 to 6', line, sourceLine.indexOf(expression) + 1);
             if (!tokens[index] || tokens[index].type !== ')') fail('Expected ")" after sensor port', line, sourceLine.indexOf(expression) + 1);
             index++;
+            if (typeof sensorValue === 'function') {
+              const mappedType = varName === 'light1'
+                ? 'light'
+                : (varName === 'light_diff' || varName === 'lightdiff')
+                  ? 'lightdiff'
+                  : (varName === 'button' || varName === 'switch')
+                    ? 'button'
+                    : (varName === 'distance' || varName === 'sensor' || varName === 'analog')
+                      ? 'distance'
+                      : varName;
+              const val = Number(sensorValue(port, mappedType));
+              return Number.isFinite(val) ? val : null;
+            }
             return null;
           }
         }

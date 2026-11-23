@@ -243,6 +243,91 @@ def line_follower(
     return box
 
 
+def tare_optical(
+    box: KnexBox,
+    port: int = 1,
+    var_name: str = "baseline",
+    channel: str = "light",
+    enable_led: bool = True,
+    settle_sec: float = 0.1,
+) -> KnexBox:
+    """Stabilize the optical sensor LED and capture an ambient reflectance baseline."""
+    if not 1 <= port <= 6:
+        raise ValueError("Sensor port must be from 1 to 6.")
+    raw_ch = channel.strip().lower()
+    if raw_ch in ("light", "light1", "optical"):
+        ch = "light"
+    elif raw_ch == "light2":
+        ch = "light2"
+    elif raw_ch in ("lightdiff", "light_diff"):
+        ch = "lightdiff"
+    else:
+        raise ValueError("Optical tare channel must be light, light2, or lightdiff.")
+    box.led(port, "on" if enable_led else "off")
+    if settle_sec > 0:
+        box.wait(settle_sec)
+    box.set_var(var_name.strip().lower() or "baseline", f"{ch}({port})")
+    return box
+
+
+def differential_line_follower(
+    box: KnexBox,
+    port: int = 1,
+    margin: int = 15,
+    base_speed: int = 40,
+    turn_speed: int = 15,
+    max_iterations: int = 20,
+    check_interval: float = 0.05,
+    left_motor: str = "A",
+    right_motor: str = "B",
+    enable_led: bool = True,
+) -> KnexBox:
+    """Ambient-immune differential line follower using startup lightdiff() tare."""
+    tare_optical(
+        box,
+        port=port,
+        var_name="__diff_base",
+        channel="lightdiff",
+        enable_led=enable_led,
+        settle_sec=0.1,
+    )
+    with box.while_loop("1 == 1", max_iterations=max_iterations):
+        box.set_var("__opt_tmp", f"lightdiff({port})")
+        with box.if_condition(
+            f"__opt_tmp > __diff_base + {int(margin)} or __opt_tmp < __diff_base - {int(margin)}"
+        ):
+            box.set_var("__opt_tmp", f"light({port}) - light2({port})")
+            with box.if_condition("__opt_tmp < 0"):
+                box.motor_pair(
+                    port1=left_motor.upper(),
+                    port2=right_motor.upper(),
+                    speed1=turn_speed,
+                    speed2=base_speed,
+                    direction1="forward",
+                    direction2="forward",
+                )
+            with box.else_branch():
+                box.motor_pair(
+                    port1=left_motor.upper(),
+                    port2=right_motor.upper(),
+                    speed1=base_speed,
+                    speed2=turn_speed,
+                    direction1="forward",
+                    direction2="forward",
+                )
+        with box.else_branch():
+            box.motor_pair(
+                port1=left_motor.upper(),
+                port2=right_motor.upper(),
+                speed1=base_speed,
+                speed2=base_speed,
+                direction1="forward",
+                direction2="forward",
+            )
+        box.wait(check_interval)
+    return box
+
+
 def wall_follower(
     box: KnexBox,
     distance_port: int = 2,

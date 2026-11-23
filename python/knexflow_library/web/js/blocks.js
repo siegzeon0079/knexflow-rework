@@ -925,6 +925,56 @@
       this.setTooltip('Navigate to target coordinate (X, Y) in centimeters using differential drive kinematics.');
     }
   };
+
+  Blockly.Blocks['knex_optical_tare'] = {
+    init() {
+      this.appendDummyInput()
+        .appendField('tare')
+        .appendField(new Blockly.FieldDropdown([
+          ['light 1', 'light'],
+          ['light 2', 'light2'],
+          ['light difference', 'lightdiff']
+        ]), 'CHANNEL')
+        .appendField('on port')
+        .appendField(new Blockly.FieldDropdown([
+          ['1', '1'], ['2', '2'], ['3', '3'],
+          ['4', '4'], ['5', '5'], ['6', '6']
+        ]), 'PORT')
+        .appendField('into')
+        .appendField(new Blockly.FieldTextInput('baseline'), 'VAR')
+        .appendField(new Blockly.FieldDropdown([
+          ['LED ON', 'ON'], ['LED OFF', 'OFF']
+        ]), 'LED')
+        .appendField('(100ms)');
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setColour(300);
+      this.setTooltip('Stabilize the optical sensor LED for 100 ms and capture the ambient reflectance baseline into a variable.');
+    }
+  };
+
+  Blockly.Blocks['knex_follow_line_diff'] = {
+    init() {
+      this.appendDummyInput()
+        .appendField('follow line (diff) port')
+        .appendField(new Blockly.FieldDropdown([
+          ['1', '1'], ['2', '2'], ['3', '3'],
+          ['4', '4'], ['5', '5'], ['6', '6']
+        ]), 'PORT')
+        .appendField('margin')
+        .appendField(new Blockly.FieldNumber(15, 1, 80, 1), 'MARGIN')
+        .appendField('% speed')
+        .appendField(new Blockly.FieldNumber(40, 10, 100, 1), 'SPEED')
+        .appendField('% turn')
+        .appendField(new Blockly.FieldNumber(15, 5, 90, 1), 'TURN_SPEED')
+        .appendField('% max')
+        .appendField(new Blockly.FieldNumber(20, 1, 100, 1), 'MAX_ITERATIONS');
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setColour(230);
+      this.setTooltip('Ambient-immune line follower: tares lightdiff() at startup and steers using dual-phototransistor difference.');
+    }
+  };
   }
 
   if (typeof root !== 'undefined' && root.Blockly) {

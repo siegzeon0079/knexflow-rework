@@ -501,12 +501,12 @@
 
   const HIGHLIGHT_ACTUATORS = new Set([
     'motor', 'motors', 'forward', 'reverse', 'rotations', 'rotations_reset_position',
-    'drive', 'turn', 'pivot_turn', 'steer', 'stop', 'all', 'follow_line', 'navigate', 'to'
+    'drive', 'turn', 'pivot_turn', 'steer', 'stop', 'all', 'follow_line', 'follow_line_diff', 'navigate', 'to'
   ]);
 
   const HIGHLIGHT_SENSORS = new Set([
     'distance', 'button', 'light', 'light2', 'lightdiff', 'color', 'colour',
-    'mic', 'timer', 'random', 'sensor-led', 'sensor-gain'
+    'mic', 'timer', 'random', 'sensor-led', 'sensor-gain', 'tare', 'optical', 'into', 'margin'
   ]);
 
   const HIGHLIGHT_OUTPUTS = new Set([

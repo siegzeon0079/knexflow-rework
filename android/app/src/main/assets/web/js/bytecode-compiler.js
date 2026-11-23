@@ -439,6 +439,8 @@
     'knex_beacon',
     'knex_sensor_led',
     'knex_sensor_gain',
+    'knex_optical_tare',
+    'knex_follow_line_diff',
     'knex_display_text',
     'knex_display_clear',
     'knex_display_image',
@@ -637,6 +639,55 @@
             ACTION: 'rotations', ROTATIONS: driveRots.toFixed(3),
           }));
         }
+      } else if (btype === 'knex_optical_tare') {
+        const port = Math.max(1, Math.min(6, parseInt(fieldValue(cur, 'PORT', '1'), 10) || 1));
+        const rawCh = fieldValue(cur, 'CHANNEL', 'light').trim().toLowerCase();
+        const ch = rawCh === 'light2' ? 'light2' : (rawCh === 'lightdiff' || rawCh === 'light_diff') ? 'lightdiff' : 'light';
+        const varName = (fieldValue(cur, 'VAR', 'baseline').trim().toLowerCase()) || 'baseline';
+        const led = fieldValue(cur, 'LED', 'ON').trim().toUpperCase() === 'OFF' ? 'OFF' : 'ON';
+        out.push(makeBlockNode('knex_sensor_led', { PORT: String(port), STATE: led }));
+        out.push(makeBlockNode('knex_wait', { SECONDS: '0.1' }));
+        out.push(makeBlockNode('knex_variable_set', { NAME: varName, VALUE: `${ch}(${port})` }));
+      } else if (btype === 'knex_follow_line_diff') {
+        const port = Math.max(1, Math.min(6, parseInt(fieldValue(cur, 'PORT', '1'), 10) || 1));
+        const margin = Math.max(1, Math.min(80, Math.round(parseFloat(fieldValue(cur, 'MARGIN', '15')) || 15)));
+        const speed = String(Math.max(10, Math.min(100, Math.round(parseFloat(fieldValue(cur, 'SPEED', '40')) || 40))));
+        const turnSpeed = String(Math.max(5, Math.min(90, Math.round(parseFloat(fieldValue(cur, 'TURN_SPEED', '15')) || 15))));
+        const maxIter = String(Math.max(1, Math.min(100, Math.round(parseFloat(fieldValue(cur, 'MAX_ITERATIONS', '20')) || 20))));
+
+        const makePair = (spd1, spd2) => makeBlockNode('knex_motor_pair', {
+          MOTOR1: context.left, DIRECTION1: 'fwd', SPEED1: spd1,
+          MOTOR2: context.right, DIRECTION2: 'fwd', SPEED2: spd2,
+          ACTION: 'indefinite',
+        });
+        const makeChain = (items) => {
+          for (let k = 0; k < items.length - 1; k++) {
+            items[k].children.push({ tag: 'next', attrs: {}, children: [items[k + 1]], text: '' });
+          }
+          return items[0];
+        };
+
+        out.push(makeBlockNode('knex_sensor_led', { PORT: String(port), STATE: 'ON' }));
+        out.push(makeBlockNode('knex_wait', { SECONDS: '0.1' }));
+        out.push(makeBlockNode('knex_variable_set', { NAME: '__diff_base', VALUE: `lightdiff(${port})` }));
+
+        const sampleDiff = makeBlockNode('knex_variable_set', { NAME: '__opt_tmp', VALUE: `lightdiff(${port})` });
+        const sampleLr = makeBlockNode('knex_variable_set', { NAME: '__opt_tmp', VALUE: `light(${port}) - light2(${port})` });
+
+        const ifLr = makeBlockNode('knex_if_condition', { CONDITION: '__opt_tmp < 0' });
+        ifLr.children.push({ tag: 'statement', attrs: { name: 'THEN' }, children: [makePair(turnSpeed, speed)], text: '' });
+        ifLr.children.push({ tag: 'statement', attrs: { name: 'ELSE' }, children: [makePair(speed, turnSpeed)], text: '' });
+
+        const ifDiff = makeBlockNode('knex_if_condition', {
+          CONDITION: `__opt_tmp > __diff_base + ${margin} or __opt_tmp < __diff_base - ${margin}`,
+        });
+        ifDiff.children.push({ tag: 'statement', attrs: { name: 'THEN' }, children: [makeChain([sampleLr, ifLr])], text: '' });
+        ifDiff.children.push({ tag: 'statement', attrs: { name: 'ELSE' }, children: [makePair(speed, speed)], text: '' });
+
+        const waitStep = makeBlockNode('knex_wait', { SECONDS: '0.05' });
+        const whileNode = makeBlockNode('knex_while', { CONDITION: '1 == 1', MAX_ITERATIONS: maxIter });
+        whileNode.children.push({ tag: 'statement', attrs: { name: 'DO' }, children: [makeChain([sampleDiff, ifDiff, waitStep])], text: '' });
+        out.push(whileNode);
       } else if (btype === 'knex_thread_join') {
         const tName = fieldValue(cur, 'NAME', '').trim();
         if (!tName) throw new Error('Thread join block requires a thread NAME.');
