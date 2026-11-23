@@ -119,6 +119,14 @@ Use when testing the connected **ESP32-S3 + OV2640** before attaching the K'NEX 
   - **Phase 4 (3x `:81` WebSocket `EDGE_ARM 1 -> TX II (+35,+35) -> EDGE_ARM 0` E-STOP over STA `<lan-ip>`):** RTTs `191.06, 21.90, 53.11 ms` (all `OK`, `arm=0`, `usb_ok=1`, `sram_free_kb=154`, `max_usb_tick_us=56 us`).
   - **Overall:** `all_usb_ok=true`, `all_disarmed_after_estop=true`, `sram_min_kb=153 >= 64 KB`, `max_usb_tick_us=56 us <= 5000 us`, `total_hid_rx_lines_observed=161`, SoftAP `ap=1` (`192.168.4.1`) restored (`sram_free_kb=153`, `rssi=-31`, `usb_ok=1`, `arm=0`). *(Note: voice deadman lease expiration requires `EDGE_ENABLE_ESP_SR=1` / `INMP441` in Stage C and was not triggered in this non-mic build.)*
 
+#### Task E6.2 — USB-OTG Hot-Unplug / Re-Plug Recovery & Safe Motor Failsafe (`COM6` @ `921600` baud)
+- **Test Configuration:** `EDGE_MODE BLOB`, `EDGE_COLOR RED`, armed (`EDGE_ARM 1`) on `COM6` (`921600` baud, continuous `0x02..0x03` serial vision capture active; SoftAP `KNEXFlow-Edge-643D` active with `clients=0` on LAN host).
+- **Hot-Unplug & Re-Enumeration Timeline (`14.77 s`, `53` `STATUS` + `53` `MJPEGSTAT` samples):**
+  - **Pre-Unplug (`t = 718 ms`):** `arm=1`, `usb_ok=1`, `sram_free_kb=154 KB`, `fps=14.9`, `max_usb_tick_us=153 us`.
+  - **Physical Unplug (`t = 10,078 ms`):** `HID DISCONNECTED` emitted immediately; next `STATUS` (`t = 10,233 ms`) reported `arm=0`, `usb_ok=0`, `sram_free_kb=160 KB`, `fps=12.6`, `max_usb_tick_us=153 us`. Across all `9` disconnected samples (`10,233–12,780 ms`), `arm=0` held continuously with `0` unsafe armed samples.
+  - **Physical Re-Plug (`t = 12,983 ms`):** `HID READY 2A3A:03E8` emitted **`2,905 ms`** after disconnect; next `STATUS` (`t = 13,046 ms`) reported `arm=0`, `usb_ok=1`, `sram_free_kb=154 KB`, `fps=12.7`, `max_usb_tick_us=153 us`. Across all `6` post-reconnect samples (`13,046–14,780 ms`), `arm=0` persisted (`send_knex_hid('CB')` + zero-speed `'II'` failsafe) with zero motor actuation.
+- **`soak-evaluator.js` Result (`requireUsbConnected: true`, `requireDisarmedOnUsbFault: true`, `maxUsbHidDisconnects: 1`):** **`SOAK RESULT: PASS`** (`minFreeInternalSramKb=154 KB >= 64 KB`, `usbHidDisconnects=1`, `usbHidReconnects=1`, `unsafeUsbFaultArmedSamples=0`, `p95UsbLoopMs=0.15 ms <= 5 ms`, `minFps=12.3`, `avgFps=13.0`).
+
 #### Task E7.1 — 1-Hop Direct SoftAP (`192.168.4.1`) `:81` WebSocket Benchmark
 - **Test Configuration:** Host connected directly to SoftAP `KNEXFlow-Edge-643D` (`192.168.4.1`), eliminating 2-hop consumer router bridging jitter.
 - **Results (`100/100` `50 Hz` `:81` `PING`/`PONG` cycles under concurrent `:82/stream` load):**
