@@ -238,6 +238,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function setEditorMode(mode, synchronize = true) {
+    if (soundAudition && mode !== editorMode) {
+      soundAudition.stop();
+    }
     if (!synchronize) {
       textSourceSnapshot = null;
       textWorkspaceSnapshot = null;
@@ -531,6 +534,21 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   if (typeof KnexGenerators !== 'undefined' && KnexGenerators.registerGenerators) {
     KnexGenerators.registerGenerators(Blockly);
+  }
+
+  const soundAudition = typeof KnexSoundAudition !== 'undefined' && typeof KnexSoundAudition.getDefault === 'function'
+    ? KnexSoundAudition.getDefault()
+    : null;
+  if (soundAudition) {
+    soundAudition.registerBlocklyContextMenu(Blockly);
+    soundAudition.setStateChangeListener((evt) => {
+      if (!evt) return;
+      if (evt.playing) {
+        setProgramStatus(`Previewing ${evt.label} via Web Audio API (browser preview — not sent to controller).`, 'success');
+      } else if (status && status.textContent && status.textContent.startsWith('Previewing ')) {
+        setProgramStatus(evt.aborted ? 'Sound preview stopped.' : `Finished previewing ${evt.label}.`, 'normal');
+      }
+    });
   }
 
   const toolbox = `
@@ -1732,6 +1750,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   runButton.addEventListener('click', async () => {
+    if (soundAudition) soundAudition.stop();
     if (!window.knexRobot || !window.knexRobot.isReady()) {
       status.textContent = 'Connect using USB HID or enable the simulator before running a program.';
       status.classList.add('text-amber-300');
@@ -1837,14 +1856,17 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   stopButton.addEventListener('click', () => {
+    if (soundAudition) soundAudition.stop();
     if (activeController) activeController.abort();
   });
 
   window.addEventListener('knex:emergency-stop', () => {
+    if (soundAudition) soundAudition.stop();
     if (activeController) activeController.abort();
   });
 
   clearButton.addEventListener('click', () => {
+    if (soundAudition) soundAudition.stop();
     if (activeController) activeController.abort();
     if (editorMode === 'text') {
       textEditor.value = '';
@@ -1867,6 +1889,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function loadBuiltinKbasExample(exampleId) {
     const example = BUILTIN_KBAS_EXAMPLES[exampleId];
     if (!example) return false;
+    if (soundAudition) soundAudition.stop();
     if (activeController) activeController.abort();
     if (programmingPanel && programmingPanel.classList.contains('hidden')) {
       selectTab(programmingTab);
@@ -1918,6 +1941,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.__knexWorkspace = workspace;
     window.__knexSfcPreview = renderSfcPreview;
     window.__knexLoadKbasExample = loadBuiltinKbasExample;
+    window.__knexSoundAudition = soundAudition;
     window.__knexLcdStudio = lcdStudioUi ? lcdStudioUi.exportBridge() : {
       getEditor: () => null,
       render: () => {},

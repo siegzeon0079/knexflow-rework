@@ -1,16 +1,16 @@
 {
-  "file_count": 76,
-  "total_raw_bytes": 3362347,
-  "total_gz_bytes": 870641,
+  "file_count": 77,
+  "total_raw_bytes": 3388653,
+  "total_gz_bytes": 876648,
   "routes": [
     {
       "url_path": "/css/custom.css",
       "fs_path": "/w/000.gz",
       "mime_type": "text/css; charset=utf-8",
-      "raw_size": 59028,
-      "gz_size": 10802,
-      "raw_sha256": "927c6a617969784803eeb73266a83e1ac27df1798e239576500df8cf9cf45ee2",
-      "gz_sha256": "5a22c1224752db249c44f17d1dd9bc683be0e77de09312205bd956550cf712b9"
+      "raw_size": 59924,
+      "gz_size": 10946,
+      "raw_sha256": "530b8bd211e99746a013a8cc290b0567a79e7f433068b547382e02de2e286f64",
+      "gz_sha256": "2d4e6a29867b2d9fe6c32452d0d6db32481ba9f29e05a91dfb34301867a1ecaa"
     },
     {
       "url_path": "/css/tailwind.src.css",
@@ -34,10 +34,10 @@
       "url_path": "/index.html",
       "fs_path": "/w/003.gz",
       "mime_type": "text/html; charset=utf-8",
-      "raw_size": 165376,
-      "gz_size": 29189,
-      "raw_sha256": "d6b189e7ee26b5a8726a9a37b4a4b06ed93d9ea5a45564c72b0d14a8c727210a",
-      "gz_sha256": "ef9e0a5caaf68cff2fcdb6f4cecb90ebb98a04cd038839363ab1b02d1a6b0f6c"
+      "raw_size": 165862,
+      "gz_size": 29270,
+      "raw_sha256": "b1771f578075dc55cab64360051d00274e29b9c8e562e599437ea60d158a2029",
+      "gz_sha256": "b66e050b51a94ec704af329485b43947175f212d8908fff667a5dc0313c512b6"
     },
     {
       "url_path": "/js/android-bridge.js",
@@ -88,10 +88,10 @@
       "url_path": "/js/blocks.js",
       "fs_path": "/w/009.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 35287,
-      "gz_size": 5708,
-      "raw_sha256": "3818519c24136439d17df99fd89f4768d505a234038ea3be63605f89be6e0de2",
-      "gz_sha256": "6a009cfcebea88cfae4f12457264dcf1d85c33eb65373ac4a8f28207a0aa56bc"
+      "raw_size": 37321,
+      "gz_size": 6353,
+      "raw_sha256": "6ec0322148da50ee26f24158d6167400d82b10ecaa958e72239865da5dd69866",
+      "gz_sha256": "cc5340674b63573b27b846966f92fb8731c523c2185f9639c72807428cdab80b"
     },
     {
       "url_path": "/js/browser-tone.js",
@@ -331,10 +331,10 @@
       "url_path": "/js/programming.js",
       "fs_path": "/w/036.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 83315,
-      "gz_size": 16622,
-      "raw_sha256": "35e5ff123180718721e69fa2ed55887ddf27d376ccbcccefafc3d25044485370",
-      "gz_sha256": "7f1a9dd026f4c645e84ad75c34d45a0413ac818147081b6faf5120937daf4797"
+      "raw_size": 84401,
+      "gz_size": 16862,
+      "raw_sha256": "50f58aa62b2d707ef9a03b5b7504c7035adf541ba13668fba32ac6204956d2ed",
+      "gz_sha256": "26af3b2ae6c51b9ad8a92e66f57c99f31366a240e158cda36d14244516c0b791"
     },
     {
       "url_path": "/js/project-bundler.js",
@@ -391,8 +391,17 @@
       "gz_sha256": "0cbd9fb037ab5ac0667c60d4b52995c27654c72310eba8d68cfbc574ada8c35e"
     },
     {
-      "url_path": "/js/split-layout.js",
+      "url_path": "/js/sound-audition.js",
       "fs_path": "/w/043.gz",
+      "mime_type": "application/javascript; charset=utf-8",
+      "raw_size": 18317,
+      "gz_size": 4233,
+      "raw_sha256": "7bcb6907ba5854c0a7720323938994c197b469978ce3d4b0334ebd44a3075e0e",
+      "gz_sha256": "8484918071c3afd4d97e7d58816d393cfc8dbc2aff9fc42b579fc1d5d5277625"
+    },
+    {
+      "url_path": "/js/split-layout.js",
+      "fs_path": "/w/044.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 7339,
       "gz_size": 2338,
@@ -401,7 +410,7 @@
     },
     {
       "url_path": "/js/studio-client.js",
-      "fs_path": "/w/044.gz",
+      "fs_path": "/w/045.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 16652,
       "gz_size": 4509,
@@ -410,7 +419,7 @@
     },
     {
       "url_path": "/js/synth-studio-ui.js",
-      "fs_path": "/w/045.gz",
+      "fs_path": "/w/046.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 19490,
       "gz_size": 3889,
@@ -419,7 +428,7 @@
     },
     {
       "url_path": "/js/tauri-shell.js",
-      "fs_path": "/w/046.gz",
+      "fs_path": "/w/047.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 6285,
       "gz_size": 1747,
@@ -428,7 +437,7 @@
     },
     {
       "url_path": "/js/telemetry-ui.js",
-      "fs_path": "/w/047.gz",
+      "fs_path": "/w/048.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 39679,
       "gz_size": 8623,
@@ -437,7 +446,7 @@
     },
     {
       "url_path": "/js/teleop-controller.js",
-      "fs_path": "/w/048.gz",
+      "fs_path": "/w/049.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 10809,
       "gz_size": 3129,
@@ -446,7 +455,7 @@
     },
     {
       "url_path": "/js/text-draft-recovery.js",
-      "fs_path": "/w/049.gz",
+      "fs_path": "/w/050.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 1404,
       "gz_size": 570,
@@ -455,7 +464,7 @@
     },
     {
       "url_path": "/js/text-editor-helpers.js",
-      "fs_path": "/w/050.gz",
+      "fs_path": "/w/051.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 8936,
       "gz_size": 1947,
@@ -464,16 +473,16 @@
     },
     {
       "url_path": "/js/text-editor-ui.js",
-      "fs_path": "/w/051.gz",
+      "fs_path": "/w/052.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 10502,
-      "gz_size": 2607,
-      "raw_sha256": "b9ace185d786dcf91df17281dd787ac1622029d6e2554e72d5c4ced59565b717",
-      "gz_sha256": "35c36e2be9176891319640b32c505f298c06dc10d8e44149668d037a9d4754e2"
+      "raw_size": 13741,
+      "gz_size": 3201,
+      "raw_sha256": "438d4fb5b9ed1cb8dc07c815d83ac24c467d4fb7985eea2a3c49a42d38e1fa08",
+      "gz_sha256": "5a1a4edadb7319559ba767ca2e9a199c39bba5e85ab9ebf32ff9279b8e817d59"
     },
     {
       "url_path": "/js/text-formatter.js",
-      "fs_path": "/w/052.gz",
+      "fs_path": "/w/053.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 23215,
       "gz_size": 6275,
@@ -482,7 +491,7 @@
     },
     {
       "url_path": "/js/text-lexer.js",
-      "fs_path": "/w/053.gz",
+      "fs_path": "/w/054.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 23586,
       "gz_size": 4384,
@@ -491,7 +500,7 @@
     },
     {
       "url_path": "/js/text-parser-commands.js",
-      "fs_path": "/w/054.gz",
+      "fs_path": "/w/055.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 21528,
       "gz_size": 4589,
@@ -500,7 +509,7 @@
     },
     {
       "url_path": "/js/text-programming.js",
-      "fs_path": "/w/055.gz",
+      "fs_path": "/w/056.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 88051,
       "gz_size": 15759,
@@ -509,7 +518,7 @@
     },
     {
       "url_path": "/js/text-runtime.js",
-      "fs_path": "/w/056.gz",
+      "fs_path": "/w/057.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 10372,
       "gz_size": 3190,
@@ -518,7 +527,7 @@
     },
     {
       "url_path": "/js/text-xml-compiler.js",
-      "fs_path": "/w/057.gz",
+      "fs_path": "/w/058.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 39785,
       "gz_size": 6506,
@@ -527,7 +536,7 @@
     },
     {
       "url_path": "/js/virtual-arena.js",
-      "fs_path": "/w/058.gz",
+      "fs_path": "/w/059.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 45194,
       "gz_size": 10520,
@@ -536,16 +545,16 @@
     },
     {
       "url_path": "/js/web-audio-runtime.js",
-      "fs_path": "/w/059.gz",
+      "fs_path": "/w/060.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 19121,
-      "gz_size": 3958,
-      "raw_sha256": "0f52d5a464d1f049e94e40d3d662ed48c58e5ae86d1a1f369c71e0930bcbb742",
-      "gz_sha256": "9698f70855830b13c8d370e121c3ff28a3d8c7893b5ff0526da54690f4d7245e"
+      "raw_size": 19369,
+      "gz_size": 4028,
+      "raw_sha256": "bcbafd03f29021928be210de3483285f8e5e7bdfe04134a3fdbda55b0fcc58dc",
+      "gz_sha256": "3814233d011cb3752a3faf8bbc59aec7c34ad105b94cf3603011d6d72237ab03"
     },
     {
       "url_path": "/js/workspace-views.js",
-      "fs_path": "/w/060.gz",
+      "fs_path": "/w/061.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 11928,
       "gz_size": 3318,
@@ -554,7 +563,7 @@
     },
     {
       "url_path": "/vendor/blockly/blockly_compressed.js",
-      "fs_path": "/w/061.gz",
+      "fs_path": "/w/062.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 924083,
       "gz_size": 184827,
@@ -563,7 +572,7 @@
     },
     {
       "url_path": "/vendor/blockly/blocks_compressed.js",
-      "fs_path": "/w/062.gz",
+      "fs_path": "/w/063.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 89039,
       "gz_size": 15893,
@@ -572,7 +581,7 @@
     },
     {
       "url_path": "/vendor/blockly/javascript_compressed.js",
-      "fs_path": "/w/063.gz",
+      "fs_path": "/w/064.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 56638,
       "gz_size": 9784,
@@ -581,7 +590,7 @@
     },
     {
       "url_path": "/vendor/blockly/msg/en.js",
-      "fs_path": "/w/064.gz",
+      "fs_path": "/w/065.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 33266,
       "gz_size": 6678,
@@ -590,7 +599,7 @@
     },
     {
       "url_path": "/vendor/fonts/fonts.css",
-      "fs_path": "/w/065.gz",
+      "fs_path": "/w/066.gz",
       "mime_type": "text/css; charset=utf-8",
       "raw_size": 1228,
       "gz_size": 209,
@@ -599,7 +608,7 @@
     },
     {
       "url_path": "/vendor/fonts/jetbrains-mono-latin-400-normal.woff2",
-      "fs_path": "/w/066.gz",
+      "fs_path": "/w/067.gz",
       "mime_type": "font/woff2",
       "raw_size": 21168,
       "gz_size": 21196,
@@ -608,7 +617,7 @@
     },
     {
       "url_path": "/vendor/fonts/jetbrains-mono-latin-500-normal.woff2",
-      "fs_path": "/w/067.gz",
+      "fs_path": "/w/068.gz",
       "mime_type": "font/woff2",
       "raw_size": 21832,
       "gz_size": 21860,
@@ -617,7 +626,7 @@
     },
     {
       "url_path": "/vendor/fonts/jetbrains-mono-latin-600-normal.woff2",
-      "fs_path": "/w/068.gz",
+      "fs_path": "/w/069.gz",
       "mime_type": "font/woff2",
       "raw_size": 21860,
       "gz_size": 21888,
@@ -626,7 +635,7 @@
     },
     {
       "url_path": "/vendor/fonts/jetbrains-mono-latin-700-normal.woff2",
-      "fs_path": "/w/069.gz",
+      "fs_path": "/w/070.gz",
       "mime_type": "font/woff2",
       "raw_size": 21908,
       "gz_size": 21936,
@@ -635,7 +644,7 @@
     },
     {
       "url_path": "/vendor/fonts/jetbrains-mono-latin-800-normal.woff2",
-      "fs_path": "/w/070.gz",
+      "fs_path": "/w/071.gz",
       "mime_type": "font/woff2",
       "raw_size": 21236,
       "gz_size": 21264,
@@ -644,7 +653,7 @@
     },
     {
       "url_path": "/vendor/fonts/rajdhani-latin-500-normal.woff2",
-      "fs_path": "/w/071.gz",
+      "fs_path": "/w/072.gz",
       "mime_type": "font/woff2",
       "raw_size": 15084,
       "gz_size": 15107,
@@ -653,7 +662,7 @@
     },
     {
       "url_path": "/vendor/fonts/rajdhani-latin-600-normal.woff2",
-      "fs_path": "/w/072.gz",
+      "fs_path": "/w/073.gz",
       "mime_type": "font/woff2",
       "raw_size": 15732,
       "gz_size": 15755,
@@ -662,7 +671,7 @@
     },
     {
       "url_path": "/vendor/fonts/rajdhani-latin-700-normal.woff2",
-      "fs_path": "/w/073.gz",
+      "fs_path": "/w/074.gz",
       "mime_type": "font/woff2",
       "raw_size": 15688,
       "gz_size": 15711,
@@ -671,7 +680,7 @@
     },
     {
       "url_path": "/vendor/lucide/lucide.min.js",
-      "fs_path": "/w/074.gz",
+      "fs_path": "/w/075.gz",
       "mime_type": "application/javascript; charset=utf-8",
       "raw_size": 481218,
       "gz_size": 113057,
@@ -680,7 +689,7 @@
     },
     {
       "url_path": "/vendor/tailwind.css",
-      "fs_path": "/w/075.gz",
+      "fs_path": "/w/076.gz",
       "mime_type": "text/css; charset=utf-8",
       "raw_size": 44812,
       "gz_size": 8171,

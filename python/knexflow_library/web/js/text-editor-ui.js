@@ -23,10 +23,16 @@
     const textCodeHighlight = elements.textCodeHighlight || byId('textCodeHighlight');
     const textCodeHighlightInner = elements.textCodeHighlightInner || byId('textCodeHighlightInner');
     const formatCodeBtn = elements.formatCodeBtn || byId('formatCodeBtn');
+    const auditionLineBtn = elements.auditionLineBtn || byId('auditionLineBtn');
 
     const getEditorMode = opts.getEditorMode || function () { return 'text'; };
     const getWorkspace = opts.getWorkspace || function () { return null; };
     const setProgramStatus = opts.setProgramStatus || function () {};
+    const getSoundAudition = opts.getSoundAudition || function () {
+      return typeof KnexSoundAudition !== 'undefined' && typeof KnexSoundAudition.getDefault === 'function'
+        ? KnexSoundAudition.getDefault()
+        : null;
+    };
     const getFormatter = opts.getFormatter || function () {
       return typeof KnexTextFormatter !== 'undefined' ? KnexTextFormatter : null;
     };
@@ -103,6 +109,8 @@
         }
       }
 
+      const auditionApi = typeof KnexSoundAudition !== 'undefined' ? KnexSoundAudition : null;
+      const textProg = getTextProgramming();
       let html = '';
       for (let i = 1; i <= count; i++) {
         const lineDiags = currentGutterDiagnostics.get(i);
@@ -113,10 +121,44 @@
           diagClass = hasError ? ' gutter-error' : ' gutter-warning';
           diagTitle = lineDiags.map(d => `[${d.severity.toUpperCase()}] ${d.message}`).join('\n');
         }
-        html += `<div class="gutter-line${diagClass}" data-line="${i}" title="${escapeAttr(diagTitle)}">${i}</div>`;
+        const rawLine = lines[i - 1] !== undefined ? lines[i - 1] : '';
+        const soundDesc = auditionApi && typeof auditionApi.describeKinexBasicLine === 'function'
+          ? auditionApi.describeKinexBasicLine(rawLine, textProg)
+          : null;
+        const previewBtn = soundDesc
+          ? `<button type="button" class="gutter-audition-btn" data-audition-line="${i}" title="Preview ${escapeAttr(soundDesc.label)} (Web Audio)" aria-label="Preview line ${i}">▶</button>`
+          : '';
+        html += `<div class="gutter-line${diagClass}" data-line="${i}" title="${escapeAttr(diagTitle)}">${previewBtn}${i}</div>`;
       }
       textCodeGutter.innerHTML = html;
       updateCodeHighlighting();
+    }
+
+    function auditionCurrentLine(lineNumber = null) {
+      if (!textEditor) return false;
+      const source = textEditor.value || '';
+      const lines = source.split('\n');
+      let targetLine = Number.isInteger(lineNumber) ? lineNumber : null;
+      if (!targetLine || targetLine < 1 || targetLine > lines.length) {
+        const selStart = Number.isInteger(textEditor.selectionStart) ? textEditor.selectionStart : 0;
+        targetLine = source.slice(0, selStart).split('\n').length;
+      }
+      const lineText = lines[targetLine - 1] || '';
+      const audition = getSoundAudition();
+      const textProg = getTextProgramming();
+      const auditionApi = typeof KnexSoundAudition !== 'undefined' ? KnexSoundAudition : null;
+      const descriptor = auditionApi && typeof auditionApi.describeKinexBasicLine === 'function'
+        ? auditionApi.describeKinexBasicLine(lineText, textProg)
+        : null;
+      if (!descriptor) {
+        setProgramStatus('Place cursor on a sound line (play note, tone, melody, synth, cue, or say) to preview.', 'warning');
+        return false;
+      }
+      if (audition && typeof audition.auditionTextLine === 'function') {
+        audition.auditionTextLine(lineText, { lineNumber: targetLine, textProgramming: textProg });
+        return true;
+      }
+      return false;
     }
 
     function formatEditorCode() {
@@ -218,10 +260,24 @@
             gutterTooltipEl.style.display = 'none';
           }
         });
+
+        textCodeGutter.addEventListener('click', (e) => {
+          const btn = e.target && typeof e.target.closest === 'function'
+            ? e.target.closest('.gutter-audition-btn')
+            : null;
+          if (!btn) return;
+          const lineNo = parseInt(btn.getAttribute('data-audition-line'), 10);
+          if (Number.isInteger(lineNo) && lineNo > 0) {
+            auditionCurrentLine(lineNo);
+          }
+        });
       }
 
       if (formatCodeBtn) {
         formatCodeBtn.addEventListener('click', formatEditorCode);
+      }
+      if (auditionLineBtn) {
+        auditionLineBtn.addEventListener('click', () => auditionCurrentLine());
       }
 
       if (doc && typeof doc.addEventListener === 'function') {
@@ -230,6 +286,11 @@
             if (getEditorMode() === 'text' || (textEditor && doc.activeElement === textEditor)) {
               e.preventDefault();
               formatEditorCode();
+            }
+          } else if (e.altKey && !e.ctrlKey && !e.shiftKey && (e.key === 'P' || e.key === 'p')) {
+            if (getEditorMode() === 'text' || (textEditor && doc.activeElement === textEditor)) {
+              e.preventDefault();
+              auditionCurrentLine();
             }
           }
         });
@@ -253,6 +314,7 @@
       updateCodeHighlighting: updateCodeHighlighting,
       updateCodeGutter: updateCodeGutter,
       formatEditorCode: formatEditorCode,
+      auditionCurrentLine: auditionCurrentLine,
       handleCompilerError: handleCompilerError,
       getDiagnostics: () => currentGutterDiagnostics
     };

@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-11-22 08:15
+Status updated: 2026-11-22 09:05
 
 ---
 
@@ -21,7 +21,7 @@ Status updated: 2026-11-22 08:15
 
 - **Cross-Language Programming Suite (KinexBasic, Visual Blockly, Python SDK & IEC 61131-3 SFC):**
   - **KinexBasic (`.kbas`):** Modularized text language (`js/text-programming.js`, `js/text-lexer.js`, `js/text-xml-compiler.js`, `js/text-runtime.js`, `python/knexflow_library/parser.py`). Supports Python-style 4-space indentation or BASIC-style explicit block terminators (cannot be mixed in one file). Includes runtime variables, arithmetic expressions, math primitives (`abs`, `min`, `max`, `clamp`, `%`, `sqrt`, `pow`, `log2`), constants, parameterized procedures (`def proc(a, b)` / `call proc(10, 20)`), early `return`, `Switch`/`Case`, `wait until <cond> timeout <sec> [else ...]`, bounded loops (`for`, `repeat`, `while`), unbounded `loop:`, `break`/`continue`, event handlers (`when started:`, `when button(P) pressed:`, `when distance(P) < T:`, `every S seconds:`), thread synchronization (`wait for thread <name>`), fixed-size arrays (`N <= 8` dynamic indexing on brick; unbounded in Tethered RPC mode), in-code `drivetrain` geometry configuration, `follow_line` macros, motor/drivetrain commands, ISD2130 audio (with volume parameter `at <vol>%` and flexible duration syntax `play note C4 0.5s at 30%`), and LCD output.
-  - **Visual Blocks (Blockly):** 53 custom blocks (`js/blocks.js`) and 53 runtime JavaScript code generators (`js/generators.js`) organized across 9 robotics domain categories, with full bidirectional decompilation (`blockChainToText` / `workspaceToText` in `js/text-xml-compiler.js`).
+  - **Visual Blocks (Blockly):** 54 custom blocks (`js/blocks.js`) and 54 runtime JavaScript code generators (`js/generators.js`) organized across 9 robotics domain categories, with full bidirectional decompilation (`blockChainToText` / `workspaceToText` in `js/text-xml-compiler.js`).
   - **Python SDK (`KnexBox` & `knexflow_library.devices`):** Fluent builder API (`python/knexflow_library/box.py`, `builder.py`, `kinematics.py`, `media.py`) and VEX-style classroom abstraction layer (`Brain`, `Drivetrain`, `Motor`, `Bumper`, `DistanceSensor`, `TouchLED` in `devices.py`).
   - **Sequential Function Chart (SFC) State Machine & Interactive Stepper (`js/sfc-model.js`, `js/sfc-view.js`, `tests/sfc-stepper.test.js`):**
   - **IEC 61131-3 Visual State Chart Model:** Renders sequential steps, transitions, decision branches, cyclic loop feedback paths, procedure subcharts, and concurrent thread AND-divergence/convergence (`===`).
@@ -73,9 +73,9 @@ Status updated: 2026-11-22 08:15
   - **Standalone On-Chip Web Studio (`SoftAP` + `LittleFS`) & PlatformIO Toolchain (`platformio.ini`):** Packages 76 gzipped Web Studio assets (~858 KB) into `/w/000.gz`–`/w/075.gz` with short-path route lookup (`web_fs_routes.h`) and 16 MB partition layout (`partitions.csv`), served from ESP32-S3 `WIFI_AP_STA` (`KNEXFlow-Bridge-XXXX`, `192.168.4.1`) with automatic WebSocket attach. Configured for reproducible builds via PlatformIO (`[env:esp32-s3-n16r8]`: `espressif32@8.0.0`, Arduino-ESP32 `3.3.12`, `EspUsbHost@2.10.2`, 16 MB QIO Flash, 8 MB OPI PSRAM, `ARDUINO_USB_CDC_ON_BOOT=0`).
   - **Browser & Python Clients:** `KnexEsp32Client` (`js/esp32-client.js`) supports Web Serial, WebSocket, Web Bluetooth (`connectBle()`), and `stageAudioOffload()` (`AUDIO_STAGE`), wrapped in a WebHID-compatible `asHidDevice()` adapter integrated into Web Studio (`#esp32BleConnectBtn`, `#esp32WsConnectBtn`, `#esp32SerialConnectBtn`, `#esp32AudioOffloadToggle`). Python SDK provides `Esp32SerialTransport`, `Esp32TcpTransport`, `Esp32BleTransport` (`bleak`), and `knexflow esp32 --build-fw/--flash-fw/--build-fs/--flash-fs/--ble-scan/--ble`.
 
-- **Material Design 3 + WIS "Casas de Valores" (4 Houses) Theme System (`css/custom.css`, `index.html`, `js/app.js`, `js/telemetry-ui.js`, `cad-viewer/`, `android/app/src/main/res/values*/`):**
-  - **Full M3 Semantic Palette & Dark/Light Surfaces:** Standardized Material Design 3 `--md-sys-color-*` tokens and high-contrast dark and light (`[data-theme="light"]`) surfaces toggled via `#themeModeBtn`, complete with dynamic Light/Dark oscilloscope canvas palettes, WCAG-AA compliant Blockly/SFC workspace contrast, and zero GPU blur/pulse overhead.
-  - **WIS "Casas de Valores" Accent Selector (`#houseSelectorBar`):** Live accent switching across default `WIS Lions` (`#294A99` Royal Blue / `#FFDC0E` Lion Gold) and the 4 student houses: **Amikoób** Red (`#FF545D`/`#C31D27`), **Lì Tā Zhǔ Yì** Green (`#2AD178`/`#096B2B`), **Rêveurs** Blue (`#4DB3FF`/`#005FA8`), and **Isibindi** Gold (`#FFC746`/`#8C6200`), persisted to `localStorage` across the Web Studio and 3D CAD Viewer.
+- **Material Design 3 + WIS Blue/Gold Theme System (`css/custom.css`, `index.html`, `js/app.js`, `js/telemetry-ui.js`, `cad-viewer/`, `android/app/src/main/res/values*/`):**
+  - **Full M3 Semantic Palette & Dark/Light Surfaces:** Standardized Material Design 3 `--md-sys-color-*` tokens and high-contrast dark and light (`[data-theme="light"]`) surfaces toggled via `#themeModeBtn` (persisted to `localStorage`), complete with dynamic Light/Dark oscilloscope canvas palettes, WCAG-AA compliant Blockly/SFC workspace contrast, and zero GPU blur/pulse overhead.
+  - **Unified WIS Blue / Lion Gold Institutional Accents (`data-house="blue"`):** Aligned Web Studio and 3D CAD Viewer 1:1 with the WIS Royal Blue / Sapphire (`#294A99` / `#4DB3FF` / `#005FA8`) and Lion Gold (`#FFDC0E`) Material 3 accent tokens (`#houseSelectorBar` was removed from Web Studio and CAD Viewer in `63cda79`, while remaining active in the isolated `esp32-edge/` vision workbench where the 4 WIS Casas de Valores chips map to vision color targets).
   - **Unified Android Material 3 DayNight Resources:** Aligned native Android app theme `Theme.KnexFlow` (`Theme.Material3.DayNight.NoActionBar`) with M3 DayNight resources, color palettes, and translucent navigation/status bars.
 
 ---
@@ -89,22 +89,11 @@ Status updated: 2026-11-22 08:15
 > 3. **Full Unified Test Gate:** Every task must run its targeted unit tests first and then pass `python tools/test_all.py` with **0 failures** (`100% synchronized` + all Node.js and Python tests passing) before committing.
 > 4. **Clean Working Tree & Atomic Commits:** Run `git status --short` and `git diff --stat` before each commit to verify zero untracked build caches (`build/`, `dist/`, `*.egg-info/`, `.pio/`, `*.ino.cpp`, `src-tauri/target/`). Use clear conventional commit messages (`feat(beacon): ...`, `fix(tauri): ...`, `docs(todo): ...`).
 
-### Phase 36 — Material Design 3 + WIS "Casas de Valores" (4 Houses) Theme Rollout (Milestone 93) [COMPLETED]
-*Roll out the Material Design 3 `--md-sys-color-*` token system, Dark/Light `[data-theme="light"]` surfaces, and [WIS Casas de Valores](https://www.wis.edu.hn/en/casas-de-valores) 4-Houses accent palette (`#294A99` Royal Blue, `#FFDC0E` Lion Gold, **Amikoób** Red, **Lì Tā Zhǔ Yì** Green, **Rêveurs** Blue, **Isibindi** Gold) across the main Web Studio, 3D CAD Viewer, and Android Material 3 wrapper.*
-
-- [x] **Milestone 93 — Material Design 3 + WIS "Casas de Valores" (4 Houses) Theme Rollout (`index.html`, `css/custom.css`, `cad-viewer/`, `android/`, `tools/`):**
-  - **Reference Pilot (`esp32-edge/`):** Already verified on `feat/esp32-edge-investigation` (`72/72` unit tests + live Chrome/COM6 E2E) using [WIS Casas de Valores](https://www.wis.edu.hn/en/casas-de-valores) (`#294A99` Royal Blue, `#FFDC0E` Lion Gold, M3 Dark/Light `[data-theme="light"]` surfaces, and 4 House accents: **Amikoób** Red `#FF545D`/`#C31D27`, **Lì Tā Zhǔ Yì** Green `#2AD178`/`#096B2B`, **Rêveurs** Blue `#4DB3FF`/`#005FA8`, **Isibindi** Gold `#FFC746`/`#8C6200`).
-  - [x] **Task 93.1 — Main Web Studio M3 + WIS 4-Houses Theme (`index.html`, `css/custom.css`, `js/telemetry-ui.js`, `js/app.js`, `tests/webpage-integration.test.js`):**
-    - **Goal:** Port the Material Design 3 `--md-sys-color-*` token system, Dark/Light theme toggle (`#themeModeBtn`), and 4-House accent selector (`#houseSelectorBar`) into the main Web Studio while keeping Blockly workspace, SFC charts, oscilloscope canvases, and Live Hardware Dock (`#liveHardwareDock`) contrast WCAG-AA compliant without GPU blur/pulse triggers.
-    - **Observed Completion:** Ported `--md-sys-color-*` semantic tokens and Dark/Light mode styles to `css/custom.css` and `index.html`; implemented `#themeModeBtn` toggle and `#houseSelectorBar` (`WIS Lions`, `Amikoób`, `Lì Tā Zhǔ Yì`, `Rêveurs`, `Isibindi`) with `localStorage` persistence in `js/app.js`; adjusted dark/light oscilloscope grid and trace palettes in `js/telemetry-ui.js`. Passed integration test gate (`node --test tests/webpage-integration.test.js tests/telemetry-ui.test.js` `14/14` passing) and verified headless Chrome Dark/Light screenshots with `0` console errors.
-  - [x] **Task 93.2 — 3D CAD Viewer M3 + WIS Theme Port (`cad-viewer/index.html`, `cad-viewer/styles.css`, `cad-viewer/src/viewer.js`, `cad-viewer/tests/theme-parity.test.js`):**
-    - **Goal:** Align `cad-viewer/` CSS custom properties (`--bg`, `--panel`, `--accent`, Dark/Light surfaces, and `#houseSelectorBar`) with the M3 + WIS Royal Blue / 4-Houses token system.
-    - **Observed Completion:** Aligned `cad-viewer/styles.css` and `cad-viewer/index.html` with Material Design 3 tokens and the WIS 4-Houses palette, wired `#houseSelectorBar` and dark/light switching in `cad-viewer/src/viewer.js`, and verified theme parity tests (`node --test cad-viewer/tests/*.test.js` `19/19` passing).
-  - [x] **Task 93.3 — Android Wrapper Material 3 Resources, Asset Sync & Unified Test Gate (`android/`, `tests/android-bridge.test.js`, `tools/sync_web_assets.py`, `tools/build_esp32_web_fs.py`, `tools/test_all.py`):**
-    - **Goal:** Align `android/` Material 3 theme resources (`values/themes.xml`, `values-night/themes.xml`, `values/colors.xml`, `AndroidManifest.xml`), sync updated web assets into Python/Android/ESP32-S3 LittleFS, and pass the full repository test gate.
-    - **Observed Completion:** Created Android Material 3 theme resources (`Theme.KnexFlow` inheriting from `Theme.Material3.DayNight.NoActionBar` in `values/themes.xml` and `values-night/themes.xml` with M3 colors in `values/colors.xml`); verified Android bridge suite (`node --test tests/android-bridge.test.js` `5/5` passing); synced web assets across Python, Android, and ESP32-S3 LittleFS (`python tools/sync_web_assets.py --check` and `python tools/build_esp32_web_fs.py --check` clean); and passed full unified repository gate (`python tools/test_all.py` `0` failures).
-
-*All earlier phases through **Phase 35 (Milestones 0–92)** are complete and archived in Section 7.*
+- **Main Repository Roadmap (`Phases 0–36 / Milestones 0–93`):** **100% Complete** — all completed phases are archived in Section 7.
+- **Active Side-Project & Backlog Trackers:**
+  - **ESP32-S3 Edge Hardware Investigation ([`esp32-edge/TODO.md`](esp32-edge/TODO.md)):** `23 / 24` Milestone tasks complete (`96%`); `E6.3.1`/`E6.3.3` (physical prop/track lighting sweep) queued with ready HIL scripts; Stage C `INMP441` attach gates Task `E4.2` graduation sign-off.
+  - **3D CAD Viewer & Set 79100 Twin ([`cad-viewer/TODO.md`](cad-viewer/TODO.md)):** Line Tracker (`Model 1`) and Bi-Ped Robot (`Model 2`) complete (`19/19` tests passing); pending Priority 5 vehicle dynamics calibration and Alternate Models 3–4 (Search & Rescue Robot, Ball Factory).
+  - **Standalone Desktop & Perspectives ([`docs/STANDALONE_TODO.md`](docs/STANDALONE_TODO.md)):** Phases 1–5 and all backlog items complete (including instant Web Audio sound-block & KinexBasic line auditioning via `js/sound-audition.js`).
 
 ---
 
@@ -124,11 +113,11 @@ Status updated: 2026-11-22 08:15
 
 - **`[INVESTIGATION — ESP32-S3 Edge Hardware]` On-Board ESP-SR Offline Voice Command Recognition (`WakeNet` + `MultiNet` + I2S Mic):**
   - **Context:** While the K'NEX Port 7 microphone streams at 50 Hz (sufficient for volume/clap/cadence triggers, too slow for speech), the ESP32-S3-N16R8 has SIMD/PIE instructions, 8 MB Octal PSRAM, and 16 MB Flash capable of running Espressif **ESP-SR** offline command recognition directly on-chip.
-  - **Proposed Architecture:** Pair an external I2S MEMS microphone (e.g., `INMP441`, 16 kHz PCM) with ESP-SR `WakeNet`/`MultiNet` to map spoken commands (`"go"`, `"stop"`, `"turn left"`, `"turn right"`) directly into local USB-Host `'II'`/`'CB'` HID reports with zero PC or internet connection.
+  - **Current Status:** Firmware (`EdgeSrAudio`, `WakeNet9` + `MultiNet6`) and PlatformIO `voice`/`multimodal` builds are implemented in the isolated [`esp32-edge/`](esp32-edge/TODO.md) side project; physical Stage C bench validation remains gated on `INMP441` hardware attachment ahead of [`esp32-edge/docs/GRADUATION_RFC.md`](esp32-edge/docs/GRADUATION_RFC.md) graduation.
 
 - **`[INVESTIGATION — ESP32-S3 Edge Hardware]` DVP Camera MJPEG Streaming & Edge Vision (ESP32-S3-N16R8 CAM):**
   - **Context:** ESP32-S3-N16R8 boards equipped with a DVP camera connector and 8 MB Octal PSRAM can capture and buffer camera frames alongside `EspUsbHost`.
-  - **Proposed Architecture:** Stream live MJPEG video over Wi-Fi into the Web Studio Dock for FPV teleoperation, or run lightweight on-board color-blob / line-centroid / AprilTag detection feeding `'II'` motor control reports.
+  - **Current Status:** Prototyped and Stage A/B HIL-verified in [`esp32-edge/`](esp32-edge/TODO.md) (OV2640 RGB565 blob/line/bbox tracking, `:82/stream` MJPEG + `:81` WebSocket `P95 = 19.12 ms`, and `<= 100 ms` armed E-STOP); production firmware promotion remains held behind [`esp32-edge/docs/GRADUATION_RFC.md`](esp32-edge/docs/GRADUATION_RFC.md).
 
 - **`[INVESTIGATION — Mitigated]` Motor A Incident:**
   - Mitigated via mandatory preflight checks and explicit motor safety stops; hardware root cause remains unconfirmed (see Milestone 49 physical validation and operational constraints).
@@ -169,9 +158,12 @@ Status updated: 2026-11-22 08:15
 
 ## 5. Validation & Test Health
 
-- **Unified Automated Test Suite (`python tools/test_all.py`):** **959 / 959 tests passing (100% pass rate)**
-  - **Node.js Test Suite (`node --test`):** **461 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, offline JS bytecode compiler & symbolic IR, platform/Android/Tauri bridges, ESP32 Web Serial/WebSocket/Web Bluetooth client & on-device audio offload, workspace perspectives & split layout, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control/firmware UIs, LCD pixel editor & studio UI, project bundler, audio telemetry / formant voice synthesis, GPU 3D compositor lifecycle optimization, webpage integration, High-DPI canvas scaling, and cross-language DSL conformance.
-  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **498 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, procedural audio cues / voice synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, 3D CAD viewer & 79100 robotics models, ROS 2 bridge, LD core/transpiler, standalone desktop & PyInstaller build tooling, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, session service, ESP32-S3 Serial/TCP/BLE bridge & native C++ `esp32_audio_offload.h` synthesis/ADPCM verification, LittleFS packager & PlatformIO build toolchain, cross-OS HID transport matrix, formatter/linter CLI, acoustic cadence detection, and math lowering.
+- **Unified Automated Test Suite (`python tools/test_all.py`):** **971 / 971 tests passing (100% pass rate)**
+  - **Node.js Test Suite (`node --test`):** **472 passing tests** across protocol framing, Blockly blocks/generators, KinexBasic lexer/XML compiler/runtime/formatter/linter, offline JS bytecode compiler & symbolic IR, platform/Android/Tauri bridges, ESP32 Web Serial/WebSocket/Web Bluetooth client & on-device audio offload, workspace perspectives & split layout, SFC model/view/stepper, LD model/renderer/transpiler, 2D virtual arena, debugger/telemetry/direct-control/firmware UIs, LCD pixel editor & studio UI, project bundler, audio telemetry / formant voice synthesis, GPU 3D compositor lifecycle optimization, webpage integration & M3/WIS theme parity, High-DPI canvas scaling, and cross-language DSL conformance.
+  - **Python Test Suite (`python -m unittest discover -s tests/python -v`):** **499 passing tests** across compiler parity, symbolic IR, CFG validation, disassembler, audio/ADPCM synthesis, procedural audio cues / voice synthesis, 128×64 LCD graphics, project bundling, hardware visualizers, in-flight debugger, autonomous navigation, 3D CAD viewer & 79100 robotics models, ROS 2 bridge, LD core/transpiler, standalone desktop & PyInstaller build tooling, curriculum notebooks, Dev Slot 255 execution, USB Tethered RPC, session service, ESP32-S3 Serial/TCP/BLE bridge & native C++ `esp32_audio_offload.h` synthesis/ADPCM verification, LittleFS packager & PlatformIO build toolchain, cross-OS HID transport matrix, formatter/linter CLI, acoustic cadence detection, and math lowering.
+- **Isolated Side-Project Suites:**
+  - **3D CAD Viewer (`node --test cad-viewer/tests/*.test.js`):** **19 / 19 passing** (Line Tracker, Bi-Ped Robot, parts catalog, and M3/WIS theme parity).
+  - **ESP32-S3 Edge Hardware (`node --test esp32-edge/tests/*.test.js`):** **72 / 72 passing** across 9 suites.
 - **Official Vendor Fixture Parity:** **57 / 57 official `.knexpackage` fixtures** matched byte-for-byte (`tests/fixtures/compiler/`).
 - **Physical Hardware Verification Matrix (`VID: 0x2A3A, PID: 0x03E8`):**
   - **Stored Slot 0:** Verified `motor_ab_test`, `closed_loop_button_test`, `obstacle_avoidance_test`, `sound_motion_test`, `sound_obstacle_avoidance`, `lion_mascot`, `WaypointPath`, and `PatrolHoming` (Motor Action 4 origin tare + multi-loop ultrasonic waypoint patrol).
@@ -661,7 +653,7 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
 
 ---
 
-### 7.3 Wireless ESP32-S3 Bridge, Audio Offload, Python SDK & Offline Compiler Parity (Phases 29–32 / Milestones 78–86)
+### 7.4 Wireless ESP32-S3 Bridge, Audio Offload, Python SDK & Offline Compiler Parity (Phases 29–32 / Milestones 78–86)
 
 #### Phase 29 — Wireless ESP32-S3 Studio, WebSocket & BLE Bridge *(Completed & Merged to `main` — `c1823a3`)* [COMPLETED]
 - **Physical Hardware Verified (2026-11-15 on `COM5`):** Flashed firmware (`arduino-cli upload`) + LittleFS Web Studio partition (`0x610000`, 76 gzipped assets); verified `Esp32SerialTransport("COM5")` + `probe_controller()` against live K'NEX Control Box (`8.75V`, Port 7 sound sensor, `hid_ready: true`); verified Web Bluetooth (`KNEXFlow-Bridge`) pairing in Web Studio. *(Note: `WIFI <ssid> <pass>` STA-mode TCP `:3333` / WS `:81` live test with Control Box remains optional whenever router credentials are configured.)*
@@ -873,6 +865,8 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
 
 ---
 
+### 7.5 TriLED Beacon, Zero-Python Desktop, KinexBasic Reference Parity & M3/WIS Theme (Phases 33–36 / Milestones 87–93)
+
 #### Phase 33 — High-Visibility TriLED Status Beacon (`beacon <status|color>`) (Milestone 87) [COMPLETED]
 - [x] **Milestone 87 — High-Visibility TriLED Status Beacon (`js/blocks.js`, `js/generators.js`, `js/programming.js`, `js/sfc-model.js`, `js/text-parser-commands.js`, `js/text-xml-compiler.js`, `js/text-runtime.js`, `js/bytecode-compiler.js`, `python/knexflow_library/`, `tests/`):**
   - [x] **Task 87.1a–87.1b:** Added `knex_beacon` Blockly block (`54` total blocks), JS runtime generator, Blockly toolbox entry, and SFC flowchart step model (`tests/blocks-and-generators.test.js`, `tests/sfc-stepper.test.js`).
@@ -896,3 +890,9 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
   - [x] **Task 92.1:** Synced `docs/grammar_text_dsl.ebnf` with `js/text-parser-commands.js` and `js/text-programming.js` (`node --test tests/dsl-conformance.test.js`).
   - [x] **Task 92.2:** Added automated parser ↔ autocomplete parity test in `tests/text-runtime.test.js` verifying 180+ standalone completions parse cleanly in `KnexTextProgramming.parse()`.
   - [x] **Task 92.3:** Synced web/Android/ESP32 assets and passed `python tools/test_all.py` (**960/960 tests passed**: 462 Node.js + 498 Python).
+
+#### Phase 36 — Material Design 3 + WIS Blue/Gold Theme Rollout (Milestone 93) [COMPLETED]
+- [x] **Milestone 93 — Material Design 3 + WIS Theme Rollout (`index.html`, `css/custom.css`, `cad-viewer/`, `android/`, `tools/`):**
+  - [x] **Task 93.1 — Main Web Studio M3 + WIS Theme (`index.html`, `css/custom.css`, `js/telemetry-ui.js`, `js/app.js`, `tests/webpage-integration.test.js`):** Ported `--md-sys-color-*` tokens, Dark/Light `#themeModeBtn` toggle, and Light/Dark oscilloscope palettes (`631c8e2`, `63cda79` unified Web Studio to `data-house="blue"` WIS Blue/Gold accents and removed `#houseSelectorBar`).
+  - [x] **Task 93.2 — 3D CAD Viewer M3 + WIS Theme Port (`cad-viewer/index.html`, `cad-viewer/styles.css`, `cad-viewer/src/viewer.js`, `cad-viewer/tests/theme-parity.test.js`):** Aligned `cad-viewer/` to M3 Dark/Light surfaces and `data-house="blue"` WIS Blue/Gold accents without `#houseSelectorBar` (`19/19` passing).
+  - [x] **Task 93.3 — Android Material 3 Resources, Asset Sync & Unified Test Gate (`android/`, `tests/android-bridge.test.js`, `tools/`):** Added `Theme.KnexFlow` (`Theme.Material3.DayNight.NoActionBar`) DayNight resources, synced web/Android/ESP32 LittleFS assets, and passed `python tools/test_all.py` (**971/971 passing**: 472 Node.js + 499 Python).

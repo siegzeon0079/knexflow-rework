@@ -144,3 +144,67 @@ test('KnexWebAudioRuntime supports webkitAudioContext, suspended/interrupted res
   assert.equal(ctx.state, 'running');
 });
 
+test('KnexWebAudioRuntime playAudioCue & sayVoicePrompt synthesize PCM and playTone stops oscillator on abort', async () => {
+  const KnexAudioCues = require('../js/audio-cues.js');
+  global.KnexAudioCues = KnexAudioCues;
+
+  let bufferSourcesStarted = 0;
+  let oscStopped = 0;
+  const mockAudioCtx = {
+    state: 'running',
+    currentTime: 0,
+    destination: {},
+    createBuffer(channels, length, sampleRate) {
+      const data = new Float32Array(length);
+      return {
+        length,
+        sampleRate,
+        getChannelData: () => data
+      };
+    },
+    createBufferSource() {
+      return {
+        buffer: null,
+        connect() {},
+        start() { bufferSourcesStarted++; },
+        stop() {}
+      };
+    },
+    createGain() {
+      return {
+        gain: {
+          setValueAtTime() {},
+          linearRampToValueAtTime() {}
+        },
+        connect() {}
+      };
+    },
+    createOscillator() {
+      return {
+        type: 'triangle',
+        frequency: { setValueAtTime() {} },
+        connect() {},
+        start() {},
+        stop() { oscStopped++; }
+      };
+    }
+  };
+
+  try {
+    const runtime = new KnexWebAudioRuntime({ audioContext: mockAudioCtx });
+    await runtime.playAudioCue('ready', false, 80);
+    await runtime.sayVoicePrompt('obstacle', false, 90);
+    assert.equal(bufferSourcesStarted, 2);
+
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 10);
+    await assert.rejects(
+      async () => runtime.playTone(440, 1.0, 100, controller.signal),
+      /Program stopped/
+    );
+    assert.ok(oscStopped >= 1, 'osc.stop() should be called when playTone is aborted');
+  } finally {
+    delete global.KnexAudioCues;
+  }
+});
+

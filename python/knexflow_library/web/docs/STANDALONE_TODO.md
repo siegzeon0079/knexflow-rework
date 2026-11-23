@@ -6,7 +6,7 @@ For detailed architecture, layout diagrams, and platform specifications, refer t
 
 ---
 
-## 🎯 Active Phase: Phase 5 — Hardware Ergonomics, Flash Progress & Desktop Polish
+## ✅ Status: Phases 1–5 & Backlog Complete
 
 ### 🛡️ Repository & Git Discipline Requirements
 Any AI model or contributor working on this phase MUST adhere to the following standards:
@@ -50,6 +50,8 @@ Any AI model or contributor working on this phase MUST adhere to the following s
 
 ---
 
+## 🧩 Phase 1: Workspace Perspectives & Resizable Arena (Frontend UI) [COMPLETED]
+
 - [x] **1.1 Workspace Perspectives Engine (`js/workspace-views.js`)**
 
   - [x] Implement `KnexViewManager` class to manage active perspective (`simplified` | `programming` | `debugging` | `advanced`).
@@ -76,7 +78,7 @@ Any AI model or contributor working on this phase MUST adhere to the following s
 
 ---
 
-## 🚀 Phase 2: Python Desktop Launcher (`knexflow_library/desktop.py`)
+## 🚀 Phase 2: Python Desktop Launcher (`knexflow_library/desktop.py`) [COMPLETED]
 
 - [x] **2.1 Desktop Window Manager**
   - [x] Create `python/knexflow_library/desktop.py` using `pywebview`.
@@ -94,7 +96,7 @@ Any AI model or contributor working on this phase MUST adhere to the following s
 
 ---
 
-## 📦 Phase 3: Standalone Packaging & Portability Pipeline
+## 📦 Phase 3: Standalone Packaging & Portability Pipeline [COMPLETED]
 
 - [x] **3.1 PyInstaller Build Script (`tools/build_standalone.py`)**
   - [x] Create PyInstaller specification bundling Python interpreter, `knexflow_library`, and `web/` assets.
@@ -117,7 +119,7 @@ Any AI model or contributor working on this phase MUST adhere to the following s
 
 ---
 
-## 📱 Phase 4: Mobile & Ultra-Lightweight Exploration (Android / Tauri v2)
+## 📱 Phase 4: Mobile & Ultra-Lightweight Exploration (Android / Tauri v2) [COMPLETED]
 
 - [x] **4.1 Android Proof of Concept (Kotlin Shell)**
   - [x] Create lightweight Android Studio template project hosting bundled web assets in an Android `WebView`.
@@ -141,7 +143,7 @@ Any AI model or contributor working on this phase MUST adhere to the following s
 
 ---
 
-## ⚡ Phase 5: Hardware Ergonomics, Flash Progress & Desktop Polish
+## ⚡ Phase 5: Hardware Ergonomics, Flash Progress & Desktop Polish [COMPLETED]
 
 - [x] **5.1 Flash Progress & Tactile Feedback**
   - [x] Add transfer progress callback (`onProgress(percent, phase)`) to `KnexHidEngine.uploadCompiledProgram` tracking 32 KB control program, LCD image, and ISD2130 sound packets.
@@ -165,4 +167,4 @@ Any AI model or contributor working on this phase MUST adhere to the following s
 
 - [x] Support saving window geometry and split divider positions across desktop app restarts.
 - [x] Offline documentation reader modal/tab for the Reverse Engineering Guide and OS USB Permissions.
-- [ ] Instant sound block auditioning via Web Audio API before flashing to ISD2130.
+- [x] Instant sound block auditioning via Web Audio API before flashing to ISD2130.

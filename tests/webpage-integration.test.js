@@ -408,7 +408,9 @@ function buildAppDomEnvironment(options = {}) {
     'js/text-draft-recovery.js',
     'js/controller-diagnostics.js',
     'js/program-package-inspector.js',
+    'js/audio-cues.js',
     'js/web-audio-runtime.js',
+    'js/sound-audition.js',
     'js/debugger-ui.js',
     'js/telemetry-ui.js',
     'js/direct-control-ui.js',
@@ -797,6 +799,8 @@ test('webpage integration: 1-click runnable KinexBasic examples exist, load into
   const examples = env.window.BUILTIN_KBAS_EXAMPLES;
   assert.ok(examples, 'window.BUILTIN_KBAS_EXAMPLES should be registered by js/programming.js');
   assert.deepEqual(Object.keys(examples), expectedIds);
+  assert.ok(env.window.__knexSoundAudition, 'window.__knexSoundAudition should be registered by js/programming.js');
+  assert.ok(html.includes('id="auditionLineBtn"'), 'index.html should include #auditionLineBtn');
 
   for (const id of expectedIds) {
     const ex = examples[id];

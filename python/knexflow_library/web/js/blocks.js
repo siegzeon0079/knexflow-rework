@@ -4,6 +4,41 @@
   function registerBlocks(Blockly) {
     if (!Blockly || !Blockly.Blocks) return;
 
+    function getSoundAuditionApi() {
+      if (typeof KnexSoundAudition !== 'undefined') return KnexSoundAudition;
+      if (root && root.KnexSoundAudition) return root.KnexSoundAudition;
+      if (typeof require === 'function') {
+        try { return require('./sound-audition.js'); } catch (_) {}
+      }
+      return null;
+    }
+
+    function appendAuditionButton(input, BlocklyRef) {
+      if (!input || !BlocklyRef || typeof BlocklyRef.FieldImage !== 'function') {
+        return input;
+      }
+      const auditionApi = getSoundAuditionApi();
+      const fallbackPlayIcon = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">' +
+        '<circle cx="8" cy="8" r="7" fill="#1e293b" stroke="#c084fc" stroke-width="1.2"/>' +
+        '<polygon points="6.2,4.5 11.8,8 6.2,11.5" fill="#f8fafc"/>' +
+        '</svg>'
+      );
+      const playIcon = (auditionApi && auditionApi.PLAY_ICON_DATA_URI) || fallbackPlayIcon;
+      const fieldImage = new BlocklyRef.FieldImage(playIcon, 16, 16, 'Preview sound (Web Audio)', (clickedField) => {
+        const block = clickedField && typeof clickedField.getSourceBlock === 'function'
+          ? clickedField.getSourceBlock()
+          : null;
+        if (!block || block.isInFlyout) return;
+        const api = getSoundAuditionApi();
+        if (api && typeof api.getDefault === 'function') {
+          api.getDefault().auditionBlock(block, clickedField);
+        }
+      });
+      input.appendField(fieldImage, 'AUDITION_BTN');
+      return input;
+    }
+
   Blockly.Blocks['knex_start'] = {
     init() {
       this.appendDummyInput().appendField('when program starts');
@@ -559,7 +594,7 @@
 
   Blockly.Blocks['knex_play_synth'] = {
     init() {
-      this.appendDummyInput()
+      const input = this.appendDummyInput()
         .appendField('play sound effect')
         .appendField(new Blockly.FieldDropdown([
           ['🦁 Lion Roar', 'lion_roar'],
@@ -575,6 +610,7 @@
         .appendField('volume')
         .appendField(new Blockly.FieldNumber(100, 0, 100, 1), 'VOLUME')
         .appendField('%');
+      appendAuditionButton(input, Blockly);
       this.setPreviousStatement(true);
       this.setNextStatement(true);
       this.setColour(285);
@@ -584,7 +620,7 @@
 
   Blockly.Blocks['knex_play_note'] = {
     init() {
-      this.appendDummyInput()
+      const input = this.appendDummyInput()
         .appendField('play note')
         .appendField(new Blockly.FieldDropdown([
           ['C4 (261 Hz)', 'C4'],
@@ -607,6 +643,7 @@
         .appendField('volume')
         .appendField(new Blockly.FieldNumber(100, 0, 100, 1), 'VOLUME')
         .appendField('%');
+      appendAuditionButton(input, Blockly);
       this.setPreviousStatement(true);
       this.setNextStatement(true);
       this.setColour(285);
@@ -616,7 +653,7 @@
 
   Blockly.Blocks['knex_tone'] = {
     init() {
-      this.appendDummyInput()
+      const input = this.appendDummyInput()
         .appendField('play tone')
         .appendField(new Blockly.FieldNumber(440, 20, 20000, 1), 'FREQ')
         .appendField('Hz for')
@@ -625,6 +662,7 @@
         .appendField('volume')
         .appendField(new Blockly.FieldNumber(100, 0, 100, 1), 'VOLUME')
         .appendField('%');
+      appendAuditionButton(input, Blockly);
       this.setPreviousStatement(true);
       this.setNextStatement(true);
       this.setColour(285);
@@ -634,7 +672,7 @@
 
   Blockly.Blocks['knex_play_melody'] = {
     init() {
-      this.appendDummyInput()
+      const input = this.appendDummyInput()
         .appendField('play melody')
         .appendField(new Blockly.FieldDropdown([
           ['🦁 Lion Fanfare', 'lion_fanfare'],
@@ -658,6 +696,7 @@
         .appendField('volume')
         .appendField(new Blockly.FieldNumber(100, 0, 100, 1), 'VOLUME')
         .appendField('%');
+      appendAuditionButton(input, Blockly);
       this.setPreviousStatement(true);
       this.setNextStatement(true);
       this.setColour(285);
@@ -667,7 +706,7 @@
 
   Blockly.Blocks['knex_synth_custom'] = {
     init() {
-      this.appendDummyInput()
+      const input = this.appendDummyInput()
         .appendField('synth wave')
         .appendField(new Blockly.FieldDropdown([
           ['square', 'square'],
@@ -686,6 +725,7 @@
         .appendField('volume')
         .appendField(new Blockly.FieldNumber(100, 0, 100, 1), 'VOLUME')
         .appendField('%');
+      appendAuditionButton(input, Blockly);
       this.setPreviousStatement(true);
       this.setNextStatement(true);
       this.setColour(285);
@@ -797,7 +837,7 @@
 
   Blockly.Blocks['knex_audio_cue'] = {
     init() {
-      this.appendDummyInput()
+      const input = this.appendDummyInput()
         .appendField('cue audio')
         .appendField(new Blockly.FieldDropdown([
           ['ready (chime)', 'ready'],
@@ -817,6 +857,7 @@
         .appendField('volume')
         .appendField(new Blockly.FieldNumber(100, 0, 100, 1), 'VOLUME')
         .appendField('%');
+      appendAuditionButton(input, Blockly);
       this.setPreviousStatement(true);
       this.setNextStatement(true);
       this.setColour(285);
@@ -826,7 +867,7 @@
 
   Blockly.Blocks['knex_voice_say'] = {
     init() {
-      this.appendDummyInput()
+      const input = this.appendDummyInput()
         .appendField('say voice')
         .appendField(new Blockly.FieldDropdown([
           ['ready', 'ready'],
@@ -845,6 +886,7 @@
         .appendField('volume')
         .appendField(new Blockly.FieldNumber(100, 0, 100, 1), 'VOLUME')
         .appendField('%');
+      appendAuditionButton(input, Blockly);
       this.setPreviousStatement(true);
       this.setNextStatement(true);
       this.setColour(285);

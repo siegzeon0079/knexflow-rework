@@ -157,3 +157,48 @@ test('KnexTextEditorUi handles compiler errors and clears highlights on null det
   win.dispatch('knex:compiler-error', { detail: null });
   assert.deepEqual(workspaceCalls.at(-1), ['highlight', null]);
 });
+
+test('KnexTextEditorUi renders gutter audition button for sound lines and previews current line', () => {
+  const prevSoundAudition = global.KnexSoundAudition;
+  const KnexSoundAudition = require('../js/sound-audition.js');
+  global.KnexSoundAudition = KnexSoundAudition;
+
+  try {
+    const textEditor = createMockElement({
+      value: 'motor A forward 50\nplay note C4 0.5s\nstop',
+      selectionStart: 22,
+      selectionEnd: 22
+    });
+    const textCodeGutter = createMockElement();
+    const auditionLineBtn = createMockElement();
+    const statuses = [];
+    const auditionCalls = [];
+    const mockAudition = {
+      auditionTextLine(line, opts) {
+        auditionCalls.push({ line, opts });
+        return Promise.resolve({ ok: true });
+      }
+    };
+
+    const ui = KnexTextEditorUi.create({
+      elements: { textEditor, textCodeGutter, auditionLineBtn },
+      setProgramStatus: (message, tone) => statuses.push({ message, tone }),
+      getSoundAudition: () => mockAudition
+    });
+
+    ui.updateCodeGutter();
+    assert.equal(textCodeGutter.innerHTML.includes('data-audition-line="1"'), false);
+    assert.equal(textCodeGutter.innerHTML.includes('data-audition-line="2"'), true);
+
+    assert.equal(ui.auditionCurrentLine(), true);
+    assert.deepEqual(auditionCalls, [
+      { line: 'play note C4 0.5s', opts: { lineNumber: 2, textProgramming: null } }
+    ]);
+
+    textEditor.selectionStart = 0;
+    assert.equal(ui.auditionCurrentLine(), false);
+    assert.equal(statuses.at(-1).tone, 'warning');
+  } finally {
+    global.KnexSoundAudition = prevSoundAudition;
+  }
+});

@@ -165,6 +165,7 @@
       const volScale = Math.max(0, Math.min(100, Number(volume) !== null && !isNaN(Number(volume)) ? Number(volume) : 100)) / 100.0;
 
       const ctx = this.getAudioContext();
+      let activeOsc = null;
       if (ctx) {
         try {
           await this.ensureAudioUnlocked();
@@ -179,6 +180,7 @@
           gain.gain.linearRampToValueAtTime(0.001, ctx.currentTime + dur);
           osc.connect(gain);
           gain.connect(ctx.destination);
+          activeOsc = osc;
           osc.start();
           osc.stop(ctx.currentTime + dur);
         } catch (err) {
@@ -193,6 +195,7 @@
         if (signal) {
           signal.addEventListener('abort', () => {
             clearTimeout(timer);
+            try { if (activeOsc && activeOsc.stop) activeOsc.stop(); } catch (_) {}
             reject(new Error('Program stopped.'));
           }, { once: true });
         }
@@ -349,9 +352,10 @@
       }
 
       const cues = getCuesModule();
-      if (cues && typeof cues.generateCuePcm === 'function') {
+      const synthCue = cues && (cues.synthesizeCuePcm || cues.generateCuePcm);
+      if (typeof synthCue === 'function') {
         try {
-          const pcm = cues.generateCuePcm(cueName, 8000);
+          const pcm = synthCue(cueName, 8000);
           return await this._playRawPcm(pcm, 8000, volume, wait, signal);
         } catch (err) {
           if (typeof console !== 'undefined' && console.warn) {
@@ -377,9 +381,10 @@
       }
 
       const cues = getCuesModule();
-      if (cues && typeof cues.generateVoicePcm === 'function') {
+      const synthVoice = cues && (cues.synthesizeVoicePcm || cues.generateVoicePcm);
+      if (typeof synthVoice === 'function') {
         try {
-          const pcm = cues.generateVoicePcm(promptText, 8000);
+          const pcm = synthVoice(promptText, 8000);
           return await this._playRawPcm(pcm, 8000, volume, wait, signal);
         } catch (err) {
           if (typeof console !== 'undefined' && console.warn) {
