@@ -22,8 +22,10 @@ test('KnexBlocks registers all 48 custom Blockly blocks', () => {
 
   KnexBlocks.registerBlocks(mockBlockly);
   const blockKeys = Object.keys(mockBlockly.Blocks);
-  assert.equal(blockKeys.length, 54);
+  assert.equal(blockKeys.length, 56);
   assert.ok(mockBlockly.Blocks['knex_start']);
+  assert.ok(mockBlockly.Blocks['knex_optical_tare']);
+  assert.ok(mockBlockly.Blocks['knex_follow_line_diff']);
   assert.ok(mockBlockly.Blocks['knex_beacon']);
   assert.ok(mockBlockly.Blocks['knex_audio_cue']);
   assert.ok(mockBlockly.Blocks['knex_voice_say']);
@@ -56,7 +58,22 @@ test('KnexGenerators registers all 46 code generators and emits expected runtime
 
   KnexGenerators.registerGenerators(mockBlockly);
   const generatorKeys = Object.keys(mockBlockly.JavaScript.forBlock);
-  assert.equal(generatorKeys.length, 54);
+  assert.equal(generatorKeys.length, 56);
+
+  const tareBlock = {
+    getFieldValue: (f) => ({ PORT: '2', CHANNEL: 'lightdiff', VAR: 'ambient_base', LED: 'ON' }[f] || '')
+  };
+  const tareCode = mockBlockly.JavaScript.forBlock['knex_optical_tare'](tareBlock);
+  assert.ok(tareCode.includes('await knexRobot.setColourSensorLED(1, true);'));
+  assert.ok(tareCode.includes('await waitProgram(0.1, signal);'));
+  assert.ok(tareCode.includes('knexVariables["ambient_base"] = knexRobot.lightValue(2, signal, "lightdiff");'));
+
+  const diffFollowBlock = {
+    getFieldValue: (f) => ({ PORT: '2', MARGIN: '12', SPEED: '45', TURN_SPEED: '18', MAX_ITERATIONS: '10' }[f] || '')
+  };
+  const diffFollowCode = mockBlockly.JavaScript.forBlock['knex_follow_line_diff'](diffFollowBlock);
+  assert.ok(diffFollowCode.includes("knexRobot.lightValue(2, signal, 'lightdiff')"));
+  assert.ok(diffFollowCode.includes('__lfIdx < 10'));
 
   const beaconBlock = { getFieldValue: (f) => f === 'VALUE' ? 'ok' : '' };
   const beaconCode = mockBlockly.JavaScript.forBlock['knex_beacon'](beaconBlock);

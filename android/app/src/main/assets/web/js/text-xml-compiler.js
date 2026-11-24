@@ -65,6 +65,12 @@
       case 'sensor-led':
         fields = `<field name="PORT">${node.port}</field><field name="STATE">${node.state}</field>`;
         break;
+      case 'optical-tare':
+        fields = `<field name="PORT">${node.port}</field><field name="CHANNEL">${xmlEscape(node.channel)}</field><field name="VAR">${xmlEscape(node.varName)}</field><field name="LED">${node.led}</field>`;
+        break;
+      case 'follow-line-diff':
+        fields = `<field name="PORT">${node.port}</field><field name="MARGIN">${node.margin}</field><field name="SPEED">${node.speed}</field><field name="TURN_SPEED">${node.turnSpeed}</field><field name="MAX_ITERATIONS">${node.maxIterations}</field>`;
+        break;
       case 'sensor-gain':
         fields = `<field name="PORT">${node.port}</field><field name="GAIN">${node.gain}</field>`;
         break;
@@ -191,6 +197,8 @@
       output: 'knex_output_value',
       beacon: 'knex_beacon',
       'sensor-led': 'knex_sensor_led',
+      'optical-tare': 'knex_optical_tare',
+      'follow-line-diff': 'knex_follow_line_diff',
       'sensor-gain': 'knex_sensor_gain',
       'display-text': 'knex_display_text',
       'display-clear': 'knex_display_clear',
@@ -349,6 +357,14 @@
           break;
         case 'knex_sensor_led':
           result.push(`${pad}sensor-led ${field(current, 'PORT', '1')} ${field(current, 'STATE', 'on')}`);
+          break;
+        case 'knex_optical_tare': {
+          const led = field(current, 'LED', 'ON').toUpperCase();
+          result.push(`${pad}tare ${field(current, 'CHANNEL', 'light')}(${field(current, 'PORT', '1')}) into ${field(current, 'VAR', 'baseline')}${led === 'OFF' ? ' led off' : ''}`);
+          break;
+        }
+        case 'knex_follow_line_diff':
+          result.push(`${pad}follow_line_diff port ${field(current, 'PORT', '1')} margin ${field(current, 'MARGIN', '15')} speed ${field(current, 'SPEED', '40')} turn ${field(current, 'TURN_SPEED', '15')} iterations ${field(current, 'MAX_ITERATIONS', '20')}`);
           break;
         case 'knex_sensor_gain':
           result.push(`${pad}sensor-gain ${field(current, 'PORT', '1')} ${field(current, 'GAIN', 'S1')}`);

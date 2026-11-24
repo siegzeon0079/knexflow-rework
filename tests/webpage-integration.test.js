@@ -728,7 +728,7 @@ test('webpage integration: 1-click runnable KinexBasic examples exist, load into
   assert.ok(detailsMatch, 'index.html should contain <details class="text-language-reference">');
   const detailsHtml = detailsMatch[1];
 
-  const expectedIds = ['obstacle-nav', 'event-threads', 'eyes-audio', 'state-switch'];
+  const expectedIds = ['obstacle-nav', 'event-threads', 'eyes-audio', 'state-switch', 'diff-line-tare'];
   for (const id of expectedIds) {
     assert.ok(
       detailsHtml.includes(`data-kbas-example="${id}"`),

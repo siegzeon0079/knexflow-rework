@@ -92,6 +92,20 @@ const BUILTIN_KBAS_EXAMPLES = Object.freeze({
       'wait 1',
       'stop all'
     ].join('\n')
+  },
+  'diff-line-tare': {
+    name: 'Diff Optical Tare',
+    title: 'Differential Optical Line & Ambient Tare',
+    code: [
+      '# Ambient-Immune Differential Optical Tracking',
+      'drivetrain left=A right=B wheel_dia=5.4 track=13.5',
+      'beacon green',
+      'tare light(1) into baseline',
+      'display line 1 "Base: {baseline}"',
+      'follow_line_diff port 1 margin 15 speed 40 turn 15 iterations 20',
+      'beacon yellow',
+      'stop all'
+    ].join('\n')
   }
 });
 
@@ -563,6 +577,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <block type="knex_drive_distance"></block>
         <block type="knex_turn_degrees"></block>
         <block type="knex_navigate_waypoint"></block>
+        <block type="knex_follow_line_diff"></block>
         <block type="knex_motor_run"></block>
         <block type="knex_motor_rotations"></block>
         <block type="knex_motor_pair"></block>
@@ -579,6 +594,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <block type="knex_if_sensor_light"></block>
         <block type="knex_sensor_led"></block>
         <block type="knex_sensor_gain"></block>
+        <block type="knex_optical_tare"></block>
         <block type="knex_output_value"></block>
         <block type="knex_beacon"></block>
       </category>
@@ -1818,11 +1834,19 @@ document.addEventListener('DOMContentLoaded', () => {
       'evaluateRuntimeCondition',
       code
     );
+    const evaluateNumericWithSensors = (expr, vars) =>
+      KnexTextProgramming.evaluateRuntimeExpression(expr, vars, (port, type) =>
+        type === 'light' || type === 'light2' || type === 'lightdiff'
+          ? window.knexRobot.lightValue(port, signal, type)
+          : type === 'button'
+            ? window.knexRobot.buttonValue(port, signal)
+            : window.knexRobot.distanceValue(port, signal)
+      );
     runningProgram = execute(
       window.knexRobot,
       waitProgram,
       signal,
-      KnexTextProgramming.evaluateRuntimeExpression,
+      evaluateNumericWithSensors,
       KnexTextProgramming.evaluateRuntimeCondition
     );
 

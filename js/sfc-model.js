@@ -143,6 +143,30 @@
           icon: '🚗'
         };
       }
+      case 'knex_optical_tare': {
+        const ch = value(block, 'CHANNEL', 'light');
+        const port = value(block, 'PORT', '1');
+        const varName = value(block, 'VAR', 'baseline');
+        const led = value(block, 'LED', 'ON');
+        return {
+          title: `Tare ${ch}(${port}) → ${varName}`,
+          detail: `100 ms ambient baseline · LED ${led}`,
+          category: 'sensor',
+          icon: '☀️'
+        };
+      }
+      case 'knex_follow_line_diff': {
+        const port = value(block, 'PORT', '1');
+        const margin = value(block, 'MARGIN', '15');
+        const speed = value(block, 'SPEED', '40');
+        const maxIter = value(block, 'MAX_ITERATIONS', '20');
+        return {
+          title: `Differential line follow (port ${port})`,
+          detail: `lightdiff margin ${margin}% · speed ${speed}% · max ${maxIter}`,
+          category: 'motor',
+          icon: '🛤️'
+        };
+      }
       case 'knex_turn_degrees': {
         const dir = value(block, 'DIRECTION', 'right');
         const deg = value(block, 'DEGREES', '90');

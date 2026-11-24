@@ -1141,6 +1141,52 @@ class KnexBox:
     follow_line = line_follower
     line_follow = line_follower
 
+    def tare_optical(
+        self,
+        port: int = 1,
+        var_name: str = "baseline",
+        channel: str = "light",
+        enable_led: bool = True,
+        settle_sec: float = 0.1,
+    ) -> KnexBox:
+        """Stabilize the optical sensor LED and capture an ambient reflectance baseline."""
+        return _kinematics.tare_optical(
+            self,
+            port=port,
+            var_name=var_name,
+            channel=channel,
+            enable_led=enable_led,
+            settle_sec=settle_sec,
+        )
+
+    def differential_line_follower(
+        self,
+        port: int = 1,
+        margin: int = 15,
+        base_speed: int = 40,
+        turn_speed: int = 15,
+        max_iterations: int = 20,
+        check_interval: float = 0.05,
+        left_motor: str | None = None,
+        right_motor: str | None = None,
+        enable_led: bool = True,
+    ) -> KnexBox:
+        """Ambient-immune differential line follower using startup lightdiff() tare."""
+        return _kinematics.differential_line_follower(
+            self,
+            port=port,
+            margin=margin,
+            base_speed=base_speed,
+            turn_speed=turn_speed,
+            max_iterations=max_iterations,
+            check_interval=check_interval,
+            left_motor=left_motor or getattr(self, "_left_motor", "A"),
+            right_motor=right_motor or getattr(self, "_right_motor", "B"),
+            enable_led=enable_led,
+        )
+
+    follow_line_diff = differential_line_follower
+
     def wall_follower(
         self,
         distance_port: int = 2,
