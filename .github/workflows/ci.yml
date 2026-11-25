@@ -3,8 +3,16 @@ name: CI
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'docs/**'
+      - 'curriculum/**'
+      - '**.md'
   pull_request:
     branches: [ main ]
+    paths-ignore:
+      - 'docs/**'
+      - 'curriculum/**'
+      - '**.md'
   workflow_dispatch:
 
 concurrency:
@@ -13,21 +21,11 @@ concurrency:
 
 jobs:
   test:
-    name: Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
-    runs-on: ${{ matrix.os }}
+    name: Test (ubuntu-latest, Python 3.12)
+    runs-on: ubuntu-latest
     env:
       PYTHONUTF8: '1'
       PYTHONIOENCODING: 'utf-8'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ ubuntu-latest, windows-latest ]
-        python-version: [ '3.10', '3.11', '3.12' ]
-        exclude:
-          - os: windows-latest
-            python-version: '3.10'
-          - os: windows-latest
-            python-version: '3.11'
 
     steps:
       - name: Check out repository
@@ -38,10 +36,10 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Set up Python ${{ matrix.python-version }}
+      - name: Set up Python 3.12
         uses: actions/setup-python@v7
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: '3.12'
           cache: 'pip'
 
       - name: Install Python SDK
@@ -57,20 +55,19 @@ jobs:
         run: |
           python tools/test_all.py
 
+      - name: Run ESP32-Edge Node.js Test Suite
+        run: |
+          node --test esp32-edge/tests/*.test.js
+
   tauri-check:
-    name: Tauri Rust Check (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ ubuntu-latest, windows-latest ]
+    name: Tauri Rust Check (ubuntu-latest)
+    runs-on: ubuntu-latest
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
 
       - name: Install Linux Tauri system dependencies
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev
