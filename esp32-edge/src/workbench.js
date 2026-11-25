@@ -2,6 +2,8 @@ import {
   buildMotorReport,
   buildStopProgramReport,
   formatBridgeTxLine,
+  formatMotorInvertMask,
+  normalizeMotorInvert,
 } from './knex-hid-packets.js';
 import {
   BOARD_PRESETS,
@@ -64,6 +66,14 @@ const state = {
   budgetFlags: { ...OPERATING_PROFILES.vision_wifi_mjpeg_bridge.flags },
   boardPreset: 'esp32s3_eye_n16r8_i2s',
   lastTxSentAt: 0,
+  motorInvert: (() => {
+    try {
+      const saved = localStorage.getItem('knexEdge.motorInvert');
+      return normalizeMotorInvert(saved ? JSON.parse(saved) : null);
+    } catch {
+      return normalizeMotorInvert(null);
+    }
+  })(),
 };
 
 const els = {
@@ -102,6 +112,7 @@ const els = {
   motorDLabel: document.getElementById('motorDLabel'),
   motorABar: document.getElementById('motorABar'),
   motorDBar: document.getElementById('motorDBar'),
+  motorInvertBar: document.getElementById('motorInvertBar'),
   visionActionBadge: document.getElementById('visionActionBadge'),
   visionMetricText: document.getElementById('visionMetricText'),
   visionTxHex: document.getElementById('visionTxHex'),
@@ -201,6 +212,25 @@ async function syncEdgeVisionConfig() {
   await sendControlLines(lines);
 }
 
+function syncMotorInvertUi() {
+  const norm = normalizeMotorInvert(state.motorInvert);
+  state.motorInvert = norm;
+  voiceCtrl.setMotorInvert(norm);
+  if (!els.motorInvertBar) return;
+  for (const port of ['A', 'B', 'C', 'D']) {
+    const input = els.motorInvertBar.querySelector(`input[data-motor-invert="${port}"]`);
+    if (input) {
+      input.checked = norm[port];
+      input.closest('.motor-rev-chip')?.classList.toggle('active', norm[port]);
+    }
+  }
+}
+
+async function syncMotorInvertConfig() {
+  const mask = formatMotorInvertMask(state.motorInvert);
+  await sendControlLines([`EDGE_INVERT ${mask}`]);
+}
+
 function updateAmbientTareUi() {
   if (!els.ambientTareBadge) return;
   if (!state.ambientTare) {
@@ -259,6 +289,8 @@ function updateMotorUi(cmd) {
   els.motorDLabel.textContent = String(cmd.rightSpeed);
   els.motorABar.style.width = `${Math.abs(cmd.leftSpeed)}%`;
   els.motorDBar.style.width = `${Math.abs(cmd.rightSpeed)}%`;
+  els.motorABar.classList.toggle('bar-rev', cmd.leftSpeed < 0);
+  els.motorDBar.classList.toggle('bar-rev', cmd.rightSpeed < 0);
   els.visionActionBadge.textContent = cmd.action;
   els.visionTxHex.textContent = cmd.txLine;
   setNeoPixelColor(cmd.neopixelRgb);
@@ -329,6 +361,7 @@ async function connectWebSerial() {
 
   await sendControlLines(['PING', 'EDGE_ARM 0', 'STATUS']);
   await syncEdgeVisionConfig();
+  await syncMotorInvertConfig();
 }
 
 function connectWebSocket() {
@@ -342,6 +375,7 @@ function connectWebSocket() {
     appendLog(`WebSocket connected to ${url}`);
     sendControlLines(['PING', 'EDGE_ARM 0', 'STATUS']);
     syncEdgeVisionConfig();
+    syncMotorInvertConfig();
   };
   ws.onmessage = (ev) => {
     const text = String(ev.data || '').trim();
@@ -481,7 +515,10 @@ function stepVisionFrame() {
     renderFirmwareBoxes(syntheticBoxes);
     els.visionMetricText.textContent += ` • fw_boxes: ${syntheticBoxes.length}`;
   }
-  const driveCmd = computeVisionDriveCommand(obs, { mode: state.visionMode });
+  const driveCmd = computeVisionDriveCommand(obs, {
+    mode: state.visionMode,
+    invertMotors: state.motorInvert,
+  });
   updateMotorUi(driveCmd);
   if (state.armed && !voiceCtrl.activeMotionIntent) {
     dispatchTxLines([driveCmd.txLine]);
@@ -753,9 +790,25 @@ els.boardPresetSelect.addEventListener('change', () => {
   renderBudgetAndPinmap();
 });
 
+els.motorInvertBar?.addEventListener('change', (ev) => {
+  const target = ev.target;
+  if (!(target instanceof HTMLInputElement)) return;
+  const port = target.dataset.motorInvert;
+  if (!port) return;
+  state.motorInvert = normalizeMotorInvert({ ...state.motorInvert, [port]: target.checked });
+  try {
+    localStorage.setItem('knexEdge.motorInvert', JSON.stringify(state.motorInvert));
+  } catch {
+    // ignore storage quota/privacy mode errors
+  }
+  syncMotorInvertUi();
+  syncMotorInvertConfig();
+});
+
 buildSubsystemCheckboxes();
 renderBudgetAndPinmap();
 syncHouseThemeUi();
+syncMotorInvertUi();
 updateArmUi();
 
 setInterval(() => {

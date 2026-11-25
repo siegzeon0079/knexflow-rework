@@ -6,7 +6,7 @@
  *   3. Generic fiducial / region bounding-box selection ({ x, y, width, height, label, confidence })
  */
 
-import { buildMotorReport, formatBridgeTxLine } from './knex-hid-packets.js';
+import { buildMotorReport, formatBridgeTxLine, normalizeMotorInvert } from './knex-hid-packets.js';
 
 export function rgb565ToRgba(rgb565Array, width, height) {
   const total = width * height;
@@ -381,6 +381,7 @@ export function computeVisionDriveCommand(visionResult, config = {}) {
     deadband = 0.08,
     stopAreaRatio = 0.18,
     searchSpinSpeed = 0,
+    invertMotors = null,
   } = config;
 
   let leftSpeed = 0;
@@ -409,6 +410,14 @@ export function computeVisionDriveCommand(visionResult, config = {}) {
     action = error === 0 ? 'TRACK_STRAIGHT' : steer > 0 ? 'TRACK_RIGHT' : 'TRACK_LEFT';
     neopixelRgb = [255, 255, 255];
   }
+
+  const inv = invertMotors ? normalizeMotorInvert(invertMotors) : null;
+  if (inv) {
+    if (inv[leftPort] && leftSpeed !== 0) leftSpeed = -leftSpeed;
+    if (inv[rightPort] && rightSpeed !== 0) rightSpeed = -rightSpeed;
+  }
+  if (leftSpeed === 0) leftSpeed = 0;
+  if (rightSpeed === 0) rightSpeed = 0;
 
   const motors = { A: 0, B: 0, C: 0, D: 0 };
   motors[leftPort] = leftSpeed;

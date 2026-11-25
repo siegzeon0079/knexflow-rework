@@ -29,6 +29,7 @@ enum class AsciiCmdType : uint8_t {
   EdgeArm,
   EdgeMode,
   EdgeColor,
+  EdgeInvert,
   Tx,
   Txn,
   WifiSta,
@@ -41,6 +42,7 @@ struct AsciiCmdResult {
   bool armed = false;
   EdgeVisionMode mode = EdgeVisionMode::Off;
   TargetColor color = TargetColor::Red;
+  uint8_t invert_mask = 0;
   std::array<uint8_t, KNEX_REPORT_SIZE> report{};
   size_t report_len = 0;
   char arg1[64]{};
@@ -88,6 +90,15 @@ inline int hex_nibble(char c) {
 }
 
 } // namespace detail
+
+inline int8_t apply_motor_invert_bit(int8_t speed, uint8_t mask, uint8_t bit) {
+  if (((mask >> bit) & 1u) == 0u || speed == 0) {
+    return speed;
+  }
+  if (speed <= -100) return 100;
+  if (speed >= 100) return -100;
+  return static_cast<int8_t>(-speed);
+}
 
 inline const char *edge_vision_mode_name(EdgeVisionMode mode) {
   switch (mode) {
@@ -215,6 +226,22 @@ inline AsciiCmdResult parse_edge_ascii_command(const char *line) {
     } else if (detail::token_iequals(arg, arg_len, "YELLOW")) {
       res.type = AsciiCmdType::EdgeColor;
       res.color = TargetColor::Yellow;
+    }
+    return res;
+  }
+
+  if (detail::token_iequals(cmd, cmd_len, "EDGE_INVERT")) {
+    if (arg_len == 4) {
+      uint8_t mask = 0;
+      for (size_t i = 0; i < 4; ++i) {
+        if (arg[i] == '1') {
+          mask |= static_cast<uint8_t>(1u << i);
+        } else if (arg[i] != '0') {
+          return res;
+        }
+      }
+      res.type = AsciiCmdType::EdgeInvert;
+      res.invert_mask = mask;
     }
     return res;
   }

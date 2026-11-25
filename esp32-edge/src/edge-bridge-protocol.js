@@ -77,6 +77,24 @@ export function parseEdgeAsciiCommand(line) {
       return { valid: true, type: 'EDGE_COLOR', color: args[0].toLowerCase() };
     }
 
+    case 'EDGE_INVERT': {
+      if (args.length !== 1) {
+        return { valid: false, reason: 'EDGE_INVERT requires exactly 1 argument (4-bit mask e.g. 1001).' };
+      }
+      const mask = args[0];
+      if (!/^[01]{4}$/.test(mask)) {
+        return { valid: false, reason: `Invalid EDGE_INVERT mask: ${mask}` };
+      }
+      const invert = {
+        A: mask[0] === '1',
+        B: mask[1] === '1',
+        C: mask[2] === '1',
+        D: mask[3] === '1',
+      };
+      const bitmask = (invert.A ? 1 : 0) | (invert.B ? 2 : 0) | (invert.C ? 4 : 0) | (invert.D ? 8 : 0);
+      return { valid: true, type: 'EDGE_INVERT', mask, bitmask, invert };
+    }
+
     case 'TX':
     case 'TXN': {
       if (args.length !== 1) {

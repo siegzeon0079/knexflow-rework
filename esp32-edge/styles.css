@@ -669,6 +669,43 @@ input[type="checkbox"] {
   margin-bottom: 5px;
 }
 
+.bar-fill.bar-rev {
+  background: var(--md-sys-color-error);
+}
+
+.motor-invert-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.motor-invert-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--md-sys-color-on-surface-variant);
+  margin-right: auto;
+}
+
+.motor-rev-chip {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.motor-rev-chip.active {
+  background: var(--md-sys-color-error-container);
+  border-color: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error-container);
+}
+
 .meter-label-sub {
   font-size: 11px;
   color: var(--md-sys-color-on-surface-variant);

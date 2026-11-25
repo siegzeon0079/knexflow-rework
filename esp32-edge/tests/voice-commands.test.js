@@ -133,3 +133,25 @@ test('VoiceCommandController raises non-stop threshold under active motor noise 
   assert.equal(emergencyStop.accepted, true);
   assert.equal(emergencyStop.status, 'EMERGENCY_STOP');
 });
+
+test('VoiceCommandController.setMotorInvert flips inverted ports on forward and keeps stop at zero', () => {
+  const ctrl = new VoiceCommandController({
+    wakeWindowMs: 5000,
+    linearLeaseMs: 1500,
+    defaultSpeed: 40,
+  });
+
+  ctrl.setMotorInvert({ A: true, B: false, C: false, D: false });
+  ctrl.onWakeWord(100);
+  const fwd = ctrl.onCommand({ phrase: 'forward', confidence: 0.9, nowMs: 200 });
+  assert.equal(fwd.accepted, true);
+
+  const forwardPkt = fwd.reports.at(-1);
+  assert.equal(forwardPkt[7], (-40) & 0xff);
+  assert.equal(forwardPkt[25], 40);
+
+  const stopRes = ctrl.onCommand({ phrase: 'stop', confidence: 0.9, nowMs: 300 });
+  assert.equal(stopRes.accepted, true);
+  const stopPkt = stopRes.reports.at(-1);
+  assert.deepEqual([stopPkt[7], stopPkt[13], stopPkt[19], stopPkt[25]], [0, 0, 0, 0]);
+});

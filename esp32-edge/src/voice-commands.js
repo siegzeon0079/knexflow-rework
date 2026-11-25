@@ -9,6 +9,7 @@ import {
   buildMotorReport,
   buildStopProgramReport,
   formatBridgeTxLine,
+  normalizeMotorInvert,
 } from './knex-hid-packets.js';
 
 export const VOICE_PHRASE_MAP = Object.freeze({
@@ -81,6 +82,7 @@ export class VoiceCommandController {
     this.speedStep = Number(options.speedStep ?? 15);
     this.leftPort = String(options.leftPort ?? 'A').toUpperCase();
     this.rightPort = String(options.rightPort ?? 'D').toUpperCase();
+    this.invertMotors = normalizeMotorInvert(options.invertMotors);
 
     this.state = 'SLEEPING';
     this.wakeName = null;
@@ -88,6 +90,11 @@ export class VoiceCommandController {
     this.leaseExpiresAt = 0;
     this.activeMotionIntent = null;
     this.currentSpeed = this.defaultSpeed;
+  }
+
+  setMotorInvert(invert = {}) {
+    this.invertMotors = normalizeMotorInvert(invert);
+    return this.invertMotors;
   }
 
   _buildMotors(leftSpeed, rightSpeed) {
@@ -120,7 +127,7 @@ export class VoiceCommandController {
 
     this.activeMotionIntent = intent;
     this.leaseExpiresAt = nowMs + leaseDuration;
-    const report = buildMotorReport(this._buildMotors(left, right));
+    const report = buildMotorReport(this._buildMotors(left, right), { invert: this.invertMotors });
     return {
       reports: [report],
       txLines: [formatBridgeTxLine(report)],

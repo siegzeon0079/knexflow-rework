@@ -20,7 +20,60 @@ function clampSignedSpeed(value) {
   if (!Number.isFinite(n)) {
     throw new TypeError(`Motor speed must be a finite number, got ${value}`);
   }
-  return Math.max(-100, Math.min(100, Math.round(n)));
+  const rounded = Math.max(-100, Math.min(100, Math.round(n)));
+  return rounded === 0 ? 0 : rounded;
+}
+
+export function normalizeMotorInvert(invert = {}) {
+  const out = { A: false, B: false, C: false, D: false };
+  if (typeof invert === 'string') {
+    const clean = invert.trim();
+    if (/^[01]{4}$/.test(clean)) {
+      for (let i = 0; i < MOTOR_PORTS.length; i++) {
+        out[MOTOR_PORTS[i]] = clean[i] === '1';
+      }
+      return out;
+    }
+  }
+  if (typeof invert === 'number' && Number.isInteger(invert)) {
+    for (let i = 0; i < MOTOR_PORTS.length; i++) {
+      out[MOTOR_PORTS[i]] = Boolean((invert >> i) & 1);
+    }
+    return out;
+  }
+  if (invert && typeof invert === 'object') {
+    for (const port of MOTOR_PORTS) {
+      out[port] = Boolean(invert[port]);
+    }
+  }
+  return out;
+}
+
+export function formatMotorInvertMask(invert = {}) {
+  const norm = normalizeMotorInvert(invert);
+  return MOTOR_PORTS.map((port) => (norm[port] ? '1' : '0')).join('');
+}
+
+export function parseMotorInvertMask(raw) {
+  const clean = String(raw ?? '').trim();
+  if (!/^[01]{4}$/.test(clean)) return null;
+  const invert = normalizeMotorInvert(clean);
+  let bitmask = 0;
+  for (let i = 0; i < MOTOR_PORTS.length; i++) {
+    if (invert[MOTOR_PORTS[i]]) bitmask |= (1 << i);
+  }
+  return { ...invert, bitmask, mask: clean };
+}
+
+export function applyMotorInvert(motors = {}, invert = null) {
+  const norm = normalizeMotorInvert(invert);
+  const out = { A: 0, B: 0, C: 0, D: 0 };
+  for (const port of MOTOR_PORTS) {
+    const raw = resolveChannelSpeed(motors[port], port);
+    const flipped = norm[port] && raw !== 0 ? -raw : raw;
+    out[port] = flipped === 0 ? 0 : flipped;
+  }
+  return out;
 }
 
 function resolveChannelSpeed(entry, port) {
@@ -49,10 +102,11 @@ function resolveChannelSpeed(entry, port) {
  * Channel layout: 4 x 6 bytes starting at offset 2:
  *   [action=1, float32BE(0.0), signedInt8(speed)]
  */
-export function buildMotorReport(motors = {}) {
+export function buildMotorReport(motors = {}, options = {}) {
   if (!motors || typeof motors !== 'object' || Array.isArray(motors)) {
     throw new TypeError('Motor commands must be an object keyed by A, B, C, and D.');
   }
+  const invert = options && options.invert ? normalizeMotorInvert(options.invert) : null;
   const report = new Uint8Array(KNEX_REPORT_SIZE);
   report[0] = 0x49; // 'I'
   report[1] = 0x49; // 'I'
@@ -60,7 +114,10 @@ export function buildMotorReport(motors = {}) {
 
   for (let i = 0; i < MOTOR_PORTS.length; i++) {
     const port = MOTOR_PORTS[i];
-    const signedSpeed = resolveChannelSpeed(motors[port], port);
+    let signedSpeed = resolveChannelSpeed(motors[port], port);
+    if (invert && invert[port] && signedSpeed !== 0) {
+      signedSpeed = -signedSpeed;
+    }
     const offset = 2 + i * 6;
     report[offset] = 1; // Indefinite action; speed 0 actively stops
     view.setFloat32(offset + 1, 0, false);

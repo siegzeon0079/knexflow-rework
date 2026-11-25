@@ -127,6 +127,7 @@ static TaskHandle_t g_vision_worker_task_handle = nullptr;
 static std::atomic<bool> g_edge_armed{false};
 static std::atomic<knex_edge::EdgeVisionMode> g_vision_mode{knex_edge::EdgeVisionMode::Off};
 static std::atomic<knex_edge::TargetColor> g_target_color{knex_edge::TargetColor::Red};
+static std::atomic<uint8_t> g_motor_invert_mask{0};
 static std::atomic<uint32_t> g_max_usb_tick_us{0};
 static std::atomic<float> g_vision_fps{0.0f};
 
@@ -583,6 +584,11 @@ static void handle_edge_ascii_command_line(const char *line, uint32_t now_ms) {
       emit_serial_cstr("OK\n");
       break;
     }
+    case knex_edge::AsciiCmdType::EdgeInvert: {
+      g_motor_invert_mask.store(cmd.invert_mask, std::memory_order_release);
+      emit_serial_cstr("OK\n");
+      break;
+    }
 
     case knex_edge::AsciiCmdType::Tx:
     case knex_edge::AsciiCmdType::Txn: {
@@ -671,7 +677,12 @@ static bool apply_voice_lease_step(const knex_edge::VoiceLeaseStep &step, bool a
     return true;
   }
   if (step.emit_ii_motors && armed) {
-    (void)send_knex_hid(knex_edge::knex_build_ii_report(step.left_speed, 0, 0, step.right_speed));
+    const uint8_t inv = g_motor_invert_mask.load(std::memory_order_acquire);
+    (void)send_knex_hid(knex_edge::knex_build_ii_report(
+        knex_edge::apply_motor_invert_bit(step.left_speed, inv, 0),
+        0,
+        0,
+        knex_edge::apply_motor_invert_bit(step.right_speed, inv, 3)));
   }
   if (step.emit_ij_beacon && armed) {
     (void)send_knex_hid(knex_edge::knex_build_beacon_ij_report(step.beacon_wire_color));
@@ -835,8 +846,12 @@ static void usb_bridge_task(void *) {
       (void)try_read_latest_drive(cached_drive);
       const knex_edge::EdgeVisionMode mode = g_vision_mode.load(std::memory_order_acquire);
       if (armed && mode != knex_edge::EdgeVisionMode::Off && !g_voice_ctrl.has_active_lease()) {
+        const uint8_t inv = g_motor_invert_mask.load(std::memory_order_acquire);
         (void)send_knex_hid(knex_edge::knex_build_ii_report(
-            cached_drive.left_speed, 0, 0, cached_drive.right_speed));
+            knex_edge::apply_motor_invert_bit(cached_drive.left_speed, inv, 0),
+            0,
+            0,
+            knex_edge::apply_motor_invert_bit(cached_drive.right_speed, inv, 3)));
       }
     }
 

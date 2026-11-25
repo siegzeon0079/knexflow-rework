@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import {
   ESCAPE_BYTE,
@@ -352,4 +355,27 @@ test('SerialStreamDemuxer handles high-rate E5.2 interleaved burst across 1-byte
       assert.equal(visionFrames[i].boxes[0].x, i);
     }
   }
+});
+
+test('parseEdgeAsciiCommand parses EDGE_INVERT <abcd> and matches C++ header helpers', () => {
+  const parsed = parseEdgeAsciiCommand('EDGE_INVERT 1001');
+  assert.equal(parsed.valid, true);
+  assert.equal(parsed.type, 'EDGE_INVERT');
+  assert.equal(parsed.mask, '1001');
+  assert.equal(parsed.bitmask, 0b1001);
+  assert.deepEqual(parsed.invert, { A: true, B: false, C: false, D: true });
+
+  assert.equal(parseEdgeAsciiCommand('EDGE_INVERT 1020').valid, false);
+  assert.equal(parseEdgeAsciiCommand('EDGE_INVERT 101').valid, false);
+
+  const headerPath = path.join(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '..',
+    'firmware',
+    'include',
+    'edge_bridge_cmds.h',
+  );
+  const header = fs.readFileSync(headerPath, 'utf8');
+  assert.ok(header.includes('EDGE_INVERT'));
+  assert.ok(header.includes('apply_motor_invert_bit'));
 });

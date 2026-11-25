@@ -148,6 +148,26 @@
         </div>
       </div>
 
+      <div id="motorInvertBar" class="motor-invert-bar" role="group" aria-label="Per-motor reverse polarity toggles">
+        <span class="motor-invert-label">Reverse Motor</span>
+        <label class="toggle-chip motor-rev-chip" title="Invert Motor A (Left) direction">
+          <input id="invertMotorA" type="checkbox" data-motor-invert="A" />
+          <span>Rev A</span>
+        </label>
+        <label class="toggle-chip motor-rev-chip" title="Invert Motor B direction">
+          <input id="invertMotorB" type="checkbox" data-motor-invert="B" />
+          <span>Rev B</span>
+        </label>
+        <label class="toggle-chip motor-rev-chip" title="Invert Motor C direction">
+          <input id="invertMotorC" type="checkbox" data-motor-invert="C" />
+          <span>Rev C</span>
+        </label>
+        <label class="toggle-chip motor-rev-chip" title="Invert Motor D (Right) direction">
+          <input id="invertMotorD" type="checkbox" data-motor-invert="D" />
+          <span>Rev D</span>
+        </label>
+      </div>
+
       <div class="packet-box">
         <div class="packet-meta">
           <span id="visionActionBadge" class="chip">IDLE_NO_TARGET</span>

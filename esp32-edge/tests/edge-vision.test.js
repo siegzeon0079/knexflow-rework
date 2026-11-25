@@ -297,3 +297,31 @@ test('Material Design 3 + WIS 4 Houses palette tokens, UI chips, and synthetic t
     assert.equal(obs.detected, true, `Expected WIS synthetic palette detection for ${color}`);
   }
 });
+
+test('per-motor invert flips signed II speeds without -0 and workbench exposes Rev A..D toggles', () => {
+  const normal = buildMotorReport({ A: 30, B: -20, C: 0, D: 50 });
+  const inverted = buildMotorReport({ A: 30, B: -20, C: 0, D: 50 }, { invert: { A: true, D: true } });
+  assert.equal(inverted[7], (-30) & 0xff);
+  assert.equal(inverted[13], normal[13]);
+  assert.equal(inverted[19], 0);
+  assert.equal(inverted[25], (-50) & 0xff);
+
+  const zeroInverted = buildMotorReport({ A: 0, B: 0, C: 0, D: 0 }, { invert: { A: true, B: true, C: true, D: true } });
+  assert.deepEqual([zeroInverted[7], zeroInverted[13], zeroInverted[19], zeroInverted[25]], [0, 0, 0, 0]);
+
+  const obs = { detected: true, xNorm: 0.5, yNorm: 0.5, areaRatio: 0.05 };
+  const baseCmd = computeVisionDriveCommand(obs, { mode: 'track_color' });
+  const invCmd = computeVisionDriveCommand(obs, {
+    mode: 'track_color',
+    invertMotors: { A: true, D: false },
+  });
+  assert.equal(invCmd.leftSpeed, -baseCmd.leftSpeed);
+  assert.equal(invCmd.rightSpeed, baseCmd.rightSpeed);
+  assert.equal(invCmd.txLine, formatBridgeTxLine(buildMotorReport({ A: invCmd.leftSpeed, B: 0, C: 0, D: invCmd.rightSpeed })));
+
+  const htmlPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'index.html');
+  const html = fs.readFileSync(htmlPath, 'utf8');
+  for (const id of ['invertMotorA', 'invertMotorB', 'invertMotorC', 'invertMotorD']) {
+    assert.ok(html.includes(id), `Expected ${id} in esp32-edge/index.html`);
+  }
+});
