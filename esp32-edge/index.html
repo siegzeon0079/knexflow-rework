@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>K'NEX Flow // ESP32-S3 Edge Hardware Workbench (Side Project)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-house="red">
+  <header class="safety-topbar">
+    <div class="brand-block">
+      <span class="badge-side">SIDE PROJECT</span>
+      <div>
+        <h1>ESP32-S3-N16R8 Edge Vision &amp; Offline Voice Bench</h1>
+        <p class="subtitle">CAMERA_MODEL_ESP32S3_EYE &bull; Wi-Fi MJPEG (:82) &amp; Edge Vision &bull; ESP-SR WakeNet9/MultiNet6 &bull; K'NEX 2A3A:03E8 HID</p>
+      </div>
+    </div>
+
+    <div class="transport-controls">
+      <div class="neopixel-pill" title="Virtual GPIO48 NeoPixel Status">
+        <span id="neopixelDot" class="neopixel-dot"></span>
+        <span>GPIO48</span>
+      </div>
+
+      <label class="inline-field">
+        <span>Serial Baud</span>
+        <select id="serialBaudSelect">
+          <option value="921600" selected>921600</option>
+          <option value="115200">115200</option>
+        </select>
+      </label>
+      <button id="connectSerialBtn" class="btn btn-secondary">Connect USB Serial</button>
+
+      <input id="wsUrlInput" class="ws-input" type="text" value="ws://192.168.4.1:81" aria-label="ESP32 WebSocket URL" />
+      <button id="connectWsBtn" class="btn btn-secondary">Connect WS</button>
+      <button id="themeModeBtn" class="btn btn-tonal" type="button" title="Toggle Material Dark / Light theme">Light Theme</button>
+      <span id="transportStatus" class="status-pill status-idle">DRY-RUN ONLY</span>
+    </div>
+
+    <div class="safety-actions">
+      <button id="armBtn" class="btn btn-arm" type="button">DISARMED (SAFE)</button>
+      <button id="estopBtn" class="btn btn-estop" type="button" title="Shortcut: Spacebar">E-STOP [SPACE]</button>
+    </div>
+  </header>
+
+  <main class="workbench-grid">
+    <!-- PANEL 1: DVP CAMERA & EDGE VISION -->
+    <section class="panel" id="visionPanel">
+      <div class="panel-header">
+        <h2>1. DVP Camera MJPEG &amp; Edge Vision Servo</h2>
+        <span id="visionFpsBadge" class="chip" title="Rolling FPS, throughput, and P95 frame-interval jitter">0.0 FPS &bull; 0.0 KB/s &bull; P95 0 ms</span>
+      </div>
+
+      <div class="controls-row">
+        <label>
+          Source
+          <select id="visionSourceSelect">
+            <option value="synthetic" selected>Synthetic Target / Floor Track</option>
+            <option value="mjpeg">ESP32 Wi-Fi MJPEG (:82/stream)</option>
+            <option value="webcam">Local Webcam</option>
+            <option value="serial">Live USB Serial (0x02..0x03)</option>
+          </select>
+        </label>
+
+        <label>
+          Pipeline
+          <select id="visionModeSelect">
+            <option value="off">Off (Camera Preview Only)</option>
+            <option value="blob" selected>Fast Integer Color Blob</option>
+            <option value="line">3-Band Line Centroid</option>
+            <option value="bbox">Fiducial / Bounding-Box Servo</option>
+          </select>
+        </label>
+
+        <label>
+          Target
+          <select id="targetColorSelect">
+            <option value="red" selected>Amikoób (Red)</option>
+            <option value="green">Lì Tā Zhǔ Yì (Green)</option>
+            <option value="blue">Rêveurs (Blue)</option>
+            <option value="yellow">Isibindi (Gold / Yellow)</option>
+            <option value="orange">Aux (Orange)</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="houseSelectorBar" class="house-selector-bar" role="group" aria-label="WIS Casas de Valores">
+        <span class="house-selector-label">Casas de Valores</span>
+        <button type="button" class="house-chip active" data-house-color="red" aria-pressed="true" title="Amikoób — Convivencia &amp; Lions Identity (Red)">
+          <span class="house-swatch"></span>Amikoób
+        </button>
+        <button type="button" class="house-chip" data-house-color="green" aria-pressed="false" title="Lì Tā Zhǔ Yì — Altruismo &amp; Solidaridad (Green)">
+          <span class="house-swatch"></span>Lì Tā Zhǔ Yì
+        </button>
+        <button type="button" class="house-chip" data-house-color="blue" aria-pressed="false" title="Rêveurs — Creatividad &amp; Liderazgo (Blue)">
+          <span class="house-swatch"></span>Rêveurs
+        </button>
+        <button type="button" class="house-chip" data-house-color="yellow" aria-pressed="false" title="Isibindi — Coraje &amp; Integridad (Gold)">
+          <span class="house-swatch"></span>Isibindi
+        </button>
+      </div>
+
+      <div class="controls-row">
+        <button id="tareAmbientBtn" class="btn btn-secondary" type="button">Tare Ambient WB</button>
+        <button id="clearTareBtn" class="btn btn-secondary" type="button">Reset WB</button>
+        <button id="pollStatusBtn" class="btn btn-secondary" type="button">Poll STATUS</button>
+        <label class="toggle-chip" title="Toggle canvas preview between raw camera pixels and white-balanced pixels">
+          <input id="wbPreviewToggle" type="checkbox" checked />
+          <span>Preview WB</span>
+        </label>
+        <span id="ambientTareBadge" class="chip" title="Ambient white-balance RGB gains and mean luma">WB: 1.00 / 1.00 / 1.00</span>
+      </div>
+
+      <div id="mjpegUrlRow" class="controls-row hidden">
+        <label class="grow">
+          MJPEG Stream URL
+          <input id="mjpegUrlInput" type="text" value="http://192.168.4.1:82/stream" />
+        </label>
+        <button id="loadMjpegBtn" class="btn btn-secondary" type="button">Attach MJPEG</button>
+      </div>
+
+      <div class="canvas-stage">
+        <canvas id="visionCanvas" width="320" height="240"></canvas>
+        <video id="webcamVideo" class="hidden" playsinline muted></video>
+        <img id="mjpegImg" class="hidden" alt="ESP32 MJPEG stream" crossorigin="anonymous" />
+        <div class="canvas-hint">Drag inside canvas to move synthetic target / curve</div>
+      </div>
+
+      <div id="syntheticSliders" class="controls-row">
+        <label class="grow">
+          Target X (<span id="targetXVal">0.00</span>)
+          <input id="targetXSlider" type="range" min="-0.9" max="0.9" step="0.05" value="0" />
+        </label>
+        <label class="grow">
+          Target Radius (<span id="targetRadiusVal">22</span> px)
+          <input id="targetRadiusSlider" type="range" min="8" max="62" step="1" value="22" />
+        </label>
+      </div>
+
+      <div class="telemetry-split">
+        <div class="motor-card">
+          <div class="motor-label">Port A (Left) <strong id="motorALabel">0</strong></div>
+          <div class="bar-track"><div id="motorABar" class="bar-fill"></div></div>
+        </div>
+        <div class="motor-card">
+          <div class="motor-label">Port D (Right) <strong id="motorDLabel">0</strong></div>
+          <div class="bar-track"><div id="motorDBar" class="bar-fill bar-alt"></div></div>
+        </div>
+      </div>
+
+      <div class="packet-box">
+        <div class="packet-meta">
+          <span id="visionActionBadge" class="chip">IDLE_NO_TARGET</span>
+          <span id="visionMetricText">conf: 0.00 &bull; area: 0.0%</span>
+        </div>
+        <code id="visionTxHex" class="hex-readout">TX 4949...</code>
+      </div>
+    </section>
+
+    <!-- PANEL 2: ESP-SR OFFLINE VOICE -->
+    <section class="panel" id="voicePanel">
+      <div class="panel-header">
+        <h2>2. ESP-SR Offline Voice &amp; Deadman Lease</h2>
+        <span id="voiceStateBadge" class="chip">SLEEPING</span>
+      </div>
+
+      <div class="voice-wake-bar">
+        <button id="wakeWordBtn" class="btn btn-primary" type="button">Trigger Wake Word ("Hi ESP")</button>
+        <button id="webSpeechBtn" class="btn btn-secondary" type="button">Browser Mic Rehearsal</button>
+        <button id="exportMnCsvBtn" class="btn btn-secondary" type="button">Download <code>mn_commands.csv</code></button>
+      </div>
+
+      <div class="controls-row">
+        <label class="grow">
+          Simulated MultiNet Confidence (<span id="voiceConfVal">0.88</span>)
+          <input id="voiceConfSlider" type="range" min="0.20" max="1.00" step="0.02" value="0.88" />
+        </label>
+        <label class="toggle-chip">
+          <input id="motorNoiseToggle" type="checkbox" />
+          <span>Simulate Geartrain Acoustic Noise (+0.08 conf)</span>
+        </label>
+      </div>
+
+      <div class="voice-grid" id="voiceButtons">
+        <button class="btn btn-cmd" data-phrase="go">go</button>
+        <button class="btn btn-cmd" data-phrase="reverse">reverse</button>
+        <button class="btn btn-cmd" data-phrase="turn left">turn left</button>
+        <button class="btn btn-cmd" data-phrase="turn right">turn right</button>
+        <button class="btn btn-cmd" data-phrase="faster">faster</button>
+        <button class="btn btn-cmd" data-phrase="slower">slower</button>
+        <button class="btn btn-cmd btn-cmd-stop" data-phrase="stop">stop (un-waked OK)</button>
+        <button class="btn btn-cmd" data-phrase="beacon green">beacon green</button>
+        <button class="btn btn-cmd" data-phrase="beacon red">beacon red</button>
+        <button class="btn btn-cmd" data-phrase="beacon off">beacon off</button>
+      </div>
+
+      <div class="lease-box">
+        <div class="lease-header">
+          <span>Deadman Motion Lease</span>
+          <span id="leaseTimerText">0 ms</span>
+        </div>
+        <div class="bar-track"><div id="leaseProgressBar" class="bar-fill bar-warn"></div></div>
+      </div>
+
+      <div class="log-box">
+        <div class="log-title">Voice &amp; K'NEX HID Packet Log</div>
+        <pre id="voiceTxLog" class="packet-log"></pre>
+      </div>
+    </section>
+
+    <!-- PANEL 3: PINMAP & RESOURCE BUDGET -->
+    <section class="panel" id="budgetPanel">
+      <div class="panel-header">
+        <h2>3. S3-N16R8 Pinmap &amp; Memory Budget</h2>
+        <span id="budgetFeasibleBadge" class="chip chip-ok">FEASIBLE</span>
+      </div>
+
+      <div class="controls-row">
+        <label class="grow">
+          Profile Preset
+          <select id="profilePresetSelect">
+            <option value="vision_wifi_mjpeg_bridge" selected>Profile A: Wi-Fi MJPEG (:82) + Color/Line Vision</option>
+            <option value="vision_usb_serial_bridge">Profile B: DVP Camera + Fiducial/Blob + UART0</option>
+            <option value="voice_offline_bridge">Profile C: ESP-SR Offline Voice + Wi-Fi Bridge</option>
+            <option value="multimodal_vision_voice_no_ble">Profile D: Multimodal Camera + ESP-SR Voice (No Radio)</option>
+            <option value="overcommitted_all_on">Overcommitted: All Subsystems Enabled</option>
+          </select>
+        </label>
+        <label>
+          Board Pinmap
+          <select id="boardPresetSelect">
+            <option value="esp32s3_eye_n16r8_i2s" selected>ESP32S3_EYE + INMP441 I2S</option>
+            <option value="esp32s3_eye_n16r8_pdm">ESP32S3_EYE + PDM Mic</option>
+            <option value="generic_qspi_cam_opi_conflict">Conflict: QSPI Cam on OPI PSRAM</option>
+            <option value="usb_otg_cam_conflict">Conflict: Cam on USB-OTG 19/20</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="subsystemToggles" class="toggle-grid"></div>
+
+      <div class="meters-grid">
+        <div class="meter-item">
+          <div class="meter-label">Internal SRAM <strong id="sramText">0 / 340 KB</strong></div>
+          <div class="bar-track"><div id="sramBar" class="bar-fill"></div></div>
+        </div>
+        <div class="meter-item">
+          <div class="meter-label">8 MB OPI PSRAM <strong id="psramText">0 / 8192 KB</strong></div>
+          <div class="bar-track"><div id="psramBar" class="bar-fill bar-alt"></div></div>
+        </div>
+        <div class="meter-item">
+          <div class="meter-label">Core 0 / Core 1 CPU <strong id="cpuText">0% / 0%</strong></div>
+          <div class="bar-track"><div id="cpuBar" class="bar-fill bar-warn"></div></div>
+        </div>
+        <div class="meter-item">
+          <div class="meter-label">UART0 QVGA Stream <strong id="serialFpsText">0 FPS</strong></div>
+          <div class="meter-label-sub" id="gdmaText">GDMA RX: 0 / 5</div>
+        </div>
+      </div>
+
+      <div id="budgetAlerts" class="alerts-box"></div>
+
+      <div class="pin-table-wrap">
+        <table class="pin-table">
+          <thead>
+            <tr><th>Signal</th><th>GPIO</th><th>Bus Guard</th></tr>
+          </thead>
+          <tbody id="pinTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="src/workbench.js"></script>
+</body>
+</html>
