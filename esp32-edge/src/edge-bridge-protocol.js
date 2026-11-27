@@ -5,6 +5,8 @@
 
 export const EDGE_MODES = Object.freeze(['OFF', 'BLOB', 'LINE', 'BBOX']);
 
+export const EDGE_TRACK_BEHAVIORS = Object.freeze(['CHASE', 'TURRET']);
+
 export const EDGE_COLORS = Object.freeze(['RED', 'GREEN', 'BLUE', 'YELLOW', 'ORANGE']);
 
 export const SR_STATES = Object.freeze([
@@ -93,6 +95,17 @@ export function parseEdgeAsciiCommand(line) {
       };
       const bitmask = (invert.A ? 1 : 0) | (invert.B ? 2 : 0) | (invert.C ? 4 : 0) | (invert.D ? 8 : 0);
       return { valid: true, type: 'EDGE_INVERT', mask, bitmask, invert };
+    }
+
+    case 'EDGE_TRACK': {
+      if (args.length !== 1) {
+        return { valid: false, reason: 'EDGE_TRACK requires exactly 1 argument (CHASE or TURRET).' };
+      }
+      const upperArg = args[0].toUpperCase();
+      if (!EDGE_TRACK_BEHAVIORS.includes(upperArg)) {
+        return { valid: false, reason: `Unsupported EDGE_TRACK: ${args[0]}` };
+      }
+      return { valid: true, type: 'EDGE_TRACK', behavior: upperArg.toLowerCase() };
     }
 
     case 'TX':

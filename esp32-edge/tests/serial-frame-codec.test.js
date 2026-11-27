@@ -379,3 +379,27 @@ test('parseEdgeAsciiCommand parses EDGE_INVERT <abcd> and matches C++ header hel
   assert.ok(header.includes('EDGE_INVERT'));
   assert.ok(header.includes('apply_motor_invert_bit'));
 });
+
+test('parseEdgeAsciiCommand parses EDGE_TRACK CHASE/TURRET and matches C++ header helpers', () => {
+  assert.deepEqual(parseEdgeAsciiCommand('EDGE_TRACK TURRET'), {
+    valid: true,
+    type: 'EDGE_TRACK',
+    behavior: 'turret',
+  });
+  assert.deepEqual(parseEdgeAsciiCommand('edge_track chase'), {
+    valid: true,
+    type: 'EDGE_TRACK',
+    behavior: 'chase',
+  });
+
+  for (const bad of ['EDGE_TRACK', 'EDGE_TRACK SPIN', 'EDGE_TRACK TURRET extra']) {
+    assert.equal(parseEdgeAsciiCommand(bad).valid, false, `Expected rejection for "${bad}"`);
+  }
+
+  const baseDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'firmware', 'include');
+  const cmdsHeader = fs.readFileSync(path.join(baseDir, 'edge_bridge_cmds.h'), 'utf8');
+  const visionHeader = fs.readFileSync(path.join(baseDir, 'edge_vision_core.h'), 'utf8');
+  assert.ok(cmdsHeader.includes('EDGE_TRACK'));
+  assert.ok(cmdsHeader.includes('EdgeTrackBehavior'));
+  assert.ok(visionHeader.includes('turret_mode'));
+});

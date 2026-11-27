@@ -128,6 +128,7 @@ static std::atomic<bool> g_edge_armed{false};
 static std::atomic<knex_edge::EdgeVisionMode> g_vision_mode{knex_edge::EdgeVisionMode::Off};
 static std::atomic<knex_edge::TargetColor> g_target_color{knex_edge::TargetColor::Red};
 static std::atomic<uint8_t> g_motor_invert_mask{0};
+static std::atomic<knex_edge::EdgeTrackBehavior> g_track_behavior{knex_edge::EdgeTrackBehavior::Chase};
 static std::atomic<uint32_t> g_max_usb_tick_us{0};
 static std::atomic<float> g_vision_fps{0.0f};
 
@@ -589,6 +590,11 @@ static void handle_edge_ascii_command_line(const char *line, uint32_t now_ms) {
       emit_serial_cstr("OK\n");
       break;
     }
+    case knex_edge::AsciiCmdType::EdgeTrack: {
+      g_track_behavior.store(cmd.track_behavior, std::memory_order_release);
+      emit_serial_cstr("OK\n");
+      break;
+    }
 
     case knex_edge::AsciiCmdType::Tx:
     case knex_edge::AsciiCmdType::Txn: {
@@ -874,6 +880,8 @@ static void vision_worker_task(void *) {
   for (;;) {
     const knex_edge::EdgeVisionMode mode = g_vision_mode.load(std::memory_order_acquire);
     const knex_edge::TargetColor target_color = g_target_color.load(std::memory_order_acquire);
+    const bool turret_mode =
+        (g_track_behavior.load(std::memory_order_acquire) == knex_edge::EdgeTrackBehavior::Turret);
     knex_edge::VisionDriveResult drive{};
     bool frame_processed = false;
 
@@ -884,6 +892,7 @@ static void vision_worker_task(void *) {
         knex_edge::VisionDriveConfig cfg{};
         cfg.frame_width = (fb->width > 0) ? fb->width : QVGA_WIDTH;
         cfg.frame_height = (fb->height > 0) ? fb->height : QVGA_HEIGHT;
+        cfg.turret_mode = turret_mode;
 
         switch (mode) {
           case knex_edge::EdgeVisionMode::Off: {
@@ -962,7 +971,9 @@ static void vision_worker_task(void *) {
 #else
       (void)target_color;
       if (mode == knex_edge::EdgeVisionMode::Bbox) {
-        drive = knex_edge::compute_bbox_drive(g_last_boxes, g_last_box_count);
+        knex_edge::VisionDriveConfig cfg{};
+        cfg.turret_mode = turret_mode;
+        drive = knex_edge::compute_bbox_drive(g_last_boxes, g_last_box_count, cfg);
       } else {
         drive = knex_edge::VisionDriveResult{};
       }

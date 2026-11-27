@@ -325,3 +325,46 @@ test('per-motor invert flips signed II speeds without -0 and workbench exposes R
     assert.ok(html.includes(id), `Expected ${id} in esp32-edge/index.html`);
   }
 });
+
+test('turret tracking behavior rotates in place, ignores stopAreaRatio, and locks inside deadband', () => {
+  const rightObs = { detected: true, cxNorm: 0.5, areaRatio: 0.05 };
+  const rightCmd = computeVisionDriveCommand(rightObs, { mode: 'blob', behavior: 'turret' });
+  assert.ok(rightCmd.leftSpeed > 0);
+  assert.equal(rightCmd.rightSpeed, -rightCmd.leftSpeed);
+  assert.equal(rightCmd.action, 'TURRET_RIGHT');
+
+  const leftObs = { detected: true, cxNorm: -0.5, areaRatio: 0.05 };
+  const leftCmd = computeVisionDriveCommand(leftObs, { mode: 'blob', behavior: 'turret' });
+  assert.ok(leftCmd.leftSpeed < 0);
+  assert.equal(leftCmd.rightSpeed, -leftCmd.leftSpeed);
+  assert.equal(leftCmd.action, 'TURRET_LEFT');
+
+  const lockedObs = { detected: true, cxNorm: 0.02, areaRatio: 0.05 };
+  const lockedCmd = computeVisionDriveCommand(lockedObs, { mode: 'blob', behavior: 'turret' });
+  assert.equal(lockedCmd.leftSpeed, 0);
+  assert.equal(lockedCmd.rightSpeed, 0);
+  assert.equal(lockedCmd.action, 'TURRET_LOCKED');
+
+  const closeObs = { detected: true, cxNorm: 0.4, areaRatio: 0.45 };
+  const chaseClose = computeVisionDriveCommand(closeObs, { mode: 'blob', behavior: 'chase' });
+  assert.equal(chaseClose.action, 'TARGET_REACHED_HOLD');
+  assert.equal(chaseClose.leftSpeed, 0);
+  assert.equal(chaseClose.rightSpeed, 0);
+
+  const turretClose = computeVisionDriveCommand(closeObs, { mode: 'blob', behavior: 'turret' });
+  assert.equal(turretClose.action, 'TURRET_RIGHT');
+  assert.ok(turretClose.leftSpeed > 0);
+
+  const turretInverted = computeVisionDriveCommand(rightObs, {
+    mode: 'blob',
+    behavior: 'turret',
+    invertMotors: { A: true },
+  });
+  assert.equal(turretInverted.leftSpeed, -rightCmd.leftSpeed);
+  assert.equal(turretInverted.rightSpeed, rightCmd.rightSpeed);
+
+  const htmlPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'index.html');
+  const html = fs.readFileSync(htmlPath, 'utf8');
+  assert.ok(html.includes('trackingBehaviorSelect'));
+  assert.ok(html.includes('<option value="turret">'));
+});

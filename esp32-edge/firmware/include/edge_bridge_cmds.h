@@ -22,6 +22,11 @@ enum class EdgeVisionMode : uint8_t {
   Bbox,
 };
 
+enum class EdgeTrackBehavior : uint8_t {
+  Chase = 0,
+  Turret = 1,
+};
+
 enum class AsciiCmdType : uint8_t {
   Invalid = 0,
   Ping,
@@ -30,6 +35,7 @@ enum class AsciiCmdType : uint8_t {
   EdgeMode,
   EdgeColor,
   EdgeInvert,
+  EdgeTrack,
   Tx,
   Txn,
   WifiSta,
@@ -43,6 +49,7 @@ struct AsciiCmdResult {
   EdgeVisionMode mode = EdgeVisionMode::Off;
   TargetColor color = TargetColor::Red;
   uint8_t invert_mask = 0;
+  EdgeTrackBehavior track_behavior = EdgeTrackBehavior::Chase;
   std::array<uint8_t, KNEX_REPORT_SIZE> report{};
   size_t report_len = 0;
   char arg1[64]{};
@@ -108,6 +115,14 @@ inline const char *edge_vision_mode_name(EdgeVisionMode mode) {
     case EdgeVisionMode::Bbox: return "BBOX";
   }
   return "OFF";
+}
+
+inline const char *edge_track_behavior_name(EdgeTrackBehavior behavior) {
+  switch (behavior) {
+    case EdgeTrackBehavior::Chase:  return "CHASE";
+    case EdgeTrackBehavior::Turret: return "TURRET";
+  }
+  return "CHASE";
 }
 
 inline const char *target_color_name(TargetColor color) {
@@ -242,6 +257,17 @@ inline AsciiCmdResult parse_edge_ascii_command(const char *line) {
       }
       res.type = AsciiCmdType::EdgeInvert;
       res.invert_mask = mask;
+    }
+    return res;
+  }
+
+  if (detail::token_iequals(cmd, cmd_len, "EDGE_TRACK")) {
+    if (detail::token_iequals(arg, arg_len, "CHASE")) {
+      res.type = AsciiCmdType::EdgeTrack;
+      res.track_behavior = EdgeTrackBehavior::Chase;
+    } else if (detail::token_iequals(arg, arg_len, "TURRET")) {
+      res.type = AsciiCmdType::EdgeTrack;
+      res.track_behavior = EdgeTrackBehavior::Turret;
     }
     return res;
   }

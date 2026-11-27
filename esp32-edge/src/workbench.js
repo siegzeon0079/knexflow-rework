@@ -54,6 +54,7 @@ const state = {
   ws: null,
   source: 'synthetic',
   visionMode: 'blob',
+  trackingBehavior: 'chase',
   targetColor: 'red',
   targetXNorm: 0,
   targetYNorm: 0,
@@ -90,6 +91,7 @@ const els = {
   visionSourceSelect: document.getElementById('visionSourceSelect'),
   visionFpsBadge: document.getElementById('visionFpsBadge'),
   visionModeSelect: document.getElementById('visionModeSelect'),
+  trackingBehaviorSelect: document.getElementById('trackingBehaviorSelect'),
   targetColorSelect: document.getElementById('targetColorSelect'),
   houseSelectorBar: document.getElementById('houseSelectorBar'),
   tareAmbientBtn: document.getElementById('tareAmbientBtn'),
@@ -203,13 +205,20 @@ async function sendControlLines(lines) {
 
 async function syncEdgeVisionConfig() {
   const mode = String(state.visionMode || 'off').toUpperCase();
-  const lines = [`EDGE_MODE ${mode}`];
+  const track = String(state.trackingBehavior || 'chase').toUpperCase();
+  const lines = [`EDGE_MODE ${mode}`, `EDGE_TRACK ${track}`];
   if (FIRMWARE_SUPPORTED_COLORS.has(state.targetColor)) {
     lines.push(`EDGE_COLOR ${state.targetColor.toUpperCase()}`);
   } else if (state.serialWriter || (state.ws && state.ws.readyState === WebSocket.OPEN)) {
     appendLog(`Note: firmware EDGE_COLOR supports red/green/blue/yellow (JS preview on ${state.targetColor})`);
   }
   await sendControlLines(lines);
+}
+
+function syncTrackingBehaviorUi() {
+  if (!els.trackingBehaviorSelect) return;
+  els.trackingBehaviorSelect.value = state.trackingBehavior;
+  els.trackingBehaviorSelect.disabled = state.visionMode === 'line';
 }
 
 function syncMotorInvertUi() {
@@ -517,6 +526,7 @@ function stepVisionFrame() {
   }
   const driveCmd = computeVisionDriveCommand(obs, {
     mode: state.visionMode,
+    behavior: state.trackingBehavior,
     invertMotors: state.motorInvert,
   });
   updateMotorUi(driveCmd);
@@ -644,6 +654,11 @@ els.loadMjpegBtn.addEventListener('click', () => {
 });
 els.visionModeSelect.addEventListener('change', () => {
   state.visionMode = els.visionModeSelect.value;
+  syncTrackingBehaviorUi();
+  syncEdgeVisionConfig();
+});
+els.trackingBehaviorSelect?.addEventListener('change', () => {
+  state.trackingBehavior = els.trackingBehaviorSelect.value || 'chase';
   syncEdgeVisionConfig();
 });
 els.targetColorSelect.addEventListener('change', () => {
@@ -808,6 +823,7 @@ els.motorInvertBar?.addEventListener('change', (ev) => {
 buildSubsystemCheckboxes();
 renderBudgetAndPinmap();
 syncHouseThemeUi();
+syncTrackingBehaviorUi();
 syncMotorInvertUi();
 updateArmUi();
 

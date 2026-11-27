@@ -74,6 +74,7 @@ struct VisionDriveConfig {
   float deadband = 0.08f;
   float stop_area_ratio = 0.18f;
   int search_spin_speed = 0;
+  bool turret_mode = false;
 };
 
 enum class TargetColor : uint8_t {
@@ -294,7 +295,7 @@ inline VisionDriveResult compute_bbox_drive(
   out.cx_norm = (cx / static_cast<float>(cfg.frame_width)) * 2.0f - 1.0f;
   out.area_ratio = (static_cast<float>(best->width) * static_cast<float>(best->height)) / frame_area;
 
-  if (out.area_ratio >= cfg.stop_area_ratio) {
+  if (!cfg.turret_mode && out.area_ratio >= cfg.stop_area_ratio) {
     out.target_reached = true;
     out.left_speed = 0;
     out.right_speed = 0;
@@ -302,9 +303,13 @@ inline VisionDriveResult compute_bbox_drive(
   }
 
   const float err = (std::fabs(out.cx_norm) < cfg.deadband) ? 0.0f : out.cx_norm;
+  if (cfg.turret_mode && err == 0.0f) {
+    out.target_reached = true;
+  }
   const float steer = err * cfg.kp_turn;
-  out.left_speed = clamp_motor_speed(static_cast<int>(std::lround(cfg.base_speed + steer)));
-  out.right_speed = clamp_motor_speed(static_cast<int>(std::lround(cfg.base_speed - steer)));
+  const int effective_base = cfg.turret_mode ? 0 : cfg.base_speed;
+  out.left_speed = clamp_motor_speed(static_cast<int>(std::lround(effective_base + steer)));
+  out.right_speed = clamp_motor_speed(static_cast<int>(std::lround(effective_base - steer)));
   return out;
 }
 

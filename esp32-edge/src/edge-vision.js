@@ -381,8 +381,11 @@ export function computeVisionDriveCommand(visionResult, config = {}) {
     deadband = 0.08,
     stopAreaRatio = 0.18,
     searchSpinSpeed = 0,
+    behavior = 'chase',
     invertMotors = null,
   } = config;
+
+  const isTurret = mode !== 'line' && String(behavior || 'chase').toLowerCase() === 'turret';
 
   let leftSpeed = 0;
   let rightSpeed = 0;
@@ -395,7 +398,7 @@ export function computeVisionDriveCommand(visionResult, config = {}) {
       rightSpeed = clampSpeed(-searchSpinSpeed);
       action = 'SEARCH_SPIN';
     }
-  } else if (mode !== 'line' && Number(visionResult.areaRatio || 0) >= stopAreaRatio) {
+  } else if (!isTurret && mode !== 'line' && Number(visionResult.areaRatio || 0) >= stopAreaRatio) {
     leftSpeed = 0;
     rightSpeed = 0;
     action = 'TARGET_REACHED_HOLD';
@@ -405,9 +408,12 @@ export function computeVisionDriveCommand(visionResult, config = {}) {
     const error = Math.abs(rawError) < deadband ? 0 : rawError;
     const dTerm = mode === 'line' ? Number(visionResult.headingDelta || 0) * kdTurn : 0;
     const steer = error * kpTurn + dTerm;
-    leftSpeed = clampSpeed(baseSpeed + steer);
-    rightSpeed = clampSpeed(baseSpeed - steer);
-    action = error === 0 ? 'TRACK_STRAIGHT' : steer > 0 ? 'TRACK_RIGHT' : 'TRACK_LEFT';
+    const effectiveBase = isTurret ? 0 : baseSpeed;
+    leftSpeed = clampSpeed(effectiveBase + steer);
+    rightSpeed = clampSpeed(effectiveBase - steer);
+    action = isTurret
+      ? (error === 0 ? 'TURRET_LOCKED' : steer > 0 ? 'TURRET_RIGHT' : 'TURRET_LEFT')
+      : (error === 0 ? 'TRACK_STRAIGHT' : steer > 0 ? 'TRACK_RIGHT' : 'TRACK_LEFT');
     neopixelRgb = [255, 255, 255];
   }
 
