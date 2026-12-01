@@ -207,6 +207,20 @@ test('parseEdgeStatusLine + parseSoakLogText integrate STATUS, SRSTAT, MJPEGSTAT
   assert.equal(noMaxTick.valid, true);
   assert.equal(noMaxTick.maxUsbTickUs, null);
 
+  const withTrackAndInvert = parseEdgeStatusLine(
+    'STATUS arm=1 mode=BLOB color=red sram_free_kb=154 fps=12.6 usb_ok=1 max_usb_tick_us=56 track=TURRET invert=0001'
+  );
+  assert.equal(withTrackAndInvert.valid, true);
+  assert.equal(withTrackAndInvert.track, 'TURRET');
+  assert.equal(withTrackAndInvert.invert, '0001');
+
+  assert.equal(
+    parseEdgeStatusLine(
+      'STATUS arm=1 mode=BLOB color=red sram_free_kb=154 fps=12.6 usb_ok=1 max_usb_tick_us=56 track=TURRET invert=1020'
+    ).valid,
+    false
+  );
+
   assert.equal(parseEdgeStatusLine('').valid, false);
   assert.equal(parseEdgeStatusLine('PING').valid, false);
   assert.equal(parseEdgeStatusLine('STATUS arm=2 mode=OFF color=red sram_free_kb=112 fps=20 usb_ok=1').valid, false);

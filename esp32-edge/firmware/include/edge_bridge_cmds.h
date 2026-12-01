@@ -107,6 +107,13 @@ inline int8_t apply_motor_invert_bit(int8_t speed, uint8_t mask, uint8_t bit) {
   return static_cast<int8_t>(-speed);
 }
 
+inline void format_motor_invert_mask(uint8_t mask, char out[5]) {
+  for (size_t i = 0; i < 4; ++i) {
+    out[i] = (((mask >> i) & 1u) != 0u) ? '1' : '0';
+  }
+  out[4] = '\0';
+}
+
 inline const char *edge_vision_mode_name(EdgeVisionMode mode) {
   switch (mode) {
     case EdgeVisionMode::Off:  return "OFF";
@@ -305,21 +312,27 @@ inline int format_edge_status_line(
     uint32_t sram_free_kb,
     float fps,
     bool usb_ok,
-    uint32_t max_usb_tick_us) {
+    uint32_t max_usb_tick_us,
+    EdgeTrackBehavior track_behavior = EdgeTrackBehavior::Chase,
+    uint8_t invert_mask = 0) {
   if (out == nullptr || cap == 0) {
     return -1;
   }
+  char invert_str[5];
+  format_motor_invert_mask(invert_mask, invert_str);
   return std::snprintf(
       out,
       cap,
-      "STATUS arm=%d mode=%s color=%s sram_free_kb=%lu fps=%.1f usb_ok=%d max_usb_tick_us=%lu\n",
+      "STATUS arm=%d mode=%s color=%s sram_free_kb=%lu fps=%.1f usb_ok=%d max_usb_tick_us=%lu track=%s invert=%s\n",
       armed ? 1 : 0,
       edge_vision_mode_name(mode),
       target_color_name(color),
       static_cast<unsigned long>(sram_free_kb),
       static_cast<double>(fps),
       usb_ok ? 1 : 0,
-      static_cast<unsigned long>(max_usb_tick_us));
+      static_cast<unsigned long>(max_usb_tick_us),
+      edge_track_behavior_name(track_behavior),
+      invert_str);
 }
 
 } // namespace knex_edge

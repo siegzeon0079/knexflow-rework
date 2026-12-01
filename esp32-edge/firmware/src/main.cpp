@@ -494,8 +494,11 @@ static void handle_edge_ascii_command_line(const char *line, uint32_t now_ms) {
       const float fps = g_vision_fps.load(std::memory_order_relaxed);
       const bool usb_ok = is_usb_hid_ready();
       const uint32_t max_usb_us = g_max_usb_tick_us.load(std::memory_order_relaxed);
+      const knex_edge::EdgeTrackBehavior track =
+          g_track_behavior.load(std::memory_order_acquire);
+      const uint8_t inv_mask = g_motor_invert_mask.load(std::memory_order_acquire);
 
-      char status_buf[192];
+      char status_buf[224];
       const int n = knex_edge::format_edge_status_line(
           status_buf,
           sizeof(status_buf),
@@ -505,7 +508,9 @@ static void handle_edge_ascii_command_line(const char *line, uint32_t now_ms) {
           sram_free_kb,
           fps,
           usb_ok,
-          max_usb_us);
+          max_usb_us,
+          track,
+          inv_mask);
       if (n > 0) {
         const size_t len = (static_cast<size_t>(n) < sizeof(status_buf))
             ? static_cast<size_t>(n)

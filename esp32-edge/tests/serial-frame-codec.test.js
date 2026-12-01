@@ -399,7 +399,11 @@ test('parseEdgeAsciiCommand parses EDGE_TRACK CHASE/TURRET and matches C++ heade
   const baseDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'firmware', 'include');
   const cmdsHeader = fs.readFileSync(path.join(baseDir, 'edge_bridge_cmds.h'), 'utf8');
   const visionHeader = fs.readFileSync(path.join(baseDir, 'edge_vision_core.h'), 'utf8');
+  const mainCpp = fs.readFileSync(path.join(baseDir, '..', 'src', 'main.cpp'), 'utf8');
   assert.ok(cmdsHeader.includes('EDGE_TRACK'));
   assert.ok(cmdsHeader.includes('EdgeTrackBehavior'));
+  assert.ok(cmdsHeader.includes('format_motor_invert_mask'));
+  assert.ok(cmdsHeader.includes('track=%s invert=%s'));
   assert.ok(visionHeader.includes('turret_mode'));
+  assert.match(mainCpp, /format_edge_status_line\([\s\S]*?track,[\s\S]*?inv_mask\)/);
 });

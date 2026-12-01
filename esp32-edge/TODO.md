@@ -1,6 +1,6 @@
 # ESP32-S3-N16R8 Edge Hardware Side Project — Roadmap & Investigation Tasks
 
-> **Status:** Milestones E1 (`E1.1`–`E1.4`), E2 (`E2.1`–`E2.4`), E3 (`E3.1`–`E3.4`), E4 (`E4.1`–`E4.2`), E5 (`E5.1`–`E5.4`), Milestone E7 (`E7.1`–`E7.3`), & Tasks E6.1, E6.2, E6.3.2 Complete (`72/72` JS unit tests across 9 suites + `971/971` root regression tests + Stage A & Stage B live HIL soak + E6.1 armed motor actuation & `<= 100 ms` UART0/`:81` WS E-STOP + E6.2 physical USB-OTG hot-unplug failsafe `1 -> 0 -> 1` + E7.1 1-hop SoftAP `:81` P95 = 19.12 ms + E7.2 multi-client stress + E7.3 Chrome workbench E2E verified + PlatformIO `edge` / `voice` / `multimodal` builds verified); **`23 / 24` Milestone tasks complete (`96%`)**. Tasks `E6.3.1`/`E6.3.3` (physical prop/track lighting sweep) remain queued; Stage C `INMP441` bring-up remains the sole hardware-blocked item ahead of Task `E4.2` user graduation sign-off (`docs/GRADUATION_RFC.md`).
+> **Status:** Milestones E1 (`E1.1`–`E1.4`), E2 (`E2.1`–`E2.4`), E3 (`E3.1`–`E3.4`), E4 (`E4.1`–`E4.2`), E5 (`E5.1`–`E5.4`), Milestone E7 (`E7.1`–`E7.3`), & Tasks E6.1, E6.2, E6.3.2 Complete (`78/78` JS unit tests across 9 suites + `971/971` root regression tests + Stage A & Stage B live HIL soak + E6.1 armed motor actuation & `<= 100 ms` UART0/`:81` WS E-STOP + E6.2 physical USB-OTG hot-unplug failsafe `1 -> 0 -> 1` + E7.1 1-hop SoftAP `:81` P95 = 19.12 ms + E7.2 multi-client stress + E7.3 Chrome workbench E2E verified + PlatformIO `edge` / `voice` / `multimodal` builds verified); **`23 / 24` Milestone tasks complete (`96%`)**. Task `E6.3.1` ambient `red`/`yellow`/`green`/`blue`, `close-red` arrival halt, & white-paper `line` captures on `COM6` are verified (`dim` & `warm-lamp` captures + `E6.3.3` final docs queued); Stage C `INMP441` bring-up remains the sole hardware-blocked item ahead of Task `E4.2` user graduation sign-off (`docs/GRADUATION_RFC.md`).
 > **Target Hardware:** ESP32-S3-DevKitC-1 N16R8 (`qio_opi`) + `CAMERA_MODEL_ESP32S3_EYE` + `INMP441` + K'NEX Control Box (`2A3A:03E8`).
 
 ---
@@ -27,9 +27,9 @@
 | **Milestone E3** | Wi-Fi `:82` MJPEG, `:81` WebSocket & Telemetry Jitter | **4 / 4** | **100% COMPLETE** | Coexistence bench guide in `docs/MJPEG_WS_COEXISTENCE.md`; Stage B HIL PASS |
 | **Milestone E4** | Physical Soak Gates & Bridge Graduation RFC | **2 / 2** | **100% COMPLETE** | Stage A & Stage B PASS; Stage C `INMP441` hardware pending |
 | **Milestone E5** | ESP32-S3 + OV2640 Hardware-in-the-Loop (HIL) Bench Validation | **4 / 4** | **100% COMPLETE** | Stage A, Stage B HIL verified; Stage C `INMP441` sole hardware-blocked item |
-| **Milestone E6** | Armed Actuation, USB Hot-Unplug & Real-Target Vision HIL | **2 / 3** | **67% IN PROGRESS** | `E6.1`, `E6.2`, and `E6.3.2` complete; `E6.3.1`/`E6.3.3` physical prop/track lighting sweep queued |
+| **Milestone E6** | Armed Actuation, USB Hot-Unplug & Real-Target Vision HIL | **2 / 3** | **67% IN PROGRESS** | `E6.1`, `E6.2`, `E6.3.2` & `E6.3.1` ambient pass complete; `dim`/`warm-lamp` sweeps & `E6.3.3` remaining |
 | **Milestone E7** | 1-Hop SoftAP `:81` RTT, Multi-Client Stress & Workbench E2E | **3 / 3** | **100% COMPLETE** | 1-hop SoftAP P95 (19.12 ms < 25 ms), multi-client stress & Chrome E2E PASS |
-| **TOTALS** | **Phase 2 Milestone Investigation & HIL Tasks** | **23 / 24** | **96% COMPLETED** | **E1–E5, E7 & E6.1–E6.2 complete; E6.3.2 complete; E6.3.1/E6.3.3 queued; Stage C `INMP441` hardware-blocked** |
+| **TOTALS** | **Phase 2 Milestone Investigation & HIL Tasks** | **23 / 24** | **96% COMPLETED** | **E1–E5, E7 & E6.1–E6.2 complete; E6.3.2 + E6.3.1 ambient complete; `dim`/`warm-lamp` & E6.3.3 queued; Stage C `INMP441` hardware-blocked** |
 
 > [!TIP]
 > **Model Selection & Side-Project Workflow Guidance:**
@@ -145,8 +145,13 @@
     - **Verify:** Live `COM6` unplug/re-plug capture (`usb_ok: 1 -> 0 -> 1`) + `node --test esp32-edge/tests/soak-evaluator.test.js`
   - [ ] **Task E6.3 — Real-Target Vision Calibration Under Live Room Lighting (`BLOB` / `LINE` / `BBOX`) (`esp32-edge/src/edge-vision.js`, `esp32-edge/firmware/include/edge_vision_core.h`, `esp32-edge/tests/edge-vision.test.js`, `esp32-edge/docs/HARDWARE_SOAK_CHECKLIST.md`)** — *Suggested Models: **Gemini 4 Hydrogen** (`E6.3.1`–`E6.3.2` bench calibration & unit tests) + **Gemini 3.8 Flash** (`E6.3.3` docs)*
     - **Goal:** Validate real-world color blob centroid, dark-tape 3-band line tracking, `stopAreaRatio` arrival halt, and `calibrateAmbientWhiteBalance()` across actual room illumination conditions.
+    - **Ambient Progress (`COM6` @ `921600` baud, `EDGE_ARM 0`, `0` corrupt frames):**
+      - `red` (`100.0%` hit, `cx = 0.509 ± 0.104`, Chase `(54.5, 21.5)` / Turret `(16.5, -16.5)`), `close-red` arrival halt (`100.0%` hit, `area = 0.5131`, `max = 0.5335 >= 0.18`, `halt = 100.0%`, Chase `(0, 0)`), `yellow` (`97.1%` hit, `cx = -0.084 ± 0.025`, `0.0%` green/blue FP), `green` (`100.0%` hit, `cx = 0.064 ± 0.070`, `area = 0.7085`, `halt = 100.0%`, `0.0%` blue/yellow FP), `blue` (`100.0%` hit, `cx = -0.066 ± 0.062`, `area = 0.5778`, `halt = 100.0%`, `0.0%` green/yellow FP).
+      - `line`: `0.0%` hit on low-contrast medium-gray desk vs `min(90, mean_luma * 0.68)`, and **`100.0%` hit** (`40/40` frames, `13.33 FPS`, `cx = -0.297 ± 0.004`, Chase `(28.6, 47.4)`) on dark tape over white paper.
+      - Live firmware verification of `STATUS ... track=CHASE invert=0000` (`esp32s3_n16r8_edge` flashed to `COM6`, `sram_free_kb = 154–160 KB`, `max_usb_tick_us = 43–130 us`, `EDGE_INVERT` synced on mode/track/arm/reconnect).
+      - Remaining `E6.3.1` work: `dim` and `warm-lamp` lighting captures on OV2640.
     - **Subtasks:**
-      - [ ] `E6.3.1` — Test physical `red`/`green`/`blue`/`yellow` props and a dark-tape paper track across dim, ambient, and warm-lamp lighting on OV2640, logging `DetectionBox` stability, false-positive rate, and `left_speed`/`right_speed` steering — *Gemini 4 Hydrogen*
+      - [ ] `E6.3.1` — Test physical `red`/`green`/`blue`/`yellow` props and a dark-tape paper track across dim, ambient, and warm-lamp lighting on OV2640, logging `DetectionBox` stability, false-positive rate, and `left_speed`/`right_speed` steering *(ambient pass complete; `dim` & `warm-lamp` pending)* — *Gemini 4 Hydrogen*
       - [x] `E6.3.2` — Implemented adaptive per-band contrast (`>= 25`), mean-relative luma thresholding (`68%`/`132%`), and `<= 60%` max-fill shadow guard in `src/edge-vision.js` + `firmware/include/edge_vision_core.h`, plus dim-track/uniform-shadow/warm-lamp 4-color recovery tests in `tests/edge-vision.test.js` (and `0` false-positive ambient OV2640 baseline on `COM6`) — *Gemini 4 Hydrogen*
       - [ ] `E6.3.3` — Record tuned lighting/gain notes and verified target distances in `docs/HARDWARE_SOAK_CHECKLIST.md` — *Gemini 3.8 Flash*
     - **Verify:** Live OV2640 prop & line capture + `node --test esp32-edge/tests/edge-vision.test.js`
@@ -178,7 +183,7 @@
 ## 3. Quick Test & Verification Commands
 
 ```powershell
-# Run all isolated edge test suites (72/72 pass, pure Node.js)
+# Run all isolated edge test suites (78/78 pass, pure Node.js)
 node --test esp32-edge/tests/edge-vision.test.js esp32-edge/tests/mjpeg-server-parity.test.js esp32-edge/tests/mjpeg-stream-parser.test.js esp32-edge/tests/pinmap-and-budget.test.js esp32-edge/tests/serial-frame-codec.test.js esp32-edge/tests/soak-evaluator.test.js esp32-edge/tests/sr-audio-parity.test.js esp32-edge/tests/stream-metrics.test.js esp32-edge/tests/voice-commands.test.js
 
 # Build ESP32-S3 firmware environments (tuned -j 12 for i7-11850H 8C/16T + 16 GB RAM, using shared .pio/build_cache)

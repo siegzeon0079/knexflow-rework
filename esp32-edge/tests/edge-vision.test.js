@@ -368,3 +368,32 @@ test('turret tracking behavior rotates in place, ignores stopAreaRatio, and lock
   assert.ok(html.includes('trackingBehaviorSelect'));
   assert.ok(html.includes('<option value="turret">'));
 });
+
+test('turret mode with mirrored-rover single-motor invert rotates in place and workbench syncs EDGE_INVERT with config', () => {
+  const rightObs = { detected: true, cxNorm: 0.5, areaRatio: 0.05 };
+  const baseCmd = computeVisionDriveCommand(rightObs, { mode: 'blob', behavior: 'turret' });
+  assert.equal(baseCmd.leftSpeed, -baseCmd.rightSpeed);
+
+  const invDCmd = computeVisionDriveCommand(rightObs, {
+    mode: 'blob',
+    behavior: 'turret',
+    invertMotors: { D: true },
+  });
+  assert.equal(invDCmd.leftSpeed, baseCmd.leftSpeed);
+  assert.equal(invDCmd.rightSpeed, baseCmd.leftSpeed);
+
+  const invACmd = computeVisionDriveCommand(rightObs, {
+    mode: 'blob',
+    behavior: 'turret',
+    invertMotors: { A: true },
+  });
+  assert.equal(invACmd.leftSpeed, baseCmd.rightSpeed);
+  assert.equal(invACmd.rightSpeed, baseCmd.rightSpeed);
+
+  const workbenchPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'workbench.js');
+  const workbench = fs.readFileSync(workbenchPath, 'utf8');
+  assert.match(workbench, /function\s+syncEdgeVisionConfig[\s\S]*?EDGE_INVERT/);
+  assert.match(workbench, /armBtn\.addEventListener\('click',\s*async[\s\S]*?syncEdgeVisionConfig\(\)[\s\S]*?if\s*\(!state\.armed\)\s*return;[\s\S]*?EDGE_ARM 1/);
+  assert.ok(workbench.includes('handleFirmwareTelemetryLine'));
+  assert.ok(workbench.includes('AUTO-RESYNC'));
+});

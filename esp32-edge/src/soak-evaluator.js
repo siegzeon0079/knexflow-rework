@@ -219,6 +219,24 @@ export function parseEdgeStatusLine(line) {
     }
   }
 
+  let track = null;
+  if (kv.has('track')) {
+    const rawTrack = kv.get('track').toUpperCase();
+    if (!rawTrack) {
+      return { valid: false, reason: 'Invalid STATUS track value.' };
+    }
+    track = rawTrack;
+  }
+
+  let invert = null;
+  if (kv.has('invert')) {
+    const rawInvert = kv.get('invert');
+    if (!/^[01]{4}$/.test(rawInvert)) {
+      return { valid: false, reason: `Invalid STATUS invert value: ${rawInvert}` };
+    }
+    invert = rawInvert;
+  }
+
   return {
     valid: true,
     armed: armRaw === '1',
@@ -228,6 +246,8 @@ export function parseEdgeStatusLine(line) {
     fps,
     usbOk: usbOkRaw === '1',
     maxUsbTickUs,
+    ...(track !== null ? { track } : {}),
+    ...(invert !== null ? { invert } : {}),
   };
 }
 

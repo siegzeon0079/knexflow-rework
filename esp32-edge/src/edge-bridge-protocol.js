@@ -168,7 +168,14 @@ export function parseEdgeAsciiCommand(line) {
  */
 export function formatEdgeStatusLine(telemetry = {}) {
   const t = telemetry ?? {};
-  return `STATUS arm=${t.armed ? 1 : 0} mode=${String(t.mode ?? 'OFF').toUpperCase()} color=${String(t.color ?? 'red').toLowerCase()} sram_free_kb=${Number(t.sramFreeKb ?? 0)} fps=${Number(t.fps ?? 0)} usb_ok=${t.usbOk ? 1 : 0}`;
+  let line = `STATUS arm=${t.armed ? 1 : 0} mode=${String(t.mode ?? 'OFF').toUpperCase()} color=${String(t.color ?? 'red').toLowerCase()} sram_free_kb=${Number(t.sramFreeKb ?? 0)} fps=${Number(t.fps ?? 0)} usb_ok=${t.usbOk ? 1 : 0}`;
+  if (t.track !== undefined && t.track !== null) {
+    line += ` track=${String(t.track).toUpperCase()}`;
+  }
+  if (t.invert !== undefined && t.invert !== null) {
+    line += ` invert=${String(t.invert)}`;
+  }
+  return line;
 }
 
 const SRSTAT_REQUIRED_FIELDS = Object.freeze([

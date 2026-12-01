@@ -127,6 +127,19 @@ Use when testing the connected **ESP32-S3 + OV2640** before attaching the K'NEX 
   - **Physical Re-Plug (`t = 12,983 ms`):** `HID READY 2A3A:03E8` emitted **`2,905 ms`** after disconnect; next `STATUS` (`t = 13,046 ms`) reported `arm=0`, `usb_ok=1`, `sram_free_kb=154 KB`, `fps=12.7`, `max_usb_tick_us=153 us`. Across all `6` post-reconnect samples (`13,046–14,780 ms`), `arm=0` persisted (`send_knex_hid('CB')` + zero-speed `'II'` failsafe) with zero motor actuation.
 - **`soak-evaluator.js` Result (`requireUsbConnected: true`, `requireDisarmedOnUsbFault: true`, `maxUsbHidDisconnects: 1`):** **`SOAK RESULT: PASS`** (`minFreeInternalSramKb=154 KB >= 64 KB`, `usbHidDisconnects=1`, `usbHidReconnects=1`, `unsafeUsbFaultArmedSamples=0`, `p95UsbLoopMs=0.15 ms <= 5 ms`, `minFps=12.3`, `avgFps=13.0`).
 
+#### Task E6.3.1 — Ambient OV2640 Real-Target Vision Sweep (Partial — Dim & Warm-Lamp Pending)
+- **Test Configuration (`COM6` @ `921600` baud, `EDGE_ARM 0` Dry-Run):** Flashed `esp32s3_n16r8_edge` with `STATUS ... track=CHASE invert=0000` telemetry (`sram_free_kb = 154–160 KB`, `max_usb_tick_us = 43–130 us`, `0` corrupt frames across all captures).
+- **Ambient `BLOB` Prop Captures:**
+  - **`red` (`22` frames, `11.0 FPS`):** `100.0%` hit, `cx = 0.509 ± 0.104`, `area = 0.0892` (`max = 0.1262`), `halt = 0.0%`, Chase `(54.5, 21.5)` / Turret `(16.5, -16.5)`.
+  - **`close-red` arrival halt (`33` frames, `10.89 FPS`):** `100.0%` hit, `cx = 0.126 ± 0.031`, `area = 0.5131` (`max = 0.5335 >= 0.18`), **`halt = 100.0%`**, Chase `(0, 0)` / Turret `(3.9, -3.9)`.
+  - **`yellow` (`34` frames, `11.16 FPS`):** `97.1%` hit, `cx = -0.084 ± 0.025`, `area = 0.1816` (`max = 0.2125`, `halt = 48.5%`), Chase `(18.5, 20.7)` / Turret `(-2.3, 2.3)`; `0.0%` green/blue FP.
+  - **`green` (`33` frames, `10.72 FPS`):** `100.0%` hit, `cx = 0.064 ± 0.070`, `area = 0.7085` (`max = 0.7770`), `halt = 100.0%`, Chase `(0, 0)` / Turret `(2.0, -2.0)`; `0.0%` blue/yellow FP.
+  - **`blue` (`33` frames, `11.0 FPS`):** `100.0%` hit, `cx = -0.066 ± 0.062`, `area = 0.5778` (`max = 0.6417`), `halt = 100.0%`, Chase `(0, 0)` / Turret `(-1.9, 1.9)`; `0.0%` green/yellow FP.
+- **Ambient `LINE` Dark-Tape Captures:**
+  - **Medium-gray desk (`43` frames, `14.26 FPS`):** `0.0%` hit (low desk-to-tape contrast vs `min(90, mean_luma * 0.68)`).
+  - **White paper (`40` frames, `13.33 FPS`):** **`100.0%` hit**, `cx = -0.297 ± 0.004`, Chase `(28.6, 47.4)`.
+- **Pending:** `dim` and `warm-lamp` physical OV2640 captures.
+
 #### Task E7.1 — 1-Hop Direct SoftAP (`192.168.4.1`) `:81` WebSocket Benchmark
 - **Test Configuration:** Host connected directly to SoftAP `KNEXFlow-Edge-643D` (`192.168.4.1`), eliminating 2-hop consumer router bridging jitter.
 - **Results (`100/100` `50 Hz` `:81` `PING`/`PONG` cycles under concurrent `:82/stream` load):**

@@ -67,6 +67,7 @@ const state = {
   budgetFlags: { ...OPERATING_PROFILES.vision_wifi_mjpeg_bridge.flags },
   boardPreset: 'esp32s3_eye_n16r8_i2s',
   lastTxSentAt: 0,
+  lastAutoResyncAt: 0,
   motorInvert: (() => {
     try {
       const saved = localStorage.getItem('knexEdge.motorInvert');
@@ -206,7 +207,8 @@ async function sendControlLines(lines) {
 async function syncEdgeVisionConfig() {
   const mode = String(state.visionMode || 'off').toUpperCase();
   const track = String(state.trackingBehavior || 'chase').toUpperCase();
-  const lines = [`EDGE_MODE ${mode}`, `EDGE_TRACK ${track}`];
+  const mask = formatMotorInvertMask(state.motorInvert);
+  const lines = [`EDGE_MODE ${mode}`, `EDGE_TRACK ${track}`, `EDGE_INVERT ${mask}`];
   if (FIRMWARE_SUPPORTED_COLORS.has(state.targetColor)) {
     lines.push(`EDGE_COLOR ${state.targetColor.toUpperCase()}`);
   } else if (state.serialWriter || (state.ws && state.ws.readyState === WebSocket.OPEN)) {
@@ -237,7 +239,44 @@ function syncMotorInvertUi() {
 
 async function syncMotorInvertConfig() {
   const mask = formatMotorInvertMask(state.motorInvert);
+  if (state.serialWriter || (state.ws && state.ws.readyState === WebSocket.OPEN)) {
+    appendLog(`SYNC -> EDGE_INVERT ${mask}`);
+  }
   await sendControlLines([`EDGE_INVERT ${mask}`]);
+}
+
+function handleFirmwareTelemetryLine(line) {
+  if (!line) return;
+  if (line.startsWith('HID READY') || line.startsWith('SR BOOT')) {
+    state.armed = false;
+    updateArmUi();
+    syncEdgeVisionConfig();
+    return;
+  }
+  if (line.startsWith('STATUS ')) {
+    const tokens = line.slice(7).trim().split(/\s+/);
+    const kv = new Map();
+    for (const tok of tokens) {
+      const eq = tok.indexOf('=');
+      if (eq > 0 && eq < tok.length - 1) {
+        kv.set(tok.slice(0, eq), tok.slice(eq + 1));
+      }
+    }
+    const expectedTrack = String(state.trackingBehavior || 'chase').toUpperCase();
+    const expectedInvert = formatMotorInvertMask(state.motorInvert);
+    const fwTrack = kv.get('track')?.toUpperCase();
+    const fwInvert = kv.get('invert');
+    const trackMismatch = fwTrack !== undefined && fwTrack !== expectedTrack;
+    const invertMismatch = fwInvert !== undefined && fwInvert !== expectedInvert;
+    if (trackMismatch || invertMismatch) {
+      const now = performance.now();
+      if (now - state.lastAutoResyncAt >= 1500) {
+        state.lastAutoResyncAt = now;
+        syncEdgeVisionConfig();
+        appendLog(`AUTO-RESYNC -> EDGE_TRACK ${expectedTrack}, EDGE_INVERT ${expectedInvert}`);
+      }
+    }
+  }
 }
 
 function updateAmbientTareUi() {
@@ -328,6 +367,7 @@ const demuxer = new SerialStreamDemuxer({
     if (!line.startsWith('RX FF')) {
       appendLog(`SERIAL <- ${line}`);
     }
+    handleFirmwareTelemetryLine(line);
   },
   onFrameError: (err) => {
     visionMetrics.recordDrop(1);
@@ -368,9 +408,15 @@ async function connectWebSerial() {
     }
   })();
 
-  await sendControlLines(['PING', 'EDGE_ARM 0', 'STATUS']);
+  await sendControlLines(['PING', 'EDGE_ARM 0']);
   await syncEdgeVisionConfig();
-  await syncMotorInvertConfig();
+  await sendControlLines(['STATUS']);
+  setTimeout(() => {
+    if (state.serialWriter) {
+      syncEdgeVisionConfig();
+      sendControlLines(['STATUS']);
+    }
+  }, 1500);
 }
 
 function connectWebSocket() {
@@ -378,17 +424,21 @@ function connectWebSocket() {
   if (!url) return;
   if (state.ws) state.ws.close();
   const ws = new WebSocket(url);
-  ws.onopen = () => {
+  ws.onopen = async () => {
     state.ws = ws;
     updateArmUi();
     appendLog(`WebSocket connected to ${url}`);
-    sendControlLines(['PING', 'EDGE_ARM 0', 'STATUS']);
-    syncEdgeVisionConfig();
-    syncMotorInvertConfig();
+    await sendControlLines(['PING', 'EDGE_ARM 0']);
+    await syncEdgeVisionConfig();
+    await sendControlLines(['STATUS']);
   };
   ws.onmessage = (ev) => {
     const text = String(ev.data || '').trim();
     if (text && !text.startsWith('RX FF')) appendLog(`WS <- ${text}`);
+    for (const line of text.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (trimmed) handleFirmwareTelemetryLine(trimmed);
+    }
   };
   ws.onclose = () => {
     state.ws = null;
@@ -620,10 +670,16 @@ function buildSubsystemCheckboxes() {
 }
 
 // --- Event Wiring ---
-els.armBtn.addEventListener('click', () => {
+els.armBtn.addEventListener('click', async () => {
   state.armed = !state.armed;
   updateArmUi();
-  sendControlLines([`EDGE_ARM ${state.armed ? 1 : 0}`]);
+  if (state.armed) {
+    await syncEdgeVisionConfig();
+    if (!state.armed) return;
+    await sendControlLines(['EDGE_ARM 1']);
+  } else {
+    await sendControlLines(['EDGE_ARM 0']);
+  }
 });
 els.estopBtn.addEventListener('click', triggerEmergencyStop);
 window.addEventListener('keydown', (e) => {
@@ -659,6 +715,11 @@ els.visionModeSelect.addEventListener('change', () => {
 });
 els.trackingBehaviorSelect?.addEventListener('change', () => {
   state.trackingBehavior = els.trackingBehaviorSelect.value || 'chase';
+  if (state.serialWriter || (state.ws && state.ws.readyState === WebSocket.OPEN)) {
+    appendLog(
+      `SYNC -> EDGE_TRACK ${state.trackingBehavior.toUpperCase()} (EDGE_INVERT ${formatMotorInvertMask(state.motorInvert)})`
+    );
+  }
   syncEdgeVisionConfig();
 });
 els.targetColorSelect.addEventListener('change', () => {
