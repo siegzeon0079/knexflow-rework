@@ -14,7 +14,7 @@ for _attr in dir(_impl):
     if not _attr.startswith("__"):
         globals()[_attr] = getattr(_impl, _attr)
 
-__version__ = getattr(_impl, "__version__", "0.3.1")
+__version__ = getattr(_impl, "__version__", "0.3.5")
 
 if __name__ == "__main__":
     from knexflow_library.__main__ import main
