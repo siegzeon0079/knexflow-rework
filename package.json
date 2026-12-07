@@ -23,7 +23,7 @@
     "@tauri-apps/cli": "^2.13.0",
     "blockly": "11.2.2",
     "eslint": "^10.16.0",
-    "lucide": "1.83.0",
-    "tailwindcss": "3.4.17"
+    "lucide": "1.87.0",
+    "tailwindcss": "3.4.19"
   }
 }
