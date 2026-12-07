@@ -3,8 +3,8 @@ name = "knexflow-desktop"
 version = "1.0.0"
 description = "K'NEX Flow Native Desktop & Micro-Binary Studio"
 authors = ["K'NEX Flow Contributors"]
-license = "MIT"
-repository = "https://github.com/daveshap/knexflow-rework"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/siegzeon0079/knexflow-rework"
 edition = "2021"
 
 [lib]

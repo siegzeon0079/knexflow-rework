@@ -415,5 +415,11 @@ Total: **971 / 971 tests passing (100% pass rate)** across the main suite, plus 
 
 K'NEX Flow uses a tiered open-source licensing model designed to keep the core educational environment open while empowering flexible robotics and classroom integration:
 
-* **Web Studio IDE & Compiler Toolchain**: Licensed under the **GNU General Public License v3.0 (GPL-3.0)** ([LICENSE](LICENSE)). Any distribution, fork, or derivative work of the Web Studio frontend, offline server, or compiler tooling must remain free and open-source under GPL-3.0.
+* **Web Studio IDE, Standalone Desktop App & Compiler Toolchain**: Licensed under the **GNU General Public License v3.0 (GPL-3.0)** ([LICENSE](LICENSE)). Any distribution, fork, or derivative work of the Web Studio frontend, standalone desktop app, offline server, or compiler tooling must remain free and open-source under GPL-3.0.
 * **Python SDK & ROS 2 Bridge (`knexflow-library`)**: Licensed under the **Apache License, Version 2.0** ([python/LICENSE](python/LICENSE)). Students, teachers, robotics clubs, and research labs can freely import (`import knexflow_library`), subclass, and embed the Python client library and ROS 2 nodes into classroom curriculum, competition robots, or third-party frameworks without copyleft restrictions.
+
+---
+
+## Disclaimer
+
+K'NEX® is a registered trademark of Basic Fun!, Inc. Other product and component names mentioned in this repository (such as Nuvoton ISD2130) are trademarks of their respective owners. K'NEX Flow is an independent, unofficial, clean-room open-source educational project and is not affiliated with, sponsored by, or endorsed by Basic Fun!, Inc. or K'NEX.
