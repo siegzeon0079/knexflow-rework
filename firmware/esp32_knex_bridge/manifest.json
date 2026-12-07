@@ -1,7 +1,7 @@
 {
   "file_count": 99,
-  "total_raw_bytes": 3493002,
-  "total_gz_bytes": 923792,
+  "total_raw_bytes": 3520267,
+  "total_gz_bytes": 930178,
   "routes": [
     {
       "url_path": "/css/custom.css",
@@ -880,10 +880,10 @@
       "url_path": "/vendor/lucide/lucide.min.js",
       "fs_path": "/w/097.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 481206,
-      "gz_size": 113037,
-      "raw_sha256": "d2e6483c0256fdb7bc4feb41b040717632641beacff7e79791ebcbb31e363344",
-      "gz_sha256": "e565953ff9c5e7ae288330c69e323c177544703ac49f81fc258cd775cf829e90"
+      "raw_size": 508471,
+      "gz_size": 119423,
+      "raw_sha256": "7143585478b6b1f3a43082677332311aff93983cbb8547b5266ffbc78989495d",
+      "gz_sha256": "ec23c04db889393e57d6c6ade2f97279012bdc2a6734232aa1f5e61de26d4e3a"
     },
     {
       "url_path": "/vendor/tailwind.css",

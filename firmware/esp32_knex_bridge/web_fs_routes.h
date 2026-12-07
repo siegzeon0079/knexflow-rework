@@ -112,7 +112,7 @@ static const WebFsRoute WEB_FS_ROUTES[] = {
   { "/vendor/fonts/rajdhani-latin-500-normal.woff2", "/w/094.gz", "font/woff2", 15107u },
   { "/vendor/fonts/rajdhani-latin-600-normal.woff2", "/w/095.gz", "font/woff2", 15755u },
   { "/vendor/fonts/rajdhani-latin-700-normal.woff2", "/w/096.gz", "font/woff2", 15711u },
-  { "/vendor/lucide/lucide.min.js", "/w/097.gz", "application/javascript; charset=utf-8", 113037u },
+  { "/vendor/lucide/lucide.min.js", "/w/097.gz", "application/javascript; charset=utf-8", 119423u },
   { "/vendor/tailwind.css", "/w/098.gz", "text/css; charset=utf-8", 9775u },
 };
 
