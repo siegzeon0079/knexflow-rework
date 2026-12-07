@@ -2,9 +2,11 @@
 
 <p align="left">
   <a href="https://pypi.org/project/knexflow/"><img src="https://img.shields.io/pypi/v/knexflow.svg" alt="PyPI version"></a>
+  <a href="https://github.com/siegzeon0079/knexflow-rework/releases"><img src="https://img.shields.io/github/v/release/siegzeon0079/knexflow-rework" alt="GitHub Release"></a>
   <a href="https://pypi.org/project/knexflow/"><img src="https://img.shields.io/pypi/pyversions/knexflow.svg" alt="Python versions"></a>
   <a href="https://github.com/siegzeon0079/knexflow-rework/actions/workflows/ci.yml"><img src="https://github.com/siegzeon0079/knexflow-rework/actions/workflows/ci.yml/badge.svg" alt="CI Status"></a>
-  <a href="python/LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Studio-GPL--3.0-blue.svg" alt="Studio License: GPL-3.0"></a>
+  <a href="python/LICENSE"><img src="https://img.shields.io/badge/SDK-Apache--2.0-blue.svg" alt="SDK License: Apache 2.0"></a>
 </p>
 
 A modern programming suite, reverse-engineered bytecode compiler, and Python SDK for legacy **K'NEX Education Robotics Control Boxes** over native USB HID.
@@ -71,7 +73,7 @@ Originally created by a robotics teacher to rescue neglected classroom robotics 
 * **Native Flowchart Loop Engine**:
   Compiles true autonomous loops using native bytecode back-edge goto targets (`0x0E DECISION` with `0x80` backward links), bypassing bounded loop-unrolling caps for continuous obstacle avoidance and reactive sensor behaviors.
 * **1-Click Remote Execution & Audio Playback on Physical Brick (Development Slot 255)**:
-  Compile and immediately execute programs and sound effects/melodies directly through the physical Control Box's onboard ISD2130 speaker without touching the membrane keypad or manually selecting stored slots. Compiles notes, tones, and synth SFX to ADPCM, stages into volatile Development Slot 255 (`0xFF`), and dispatches opcode `'CA'` (`CP_Start`) over USB HID in 1 click via Web Studio (`RUN ON BRICK (WITH AUDIO)`), Python SDK (`box.run()`, `box.play_on_hardware()`), and CLI (`knexflow run`).
+  Compile and immediately execute programs and sound effects/melodies directly through the physical Control Box's onboard ISD2130 speaker without touching the membrane keypad or manually selecting stored slots. Compiles notes, tones, and synth SFX at `8000 Hz` ISD2130 ADPCM parity across the Tauri desktop app, WebHID, and Studio proxy (with offline-bundled Blockly media), stages into volatile Development Slot 255 (`0xFF`), and dispatches opcode `'CA'` (`CP_Start`) over USB HID in 1 click via Web Studio (`RUN ON BRICK (WITH AUDIO)`), Python SDK (`box.run()`, `box.play_on_hardware()`), and CLI (`knexflow run`).
 * **Center-Zero Bidirectional Motor Gauges & Live Acoustic Feedback (Web Studio Dock)**:
   Real-time visual telemetry gauges with 50% center notch, right-expanding forward fills (`FWD 40% ►`), left-expanding reverse fills (`◄ REV 40%` with cyan directional glow), distinct motor accent colors (A: orange, B: amber, C: blue, D: cyan), and virtual LCD acoustic notifications (`NOTE: <name>`).
 * **Interactive 2D Virtual Robot Arena & Physics Digital Twin (Web Studio Dock)**:
@@ -83,7 +85,7 @@ Originally created by a robotics teacher to rescue neglected classroom robotics 
 * **Portable Project Bundler (`.knexproj`)**:
   Self-contained, CRC32-verified single-file archives (`js/project-bundler.js`, `KnexProject` in `python/knexflow_library/project.py`) bundling KinexBasic source, Blockly XML, up to 32 LCD frames, audio tracks, and 2D Virtual Arena state.
 * **Visual 128×64 LCD Pixel Canvas & Sprite Studio (`js/image-editor.js`, `knexflow_library.image`)**:
-  Interactive 32-frame pixel/animation studio, built-in stamps, and procedural named image banks (`robot_eyes`, `dashboard`, `radar`, `lion`).
+  Interactive 32-frame pixel/animation studio featuring a **Pixel-Bitmap Text Tool** (5×7 ASCII font, `1×`–`3×` scale, Draw/Erase/Invert modes, live hover preview, and Center button), inline Copy Frame bar, native desktop file-save export dialogs, built-in stamps, and procedural named image banks (`robot_eyes`, `dashboard`, `radar`, `lion`).
 * **Pure-Software ISD2130 ADPCM Codec, Audio Telemetry & Robotic Voice Cues (`isd2130.py`, `js/isd2130-encoder.js`, `audio_cues.py`, `js/audio-cues.js`)**:
   Clean-room software ADPCM encoder (zero dependency on 32-bit Windows `ISD.dll`), 17 RTTTL melodies, 12 retro synth presets, procedural telemetry cues (`cue`), and 3-formant voice prompts (`say`).
 * **Workspace Perspectives (`F1`–`F4`), Resizable 2D Arena & Material Design 3 + WIS Theme**:
@@ -95,9 +97,10 @@ Originally created by a robotics teacher to rescue neglected classroom robotics 
 
 Pre-built desktop binaries are published on the [GitHub Releases](https://github.com/siegzeon0079/knexflow-rework/releases) page:
 
-- **Windows (Recommended):** Download `*-setup.exe` (NSIS installer) or `*.msi` and run it. *(Portable alternative: `knexflow-windows-x64-pyinstaller.exe`.)*
-- **macOS:** Download `knexflow-macos-arm64-pyinstaller.zip`, unzip it, and **Right-Click -> Open** `K'NEX Flow` (if Gatekeeper blocks an unsigned binary, run `chmod +x "K'NEX Flow" && xattr -d com.apple.quarantine "K'NEX Flow"` in Terminal).
+- **Windows (Recommended):** Download `*-setup.exe` (NSIS installer) or `*.msi` and run it — both bundle the offline WebView2 runtime for air-gapped classroom PCs. *(Portable alternative: `knexflow-windows-x64-pyinstaller.exe`.)*
+- **macOS:** Download `knexflow-macos-arm64-pyinstaller.zip` (attached when GitHub's arm64 runner is available, or build locally with `python tools/build_standalone.py --mode onefile`), unzip it, and **Right-Click -> Open** `K'NEX Flow` (if Gatekeeper blocks an unsigned binary, run `chmod +x "K'NEX Flow" && xattr -d com.apple.quarantine "K'NEX Flow"` in Terminal).
 - **Linux:** Install the `*.deb` (`sudo apt install ./knexflow_*.deb`), run the `*.AppImage` (`chmod +x` first), or extract `knexflow-linux-x64-pyinstaller.tar.gz` and run `./knexflow-app`. For non-root USB HID access on Linux, install the udev rules in [tools/99-knexflow.rules](tools/99-knexflow.rules) (or run `knexflow setup-linux-permissions`).
+- **Android (Sideload APK):** Download `knexflow-android*.apk` (and verify against `knexflow-android.apk.sha256`), enable *Install unknown apps*, and connect via USB OTG, BLE GATT, or Wi-Fi bridge.
 
 ---
 
@@ -376,6 +379,8 @@ For full technical specifications, packet layouts, and reverse-engineered firmwa
 * **[ROS2_EDUCATIONAL_BRIDGE.md](docs/ROS2_EDUCATIONAL_BRIDGE.md)**: Guide for setting up ROS 2, Foxglove Studio, and RViz2 in classrooms and maker spaces.
 * **[KNEX_STUDIO_CAD_INTEGRATION.md](docs/KNEX_STUDIO_CAD_INTEGRATION.md)**: Guide for importing 3D K'NEX Studio CAD models, Bill of Materials calculation, and kinematics extraction.
 * **[AUTONOMOUS_NAVIGATION.md](docs/AUTONOMOUS_NAVIGATION.md)**: Guide for 2D PID motion control, continuous heading wrapping, and autonomous waypoint pursuit.
+* **[cad-viewer/README.md](cad-viewer/README.md)**: Standalone 3D WebGL CAD Viewer, Set 79100/79484 Digital Twins, BOM engine, and KinexBasic kinematics simulator.
+* **[esp32-edge/README.md](esp32-edge/README.md)**: ESP32-S3 Edge Vision (MJPEG `:82/stream`, Chase/Turret tracking) and offline voice recognition workbench.
 
 ---
 
@@ -388,18 +393,18 @@ Comprehensive unit and cross-language integration test suites:
 python tools/test_all.py
 
 # Or run individual test suites:
-# Run 499 Python unit, CLI, CAD, disassembler, ROS bridge, navigation, tethered RPC, and IR tests
+# Run 502 Python unit, CLI, CAD, disassembler, ROS bridge, navigation, tethered RPC, and IR tests
 python -m unittest discover -s tests\python -v
 
-# Run 472 Node.js protocol, compiler, virtual arena, and DSL conformance tests
-node --test
+# Run 476 Node.js protocol, compiler, virtual arena, and DSL conformance tests
+node --test tests/*.test.js
 
-# Run isolated side-project test suites (3D CAD Viewer: 19 tests; ESP32-S3 Edge: 72 tests)
+# Run isolated side-project test suites (3D CAD Viewer: 19 tests; ESP32-S3 Edge: 78 tests)
 node --test cad-viewer/tests/*.test.js
 node --test esp32-edge/tests/*.test.js
 ```
 
-Total: **971 / 971 tests passing (100% pass rate)** across the main suite, plus **19 / 19** in `cad-viewer/` and **72 / 72** in `esp32-edge/`.
+Total: **978 / 978 tests passing (100% pass rate)** across the main suite, plus **19 / 19** in `cad-viewer/` and **78 / 78** in `esp32-edge/` (**1,075 tests total**).
 
 ---
 

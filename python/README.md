@@ -139,7 +139,7 @@ finally:
 
 ## Pure-Software Nuvoton ISD2130 Audio, Melodies & Voice Synthesis
 
-The library includes a clean-room, zero-dependency Python implementation of the Nuvoton ISD2130 4-bit Enhanced ADPCM codec (`isd2130_encode` / `isd2130_decode`), eliminating any dependency on legacy 32-bit Windows `ISD.dll`:
+The library includes a clean-room, zero-dependency Python implementation of the Nuvoton ISD2130 4-bit Enhanced ADPCM codec (`isd2130_encode` / `isd2130_decode`) with default `8000 Hz` sample-rate parity across Python, WebHID, and the Tauri desktop app, eliminating any dependency on legacy 32-bit Windows `ISD.dll`:
 
 - **Musical Tones & 17 Built-in RTTTL Melodies:** `box.tone()`, `box.play_note()`, `box.play_melody()`, `box.play_rtttl()`
 - **12 Unified 8-Bit Retro SFX Presets + Lion Roar:** `laser`, `jump`, `powerup`, `coin`, `explosion`, `hit`, `alarm`, `siren`, `beep`, `chirp`, `alert`, `click`, plus procedural `lion_roar` acoustic model (`generate_lion_roar_wav()`)
@@ -164,7 +164,7 @@ print(f"Sound entries: {len(compiled.sounds)}, Descriptors: {manifest.get('sound
 
 ## 128×64 Graphic LCD, Portable `.knexproj` Archives & Robotics Submodules
 
-- **128×64 Monochrome LCD (`knexflow_library.image`):** Page-based bitmap encoder (32 frames in 32 KB `imageArea`), GIF dithering, and procedural animations (`generate_lion_mascot_animation`, `generate_oiia_spinning_cat_animation`, `generate_radar_sweep_animation`, `generate_dashboard_frames`).
+- **128×64 Monochrome LCD (`knexflow_library.image`):** Page-based bitmap encoder (32 frames in 32 KB `imageArea`), GIF dithering, procedural animations (`generate_lion_mascot_animation`, `generate_oiia_spinning_cat_animation`, `generate_radar_sweep_animation`, `generate_dashboard_frames`), and the Web Studio LCD Sprite & Pixel-Bitmap Text Tool (5×7 font, `1×`–`3×` scale) with offline-bundled Blockly media.
 - **Portable Project Bundler (`KnexProject`):** Single-file `.knexproj` archives with deterministic CRC32 tamper detection storing KinexBasic source, Blockly XML, LCD frames, audio tracks, and 2D Virtual Arena state (`KnexProject.load("lab01.knexproj").compile()`).
 - **In-Flight Hardware Debugger (`ControllerDebugger`):** Hardware PC breakpoint traps (`'CF'`/`'CH'`), pause/resume/single-step (`'CD'`/`'CE'`/`'CC'`), and live PIC float register watch & injection (`'CG'`).
 - **Autonomous Navigation, CAD & ROS 2 (`knexflow_library.navigation`, `.cad`, `.ros`):** Shortest-arc 2D PID waypoint controller with Motor Action 4 encoder origin homing, K'NEX Studio `.json` 3D CAD parser & BOM analyzer, and ROS 2 `/odom`, `/tf`, `/range`, `/cmd_vel` bridge.
@@ -183,8 +183,16 @@ print(f"Sound entries: {len(compiled.sounds)}, Descriptors: {manifest.get('sound
 
 ## Tests
 
-Run the unified Node.js and Python test suite from the repository root (**971 / 971 tests passing**: 472 Node.js + 499 Python):
+Run the unified Node.js and Python test suite from the repository root (**978 / 978 tests passing**: 476 Node.js + 502 Python):
 
 ```powershell
 python tools/test_all.py
 ```
+
+---
+
+## License & Disclaimer
+
+`knexflow` (`knexflow_library`) is licensed under the **Apache License, Version 2.0** (`LICENSE`). The companion Web Studio IDE and standalone desktop application in the repository are licensed under **GPL-3.0**.
+
+K'NEX® is a registered trademark of Basic Fun!, Inc. Other product and component names mentioned in this project (such as Nuvoton ISD2130) are trademarks of their respective owners. K'NEX Flow is an independent, unofficial, clean-room open-source educational project and is not affiliated with, sponsored by, or endorsed by Basic Fun!, Inc. or K'NEX.

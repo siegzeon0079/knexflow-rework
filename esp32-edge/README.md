@@ -1,8 +1,8 @@
 # K'NEX Flow — ESP32-S3-N16R8 Edge Hardware Side Project
 
-Standalone investigation and workbench for **on-board ESP-SR offline voice recognition** (`WakeNet9` + `MultiNet6`) and **DVP camera MJPEG streaming & native Edge Vision** (Wi-Fi `:82/stream` MJPEG, fast integer color-blob tracking, 3-band optical line centroid following, and generic fiducial/bounding-box visual servoing) on the **ESP32-S3-DevKitC-1 N16R8** (`CAMERA_MODEL_ESP32S3_EYE`), driving the K'NEX Robotics Control Box (`VID: 0x2A3A`, `PID: 0x03E8`) over 12 Mbps USB-OTG (`EspUsbHost`).
+Standalone investigation and workbench for **on-board ESP-SR offline voice recognition** (`WakeNet9` + `MultiNet6`) and **DVP camera MJPEG streaming & native Edge Vision** (Wi-Fi `:82/stream` MJPEG, fast integer color-blob tracking, 3-band optical line centroid following, generic fiducial/bounding-box visual servoing, and **Chase** / stationary **Turret** tracking behaviors with `EDGE_INVERT` sync) on the **ESP32-S3-DevKitC-1 N16R8** (`CAMERA_MODEL_ESP32S3_EYE`), driving the K'NEX Robotics Control Box (`VID: 0x2A3A`, `PID: 0x03E8`) over 12 Mbps USB-OTG (`EspUsbHost`).
 
-> **Status:** Milestones E1–E5, E7, and Tasks E6.1 (`<= 100 ms` armed UART0/`:81` WS E-STOP) & E6.2 (`usb_ok: 1 -> 0 -> 1` USB-OTG hot-unplug in `2,905 ms` with `arm=0` failsafe) are verified live on hardware (`PASS`; **`23 / 24` Milestone tasks complete, `96%`**). Stage A (Vision Bench Soak), Stage B (K'NEX USB-OTG `usb_ok=1` + `:81` RFC 6455 WebSocket + `:82/stream` MJPEG coexistence, `1-hop SoftAP 192.168.4.1 :81 P95 = 19.12 ms < 25 ms`, multi-client `:81` stress), and Chrome browser workbench E2E verification are complete. Tasks `E6.3.1`/`E6.3.3` (physical prop/track lighting sweep) and Stage C (`INMP441` I2S microphone) remain pending hardware bench testing.
+> **Status:** Milestones E1–E5, E7, and Tasks E6.1 (`<= 100 ms` armed UART0/`:81` WS E-STOP) & E6.2 (`usb_ok: 1 -> 0 -> 1` USB-OTG hot-unplug in `2,905 ms` with `arm=0` failsafe) are verified live on hardware (`PASS`; **`23 / 24` Milestone tasks complete, `96%`**). Stage A (Vision Bench Soak), Stage B (K'NEX USB-OTG `usb_ok=1` + `:81` RFC 6455 WebSocket + `:82/stream` MJPEG coexistence, `1-hop SoftAP 192.168.4.1 :81 P95 = 19.12 ms < 25 ms`, multi-client `:81` stress), Chrome browser workbench E2E verification, and `E6.3.1` ambient lighting sweep logging are complete. Tasks `E6.3.3` (physical prop/track lighting sweep) and Stage C (`INMP441` I2S microphone) remain pending hardware bench testing.
 
 **Zero existing repository files are modified**—this side project lives completely inside `esp32-edge/` (modeled after `cad-viewer/`).
 
@@ -56,7 +56,7 @@ The workbench starts **DISARMED (DRY-RUN ONLY)** by default. Press **Spacebar** 
 
 ## Running Automated Unit Tests
 
-All 9 isolated test suites (`72/72` tests passing, pure Node.js):
+All 9 isolated test suites (`78/78` tests passing, pure Node.js):
 
 ```powershell
 node --test esp32-edge/tests/edge-vision.test.js esp32-edge/tests/mjpeg-server-parity.test.js esp32-edge/tests/mjpeg-stream-parser.test.js esp32-edge/tests/pinmap-and-budget.test.js esp32-edge/tests/serial-frame-codec.test.js esp32-edge/tests/soak-evaluator.test.js esp32-edge/tests/sr-audio-parity.test.js esp32-edge/tests/stream-metrics.test.js esp32-edge/tests/voice-commands.test.js
