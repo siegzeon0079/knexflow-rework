@@ -150,3 +150,46 @@ test('KnexPlatformBridge.isEsp32SoftApHost detects 192.168.4.1 and __KNEX_ESP32_
   assert.equal(KnexPlatformBridge.isEsp32SoftApHost({ location: { hostname: '127.0.0.1' } }), false);
   assert.equal(KnexPlatformBridge.isEsp32SoftApHost(null), false);
 });
+
+test('KnexPlatformBridge.saveExportFile routes through Tauri save_export_file IPC and defers blob revokeObjectURL', async () => {
+  const calls = [];
+  const tauriWin = {
+    __TAURI__: {
+      core: {
+        invoke: async (cmd, args) => {
+          calls.push({ cmd, args });
+          return 'C:\\Users\\Test\\Downloads\\frame.png';
+        },
+      },
+    },
+  };
+  const tauriRes = await KnexPlatformBridge.saveExportFile('frame.png', new Uint8Array([1, 2, 3]), 'image/png', { win: tauriWin, doc: null });
+  assert.equal(tauriRes.method, 'tauri-fs');
+  assert.equal(tauriRes.path, 'C:\\Users\\Test\\Downloads\\frame.png');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].cmd, 'save_export_file');
+  assert.equal(calls[0].args.fileName, 'frame.png');
+  assert.equal(Buffer.from(calls[0].args.contentBase64, 'base64').length, 3);
+
+  // When setTimeout is present on window, revokeObjectURL is deferred rather than synchronous
+  let revoked = false;
+  let scheduledDelay = null;
+  let scheduledFn = null;
+  const mockDoc = {
+    body: { appendChild: () => {}, removeChild: () => {} },
+    createElement: () => ({ href: '', download: '', click: () => {} }),
+  };
+  const mockWin = {
+    setTimeout: (fn, ms) => { scheduledFn = fn; scheduledDelay = ms; },
+    URL: {
+      createObjectURL: () => 'blob:deferred-1',
+      revokeObjectURL: () => { revoked = true; },
+    },
+  };
+  const blobRes = KnexPlatformBridge.saveExportFile('deferred.txt', 'hi', 'text/plain', { win: mockWin, doc: mockDoc });
+  assert.equal(blobRes.method, 'browser-blob');
+  assert.equal(revoked, false, 'revokeObjectURL should be deferred when setTimeout is available');
+  assert.equal(scheduledDelay, 60000);
+  scheduledFn();
+  assert.equal(revoked, true);
+});

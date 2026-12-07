@@ -876,3 +876,18 @@ test('Theme toggle button updates DOM state and persists in localStorage', async
   assert.equal(themeBtn.textContent, 'Light Theme');
   assert.equal(env.window.localStorage.getItem('knexflow.theme'), 'dark');
 });
+
+test('Blockly workspace configures local offline media sprites and vendor assets exist', () => {
+  const programmingJs = fs.readFileSync(path.join(__dirname, '..', 'js', 'programming.js'), 'utf8');
+  assert.match(programmingJs, /media:\s*'vendor\/blockly\/media\/'/);
+
+  const rootDir = path.join(__dirname, '..');
+  for (const rel of [
+    'vendor/blockly/media/sprites.png',
+    'vendor/blockly/media/sprites.svg',
+    'python/knexflow_library/web/vendor/blockly/media/sprites.png',
+    'python/knexflow_library/web/vendor/blockly/media/sprites.svg',
+  ]) {
+    assert.equal(fs.existsSync(path.join(rootDir, rel)), true, `Missing bundled Blockly media asset: ${rel}`);
+  }
+});

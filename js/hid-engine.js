@@ -629,6 +629,11 @@ class KnexHidEngine {
       return;
     }
     if (response.length < 2 || response[1] !== 0x4F) return;
+    if (active.expectedPrefix != null
+      && (response[0] === 0x41 || response[0] === 0x43 || response[0] === 0x49 || response[0] === 0x4D)
+      && response[0] !== active.expectedPrefix) {
+      return;
+    }
     this._ackQueue.shift();
     clearTimeout(active.timeout);
     this._teardownAckDispatcherIfIdle(this.device);
@@ -643,9 +648,21 @@ class KnexHidEngine {
     const device = this.device;
     this._ensureAckDispatcher(device);
 
+    const nameStr = typeof commandName === 'string' ? commandName : '';
+    const isRawChunkSlice = nameStr.includes('data at') || nameStr.includes('chunk for');
+    let expectedPrefix = null;
+    if (!isRawChunkSlice && report && report.length >= 2) {
+      if (report[0] === 0x4D && (report[1] === 0x41 || report[1] === 0x42 || report[1] === 0x43 || report[1] === 0x44 || report[1] === 0x45)) {
+        expectedPrefix = 0x4D;
+      } else if (report[0] === 0x43 && report[1] >= 0x41 && report[1] <= 0x48) {
+        expectedPrefix = 0x43;
+      }
+    }
+
     return new Promise((resolve, reject) => {
       const entry = {
         commandName,
+        expectedPrefix,
         lastResponse: null,
         timeout: null,
         resolve,

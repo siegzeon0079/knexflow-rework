@@ -45,6 +45,7 @@
   // Offline Audio / ISD2130 Synthesis & Sound Area Packing
   // ---------------------------------------------------------------------------
 
+  const FALLBACK_AUDIO_SAMPLE_RATE = 5333;
   const AUDIO_SAMPLE_RATE = 8000;
   const HIGH_QUALITY_AUDIO_SAMPLE_RATE = 16000;
   const NOTE_FREQS = Object.freeze({
@@ -215,7 +216,7 @@
     ];
   }
 
-  function preprocessAudioBlocks(xmlRoot, preferredSampleRate = HIGH_QUALITY_AUDIO_SAMPLE_RATE) {
+  function preprocessAudioBlocks(xmlRoot, preferredSampleRate = AUDIO_SAMPLE_RATE) {
     const encoder = getIsd2130Encoder();
     const audioCues = getAudioCues();
     const AUDIO_BLOCK_TYPES = [
@@ -352,16 +353,35 @@
       return { area, usableLength, checksum, payloads, descriptors, rewrites, sampleRate };
     };
 
-    const requestedRate = Number(preferredSampleRate) || HIGH_QUALITY_AUDIO_SAMPLE_RATE;
-    let encoded;
-    try {
-      encoded = encodeAtRate(requestedRate);
-    } catch (err) {
-      if (err instanceof RangeError && requestedRate > AUDIO_SAMPLE_RATE) {
-        encoded = encodeAtRate(AUDIO_SAMPLE_RATE);
-      } else {
-        throw err;
+    const requestedRate = Number(preferredSampleRate) || AUDIO_SAMPLE_RATE;
+    const candidateRates = [];
+    for (const rate of [
+      requestedRate,
+      ...(requestedRate > AUDIO_SAMPLE_RATE ? [AUDIO_SAMPLE_RATE] : []),
+      ...(requestedRate > FALLBACK_AUDIO_SAMPLE_RATE ? [FALLBACK_AUDIO_SAMPLE_RATE] : []),
+    ]) {
+      if (!candidateRates.includes(rate)) {
+        candidateRates.push(rate);
       }
+    }
+
+    let encoded;
+    let lastError;
+    for (const rate of candidateRates) {
+      try {
+        encoded = encodeAtRate(rate);
+        lastError = null;
+        break;
+      } catch (err) {
+        if (err instanceof RangeError) {
+          lastError = err;
+        } else {
+          throw err;
+        }
+      }
+    }
+    if (!encoded) {
+      throw lastError;
     }
 
     for (const rw of encoded.rewrites) {
@@ -1391,7 +1411,7 @@
     }
 
     const ir = new ProgramIR(programName);
-    let idCounter = 1;
+    let idCounter = 2;
     let labelCounter = 1;
     let nextVarId = 5; // 5..15 user registers
     const variables = {};

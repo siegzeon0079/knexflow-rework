@@ -25,7 +25,11 @@
     download.href = url;
     download.download = fileName;
     download.click();
-    URL.revokeObjectURL(url);
+    if (typeof setTimeout === 'function') {
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 60000);
+    } else {
+      URL.revokeObjectURL(url);
+    }
     return { saved: true, method: 'blob', fileName: fileName };
   }
 
@@ -38,7 +42,7 @@
     if (lcdEditor && Array.isArray(lcdEditor.frames) && typeof KnexImageEditor !== 'undefined') {
       for (let i = 0; i < lcdEditor.frames.length; i++) {
         const grid = lcdEditor.frames[i];
-        if (grid && grid.some(p => p !== 0)) {
+        if (grid && grid.some(row => row && row.some(p => p !== 0))) {
           const hex = Array.from(KnexImageEditor.encodeBitmapFrame(grid))
             .map(b => b.toString(16).padStart(2, '0')).join('');
           lcdFrames.push({ frame: i, hex: hex });
@@ -149,8 +153,11 @@
         });
 
         const json = JSON.stringify(bundle, null, 2);
-        await saveFile(`${fileBaseName}.knexproj`, json, 'application/json');
-        setProgramStatus(`Exported project "${fileBaseName}.knexproj".`, 'success');
+        const saveRes = await saveFile(`${fileBaseName}.knexproj`, json, 'application/json');
+        const statusMsg = saveRes && saveRes.path
+          ? `Exported project to ${saveRes.path}.`
+          : `Exported project "${fileBaseName}.knexproj".`;
+        setProgramStatus(statusMsg, 'success');
         return bundle;
       } catch (error) {
         setProgramStatus(`Could not export project: ${error.message}`, 'error');

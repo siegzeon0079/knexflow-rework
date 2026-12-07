@@ -143,3 +143,40 @@ test('KnexHidUploader.runDevelopmentProgram stages and calls startControlProgram
   assert.equal(res.started, true);
   assert.deepEqual(engine.startedWith, { force: true, singleStep: true });
 });
+
+test('KnexHidUploader.stageDevelopmentProgram sends direct WebHID ME sound reports strictly sequentially', async () => {
+  const events = [];
+  const engine = createMockEngine();
+  let inFlightSend = 0;
+  engine.device.sendReport = async (_reportId, packet) => {
+    inFlightSend += 1;
+    assert.equal(inFlightSend, 1, 'direct WebHID sendReport calls must not overlap concurrently');
+    events.push({ kind: 'send', firstTwo: [packet[0], packet[1]], len: packet.length });
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    inFlightSend -= 1;
+  };
+  const origAck = engine.sendCommandAndWaitForAck.bind(engine);
+  engine.sendCommandAndWaitForAck = async (packet, label) => {
+    assert.equal(inFlightSend, 0, 'ack wait must start only after preceding stream reports complete');
+    events.push({ kind: 'ack', label, firstByte: packet[0] });
+    return origAck(packet, label);
+  };
+
+  const cp = new Uint8Array(256).fill(0x22);
+  const sound = new Uint8Array(256).fill(0x77);
+  await KnexHidUploader.stageDevelopmentProgram(engine, {
+    controlProgram: cp,
+    controlProgramLength: 64,
+    soundArea: sound,
+    soundLength: 128,
+    programName: 'SeqSound'
+  });
+
+  const meHeaderIdx = events.findIndex((e) => e.kind === 'send' && e.firstTwo[0] === 0x4D && e.firstTwo[1] === 0x45);
+  assert.ok(meHeaderIdx >= 0, 'expected ME chunk header sendReport');
+  assert.equal(events[meHeaderIdx + 1].kind, 'send');
+  assert.equal(events[meHeaderIdx + 2].kind, 'send');
+  assert.equal(events[meHeaderIdx + 3].kind, 'send');
+  assert.equal(events[meHeaderIdx + 4].kind, 'ack');
+  assert.equal(events[meHeaderIdx + 4].label, 'Development sound data at 0');
+});

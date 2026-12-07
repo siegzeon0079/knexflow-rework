@@ -19,6 +19,42 @@
     return null;
   }
 
+  function getPlatformBridge() {
+    if (typeof KnexPlatformBridge !== 'undefined') return KnexPlatformBridge;
+    if (typeof require === 'function') {
+      try { return require('./platform-bridge.js'); } catch (_) {}
+    }
+    return null;
+  }
+
+  function hexToAbgr32(hex) {
+    const clean = String(hex || '#000000').replace('#', '');
+    const r = parseInt(clean.slice(0, 2), 16) || 0;
+    const g = parseInt(clean.slice(2, 4), 16) || 0;
+    const b = parseInt(clean.slice(4, 6), 16) || 0;
+    return ((0xFF << 24) | (b << 16) | (g << 8) | r) >>> 0;
+  }
+
+  function decodeDataUrlBytes(dataUrl) {
+    const commaIdx = String(dataUrl || '').indexOf(',');
+    if (commaIdx === -1) {
+      throw new Error('Canvas did not produce a valid PNG data URL.');
+    }
+    const b64 = dataUrl.slice(commaIdx + 1);
+    if (typeof atob === 'function') {
+      const binary = atob(b64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return bytes;
+    }
+    if (typeof Buffer !== 'undefined') {
+      return new Uint8Array(Buffer.from(b64, 'base64'));
+    }
+    throw new Error('Base64 decoder unavailable.');
+  }
+
   class KnexLcdStudioUi {
     constructor(options = {}) {
       this.imageEditorClass = options.imageEditorClass
@@ -31,6 +67,12 @@
       this.editor = null;
       this.theme = 'green';
       this.initialized = false;
+      this._canvasImageData = null;
+      this._canvasPixels32 = null;
+      this._virtualImageData = null;
+      this._virtualPixels32 = null;
+      this._renderRafId = null;
+      this._pendingGrid = null;
     }
 
     getEditor() {
@@ -60,8 +102,7 @@
             this.mirrorToVirtualLcd();
           },
           onCanvasUpdated: (grid) => {
-            this.renderCanvas(grid);
-            this.mirrorToVirtualLcd(grid);
+            this.scheduleRender(grid);
           }
         });
       }
@@ -81,6 +122,26 @@
       }
     }
 
+    scheduleRender(gridOverride = null) {
+      if (!this.editor) return;
+      this._pendingGrid = gridOverride || this.editor.getActiveGrid();
+      if (typeof requestAnimationFrame !== 'function') {
+        const grid = this._pendingGrid;
+        this._pendingGrid = null;
+        this.renderCanvas(grid);
+        this.mirrorToVirtualLcd(grid);
+        return;
+      }
+      if (this._renderRafId !== null) return;
+      this._renderRafId = requestAnimationFrame(() => {
+        this._renderRafId = null;
+        const grid = this._pendingGrid;
+        this._pendingGrid = null;
+        this.renderCanvas(grid);
+        this.mirrorToVirtualLcd(grid);
+      });
+    }
+
     renderCanvas(gridOverride = null) {
       if (!this.editor) return;
       const canvas = getEl('lcdPixelCanvas');
@@ -91,6 +152,39 @@
 
       const palette = this.getThemePalette(this.theme);
       const pixelSize = 4; // 128 * 4 = 512, 64 * 4 = 256
+
+      if (typeof ctx.createImageData === 'function' && typeof ctx.putImageData === 'function' && typeof Uint32Array !== 'undefined') {
+        const w = canvas.width || 512;
+        const h = canvas.height || 256;
+        if (!this._canvasImageData || this._canvasImageData.width !== w || this._canvasImageData.height !== h) {
+          this._canvasImageData = ctx.createImageData(w, h);
+          this._canvasPixels32 = new Uint32Array(this._canvasImageData.data.buffer);
+        }
+        const buf32 = this._canvasPixels32;
+        const bg32 = hexToAbgr32(palette.bg);
+        const off32 = hexToAbgr32(palette.dotOff);
+        const on32 = hexToAbgr32(palette.dotOn);
+        buf32.fill(bg32);
+
+        for (let y = 0; y < 64; y++) {
+          const row = grid[y];
+          const baseY = y * pixelSize;
+          for (let x = 0; x < 128; x++) {
+            const isOn = Boolean(row && row[x]);
+            const col32 = isOn ? on32 : off32;
+            const maxSpan = isOn ? pixelSize : pixelSize - 1;
+            const baseX = x * pixelSize;
+            for (let sy = 0; sy < maxSpan; sy++) {
+              const rowOff = (baseY + sy) * w + baseX;
+              for (let sx = 0; sx < maxSpan; sx++) {
+                buf32[rowOff + sx] = col32;
+              }
+            }
+          }
+        }
+        ctx.putImageData(this._canvasImageData, 0, 0);
+        return;
+      }
 
       ctx.fillStyle = palette.bg;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -122,6 +216,39 @@
       const h = virtualCanvas.height;
       const pixelW = w / 128;
       const pixelH = h / 64;
+
+      if (typeof ctx.createImageData === 'function' && typeof ctx.putImageData === 'function' && typeof Uint32Array !== 'undefined') {
+        if (!this._virtualImageData || this._virtualImageData.width !== w || this._virtualImageData.height !== h) {
+          this._virtualImageData = ctx.createImageData(w, h);
+          this._virtualPixels32 = new Uint32Array(this._virtualImageData.data.buffer);
+        }
+        const buf32 = this._virtualPixels32;
+        const bg32 = hexToAbgr32(palette.bg);
+        const on32 = hexToAbgr32(palette.dotOn);
+        buf32.fill(bg32);
+
+        const cellW = Math.max(1, Math.ceil(pixelW));
+        const cellH = Math.max(1, Math.ceil(pixelH));
+        for (let y = 0; y < 64; y++) {
+          const row = grid[y];
+          if (!row) continue;
+          const py0 = Math.floor(y * pixelH);
+          const py1 = Math.min(h, py0 + cellH);
+          for (let x = 0; x < 128; x++) {
+            if (!row[x]) continue;
+            const px0 = Math.floor(x * pixelW);
+            const px1 = Math.min(w, px0 + cellW);
+            for (let py = py0; py < py1; py++) {
+              const rowOff = py * w;
+              for (let px = px0; px < px1; px++) {
+                buf32[rowOff + px] = on32;
+              }
+            }
+          }
+        }
+        ctx.putImageData(this._virtualImageData, 0, 0);
+        return;
+      }
 
       ctx.fillStyle = palette.bg;
       ctx.fillRect(0, 0, w, h);
@@ -174,6 +301,41 @@
       };
     }
 
+    syncTextOptionsFromUi() {
+      if (!this.editor || typeof this.editor.setTextOptions !== 'function') return null;
+      const textInput = getEl('lcdTextInput');
+      const scaleSelect = getEl('lcdTextScaleSelect');
+      const modeSelect = getEl('lcdTextModeSelect');
+      const modeRaw = modeSelect ? modeSelect.value : '1';
+      const color = modeRaw === 'invert' ? 'invert' : (modeRaw === '0' ? 0 : 1);
+      const scale = scaleSelect ? (parseInt(scaleSelect.value, 10) || 1) : 1;
+      const text = textInput ? textInput.value : (this.editor.textOptions ? this.editor.textOptions.text : 'HELLO');
+      this.editor.setTextOptions({ text, scale, color });
+      return this.editor.textOptions;
+    }
+
+    updateTextToolVisibility() {
+      const bar = getEl('lcdTextOptionsBar');
+      if (!bar || !this.editor) return;
+      if (bar.classList && typeof bar.classList.toggle === 'function') {
+        bar.classList.toggle('hidden', this.editor.currentTool !== 'text');
+      }
+    }
+
+    stopAnimation() {
+      if (this.editor && this.editor.isPlaying) {
+        this.editor.stopAnimation();
+      }
+      const playAnimBtn = getEl('lcdPlayAnimBtn');
+      if (playAnimBtn) {
+        if (playAnimBtn.classList) {
+          playAnimBtn.classList.remove('bg-amber-800', 'text-amber-100');
+          playAnimBtn.classList.add('bg-emerald-950/70', 'text-emerald-200');
+        }
+        playAnimBtn.innerHTML = '<span>▶ PLAY ANIMATION</span>';
+      }
+    }
+
     setupUi() {
       const frameSelect = getEl('lcdFrameSelect');
       if (frameSelect && frameSelect.options && frameSelect.options.length === 0) {
@@ -207,19 +369,51 @@
       }
 
       const copyFrameBtn = getEl('lcdCopyFrameBtn');
+      const copyFrameBar = getEl('lcdCopyFrameBar');
+      const copyTargetSelect = getEl('lcdCopyTargetSelect');
+      const copyPromptLabel = getEl('lcdCopyFramePromptLabel');
+      const copyConfirmBtn = getEl('lcdCopyFrameConfirmBtn');
+      const copyCancelBtn = getEl('lcdCopyFrameCancelBtn');
+      if (copyTargetSelect && copyTargetSelect.options && copyTargetSelect.options.length === 0) {
+        for (let i = 0; i < 32; i++) {
+          const hex = '0x' + i.toString(16).toUpperCase().padStart(2, '0');
+          copyTargetSelect.appendChild(new Option(`Frame ${i} (${hex})`, String(i)));
+        }
+      }
       if (copyFrameBtn) {
         copyFrameBtn.addEventListener('click', () => {
           if (!this.editor) return;
           const cur = this.editor.activeFrameIndex;
-          const targetStr = window.prompt(`Copy Frame ${cur} to destination frame (0..31):`, String((cur + 1) % 32));
-          if (targetStr === null) return;
-          const target = parseInt(targetStr, 10);
+          const suggested = (cur + 1) % 32;
+          if (copyFrameBar && copyTargetSelect) {
+            copyTargetSelect.value = String(suggested);
+            if (copyPromptLabel) copyPromptLabel.textContent = `COPY FRAME ${cur} TO:`;
+            if (copyFrameBar.classList) copyFrameBar.classList.remove('hidden');
+            this.setStatus(`Select destination frame to copy Frame ${cur}.`);
+          } else {
+            this.editor.copyFrame(cur, suggested);
+            this.setStatus(`Copied Frame ${cur} to Frame ${suggested}.`);
+          }
+        });
+      }
+      if (copyConfirmBtn) {
+        copyConfirmBtn.addEventListener('click', () => {
+          if (!this.editor || !copyTargetSelect) return;
+          const cur = this.editor.activeFrameIndex;
+          const target = parseInt(copyTargetSelect.value, 10);
           if (!isNaN(target) && target >= 0 && target < 32) {
             this.editor.copyFrame(cur, target);
             this.setStatus(`Copied Frame ${cur} to Frame ${target}.`);
           } else {
             this.setStatus('Invalid target frame: must be between 0 and 31.', 'warning');
           }
+          if (copyFrameBar && copyFrameBar.classList) copyFrameBar.classList.add('hidden');
+        });
+      }
+      if (copyCancelBtn) {
+        copyCancelBtn.addEventListener('click', () => {
+          if (copyFrameBar && copyFrameBar.classList) copyFrameBar.classList.add('hidden');
+          this.setStatus('Copy frame cancelled.');
         });
       }
 
@@ -266,10 +460,54 @@
             if (!tool || !this.editor) return;
             this.editor.currentTool = tool;
             toolButtons.forEach((b) => b.classList.toggle('active', b === btn));
-            this.setStatus(`Selected tool: ${tool}.`);
+            this.updateTextToolVisibility();
+            if (tool === 'text') {
+              this.syncTextOptionsFromUi();
+              const textInput = getEl('lcdTextInput');
+              if (textInput && typeof textInput.focus === 'function') {
+                textInput.focus();
+                if (typeof textInput.select === 'function') textInput.select();
+              }
+              this.setStatus('Text tool active: click or drag on the LCD to place text.');
+            } else {
+              this.renderCanvas();
+              this.setStatus(`Selected tool: ${tool}.`);
+            }
           });
         });
       }
+
+      const textInput = getEl('lcdTextInput');
+      if (textInput) {
+        textInput.addEventListener('input', () => this.syncTextOptionsFromUi());
+      }
+      const textScaleSelect = getEl('lcdTextScaleSelect');
+      if (textScaleSelect) {
+        textScaleSelect.addEventListener('change', () => this.syncTextOptionsFromUi());
+      }
+      const textModeSelect = getEl('lcdTextModeSelect');
+      if (textModeSelect) {
+        textModeSelect.addEventListener('change', () => this.syncTextOptionsFromUi());
+      }
+      const textCenterBtn = getEl('lcdTextCenterBtn');
+      if (textCenterBtn) {
+        textCenterBtn.addEventListener('click', () => {
+          if (!this.editor) return;
+          const opts = this.syncTextOptionsFromUi() || this.editor.textOptions || { text: 'HELLO', scale: 1, color: 1 };
+          if (!opts.text) {
+            this.setStatus('Enter text before stamping.', 'warning');
+            return;
+          }
+          const measure = this.imageEditorClass && typeof this.imageEditorClass.measureText === 'function'
+            ? this.imageEditorClass.measureText(opts.text, opts)
+            : { width: opts.text.length * 6 * (opts.scale || 1), height: 7 * (opts.scale || 1) };
+          const cx = Math.floor((128 - measure.width) / 2);
+          const cy = Math.floor((64 - measure.height) / 2);
+          this.editor.drawText(cx, cy, opts.text, opts);
+          this.setStatus(`Stamped "${opts.text}" centered at (${cx}, ${cy}).`);
+        });
+      }
+      this.updateTextToolVisibility();
 
       const invertBtn = getEl('lcdInvertBtn');
       if (invertBtn) {
@@ -321,11 +559,7 @@
         playAnimBtn.addEventListener('click', () => {
           if (!this.editor) return;
           if (this.editor.isPlaying) {
-            this.editor.stopAnimation();
-            playAnimBtn.classList.remove('bg-amber-800', 'text-amber-100');
-            playAnimBtn.classList.add('bg-emerald-950/70', 'text-emerald-200');
-            playAnimBtn.innerHTML = '<i data-lucide="play" class="w-3.5 h-3.5"></i><span>PLAY ANIMATION</span>';
-            if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+            this.stopAnimation();
             this.setStatus('Animation stopped.');
           } else {
             const fps = fpsInput ? Math.max(1, Math.min(15, parseInt(fpsInput.value, 10) || 4)) : 4;
@@ -335,8 +569,7 @@
             });
             playAnimBtn.classList.remove('bg-emerald-950/70', 'text-emerald-200');
             playAnimBtn.classList.add('bg-amber-800', 'text-amber-100');
-            playAnimBtn.innerHTML = '<i data-lucide="square" class="w-3.5 h-3.5"></i><span>STOP ANIMATION</span>';
-            if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+            playAnimBtn.innerHTML = '<span>■ STOP ANIMATION</span>';
             this.setStatus(`Animation running at ${fps} FPS.`);
           }
         });
@@ -347,34 +580,55 @@
       if (canvas) {
         const getPixelCoords = (e) => {
           const rect = canvas.getBoundingClientRect();
+          if (!rect || !Number.isFinite(rect.width) || !Number.isFinite(rect.height) || rect.width <= 0 || rect.height <= 0) {
+            return null;
+          }
           const scaleX = canvas.width / rect.width;
           const scaleY = canvas.height / rect.height;
           const clientX = e.clientX !== undefined ? e.clientX : (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
           const clientY = e.clientY !== undefined ? e.clientY : (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
           const x = Math.max(0, Math.min(127, Math.floor(((clientX - rect.left) * scaleX) / 4)));
           const y = Math.max(0, Math.min(63, Math.floor(((clientY - rect.top) * scaleY) / 4)));
+          if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
           return { x, y };
         };
 
         canvas.addEventListener('pointerdown', (e) => {
           if (!this.editor) return;
+          const coords = getPixelCoords(e);
+          if (!coords) return;
           try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
-          const { x, y } = getPixelCoords(e);
-          this.editor.startPointerDraw(x, y);
+          if (this.editor.currentTool === 'text') {
+            const opts = this.syncTextOptionsFromUi();
+            if (!opts || !opts.text) {
+              this.setStatus('Enter text in the Text bar before placing it on the LCD.', 'warning');
+              return;
+            }
+          }
+          this.editor.startPointerDraw(coords.x, coords.y);
         });
 
         canvas.addEventListener('pointermove', (e) => {
-          const { x, y } = getPixelCoords(e);
-          if (coordsBadge) coordsBadge.textContent = `X: ${x}, Y: ${y}`;
+          const coords = getPixelCoords(e);
+          if (!coords) return;
+          if (coordsBadge) coordsBadge.textContent = `X: ${coords.x}, Y: ${coords.y}`;
           if (this.editor && this.editor.isDrawing) {
-            this.editor.movePointerDraw(x, y);
+            this.editor.movePointerDraw(coords.x, coords.y);
+          } else if (this.editor && this.editor.currentTool === 'text' && typeof this.editor.previewText === 'function') {
+            this.syncTextOptionsFromUi();
+            this.scheduleRender(this.editor.previewText(coords.x, coords.y));
           }
         });
 
         const handlePointerEnd = (e) => {
           if (this.editor && this.editor.isDrawing) {
-            const { x, y } = getPixelCoords(e);
+            const coords = getPixelCoords(e);
+            const x = coords ? coords.x : (this.editor.dragStart ? this.editor.dragStart.x : 0);
+            const y = coords ? coords.y : (this.editor.dragStart ? this.editor.dragStart.y : 0);
             this.editor.endPointerDraw(x, y);
+            if (this.editor.currentTool === 'text' && this.editor.textOptions && this.editor.textOptions.text) {
+              this.setStatus(`Stamped "${this.editor.textOptions.text}" at (${x}, ${y}).`);
+            }
           }
           try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
         };
@@ -382,6 +636,9 @@
         canvas.addEventListener('pointercancel', handlePointerEnd);
         canvas.addEventListener('pointerleave', () => {
           if (coordsBadge) coordsBadge.textContent = 'X: --, Y: --';
+          if (this.editor && !this.editor.isDrawing && this.editor.currentTool === 'text') {
+            this.renderCanvas();
+          }
         });
       }
 
@@ -418,18 +675,39 @@
 
       const downloadPngBtn = getEl('lcdDownloadPngBtn');
       if (downloadPngBtn) {
-        downloadPngBtn.addEventListener('click', () => {
+        downloadPngBtn.addEventListener('click', async () => {
           if (!this.editor) return;
           const canvasEl = getEl('lcdPixelCanvas');
-          if (!canvasEl) return;
-          const dataUrl = canvasEl.toDataURL('image/png');
-          const a = document.createElement('a');
-          a.href = dataUrl;
-          a.download = `knex_lcd_frame_${this.editor.activeFrameIndex}.png`;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          this.setStatus(`Exported Frame ${this.editor.activeFrameIndex} as PNG.`);
+          if (!canvasEl || typeof canvasEl.toDataURL !== 'function') return;
+          try {
+            this.renderCanvas();
+            const dataUrl = canvasEl.toDataURL('image/png');
+            const pngBytes = decodeDataUrlBytes(dataUrl);
+            const frameIdx = this.editor.activeFrameIndex;
+            const fileName = `knex_lcd_frame_${frameIdx}.png`;
+            const bridge = getPlatformBridge();
+            if (bridge && typeof bridge.saveExportFile === 'function') {
+              const res = await bridge.saveExportFile(fileName, pngBytes, 'image/png');
+              if (res && res.path) {
+                this.setStatus(`Exported Frame ${frameIdx} PNG to ${res.path}.`);
+              } else {
+                this.setStatus(`Exported Frame ${frameIdx} as ${fileName}.`);
+              }
+            } else {
+              const blob = new Blob([pngBytes], { type: 'image/png' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = fileName;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 60000);
+              this.setStatus(`Exported Frame ${frameIdx} as PNG.`);
+            }
+          } catch (err) {
+            this.setStatus(`PNG export failed: ${err && err.message ? err.message : err}`, 'error');
+          }
         });
       }
 
@@ -439,19 +717,29 @@
           const file = e.target.files && e.target.files[0];
           if (!file || !this.editor) return;
           const reader = new FileReader();
+          reader.onerror = () => {
+            this.setStatus('Failed to read selected image file.', 'error');
+          };
           reader.onload = (event) => {
             const img = new Image();
+            img.onerror = () => {
+              this.setStatus('Could not decode selected image file.', 'error');
+            };
             img.onload = () => {
-              const tempCanvas = document.createElement('canvas');
-              tempCanvas.width = 128;
-              tempCanvas.height = 64;
-              const tempCtx = tempCanvas.getContext('2d');
-              tempCtx.fillStyle = '#ffffff';
-              tempCtx.fillRect(0, 0, 128, 64);
-              tempCtx.drawImage(img, 0, 0, 128, 64);
-              const imageData = tempCtx.getImageData(0, 0, 128, 64);
-              this.editor.loadFromImageData(imageData, 128, 'floyd-steinberg');
-              this.setStatus(`Imported and dithered image into Frame ${this.editor.activeFrameIndex}.`);
+              try {
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = 128;
+                tempCanvas.height = 64;
+                const tempCtx = tempCanvas.getContext('2d');
+                tempCtx.fillStyle = '#ffffff';
+                tempCtx.fillRect(0, 0, 128, 64);
+                tempCtx.drawImage(img, 0, 0, 128, 64);
+                const imageData = tempCtx.getImageData(0, 0, 128, 64);
+                this.editor.loadFromImageData(imageData, 128, 'floyd-steinberg');
+                this.setStatus(`Imported and dithered image into Frame ${this.editor.activeFrameIndex}.`);
+              } catch (err) {
+                this.setStatus(`Image import failed: ${err && err.message ? err.message : err}`, 'error');
+              }
             };
             img.src = event.target.result;
           };

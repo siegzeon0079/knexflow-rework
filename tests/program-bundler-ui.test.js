@@ -120,6 +120,37 @@ test('KnexProgramBundlerUi imports .knexproj file and restores editor state', as
   });
 });
 
+test('KnexProgramBundlerUi.extractLcdFrames exports only non-empty frames', async () => {
+  const KnexImageEditor = require('../js/image-editor.js');
+  const prevGlobal = global.KnexImageEditor;
+  global.KnexImageEditor = KnexImageEditor;
+  try {
+    const editor = new KnexImageEditor({ preset: 'blank' });
+    editor.setActiveFrame(2);
+    editor.setPixel(0, 0, 1);
+
+    const h = KnexProgramBundlerUi.create({
+      getBundler: () => KnexProjectBundler,
+      getEditorState: () => ({ name: 'LcdCheck', editorMode: 'text', text: 'wait 1', blocklyXml: '', slot: 0 }),
+      setEditorState: () => {},
+      saveProgram: () => true,
+      refreshSavedPrograms: () => {},
+      setProgramStatus: () => {},
+      validateProgramXml: () => ({}),
+      readSavedPrograms: () => [],
+      restorePrograms: () => {},
+      getLcdStudioUi: () => ({ getEditor: () => editor }),
+      saveFile: async () => ({ saved: true }),
+    });
+
+    const bundle = await h.exportProject();
+    assert.equal(bundle.assets.lcdFrames.length, 1);
+    assert.equal(bundle.assets.lcdFrames[0].frame, 2);
+  } finally {
+    global.KnexImageEditor = prevGlobal;
+  }
+});
+
 test('KnexProgramBundlerUi exports and imports .xml programs with fallback to Blocks mode', async () => {
   const hExport = createHarness();
   const exported = await hExport.ui.exportProgramXml();

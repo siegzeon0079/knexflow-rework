@@ -101,6 +101,9 @@
    * Bresenham's line algorithm.
    */
   function drawLineOnGrid(grid, x0, y0, x1, y1, color = 1) {
+    if (!Number.isFinite(x0) || !Number.isFinite(y0) || !Number.isFinite(x1) || !Number.isFinite(y1)) {
+      return;
+    }
     x0 = Math.round(x0);
     y0 = Math.round(y0);
     x1 = Math.round(x1);
@@ -111,8 +114,10 @@
     const sx = x0 < x1 ? 1 : -1;
     const sy = y0 < y1 ? 1 : -1;
     let err = dx + dy;
+    let steps = 0;
+    const maxSteps = FRAME_WIDTH + FRAME_HEIGHT + 8;
 
-    while (true) {
+    while (steps++ < maxSteps) {
       if (x0 >= 0 && x0 < FRAME_WIDTH && y0 >= 0 && y0 < FRAME_HEIGHT) {
         grid[y0][x0] = color ? 1 : 0;
       }
@@ -133,6 +138,9 @@
    * Draw a rectangle (outline or filled).
    */
   function drawRectOnGrid(grid, x, y, w, h, fill = false, color = 1) {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(w) || !Number.isFinite(h)) {
+      return;
+    }
     x = Math.round(x);
     y = Math.round(y);
     w = Math.round(w);
@@ -157,6 +165,9 @@
    * Draw a circle (outline or filled).
    */
   function drawCircleOnGrid(grid, cx, cy, radius, fill = false, color = 1) {
+    if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(radius)) {
+      return;
+    }
     cx = Math.round(cx);
     cy = Math.round(cy);
     radius = Math.max(0, Math.round(radius));
@@ -180,6 +191,191 @@
         }
       }
     }
+  }
+
+  /**
+   * 5x7 Monochrome Bitmap Font covering printable ASCII 32..126.
+   * Each glyph is 7 rows of 5-bit integers (bit 4 = leftmost col, bit 0 = rightmost col).
+   */
+  const BITMAP_FONT_5X7 = Object.freeze({
+    ' ': [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+    '!': [0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04],
+    '"': [0x0A, 0x0A, 0x0A, 0x00, 0x00, 0x00, 0x00],
+    '#': [0x0A, 0x0A, 0x1F, 0x0A, 0x1F, 0x0A, 0x0A],
+    '$': [0x04, 0x0F, 0x14, 0x0E, 0x05, 0x1E, 0x04],
+    '%': [0x18, 0x19, 0x02, 0x04, 0x08, 0x13, 0x03],
+    '&': [0x0C, 0x12, 0x14, 0x08, 0x15, 0x12, 0x0D],
+    "'": [0x04, 0x04, 0x08, 0x00, 0x00, 0x00, 0x00],
+    '(': [0x02, 0x04, 0x08, 0x08, 0x08, 0x04, 0x02],
+    ')': [0x08, 0x04, 0x02, 0x02, 0x02, 0x04, 0x08],
+    '*': [0x00, 0x04, 0x15, 0x0E, 0x15, 0x04, 0x00],
+    '+': [0x00, 0x04, 0x04, 0x1F, 0x04, 0x04, 0x00],
+    ',': [0x00, 0x00, 0x00, 0x00, 0x04, 0x04, 0x08],
+    '-': [0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00],
+    '.': [0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C],
+    '/': [0x01, 0x01, 0x02, 0x04, 0x08, 0x10, 0x10],
+    '0': [0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E],
+    '1': [0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E],
+    '2': [0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F],
+    '3': [0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E],
+    '4': [0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02],
+    '5': [0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E],
+    '6': [0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E],
+    '7': [0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08],
+    '8': [0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E],
+    '9': [0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C],
+    ':': [0x00, 0x0C, 0x0C, 0x00, 0x0C, 0x0C, 0x00],
+    ';': [0x00, 0x0C, 0x0C, 0x00, 0x0C, 0x04, 0x08],
+    '<': [0x02, 0x04, 0x08, 0x10, 0x08, 0x04, 0x02],
+    '=': [0x00, 0x00, 0x1F, 0x00, 0x1F, 0x00, 0x00],
+    '>': [0x08, 0x04, 0x02, 0x01, 0x02, 0x04, 0x08],
+    '?': [0x0E, 0x11, 0x01, 0x02, 0x04, 0x00, 0x04],
+    '@': [0x0E, 0x11, 0x17, 0x15, 0x17, 0x10, 0x0E],
+    'A': [0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11],
+    'B': [0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E],
+    'C': [0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E],
+    'D': [0x1C, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1C],
+    'E': [0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F],
+    'F': [0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10],
+    'G': [0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F],
+    'H': [0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11],
+    'I': [0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E],
+    'J': [0x07, 0x02, 0x02, 0x02, 0x02, 0x12, 0x0C],
+    'K': [0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11],
+    'L': [0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F],
+    'M': [0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11],
+    'N': [0x11, 0x11, 0x19, 0x15, 0x13, 0x11, 0x11],
+    'O': [0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E],
+    'P': [0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10],
+    'Q': [0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D],
+    'R': [0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11],
+    'S': [0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E],
+    'T': [0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04],
+    'U': [0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E],
+    'V': [0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04],
+    'W': [0x11, 0x11, 0x11, 0x15, 0x15, 0x15, 0x0A],
+    'X': [0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11],
+    'Y': [0x11, 0x11, 0x11, 0x0A, 0x04, 0x04, 0x04],
+    'Z': [0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F],
+    '[': [0x0E, 0x08, 0x08, 0x08, 0x08, 0x08, 0x0E],
+    '\\': [0x10, 0x10, 0x08, 0x04, 0x02, 0x01, 0x01],
+    ']': [0x0E, 0x02, 0x02, 0x02, 0x02, 0x02, 0x0E],
+    '^': [0x04, 0x0A, 0x11, 0x00, 0x00, 0x00, 0x00],
+    '_': [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1F],
+    '`': [0x08, 0x04, 0x02, 0x00, 0x00, 0x00, 0x00],
+    'a': [0x00, 0x00, 0x0E, 0x01, 0x0F, 0x11, 0x0F],
+    'b': [0x10, 0x10, 0x16, 0x19, 0x11, 0x11, 0x1E],
+    'c': [0x00, 0x00, 0x0E, 0x10, 0x10, 0x11, 0x0E],
+    'd': [0x01, 0x01, 0x0D, 0x13, 0x11, 0x11, 0x0F],
+    'e': [0x00, 0x00, 0x0E, 0x11, 0x1F, 0x10, 0x0E],
+    'f': [0x06, 0x09, 0x08, 0x1C, 0x08, 0x08, 0x08],
+    'g': [0x00, 0x0F, 0x11, 0x11, 0x0F, 0x01, 0x0E],
+    'h': [0x10, 0x10, 0x16, 0x19, 0x11, 0x11, 0x11],
+    'i': [0x04, 0x00, 0x0C, 0x04, 0x04, 0x04, 0x0E],
+    'j': [0x02, 0x00, 0x06, 0x02, 0x02, 0x12, 0x0C],
+    'k': [0x10, 0x10, 0x12, 0x14, 0x18, 0x14, 0x12],
+    'l': [0x0C, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E],
+    'm': [0x00, 0x00, 0x1A, 0x15, 0x15, 0x11, 0x11],
+    'n': [0x00, 0x00, 0x16, 0x19, 0x11, 0x11, 0x11],
+    'o': [0x00, 0x00, 0x0E, 0x11, 0x11, 0x11, 0x0E],
+    'p': [0x00, 0x00, 0x1E, 0x11, 0x1E, 0x10, 0x10],
+    'q': [0x00, 0x00, 0x0D, 0x13, 0x0F, 0x01, 0x01],
+    'r': [0x00, 0x00, 0x16, 0x19, 0x10, 0x10, 0x10],
+    's': [0x00, 0x00, 0x0E, 0x10, 0x0E, 0x01, 0x1E],
+    't': [0x08, 0x08, 0x1C, 0x08, 0x08, 0x09, 0x06],
+    'u': [0x00, 0x00, 0x11, 0x11, 0x11, 0x13, 0x0D],
+    'v': [0x00, 0x00, 0x11, 0x11, 0x11, 0x0A, 0x04],
+    'w': [0x00, 0x00, 0x11, 0x11, 0x15, 0x15, 0x0A],
+    'x': [0x00, 0x00, 0x11, 0x0A, 0x04, 0x0A, 0x11],
+    'y': [0x00, 0x00, 0x11, 0x11, 0x0F, 0x01, 0x0E],
+    'z': [0x00, 0x00, 0x1F, 0x02, 0x04, 0x08, 0x1F],
+    '{': [0x02, 0x04, 0x04, 0x08, 0x04, 0x04, 0x02],
+    '|': [0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04],
+    '}': [0x08, 0x04, 0x04, 0x02, 0x04, 0x04, 0x08],
+    '~': [0x00, 0x00, 0x08, 0x15, 0x02, 0x00, 0x00],
+  });
+
+  /**
+   * Measure pixel bounding box of text rendered with the 5x7 bitmap font.
+   */
+  function measureTextOnGrid(text, options = {}) {
+    const str = String(text ?? '');
+    const scale = Math.max(1, Math.min(4, Math.round(Number(options.scale) || 1)));
+    const letterSpacing = options.letterSpacing !== undefined ? Number(options.letterSpacing) : 1;
+    const lineSpacing = options.lineSpacing !== undefined ? Number(options.lineSpacing) : 2;
+    if (str.length === 0) {
+      return { width: 0, height: 0, lines: [] };
+    }
+    const lines = str.split(/\r?\n/);
+    let maxWidth = 0;
+    for (const line of lines) {
+      if (line.length > 0) {
+        const w = line.length * (5 * scale) + Math.max(0, line.length - 1) * (letterSpacing * scale);
+        if (w > maxWidth) maxWidth = w;
+      }
+    }
+    const height = lines.length * (7 * scale) + Math.max(0, lines.length - 1) * (lineSpacing * scale);
+    return { width: maxWidth, height, lines };
+  }
+
+  /**
+   * Render crisp 5x7 bitmap text onto a 128x64 pixel grid.
+   * Supports color: 1/'on' (draw), 0/'off' (erase), or 'invert'.
+   */
+  function drawTextOnGrid(grid, x, y, text, options = {}) {
+    const dims = measureTextOnGrid(text, options);
+    if (dims.lines.length === 0) return dims;
+
+    const scale = Math.max(1, Math.min(4, Math.round(Number(options.scale) || 1)));
+    const letterSpacing = options.letterSpacing !== undefined ? Number(options.letterSpacing) : 1;
+    const lineSpacing = options.lineSpacing !== undefined ? Number(options.lineSpacing) : 2;
+    const rawColor = options.color !== undefined ? options.color : 1;
+    const mode = rawColor === 'invert'
+      ? 'invert'
+      : ((rawColor === 0 || rawColor === '0' || rawColor === 'off' || rawColor === false) ? 0 : 1);
+    const align = options.align || 'left';
+    const baseX = Math.round(x);
+    const baseY = Math.round(y);
+    const stepX = (5 + letterSpacing) * scale;
+    const stepY = (7 + lineSpacing) * scale;
+
+    for (let li = 0; li < dims.lines.length; li++) {
+      const line = dims.lines[li];
+      const lineWidth = line.length > 0
+        ? line.length * (5 * scale) + Math.max(0, line.length - 1) * (letterSpacing * scale)
+        : 0;
+      let startX = baseX;
+      if (align === 'center') startX = baseX + Math.floor((dims.width - lineWidth) / 2);
+      else if (align === 'right') startX = baseX + (dims.width - lineWidth);
+      const lineY = baseY + li * stepY;
+
+      for (let ci = 0; ci < line.length; ci++) {
+        const ch = line[ci];
+        const glyph = BITMAP_FONT_5X7[ch] || BITMAP_FONT_5X7['?'];
+        const gx = startX + ci * stepX;
+
+        for (let row = 0; row < 7; row++) {
+          const bits = glyph[row];
+          for (let col = 0; col < 5; col++) {
+            if ((bits & (1 << (4 - col))) === 0) continue;
+            for (let sy = 0; sy < scale; sy++) {
+              const py = lineY + row * scale + sy;
+              if (py < 0 || py >= FRAME_HEIGHT) continue;
+              for (let sx = 0; sx < scale; sx++) {
+                const px = gx + col * scale + sx;
+                if (px < 0 || px >= FRAME_WIDTH) continue;
+                if (mode === 'invert') {
+                  grid[py][px] = grid[py][px] ? 0 : 1;
+                } else {
+                  grid[py][px] = mode;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return dims;
   }
 
   /**
@@ -300,8 +496,9 @@
       const initialPreset = options.preset && PRESETS[options.preset] ? options.preset : 'robot_eyes_neutral';
       this.frames[0] = PRESETS[initialPreset]();
 
-      this.currentTool = options.tool || 'pencil'; // 'pencil', 'eraser', 'line', 'rect', 'rect_fill', 'circle', 'circle_fill'
+      this.currentTool = options.tool || 'pencil'; // 'pencil', 'eraser', 'line', 'rect', 'rect_fill', 'circle', 'circle_fill', 'text'
       this.brushSize = 1;
+      this.textOptions = { text: 'HELLO', scale: 1, color: 1, align: 'left' };
       this.isDrawing = false;
       this.dragStart = null;
       this.previewGrid = null;
@@ -431,9 +628,47 @@
       }
     }
 
+    setTextOptions(partial = {}) {
+      if (!partial || typeof partial !== 'object') return;
+      if (partial.text !== undefined) this.textOptions.text = String(partial.text);
+      if (partial.scale !== undefined) {
+        this.textOptions.scale = Math.max(1, Math.min(4, Math.round(Number(partial.scale) || 1)));
+      }
+      if (partial.color !== undefined) this.textOptions.color = partial.color;
+      if (partial.align !== undefined) this.textOptions.align = partial.align;
+    }
+
+    drawText(x, y, text, options = {}) {
+      const str = String(text ?? '');
+      if (!str) return { width: 0, height: 0, lines: [] };
+      const merged = { ...this.textOptions, ...options };
+      this.pushHistory();
+      const dims = drawTextOnGrid(this.getActiveGrid(), x, y, str, merged);
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getActiveGrid());
+      return dims;
+    }
+
+    previewText(x, y) {
+      const base = this.previewGrid || this.getActiveGrid();
+      const temp = cloneGrid(base);
+      if (this.textOptions && this.textOptions.text) {
+        drawTextOnGrid(temp, x, y, this.textOptions.text, this.textOptions);
+      }
+      return temp;
+    }
+
     // Pointer events on editor canvas
     startPointerDraw(x, y) {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
       if (x < 0 || x >= FRAME_WIDTH || y < 0 || y >= FRAME_HEIGHT) return;
+      if (this.currentTool === 'text') {
+        if (!this.textOptions || !this.textOptions.text) return;
+        this.isDrawing = true;
+        this.dragStart = { x, y };
+        this.previewGrid = cloneGrid(this.getActiveGrid());
+        if (this.onCanvasUpdated) this.onCanvasUpdated(this.previewText(x, y));
+        return;
+      }
       this.pushHistory();
       this.isDrawing = true;
       this.dragStart = { x, y };
@@ -452,9 +687,14 @@
     }
 
     movePointerDraw(x, y) {
-      if (!this.isDrawing) return;
+      if (!this.isDrawing || !Number.isFinite(x) || !Number.isFinite(y)) return;
       x = Math.max(0, Math.min(FRAME_WIDTH - 1, x));
       y = Math.max(0, Math.min(FRAME_HEIGHT - 1, y));
+
+      if (this.currentTool === 'text' && this.previewGrid) {
+        if (this.onCanvasUpdated) this.onCanvasUpdated(this.previewText(x, y));
+        return;
+      }
 
       if (this.currentTool === 'pencil' || this.currentTool === 'eraser') {
         const color = this.currentTool === 'pencil' ? 1 : 0;
@@ -487,8 +727,25 @@
     endPointerDraw(x, y) {
       if (!this.isDrawing) return;
       this.isDrawing = false;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) {
+        this.previewGrid = null;
+        this.dragStart = null;
+        if (this.onCanvasUpdated) this.onCanvasUpdated(this.getActiveGrid());
+        return;
+      }
       x = Math.max(0, Math.min(FRAME_WIDTH - 1, x));
       y = Math.max(0, Math.min(FRAME_HEIGHT - 1, y));
+
+      if (this.currentTool === 'text' && this.previewGrid) {
+        this.previewGrid = null;
+        this.dragStart = null;
+        if (this.textOptions && this.textOptions.text) {
+          this.pushHistory();
+          drawTextOnGrid(this.getActiveGrid(), x, y, this.textOptions.text, this.textOptions);
+        }
+        if (this.onCanvasUpdated) this.onCanvasUpdated(this.getActiveGrid());
+        return;
+      }
 
       if (this.previewGrid && this.dragStart) {
         const grid = this.getActiveGrid();
@@ -654,6 +911,9 @@
   KnexImageEditor.drawLine = drawLineOnGrid;
   KnexImageEditor.drawRect = drawRectOnGrid;
   KnexImageEditor.drawCircle = drawCircleOnGrid;
+  KnexImageEditor.BITMAP_FONT_5X7 = BITMAP_FONT_5X7;
+  KnexImageEditor.measureText = measureTextOnGrid;
+  KnexImageEditor.drawText = drawTextOnGrid;
   KnexImageEditor.PRESETS = PRESETS;
   KnexImageEditor.buildImageArea = (frames) => {
     const area = new Uint8Array(MAX_FRAMES * FRAME_BYTES);

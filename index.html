@@ -1393,6 +1393,18 @@
           </div>
         </div>
 
+        <!-- Inline Copy Frame Bar (replaces modal window.prompt) -->
+        <div id="lcdCopyFrameBar" class="hidden flex flex-wrap items-center justify-between gap-2 bg-slate-950/90 border border-amber-500/40 rounded-lg px-3 py-2 font-mono text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="lcdCopyFramePromptLabel" class="text-amber-300 font-bold text-[11px]">COPY CURRENT FRAME TO:</span>
+            <select id="lcdCopyTargetSelect" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-100"></select>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="lcdCopyFrameConfirmBtn" type="button" class="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-xs">Confirm Copy</button>
+            <button id="lcdCopyFrameCancelBtn" type="button" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs">Cancel</button>
+          </div>
+        </div>
+
         <!-- Canvas & Tool Bar Split -->
         <div class="flex flex-col lg:flex-row gap-4 items-start">
           <!-- Drawing Tools Sidebar -->
@@ -1421,6 +1433,10 @@
               <i data-lucide="circle" class="w-3.5 h-3.5"></i>
               <span>Circle</span>
             </button>
+            <button id="lcdToolText" type="button" class="lcd-tool-btn px-3 py-1.5 rounded text-left font-bold transition flex items-center gap-1.5" data-tool="text">
+              <i data-lucide="type" class="w-3.5 h-3.5"></i>
+              <span>Text</span>
+            </button>
 
             <div class="h-[1px] w-full bg-slate-800 my-1"></div>
 
@@ -1442,6 +1458,29 @@
 
           <!-- The Interactive Pixel Grid Canvas Viewport -->
           <div class="flex-1 flex flex-col items-center justify-center p-3 bg-slate-900/60 border border-slate-800 rounded-xl overflow-hidden w-full">
+            <div id="lcdTextOptionsBar" class="hidden w-full mb-3 flex flex-wrap items-center justify-center gap-2 bg-slate-950/90 border border-amber-500/40 rounded-lg px-3 py-2 font-mono text-xs">
+              <label class="flex items-center gap-1.5 text-[11px] text-amber-300 font-bold">
+                <span>TEXT:</span>
+                <input id="lcdTextInput" type="text" value="HELLO" maxlength="64" placeholder="Type LCD text..." class="w-40 sm:w-52 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-100 focus:outline-none focus:border-amber-400">
+              </label>
+              <label class="flex items-center gap-1 text-[11px] text-slate-400 font-bold">
+                <span>SIZE:</span>
+                <select id="lcdTextScaleSelect" class="bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-xs text-slate-200">
+                  <option value="1">1× (5×7)</option>
+                  <option value="2">2× (10×14)</option>
+                  <option value="3">3× (15×21)</option>
+                </select>
+              </label>
+              <label class="flex items-center gap-1 text-[11px] text-slate-400 font-bold">
+                <span>MODE:</span>
+                <select id="lcdTextModeSelect" class="bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-xs text-slate-200">
+                  <option value="1">Draw (On)</option>
+                  <option value="0">Erase (Off)</option>
+                  <option value="invert">Invert</option>
+                </select>
+              </label>
+              <button id="lcdTextCenterBtn" type="button" class="px-2.5 py-1 rounded border border-amber-600/60 bg-amber-950/60 hover:bg-amber-900/70 text-amber-200 font-bold text-xs transition" title="Stamp text centered on the 128×64 LCD">Center</button>
+            </div>
             <div id="lcdCanvasBezel" class="lcd-canvas-bezel p-3 rounded-lg border-2 border-emerald-900/70 bg-emerald-950/80 shadow-2xl relative">
               <canvas id="lcdPixelCanvas" width="512" height="256" class="lcd-pixel-canvas block rounded cursor-crosshair"></canvas>
             </div>
@@ -2167,12 +2206,12 @@
   <!-- Scripts -->
   <script src="js/workspace-views.js?v=20261112a"></script>
   <script src="js/split-layout.js?v=20261112a"></script>
-  <script src="js/platform-bridge.js?v=20261113a"></script>
+  <script src="js/platform-bridge.js?v=20261201b"></script>
   <script src="js/android-bridge.js?v=20261112a"></script>
   <script src="js/hid-telemetry-decoder.js?v=20261113a"></script>
-  <script src="js/hid-uploader.js?v=20261113a"></script>
-  <script src="js/hid-engine.js?v=20261109a"></script>
-  <script src="js/studio-client.js?v=20261109a"></script>
+  <script src="js/hid-uploader.js?v=20261201a"></script>
+  <script src="js/hid-engine.js?v=20261201a"></script>
+  <script src="js/studio-client.js?v=20261201a"></script>
   <script src="js/esp32-client.js?v=20261116a"></script>
   <script src="js/teleop-controller.js?v=20261109a"></script>
   <script src="js/isd2130-encoder.js?v=20261110a"></script>
@@ -2181,7 +2220,7 @@
   <script src="js/protocol-knex.js?v=20261109a"></script>
   <script src="js/mock-controller.js?v=20261109a"></script>
   <script src="js/virtual-arena.js?v=20261109a"></script>
-  <script src="js/image-editor.js?v=20261109a"></script>
+  <script src="js/image-editor.js?v=20261201b"></script>
   <script src="js/project-bundler.js?v=20261109a"></script>
   <script src="js/browser-tone.js?v=20261109a"></script>
   <script src="js/text-lexer.js?v=20261109a"></script>
@@ -2206,8 +2245,8 @@
   <script src="js/telemetry-ui.js?v=20261109a"></script>
   <script src="js/direct-control-ui.js?v=20261109a"></script>
   <script src="js/bytecode-ir.js?v=20261113a"></script>
-  <script src="js/bytecode-compiler.js?v=20261116a"></script>
-  <script src="js/firmware-ui.js?v=20261116a"></script>
+  <script src="js/bytecode-compiler.js?v=20261201a"></script>
+  <script src="js/firmware-ui.js?v=20261201a"></script>
   <script src="js/simulator-ui.js?v=20261111a"></script>
   <script src="js/synth-studio-ui.js?v=20261111a"></script>
   <script src="js/arena-controller.js?v=20261111a"></script>
@@ -2218,10 +2257,10 @@
   <script src="js/generators.js?v=20261109a"></script>
   <script src="js/program-repository.js?v=20261109a"></script>
   <script src="js/program-profiler.js?v=20261113a"></script>
-  <script src="js/lcd-studio-ui.js?v=20261113a"></script>
-  <script src="js/program-bundler-ui.js?v=20261113a"></script>
+  <script src="js/lcd-studio-ui.js?v=20261201b"></script>
+  <script src="js/program-bundler-ui.js?v=20261201b"></script>
   <script src="js/text-editor-ui.js?v=20261123a"></script>
-  <script src="js/programming.js?v=20261123a"></script>
+  <script src="js/programming.js?v=20261201b"></script>
   <script src="js/doc-reader.js?v=20261112a"></script>
   <script src="js/tauri-shell.js?v=20261112a"></script>
   <script>

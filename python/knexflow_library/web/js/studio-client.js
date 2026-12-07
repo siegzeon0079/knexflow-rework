@@ -302,6 +302,62 @@ class KnexStudioClient {
     return data;
   }
 
+  static encodeUint8Base64(value) {
+    if (typeof value === 'string') return value;
+    let bytes;
+    if (value instanceof Uint8Array) {
+      bytes = value;
+    } else if (ArrayBuffer.isView(value)) {
+      bytes = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+    } else if (value instanceof ArrayBuffer) {
+      bytes = new Uint8Array(value);
+    } else {
+      return '';
+    }
+    if (typeof Buffer !== 'undefined') {
+      return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
+    }
+    if (typeof btoa === 'function') {
+      let binary = '';
+      for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+      return btoa(binary);
+    }
+    return '';
+  }
+
+  static serializePackageManifest(pkg) {
+    if (!pkg || typeof pkg !== 'object') return pkg;
+    if (typeof pkg.controlProgram === 'string') return pkg;
+    const hasBinaryControl = pkg.controlProgram instanceof Uint8Array
+      || ArrayBuffer.isView(pkg.controlProgram)
+      || pkg.controlProgram instanceof ArrayBuffer;
+    if (!hasBinaryControl) return pkg;
+
+    const soundLength = Number(pkg.soundLength || 0);
+    const imageLength = Number(pkg.imageLength || 0);
+    const manifest = {
+      name: pkg.programName || pkg.name || 'Studio Program',
+      controlProgram: KnexStudioClient.encodeUint8Base64(pkg.controlProgram),
+      controlProgramLength: pkg.controlProgramLength,
+      imageLength,
+      soundLength,
+      soundChecksum: soundLength > 0 ? (pkg.soundChecksum || 0) : 0,
+    };
+    if (pkg.imageArea && pkg.imageArea.byteLength === 32768) {
+      manifest.imageArea = KnexStudioClient.encodeUint8Base64(pkg.imageArea);
+    }
+    if (soundLength > 0 && pkg.soundArea && pkg.soundArea.byteLength === 131072) {
+      manifest.soundArea = KnexStudioClient.encodeUint8Base64(pkg.soundArea);
+    }
+    if (Array.isArray(pkg.soundDescriptors) && pkg.soundDescriptors.length > 0) {
+      manifest.soundDescriptors = pkg.soundDescriptors;
+    }
+    if (Number.isFinite(Number(pkg.soundSampleRate))) {
+      manifest.soundSampleRate = Number(pkg.soundSampleRate);
+    }
+    return manifest;
+  }
+
   /**
    * Run compiled package or workspace directly on physical brick via Development Slot 255
    */
@@ -314,13 +370,14 @@ class KnexStudioClient {
         payload.sourceText = packageOrSource;
       }
     } else if (packageOrSource && (packageOrSource.package || packageOrSource.manifest)) {
-      payload.package = packageOrSource.package || packageOrSource.manifest;
+      payload.package = KnexStudioClient.serializePackageManifest(packageOrSource.package || packageOrSource.manifest);
     } else if (packageOrSource && packageOrSource.controlProgram) {
-      payload.package = packageOrSource;
+      payload.package = KnexStudioClient.serializePackageManifest(packageOrSource);
     } else {
       payload = { ...packageOrSource };
     }
     if (options.singleStep) payload.singleStep = true;
+    if (options.forceSoundReload) payload.forceSoundReload = true;
     if (options.name) payload.programName = options.name;
 
     const res = await fetch(`${this.baseUrl}/api/run-dev`, {

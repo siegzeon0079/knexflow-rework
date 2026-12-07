@@ -154,29 +154,59 @@
       return { method: 'android-saf', fileName: name };
     }
 
-    if (!d || typeof d.createElement !== 'function' || typeof Blob === 'undefined' || !w || !w.URL || typeof w.URL.createObjectURL !== 'function') {
-      throw new Error('File export APIs are unavailable in this runtime.');
+    const saveViaBrowserBlob = () => {
+      if (!d || typeof d.createElement !== 'function' || typeof Blob === 'undefined' || !w || !w.URL || typeof w.URL.createObjectURL !== 'function') {
+        throw new Error('File export APIs are unavailable in this runtime.');
+      }
+
+      const blobPart = typeof contentOrBytes === 'string' ? contentOrBytes : toUint8Array(contentOrBytes);
+      const blob = new Blob([blobPart], { type: mimeType });
+      const url = w.URL.createObjectURL(blob);
+      const link = d.createElement('a');
+      link.href = url;
+      link.download = name;
+      if (d.body && typeof d.body.appendChild === 'function') {
+        d.body.appendChild(link);
+        link.click();
+        if (typeof d.body.removeChild === 'function') {
+          d.body.removeChild(link);
+        }
+      } else {
+        link.click();
+      }
+      if (typeof w.URL.revokeObjectURL === 'function') {
+        if (typeof w.setTimeout === 'function') {
+          w.setTimeout(() => {
+            try { w.URL.revokeObjectURL(url); } catch (_) {}
+          }, 60000);
+        } else {
+          w.URL.revokeObjectURL(url);
+        }
+      }
+      return { saved: true, method: 'browser-blob', fileName: name };
+    };
+
+    const tauriInvoke = options.disableTauriFs ? null : getTauriInvoke(w);
+    if (tauriInvoke) {
+      const contentBase64 = encodeBase64Bytes(toUint8Array(contentOrBytes));
+      return Promise.resolve(tauriInvoke('save_export_file', {
+        fileName: name,
+        contentBase64,
+      })).then((savedPath) => ({
+        saved: true,
+        method: 'tauri-fs',
+        fileName: name,
+        path: typeof savedPath === 'string' ? savedPath : undefined,
+      })).catch((err) => {
+        try {
+          return saveViaBrowserBlob();
+        } catch (_) {
+          throw err;
+        }
+      });
     }
 
-    const blobPart = typeof contentOrBytes === 'string' ? contentOrBytes : toUint8Array(contentOrBytes);
-    const blob = new Blob([blobPart], { type: mimeType });
-    const url = w.URL.createObjectURL(blob);
-    const link = d.createElement('a');
-    link.href = url;
-    link.download = name;
-    if (d.body && typeof d.body.appendChild === 'function') {
-      d.body.appendChild(link);
-      link.click();
-      if (typeof d.body.removeChild === 'function') {
-        d.body.removeChild(link);
-      }
-    } else {
-      link.click();
-    }
-    if (typeof w.URL.revokeObjectURL === 'function') {
-      w.URL.revokeObjectURL(url);
-    }
-    return { method: 'browser-blob', fileName: name };
+    return saveViaBrowserBlob();
   }
 
   return {

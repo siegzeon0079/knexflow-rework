@@ -61,15 +61,32 @@
     return 'motors-disconnected';
   }
 
+  async function sendChunkAndWaitForAck(engine, headerPacket, dataBytes, offset, ackLabel) {
+    if (typeof engine.device.sendReportNowait === 'function') {
+      const sendStreamReport = (pkt) => engine.device.sendReportNowait(0x00, pkt);
+      await Promise.all([
+        sendStreamReport(headerPacket),
+        sendStreamReport(dataBytes.subarray(offset, offset + 64)),
+        sendStreamReport(dataBytes.subarray(offset + 64, offset + 128)),
+        sendStreamReport(dataBytes.subarray(offset + 128, offset + 192)),
+        engine.sendCommandAndWaitForAck(dataBytes.subarray(offset + 192, offset + 256), ackLabel)
+      ]);
+      return;
+    }
+
+    await engine.device.sendReport(0x00, headerPacket);
+    await engine.device.sendReport(0x00, dataBytes.subarray(offset, offset + 64));
+    await engine.device.sendReport(0x00, dataBytes.subarray(offset + 64, offset + 128));
+    await engine.device.sendReport(0x00, dataBytes.subarray(offset + 128, offset + 192));
+    await engine.sendCommandAndWaitForAck(dataBytes.subarray(offset + 192, offset + 256), ackLabel);
+  }
+
   async function transferProgramArea(engine, area, slot, bytes, usableLength, onChunkProgress = null) {
     const chunkSize = 256;
     const paddedLength = Math.ceil(usableLength / chunkSize) * chunkSize;
     if (paddedLength > bytes.length) {
       throw new RangeError(`Area ${area} does not contain the padding required for its final 256-byte transfer.`);
     }
-    const sendStreamReport = typeof engine.device.sendReportNowait === 'function'
-      ? (pkt) => engine.device.sendReportNowait(0x00, pkt)
-      : (pkt) => engine.device.sendReport(0x00, pkt);
 
     for (let offset = 0; offset < paddedLength; offset += chunkSize) {
       if (offset % 4096 === 0) {
@@ -78,16 +95,13 @@
           `Area ${area} transfer for slot ${slot} at ${offset}`
         );
       }
-      await Promise.all([
-        sendStreamReport(engine.protocol.buildDataTransferPacket(area, slot, 2, offset)),
-        sendStreamReport(bytes.subarray(offset, offset + 64)),
-        sendStreamReport(bytes.subarray(offset + 64, offset + 128)),
-        sendStreamReport(bytes.subarray(offset + 128, offset + 192)),
-        engine.sendCommandAndWaitForAck(
-          bytes.subarray(offset + 192, offset + 256),
-          `Area ${area} chunk for slot ${slot} at ${offset}`
-        )
-      ]);
+      await sendChunkAndWaitForAck(
+        engine,
+        engine.protocol.buildDataTransferPacket(area, slot, 2, offset),
+        bytes,
+        offset,
+        `Area ${area} chunk for slot ${slot} at ${offset}`
+      );
       if (typeof onChunkProgress === 'function') {
         onChunkProgress(Math.min(offset + chunkSize, paddedLength), paddedLength);
       }
@@ -417,20 +431,14 @@
             engine.protocol.buildDevelopmentSoundStartPacket(),
             'Development sound upload setup'
           );
-          const sendStreamReport = typeof engine.device.sendReportNowait === 'function'
-            ? (pkt) => engine.device.sendReportNowait(0x00, pkt)
-            : (pkt) => engine.device.sendReport(0x00, pkt);
           for (let offset = 0; offset < paddedLength; offset += 256) {
-            await Promise.all([
-              sendStreamReport(engine.protocol.buildDevelopmentSoundChunkPacket(offset)),
-              sendStreamReport(sound.bytes.subarray(offset, offset + 64)),
-              sendStreamReport(sound.bytes.subarray(offset + 64, offset + 128)),
-              sendStreamReport(sound.bytes.subarray(offset + 128, offset + 192)),
-              engine.sendCommandAndWaitForAck(
-                sound.bytes.subarray(offset + 192, offset + 256),
-                `Development sound data at ${offset}`
-              )
-            ]);
+            await sendChunkAndWaitForAck(
+              engine,
+              engine.protocol.buildDevelopmentSoundChunkPacket(offset),
+              sound.bytes,
+              offset,
+              `Development sound data at ${offset}`
+            );
             transferredBytes += 256;
             emitProgress(5 + (transferredBytes / totalTransferBytes) * 88, 'sound');
           }

@@ -1,7 +1,7 @@
 {
-  "file_count": 77,
-  "total_raw_bytes": 3404136,
-  "total_gz_bytes": 879491,
+  "file_count": 99,
+  "total_raw_bytes": 3493002,
+  "total_gz_bytes": 923792,
   "routes": [
     {
       "url_path": "/css/custom.css",
@@ -34,10 +34,10 @@
       "url_path": "/index.html",
       "fs_path": "/w/003.gz",
       "mime_type": "text/html; charset=utf-8",
-      "raw_size": 166133,
-      "gz_size": 29317,
-      "raw_sha256": "61518bcc092dc07ea3f9664b68d189d3a720693749d62578a1c1e502ef89c5b4",
-      "gz_sha256": "a81eff36acf376e0457779fc94ac1f69ba1f22f6f5899ed4f4d0d4c444b3b3a0"
+      "raw_size": 169334,
+      "gz_size": 29850,
+      "raw_sha256": "06f7cb832117cbd3fb9d40745714b244d53f1538ce8e8747ce6121e0b644cf13",
+      "gz_sha256": "4ac48a25f3b240628f1690084db6212f7e518984c837fe1e8059e844942a7d12"
     },
     {
       "url_path": "/js/android-bridge.js",
@@ -106,10 +106,10 @@
       "url_path": "/js/bytecode-compiler.js",
       "fs_path": "/w/011.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 71934,
-      "gz_size": 16187,
-      "raw_sha256": "c798c11af57eb26f0788f4f3cf0ab5493823744fd98214736b787a0b3e6d0dc1",
-      "gz_sha256": "54f18b212ae691e4719f4588ebf3559b2aeb662edcb9476ef445445fe1f33c11"
+      "raw_size": 72417,
+      "gz_size": 16288,
+      "raw_sha256": "5b4e0cbb37c6bafeeec99b111088c1643c1e6b185d68e815930d61b5a922779d",
+      "gz_sha256": "cad6fd56f755a8ad87bb179dd63e6906e0aa833b3432d68859d7039ad76cf093"
     },
     {
       "url_path": "/js/bytecode-ir.js",
@@ -169,10 +169,10 @@
       "url_path": "/js/firmware-ui.js",
       "fs_path": "/w/018.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 34687,
-      "gz_size": 7516,
-      "raw_sha256": "b53299b297d0ed38fbb3fee9aae8a7beb209efac72f3206d3e973296e73fb524",
-      "gz_sha256": "c6fde34227d0523007961ab6f1361f44426ea1bfd1436e6731d93adc968c3bb3"
+      "raw_size": 34984,
+      "gz_size": 7569,
+      "raw_sha256": "95adbc4a81be06662cc1a91e722bc5eb15bf162bdcece72d4060b30b1f8753f8",
+      "gz_sha256": "3a60d7490bfb837e51f23c1349278439c6ca9f6091c70c460b0f57691767695e"
     },
     {
       "url_path": "/js/generators.js",
@@ -187,10 +187,10 @@
       "url_path": "/js/hid-engine.js",
       "fs_path": "/w/020.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 30722,
-      "gz_size": 7552,
-      "raw_sha256": "d73b5ae3bb13298f42646fe1042aeea157cd5de4139af67e9f34e6f3b7746157",
-      "gz_sha256": "f09dac7119141145540341e37c611f5d5bb175d4c2abb5d0689bfb51b7c0517e"
+      "raw_size": 31530,
+      "gz_size": 7739,
+      "raw_sha256": "0261767c8e1285c43be18f7c4b74150e91f7a5cc3c517c058e7e75d881c35e87",
+      "gz_sha256": "dd383e55a4555d1b31011a78a69439a22c2c438cd65a219f2e046831a1168557"
     },
     {
       "url_path": "/js/hid-telemetry-decoder.js",
@@ -205,19 +205,19 @@
       "url_path": "/js/hid-uploader.js",
       "fs_path": "/w/022.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 25695,
-      "gz_size": 5070,
-      "raw_sha256": "ad78a69b29a5e395864aff5afd19f175ac353589aa4de58d7ae312c0da0f6afa",
-      "gz_sha256": "d1b04cdfe5f9a976ee636d4713be704af2c0889361d5469e55e349ea1b6ee47f"
+      "raw_size": 25790,
+      "gz_size": 5116,
+      "raw_sha256": "ad6ee43898c0260d957d0d950005be389116452f3fe05fbd3678f6e6d62360fc",
+      "gz_sha256": "4e578a02c3cc6f7866e386c7adc76e89fd2bbf40bcb0716c27b6d316d45e164f"
     },
     {
       "url_path": "/js/image-editor.js",
       "fs_path": "/w/023.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 23615,
-      "gz_size": 5366,
-      "raw_sha256": "1576da84e998e39d95d33d849fe80c887922d1a88896ac80d827133d67e67c32",
-      "gz_sha256": "683099531a9b7710a966d7a5f9ff3d10f37b7ae6cb4f0b4fe11582877015d544"
+      "raw_size": 35615,
+      "gz_size": 7736,
+      "raw_sha256": "28adef58705475663cf5adda6b4532e6d4ca9ade77b43d7413ee33b0b2518c79",
+      "gz_sha256": "ded09e239dc79e9c83bcac1aec55b2683f08c225a798f3a2520a50d2ee0d5051"
     },
     {
       "url_path": "/js/isd2130-encoder.js",
@@ -232,10 +232,10 @@
       "url_path": "/js/lcd-studio-ui.js",
       "fs_path": "/w/025.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 18064,
-      "gz_size": 4361,
-      "raw_sha256": "49bfec8f6de2b26a3c4d0f2103c18769955a09d573942819e2f81ed00b6f73d3",
-      "gz_sha256": "9bf96b0ef224106a2846ac0ec140e192bc45d41469aec3cd094d8d7b2526cb39"
+      "raw_size": 30720,
+      "gz_size": 6796,
+      "raw_sha256": "cccce18f5fe6bfa2977ce16f34c3cbdb47e915729712031c268ea1f2387748ea",
+      "gz_sha256": "1a69e83f548d9c8633ddceaf0b56fd27cda4124eeb46e3b4ec56ad509ceb81f2"
     },
     {
       "url_path": "/js/ld-model.js",
@@ -277,19 +277,19 @@
       "url_path": "/js/platform-bridge.js",
       "fs_path": "/w/030.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 6511,
-      "gz_size": 1967,
-      "raw_sha256": "d5ddb68f8b6bb77273d23b80458cf9035d525844ccba146b01eb69ebbbf160dd",
-      "gz_sha256": "4faf20931d8cc97b9226f66802a53b3b965ce826ac4922c5817abc98b6518d81"
+      "raw_size": 7480,
+      "gz_size": 2220,
+      "raw_sha256": "53ab98145721cc6111f40b8f75d915abea5858d55c3995f9bdeabc9f4ee97537",
+      "gz_sha256": "ed5d28430bb8e973c25a35fb5fcff62df83093911980544fee69227c609f1954"
     },
     {
       "url_path": "/js/program-bundler-ui.js",
       "fs_path": "/w/031.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 17626,
-      "gz_size": 3903,
-      "raw_sha256": "c7751269c852941bbb6d32da0baa6bd7607ba5d1a1ba15d7713d2db1011dea75",
-      "gz_sha256": "ed7075a6f892c270cc5a0c42e1cee65d494263a45eda54f4a0dcfe031f207f09"
+      "raw_size": 17945,
+      "gz_size": 4006,
+      "raw_sha256": "380073ac9943335cb259b895c8f440c216a46e321dc5bfaacade6775df6f1b27",
+      "gz_sha256": "40a6d11819903f41e3c17b216cce266754b0987454e148870112d07785ee6ad9"
     },
     {
       "url_path": "/js/program-library-backup.js",
@@ -331,10 +331,10 @@
       "url_path": "/js/programming.js",
       "fs_path": "/w/036.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 85402,
-      "gz_size": 17134,
-      "raw_sha256": "fea644d3776f37e02b07014bb541f3764b5129705fdea48be240fc6256c6a4b1",
-      "gz_sha256": "d6aae165ca3538dc0c911c3ce4cce65410091f44390b34d02253a8c8f0e6fa0f"
+      "raw_size": 85575,
+      "gz_size": 17179,
+      "raw_sha256": "106366739b07718572bf27eeb649c211932f37b763dc5d671e5fc9a24d075edc",
+      "gz_sha256": "1b6080aae71c6d8b5f69fd60d732d2051565539e1022a3f34b7bbe67c9cf1ae4"
     },
     {
       "url_path": "/js/project-bundler.js",
@@ -412,10 +412,10 @@
       "url_path": "/js/studio-client.js",
       "fs_path": "/w/045.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 16652,
-      "gz_size": 4509,
-      "raw_sha256": "5b03a7b07791aaeaea13e88bb348827a4fa60c632fe25abca563ef50527962e8",
-      "gz_sha256": "983e27c23d5707d4b65236a9e3e8e0723d40aa29ad5450eb55bbbd9cb9560486"
+      "raw_size": 19022,
+      "gz_size": 5076,
+      "raw_sha256": "2999c47f560964d9c652db1f073c70e4af3f32d27dbf81601e7794111798683a",
+      "gz_sha256": "ba7ef1c89879e123a2373e55a940defd6f9ef764e16be3eca67730c4288dcdd6"
     },
     {
       "url_path": "/js/synth-studio-ui.js",
@@ -589,26 +589,224 @@
       "gz_sha256": "4f4ae64fb0bb0cf449394b60d4ed6ada78f01adab0b1dc7df12354527a03f302"
     },
     {
-      "url_path": "/vendor/blockly/msg/en.js",
+      "url_path": "/vendor/blockly/media/1x1.gif",
       "fs_path": "/w/065.gz",
+      "mime_type": "image/gif",
+      "raw_size": 43,
+      "gz_size": 55,
+      "raw_sha256": "a1d88b2c952b790f5f23473c63ef99473327d02e11ebe174799ad912db08f629",
+      "gz_sha256": "5ec0d24aa14af2c4e8c4394602fbe239008add95ee127a5e30bc3eb410bf34f5"
+    },
+    {
+      "url_path": "/vendor/blockly/media/click.mp3",
+      "fs_path": "/w/066.gz",
+      "mime_type": "audio/mpeg",
+      "raw_size": 2304,
+      "gz_size": 1310,
+      "raw_sha256": "1048f2539ac47e4eaa4bd1688968c0d7b9956bd6fef507644ee5131924c6517c",
+      "gz_sha256": "41770414d9a306dc400fe51740accdde56ec3044ea7f1128991c7502384d29ab"
+    },
+    {
+      "url_path": "/vendor/blockly/media/click.ogg",
+      "fs_path": "/w/067.gz",
+      "mime_type": "audio/ogg",
+      "raw_size": 4865,
+      "gz_size": 4023,
+      "raw_sha256": "90f628941d7aa10db43d0eb84fb0975f55b27c5b9130bcfbd6d6e14db20f469b",
+      "gz_sha256": "a2e049d0f01836569b6e2bb835c31046ac95d51c84963b989034dc72841c2c83"
+    },
+    {
+      "url_path": "/vendor/blockly/media/click.wav",
+      "fs_path": "/w/068.gz",
+      "mime_type": "audio/wav",
+      "raw_size": 3782,
+      "gz_size": 3428,
+      "raw_sha256": "1c2194a0d12a71d416d97665c437a8b0b0fb83c14b26a5fcd7013089e164845b",
+      "gz_sha256": "48e124d534219c9914a18443ecd6813db144277fed8ca85e50e5a352d5b8d44b"
+    },
+    {
+      "url_path": "/vendor/blockly/media/delete-icon.svg",
+      "fs_path": "/w/069.gz",
+      "mime_type": "image/svg+xml",
+      "raw_size": 315,
+      "gz_size": 227,
+      "raw_sha256": "3eee02b06f476ce746566808178543389e53cd4e9d7fd32b69e329eff4fc71ef",
+      "gz_sha256": "fded3ef0b5e9b57bf8def66f49f2a059c0772a9cccaa7a11d75bb2c5328b5dff"
+    },
+    {
+      "url_path": "/vendor/blockly/media/delete.mp3",
+      "fs_path": "/w/070.gz",
+      "mime_type": "audio/mpeg",
+      "raw_size": 3123,
+      "gz_size": 2322,
+      "raw_sha256": "6ea0afab062cb3ba5409dc65d7a9fdf85d602b1870d231d80bdf3cc5b32432b6",
+      "gz_sha256": "96786ff7cac3645f8121c12ead034b93b86518d5ce918617d3bfedc8ef0c9939"
+    },
+    {
+      "url_path": "/vendor/blockly/media/delete.ogg",
+      "fs_path": "/w/071.gz",
+      "mime_type": "audio/ogg",
+      "raw_size": 5731,
+      "gz_size": 4913,
+      "raw_sha256": "b96d6b00dc8d3053eefff8997fed91c81e3710569d47a1214e0321ed1963b664",
+      "gz_sha256": "149aadb9290d1b9ac9ab6ed9be972e64b2ab2eb5e150bd05abaf252094aa37d7"
+    },
+    {
+      "url_path": "/vendor/blockly/media/delete.wav",
+      "fs_path": "/w/072.gz",
+      "mime_type": "audio/wav",
+      "raw_size": 9164,
+      "gz_size": 7266,
+      "raw_sha256": "8adfc57da35dd3b6ad65adc67b9cf9f2efebcbd94baaf1671ab320331497abef",
+      "gz_sha256": "6dde8e127f34ef5198c448a24702eef35619591f91c21c3028d2609c369e9350"
+    },
+    {
+      "url_path": "/vendor/blockly/media/disconnect.mp3",
+      "fs_path": "/w/073.gz",
+      "mime_type": "audio/mpeg",
+      "raw_size": 1586,
+      "gz_size": 868,
+      "raw_sha256": "849465a8968836ab5b24b68a7289ee76ca1a6a50ba87a295a32efe1e507e3451",
+      "gz_sha256": "a677b8fb43564c7be0757cf04951fb128dab29b2886303132c4b3d0c62966e2b"
+    },
+    {
+      "url_path": "/vendor/blockly/media/disconnect.ogg",
+      "fs_path": "/w/074.gz",
+      "mime_type": "audio/ogg",
+      "raw_size": 4404,
+      "gz_size": 3547,
+      "raw_sha256": "63ceb6668890b173166eb207a665d02c1b3a8ff80fc20414ec25ebe1b2e88aac",
+      "gz_sha256": "38416c34618d1fc27216181d770ca4d4821b6d954bc425b5d593e50c77b3aeb3"
+    },
+    {
+      "url_path": "/vendor/blockly/media/disconnect.wav",
+      "fs_path": "/w/075.gz",
+      "mime_type": "audio/wav",
+      "raw_size": 1492,
+      "gz_size": 1191,
+      "raw_sha256": "af6be7442f17223421cc012c59bf72bd5303e2878d0287acb4d0368d3995cf8a",
+      "gz_sha256": "fe8a1e7f04c5af04a31676bb929266397327e18e60ae7e3e987afe8c2786a398"
+    },
+    {
+      "url_path": "/vendor/blockly/media/dropdown-arrow.svg",
+      "fs_path": "/w/076.gz",
+      "mime_type": "image/svg+xml",
+      "raw_size": 569,
+      "gz_size": 343,
+      "raw_sha256": "bc3873b086b25a01c417cb3b5fe61fd7eef360b8f7c85c2c7f7b802a2626faf9",
+      "gz_sha256": "436c234a993addd7ea5e830d0d834063598edce784d86d6bb35826c4699186ad"
+    },
+    {
+      "url_path": "/vendor/blockly/media/foldout-icon.svg",
+      "fs_path": "/w/077.gz",
+      "mime_type": "image/svg+xml",
+      "raw_size": 150,
+      "gz_size": 145,
+      "raw_sha256": "0ac7478b56f5e5cc583c26710cb7ee5edcedb563cde65cd2385f4dd3e9e08c64",
+      "gz_sha256": "4f4cecfd526c08aee470e4590847318f2ec27b7b271e4cb2fc524d2fc835b8a9"
+    },
+    {
+      "url_path": "/vendor/blockly/media/handclosed.cur",
+      "fs_path": "/w/078.gz",
+      "mime_type": "application/octet-stream",
+      "raw_size": 326,
+      "gz_size": 119,
+      "raw_sha256": "4a1637e16f33e1b02f96f699ada695edededfd089530372126d375ad9ed2f0a5",
+      "gz_sha256": "412891f352b0b6291e9b3729626c8feba940c18f4087d8707e52e04cb6e68f88"
+    },
+    {
+      "url_path": "/vendor/blockly/media/handdelete.cur",
+      "fs_path": "/w/079.gz",
+      "mime_type": "application/octet-stream",
+      "raw_size": 766,
+      "gz_size": 174,
+      "raw_sha256": "e53ef200d76fef617bd2e307a100d778834ad49784f80c1abc6da547e50b8040",
+      "gz_sha256": "7b6e0b59b2b7979e259d88cce10eab2aa3cffb58202cc425e2411d617695b495"
+    },
+    {
+      "url_path": "/vendor/blockly/media/handopen.cur",
+      "fs_path": "/w/080.gz",
+      "mime_type": "application/octet-stream",
+      "raw_size": 198,
+      "gz_size": 132,
+      "raw_sha256": "d2ec9a81d9a76b0f64b7168e5f05ee660ffb6ba7e35695caaf9851e6b01a04fd",
+      "gz_sha256": "aa9e7e97fedfa4877423f1b7d934fc8b80ba86e78f5a3a9110920dc922405bfa"
+    },
+    {
+      "url_path": "/vendor/blockly/media/pilcrow.png",
+      "fs_path": "/w/081.gz",
+      "mime_type": "image/png",
+      "raw_size": 1010,
+      "gz_size": 1033,
+      "raw_sha256": "4e4aa37ce0c162b0239203e538a7ae8eee706554514ff611cfb3a94baaa66167",
+      "gz_sha256": "ba97d554604d0149b0ad7149e8180aa1021d67588819e0c3580d893fd291e276"
+    },
+    {
+      "url_path": "/vendor/blockly/media/quote0.png",
+      "fs_path": "/w/082.gz",
+      "mime_type": "image/png",
+      "raw_size": 771,
+      "gz_size": 773,
+      "raw_sha256": "a06f7a05d9c86851266e55357090d3af37ff24e116258c94d52c4f436c614c7c",
+      "gz_sha256": "b821ee3c8324887ff4e6bd9ac3e6f67cb581ed35153ea869922603e3b7a576c1"
+    },
+    {
+      "url_path": "/vendor/blockly/media/quote1.png",
+      "fs_path": "/w/083.gz",
+      "mime_type": "image/png",
+      "raw_size": 738,
+      "gz_size": 761,
+      "raw_sha256": "56c52fc75cf7d2926d7502aaa7e95efb46c229aa266306d932795325722aba35",
+      "gz_sha256": "aa6b2d5e98983d146b9099dc2ab5c023558480d732bb3a66b5b17c1f83d29a23"
+    },
+    {
+      "url_path": "/vendor/blockly/media/resize-handle.svg",
+      "fs_path": "/w/084.gz",
+      "mime_type": "image/svg+xml",
+      "raw_size": 218,
+      "gz_size": 166,
+      "raw_sha256": "c95d07b3fb3aaa088e6665061b01952e7ea9dda462b7032a85e095bf8a12855b",
+      "gz_sha256": "2c4b1f1bf2451c64a44593a64a51bbe5d0045e3310a3c56c95ced4a66f0a4a79"
+    },
+    {
+      "url_path": "/vendor/blockly/media/sprites.png",
+      "fs_path": "/w/085.gz",
+      "mime_type": "image/png",
+      "raw_size": 2595,
+      "gz_size": 2593,
+      "raw_sha256": "6be49176dc8bef41c97958e02903c77c5e298b8dc26d2a09905851bfb73cc459",
+      "gz_sha256": "11a3ed5c104bf4306adf26817a8fa8704b17f6d1a29682bfae99fcdbfc780b13"
+    },
+    {
+      "url_path": "/vendor/blockly/media/sprites.svg",
+      "fs_path": "/w/086.gz",
+      "mime_type": "image/svg+xml",
+      "raw_size": 1775,
+      "gz_size": 651,
+      "raw_sha256": "862de0ee081fa9baf504e673736d7446439c15246452258cab964a82566ef40f",
+      "gz_sha256": "3611502ace52ac7a35c6102e995c26a7684a440f3fcdfe211a34148bcfd0057d"
+    },
+    {
+      "url_path": "/vendor/blockly/msg/en.js",
+      "fs_path": "/w/087.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 33266,
-      "gz_size": 6678,
-      "raw_sha256": "56973d6e3a42a950c2eec86eeec42d25219ca987ec47e019d88c153012adb3ae",
-      "gz_sha256": "1dfef353ef6e5706935cee4d15cfcdc93e23665dd6baa8c8e36c3e37ef73d716"
+      "raw_size": 32824,
+      "gz_size": 6664,
+      "raw_sha256": "08db1479c9214fb802226c31d33f8ac4aca1665e709fcbc13e1111ac253f0db1",
+      "gz_sha256": "2e7f5dd356275888489d2b1e7c50702df1a2b507d596a27ddbaf0939e212d1b7"
     },
     {
       "url_path": "/vendor/fonts/fonts.css",
-      "fs_path": "/w/066.gz",
+      "fs_path": "/w/088.gz",
       "mime_type": "text/css; charset=utf-8",
-      "raw_size": 1228,
-      "gz_size": 209,
-      "raw_sha256": "82169c58eeb6dda87eddb49b136734dd3de41839f93275a97ef713b17fc808c3",
-      "gz_sha256": "23de4bcca0520c8b64617b8bbe832ed05195cc90f6647f736f34ccb7ae62cd52"
+      "raw_size": 1220,
+      "gz_size": 207,
+      "raw_sha256": "11c5665096e817716bac7c8b0f5bce685f25675ac80f0270ac694dda7f5f6e69",
+      "gz_sha256": "53bd0242b9d251b50c8ba6f8bbc27e54f837525f663db75443ae7f2bb1c231a7"
     },
     {
       "url_path": "/vendor/fonts/jetbrains-mono-latin-400-normal.woff2",
-      "fs_path": "/w/067.gz",
+      "fs_path": "/w/089.gz",
       "mime_type": "font/woff2",
       "raw_size": 21168,
       "gz_size": 21196,
@@ -617,7 +815,7 @@
     },
     {
       "url_path": "/vendor/fonts/jetbrains-mono-latin-500-normal.woff2",
-      "fs_path": "/w/068.gz",
+      "fs_path": "/w/090.gz",
       "mime_type": "font/woff2",
       "raw_size": 21832,
       "gz_size": 21860,
@@ -626,7 +824,7 @@
     },
     {
       "url_path": "/vendor/fonts/jetbrains-mono-latin-600-normal.woff2",
-      "fs_path": "/w/069.gz",
+      "fs_path": "/w/091.gz",
       "mime_type": "font/woff2",
       "raw_size": 21860,
       "gz_size": 21888,
@@ -635,7 +833,7 @@
     },
     {
       "url_path": "/vendor/fonts/jetbrains-mono-latin-700-normal.woff2",
-      "fs_path": "/w/070.gz",
+      "fs_path": "/w/092.gz",
       "mime_type": "font/woff2",
       "raw_size": 21908,
       "gz_size": 21936,
@@ -644,7 +842,7 @@
     },
     {
       "url_path": "/vendor/fonts/jetbrains-mono-latin-800-normal.woff2",
-      "fs_path": "/w/071.gz",
+      "fs_path": "/w/093.gz",
       "mime_type": "font/woff2",
       "raw_size": 21236,
       "gz_size": 21264,
@@ -653,7 +851,7 @@
     },
     {
       "url_path": "/vendor/fonts/rajdhani-latin-500-normal.woff2",
-      "fs_path": "/w/072.gz",
+      "fs_path": "/w/094.gz",
       "mime_type": "font/woff2",
       "raw_size": 15084,
       "gz_size": 15107,
@@ -662,7 +860,7 @@
     },
     {
       "url_path": "/vendor/fonts/rajdhani-latin-600-normal.woff2",
-      "fs_path": "/w/073.gz",
+      "fs_path": "/w/095.gz",
       "mime_type": "font/woff2",
       "raw_size": 15732,
       "gz_size": 15755,
@@ -671,7 +869,7 @@
     },
     {
       "url_path": "/vendor/fonts/rajdhani-latin-700-normal.woff2",
-      "fs_path": "/w/074.gz",
+      "fs_path": "/w/096.gz",
       "mime_type": "font/woff2",
       "raw_size": 15688,
       "gz_size": 15711,
@@ -680,21 +878,21 @@
     },
     {
       "url_path": "/vendor/lucide/lucide.min.js",
-      "fs_path": "/w/075.gz",
+      "fs_path": "/w/097.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 481218,
-      "gz_size": 113057,
-      "raw_sha256": "7cd1064753f01326e320b09a0a28243ed9037fcbb889fca074f57dbbaec1f0f0",
-      "gz_sha256": "5d9dc22fe65113c7bdcd92b4ba72609eeed8f447c2edd7dcb4b2c977ec719996"
+      "raw_size": 481206,
+      "gz_size": 113037,
+      "raw_sha256": "d2e6483c0256fdb7bc4feb41b040717632641beacff7e79791ebcbb31e363344",
+      "gz_sha256": "e565953ff9c5e7ae288330c69e323c177544703ac49f81fc258cd775cf829e90"
     },
     {
       "url_path": "/vendor/tailwind.css",
-      "fs_path": "/w/076.gz",
+      "fs_path": "/w/098.gz",
       "mime_type": "text/css; charset=utf-8",
-      "raw_size": 44812,
-      "gz_size": 8171,
-      "raw_sha256": "7285763b4d3d66b85a19ae523e082be2c4c2f5b8a4ed14300e4ca1078a0d29bb",
-      "gz_sha256": "37c0c14b29d66948dd9a81611cb1b49f17c2cc981079f5dd83db9ec7a9cfc499"
+      "raw_size": 54844,
+      "gz_size": 9775,
+      "raw_sha256": "42af2c9f36cc78164adefff69de2aa1848a74219983c0d0497e148eb95c66ba6",
+      "gz_sha256": "4f5d02ff030f47361993a9ee0286c38cb578944ad5e36a3b8db1e65a27dcb93b"
     }
   ]
 }

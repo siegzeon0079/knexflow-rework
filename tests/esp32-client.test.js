@@ -700,7 +700,7 @@ test('KnexHidUploader offloads sound synthesis to ESP32-S3 and caches Slot 255 o
   assert.equal(compiled.soundDescriptors[0].type, 'melody');
   assert.equal(compiled.soundDescriptors[0].name, 'star_wars');
   assert.equal(compiled.soundDescriptors[0].offloadable, true);
-  assert.equal(compiled.soundSampleRate, 16000);
+  assert.equal(compiled.soundSampleRate, 8000);
 
   const compiledBinary = {
     ...compiled,
@@ -782,7 +782,7 @@ test('KnexHidUploader offloads sound synthesis to ESP32-S3 and caches Slot 255 o
   const fwUi = new KnexFirmwareUi({ protocolClass: KnexProtocolEngine });
   const prepared = fwUi.prepareCompiledProgramPackage({ ...compiled, slot: 255 });
   assert.deepEqual(prepared.compiledProgram.soundDescriptors, compiled.soundDescriptors);
-  assert.equal(prepared.compiledProgram.soundSampleRate, 16000);
+  assert.equal(prepared.compiledProgram.soundSampleRate, 8000);
 
   // Disabling audioOffloadEnabled falls back to normal 'ME' sound transfer
   engine.audioOffloadEnabled = false;

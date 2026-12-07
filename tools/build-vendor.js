@@ -23,6 +23,12 @@ for (const f of ['blockly_compressed.js', 'blocks_compressed.js', 'javascript_co
   copy(nm('blockly', f), out('blockly', f));
 }
 copy(nm('blockly', 'msg', 'en.js'), out('blockly', 'msg', 'en.js'));
+const blocklyMediaDir = nm('blockly', 'media');
+for (const entry of fs.readdirSync(blocklyMediaDir, { withFileTypes: true })) {
+  if (entry.isFile()) {
+    copy(path.join(blocklyMediaDir, entry.name), out('blockly', 'media', entry.name));
+  }
+}
 copy(nm('lucide', 'dist', 'umd', 'lucide.min.js'), out('lucide', 'lucide.min.js'));
 
 // Self-hosted fonts (latin subset only) plus a generated @font-face stylesheet.

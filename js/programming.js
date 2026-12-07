@@ -307,6 +307,9 @@ document.addEventListener('DOMContentLoaded', () => {
     workspaceElement.classList.toggle('hidden', mode !== 'blocks');
     textEditorPanel.classList.toggle('hidden', !textMode);
     if (lcdStudioPanel) lcdStudioPanel.classList.toggle('hidden', mode !== 'lcd');
+    if (mode !== 'lcd' && lcdStudioUi && typeof lcdStudioUi.stopAnimation === 'function') {
+      lcdStudioUi.stopAnimation();
+    }
     const inFlightDebuggerPanel = document.getElementById('inFlightDebuggerPanel');
     const debuggerModeButton = document.getElementById('debuggerModeBtn');
     if (inFlightDebuggerPanel) inFlightDebuggerPanel.classList.toggle('hidden', mode !== 'debugger');
@@ -653,6 +656,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   workspace = Blockly.inject(workspaceElement, {
     toolbox: Blockly.utils.xml.textToDom(toolbox),
+    media: 'vendor/blockly/media/',
     scrollbars: true,
     trashcan: true,
     sounds: false,

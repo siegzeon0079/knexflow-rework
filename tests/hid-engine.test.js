@@ -1057,3 +1057,43 @@ test('probeWakeup re-initializes telemetry and handles unreachable device after 
   assert.equal(engine.isConnected, false);
   assert.equal(engine.device, null);
 });
+
+test('sendCommandAndWaitForAck ignores stray IO ACK while awaiting MC preflight', async () => {
+  const listeners = new Map();
+  const engine = Object.create(KnexHidEngine.prototype);
+  engine.isConnected = true;
+  engine._ackQueue = [];
+  engine._ackListenerAttached = false;
+  engine._ackDevice = null;
+  engine.device = {
+    addEventListener: (ev, fn) => listeners.set(ev, fn),
+    removeEventListener: (ev) => listeners.delete(ev),
+    sendReport: async () => {}
+  };
+
+  const ackPromise = engine.sendCommandAndWaitForAck(
+    Uint8Array.of(0x4D, 0x43, 0xFF),
+    'Development-program download preflight',
+    500
+  );
+
+  const handler = listeners.get('inputreport');
+  assert.equal(typeof handler, 'function');
+
+  // Simulate delayed 'IO' (0x49, 0x4F) response from preceding 'IB 00'
+  const ioReport = new Uint8Array(64);
+  ioReport[0] = 0x49;
+  ioReport[1] = 0x4F;
+  handler({ data: new DataView(ioReport.buffer) });
+  assert.equal(engine._ackQueue.length, 1, 'stray IO ACK must not consume MC preflight waiter');
+
+  // Now send the real 'MO' (0x4D, 0x4F) preflight ACK
+  const moReport = new Uint8Array(64);
+  moReport[0] = 0x4D;
+  moReport[1] = 0x4F;
+  handler({ data: new DataView(moReport.buffer) });
+
+  const ack = await ackPromise;
+  assert.equal(ack[0], 0x4D);
+  assert.equal(ack[1], 0x4F);
+});

@@ -215,3 +215,92 @@ test('KnexImageEditor buildImageArea assembles 32 KB partition correctly', () =>
   assert.equal(multi.area.length, 32768);
   assert.equal(multi.usableLength, 3 * 1024, 'Up to frame 2 with data gives 3072 bytes usableLength');
 });
+
+test('KnexImageEditor BITMAP_FONT_5X7 covers printable ASCII 32..126 and measureText computes dimensions', () => {
+  for (let code = 32; code <= 126; code++) {
+    const ch = String.fromCharCode(code);
+    const glyph = KnexImageEditor.BITMAP_FONT_5X7[ch];
+    assert.ok(Array.isArray(glyph) && glyph.length === 7, `Missing 7-row glyph for ASCII ${code} (${ch})`);
+  }
+
+  assert.deepEqual(KnexImageEditor.measureText(''), { width: 0, height: 0, lines: [] });
+  assert.deepEqual(KnexImageEditor.measureText('HI', { scale: 1 }), { width: 11, height: 7, lines: ['HI'] });
+  assert.deepEqual(KnexImageEditor.measureText('HI', { scale: 2 }), { width: 22, height: 14, lines: ['HI'] });
+  assert.deepEqual(KnexImageEditor.measureText('A\nBCD', { scale: 1 }), { width: 17, height: 16, lines: ['A', 'BCD'] });
+});
+
+test('KnexImageEditor drawText supports draw, erase, invert, edge clipping, and undo/redo', () => {
+  const editor = new KnexImageEditor();
+  editor.clear(0);
+
+  // Draw 'A' at (0, 0): row 0 of 'A' is 0x0E (01110 -> cols 1,2,3 on)
+  editor.drawText(0, 0, 'A', { scale: 1, color: 1 });
+  assert.equal(editor.getPixel(0, 0), 0);
+  assert.equal(editor.getPixel(1, 0), 1);
+  assert.equal(editor.getPixel(2, 0), 1);
+  assert.equal(editor.getPixel(3, 0), 1);
+  assert.equal(editor.getPixel(4, 0), 0);
+
+  assert.ok(editor.undo());
+  assert.equal(editor.getPixel(1, 0), 0);
+  assert.ok(editor.redo());
+  assert.equal(editor.getPixel(1, 0), 1);
+
+  // Erase mode on filled background
+  editor.clear(1);
+  editor.drawText(10, 10, 'hi!', { scale: 2, color: 0 });
+  assert.equal(editor.getPixel(10, 10), 0); // top-left of 'h' stem is 2x2 block off
+
+  // Invert mode toggles pixels
+  editor.clear(0);
+  editor.drawText(0, 0, 'T', { color: 'invert' });
+  assert.equal(editor.getPixel(0, 0), 1);
+  editor.drawText(0, 0, 'T', { color: 'invert' });
+  assert.equal(editor.getPixel(0, 0), 0);
+
+  // Clipping beyond 128x64 boundaries does not throw
+  const clipped = editor.drawText(125, 60, 'XYZ', { scale: 2 });
+  assert.ok(clipped.width > 0);
+});
+
+test('KnexImageEditor pointer lifecycle for text tool previews without mutating and commits on release', () => {
+  const editor = new KnexImageEditor({ tool: 'text' });
+  editor.clear(0);
+  editor.setTextOptions({ text: 'OK', scale: 1, color: 1 });
+
+  const preview = editor.previewText(20, 20);
+  assert.equal(preview[20][21], 1); // 'O' top row bit
+  assert.equal(editor.getPixel(21, 20), 0, 'previewText must not mutate active grid');
+
+  editor.startPointerDraw(10, 10);
+  assert.equal(editor.isDrawing, true);
+  assert.equal(editor.getPixel(11, 10), 0, 'startPointerDraw must not commit text yet');
+
+  editor.movePointerDraw(30, 25);
+  assert.equal(editor.getPixel(31, 25), 0, 'movePointerDraw must not commit text yet');
+
+  editor.endPointerDraw(30, 25);
+  assert.equal(editor.isDrawing, false);
+  assert.equal(editor.getPixel(31, 25), 1, 'endPointerDraw commits text at release coordinates');
+
+  assert.ok(editor.undo());
+  assert.equal(editor.getPixel(31, 25), 0);
+});
+
+test('KnexImageEditor guards drawLine, drawRect, drawCircle, and pointer handlers against NaN/Infinity', () => {
+  const editor = new KnexImageEditor();
+  editor.clear(0);
+  const grid = editor.getActiveGrid();
+
+  KnexImageEditor.drawLine(grid, NaN, 0, 10, 10, 1);
+  KnexImageEditor.drawLine(grid, 0, 0, Infinity, 10, 1);
+  KnexImageEditor.drawRect(grid, NaN, 10, 5, 5, false, 1);
+  KnexImageEditor.drawCircle(grid, 10, NaN, 5, false, 1);
+
+  editor.startPointerDraw(NaN, 10);
+  assert.equal(editor.isDrawing, false);
+  editor.startPointerDraw(5, 5);
+  editor.movePointerDraw(NaN, 5);
+  editor.endPointerDraw(NaN, NaN);
+  assert.equal(editor.isDrawing, false);
+});

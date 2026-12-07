@@ -167,17 +167,23 @@
       }
 
       if (typeof onProgress === 'function') onProgress(10, 'program');
+      const soundLength = Number(compiledProgram.soundLength || 0);
+      const imageLength = Number(compiledProgram.imageLength || 0);
       const manifest = {
-        name: compiledProgram.name || 'Studio Program',
+        name: compiledProgram.programName || compiledProgram.name || 'Studio Program',
         slot,
         controlProgramLength: compiledProgram.controlProgramLength,
         controlProgram: encodeBase64(compiledProgram.controlProgram),
-        imageLength: compiledProgram.imageLength || 0,
-        imageArea: compiledProgram.imageArea ? encodeBase64(compiledProgram.imageArea) : '',
-        soundLength: compiledProgram.soundLength || 0,
-        soundArea: compiledProgram.soundArea ? encodeBase64(compiledProgram.soundArea) : '',
-        soundChecksum: compiledProgram.soundChecksum || 0
+        imageLength,
+        soundLength,
+        soundChecksum: soundLength > 0 ? (compiledProgram.soundChecksum || 0) : 0
       };
+      if (compiledProgram.imageArea && compiledProgram.imageArea.byteLength === 32768) {
+        manifest.imageArea = encodeBase64(compiledProgram.imageArea);
+      }
+      if (soundLength > 0 && compiledProgram.soundArea && compiledProgram.soundArea.byteLength === 131072) {
+        manifest.soundArea = encodeBase64(compiledProgram.soundArea);
+      }
       const res = await this.studio.upload(slot, manifest);
       if (signal && signal.aborted) throw new Error('Program stopped.');
       if (typeof onProgress === 'function') onProgress(100, 'complete');
