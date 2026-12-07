@@ -708,7 +708,7 @@
     {
       "url_path": "/vendor/blockly/media/handclosed.cur",
       "fs_path": "/w/078.gz",
-      "mime_type": "application/octet-stream",
+      "mime_type": "image/x-icon",
       "raw_size": 326,
       "gz_size": 119,
       "raw_sha256": "4a1637e16f33e1b02f96f699ada695edededfd089530372126d375ad9ed2f0a5",
@@ -717,7 +717,7 @@
     {
       "url_path": "/vendor/blockly/media/handdelete.cur",
       "fs_path": "/w/079.gz",
-      "mime_type": "application/octet-stream",
+      "mime_type": "image/x-icon",
       "raw_size": 766,
       "gz_size": 174,
       "raw_sha256": "e53ef200d76fef617bd2e307a100d778834ad49784f80c1abc6da547e50b8040",
@@ -726,7 +726,7 @@
     {
       "url_path": "/vendor/blockly/media/handopen.cur",
       "fs_path": "/w/080.gz",
-      "mime_type": "application/octet-stream",
+      "mime_type": "image/x-icon",
       "raw_size": 198,
       "gz_size": 132,
       "raw_sha256": "d2ec9a81d9a76b0f64b7168e5f05ee660ffb6ba7e35695caaf9851e6b01a04fd",

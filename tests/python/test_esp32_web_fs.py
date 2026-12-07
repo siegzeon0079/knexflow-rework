@@ -88,6 +88,11 @@ class TestEsp32WebFs(unittest.TestCase):
         manifest = json.loads(
             (ROOT / "firmware" / "esp32_knex_bridge" / "manifest.json").read_text(encoding="utf-8")
         )
+        self.assertEqual(web_fs.guess_mime_type(Path("click.mp3")), "audio/mpeg")
+        self.assertEqual(web_fs.guess_mime_type(Path("click.ogg")), "audio/ogg")
+        self.assertEqual(web_fs.guess_mime_type(Path("click.wav")), "audio/wav")
+        self.assertEqual(web_fs.guess_mime_type(Path("handopen.cur")), "image/x-icon")
+        self.assertGreater(manifest["file_count"], 0)
         self.assertGreaterEqual(manifest["file_count"], 70)
         self.assertLess(manifest["total_gz_bytes"], 1_500_000)
         for route in manifest["routes"]:
