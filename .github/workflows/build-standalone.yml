@@ -10,8 +10,32 @@ permissions:
   contents: write
 
 jobs:
+  prepare-release:
+    name: Prepare Draft GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create or update draft release
+        uses: softprops/action-gh-release@v3
+        with:
+          draft: true
+          generate_release_notes: true
+          body: |
+            ### Standalone Desktop Downloads
+
+            | Platform | Recommended File | How to Run |
+            | --- | --- | --- |
+            | **Windows (Installer)** | `*-setup.exe` or `*.msi` | Double-click to install, then launch **K'NEX Flow** from the Start Menu. |
+            | **Windows (Portable)** | `knexflow-windows-x64-pyinstaller.exe` | Double-click directly (no install required). |
+            | **macOS (Apple Silicon)** | `knexflow-macos-arm64-pyinstaller.zip` | Unzip, then right-click **`K'NEX Flow`** -> **Open** (or run `chmod +x "K'NEX Flow" && xattr -d com.apple.quarantine "K'NEX Flow" && "./K'NEX Flow"`). |
+            | **Linux (Debian/Ubuntu)** | `*.deb` | Install with `sudo apt install ./knexflow_*.deb` and run `knexflow`. |
+            | **Linux (Portable)** | `*.AppImage` or `knexflow-linux-x64-pyinstaller.tar.gz` | `chmod +x` and run; for USB HID access without `sudo`, install udev rules (`knexflow setup-linux-permissions`). |
+            | **Android (Sideload APK)** | `knexflow-android*.apk` | Verify `sha256sum -c knexflow-android.apk.sha256`, enable *Install unknown apps*, open APK, and connect via USB OTG adapter. |
+
   build-tauri:
     name: Build Tauri Installer (${{ matrix.os }})
+    needs: prepare-release
+    if: always() && (needs.prepare-release.result == 'success' || needs.prepare-release.result == 'skipped')
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -66,24 +90,32 @@ jobs:
       - name: Build Tauri bundles
         run: npm run tauri build
 
+      - name: Upload Tauri installers to draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          draft: true
+          files: ${{ matrix.bundle_glob }}
+          fail_on_unmatched_files: true
+
       - name: Upload Tauri Installer Artifacts
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact_name }}
           path: ${{ matrix.bundle_glob }}
+          retention-days: 1
           if-no-files-found: error
 
   build-pyinstaller:
     name: Build PyInstaller Bundle (${{ matrix.os }})
+    needs: prepare-release
+    if: always() && (needs.prepare-release.result == 'success' || needs.prepare-release.result == 'skipped')
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
-            artifact_name: knexflow-macos-arm64-pyinstaller
-            upload_path: dist/knexflow-macos-arm64-pyinstaller.zip
           - os: windows-latest
             artifact_name: knexflow-windows-x64-pyinstaller
             upload_path: dist/knexflow-windows-x64-pyinstaller.exe
@@ -111,10 +143,6 @@ jobs:
       - name: Build standalone executable
         run: python tools/build_standalone.py --mode onefile
 
-      - name: Package macOS binary
-        if: runner.os == 'macOS'
-        run: ditto -c -k "dist/K'NEX Flow" dist/knexflow-macos-arm64-pyinstaller.zip
-
       - name: Package Linux binary
         if: runner.os == 'Linux'
         run: tar -czf dist/knexflow-linux-x64-pyinstaller.tar.gz -C dist knexflow-app
@@ -124,15 +152,74 @@ jobs:
         shell: pwsh
         run: Move-Item dist/knexflow-app.exe dist/knexflow-windows-x64-pyinstaller.exe
 
+      - name: Upload PyInstaller bundle to draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          draft: true
+          files: ${{ matrix.upload_path }}
+          fail_on_unmatched_files: true
+
       - name: Upload PyInstaller Artifact
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact_name }}
           path: ${{ matrix.upload_path }}
+          retention-days: 1
+          if-no-files-found: error
+
+  build-pyinstaller-macos:
+    name: Build PyInstaller Bundle (macos-latest)
+    needs: prepare-release
+    if: always() && (needs.prepare-release.result == 'success' || needs.prepare-release.result == 'skipped')
+    runs-on: macos-latest
+    continue-on-error: true
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller pywebview
+
+      - name: Verify Web Studio asset parity
+        run: python tools/sync_web_assets.py --check
+
+      - name: Build standalone executable
+        run: python tools/build_standalone.py --mode onefile
+
+      - name: Package macOS binary
+        run: ditto -c -k "dist/K'NEX Flow" dist/knexflow-macos-arm64-pyinstaller.zip
+
+      - name: Upload macOS PyInstaller bundle to draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          draft: true
+          files: dist/knexflow-macos-arm64-pyinstaller.zip
+          fail_on_unmatched_files: true
+
+      - name: Upload macOS PyInstaller Artifact
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: knexflow-macos-arm64-pyinstaller
+          path: dist/knexflow-macos-arm64-pyinstaller.zip
+          retention-days: 1
           if-no-files-found: error
 
   build-android:
     name: Build Android Sideloadable APK
+    needs: prepare-release
+    if: always() && (needs.prepare-release.result == 'success' || needs.prepare-release.result == 'skipped')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -177,37 +264,31 @@ jobs:
           fi
           (cd ../dist/android && sha256sum *.apk > knexflow-android.apk.sha256)
 
+      - name: Upload Android APK to draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          draft: true
+          files: dist/android/*
+          fail_on_unmatched_files: true
+
       - name: Upload Android APK Artifact
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         uses: actions/upload-artifact@v7
         with:
           name: knexflow-android-apk
           path: dist/android/*
+          retention-days: 1
           if-no-files-found: error
 
   release:
     name: Publish GitHub Release Assets
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-tauri, build-pyinstaller, build-android]
+    needs: [prepare-release, build-tauri, build-pyinstaller, build-pyinstaller-macos, build-android]
+    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.prepare-release.result == 'success' && needs.build-tauri.result == 'success' && needs.build-pyinstaller.result == 'success' && needs.build-android.result == 'success'
     runs-on: ubuntu-latest
     steps:
-      - name: Download all build artifacts
-        uses: actions/download-artifact@v8
-        with:
-          path: release-artifacts
-
-      - name: Attach artifacts to GitHub Release
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          files: release-artifacts/**/*
-          generate_release_notes: true
-          body: |
-            ### Standalone Desktop Downloads
-
-            | Platform | Recommended File | How to Run |
-            | --- | --- | --- |
-            | **Windows (Installer)** | `*-setup.exe` or `*.msi` | Double-click to install, then launch **K'NEX Flow** from the Start Menu. |
-            | **Windows (Portable)** | `knexflow-windows-x64-pyinstaller.exe` | Double-click directly (no install required). |
-            | **macOS (Apple Silicon)** | `knexflow-macos-arm64-pyinstaller.zip` | Unzip, then right-click **`K'NEX Flow`** -> **Open** (or run `chmod +x "K'NEX Flow" && xattr -d com.apple.quarantine "K'NEX Flow" && "./K'NEX Flow"`). |
-            | **Linux (Debian/Ubuntu)** | `*.deb` | Install with `sudo apt install ./knexflow_*.deb` and run `knexflow`. |
-            | **Linux (Portable)** | `*.AppImage` or `knexflow-linux-x64-pyinstaller.tar.gz` | `chmod +x` and run; for USB HID access without `sudo`, install udev rules (`knexflow setup-linux-permissions`). |
-            | **Android (Sideload APK)** | `knexflow-android*.apk` | Verify `sha256sum -c knexflow-android.apk.sha256`, enable *Install unknown apps*, open APK, and connect via USB OTG adapter. |
+          draft: false
+          make_latest: "true"
