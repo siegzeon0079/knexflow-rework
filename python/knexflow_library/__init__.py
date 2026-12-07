@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__version__ = "0.3.5"
+__version__ = "0.3.6"
 
 import json
 import os
