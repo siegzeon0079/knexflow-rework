@@ -1,0 +1,59 @@
+name: Deploy Web Studio to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'index.html'
+      - 'css/**'
+      - 'js/**'
+      - 'vendor/**'
+      - 'docs/**'
+      - 'cad-viewer/**'
+      - 'esp32-edge/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build & Deploy GitHub Pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Stage static site bundle
+        run: |
+          mkdir -p _site/cad-viewer _site/esp32-edge
+          touch _site/.nojekyll
+          cp index.html _site/
+          cp -r css js vendor docs _site/
+          cp cad-viewer/index.html cad-viewer/styles.css _site/cad-viewer/
+          cp -r cad-viewer/src cad-viewer/vendor _site/cad-viewer/
+          cp esp32-edge/index.html esp32-edge/styles.css _site/esp32-edge/
+          cp -r esp32-edge/src _site/esp32-edge/
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

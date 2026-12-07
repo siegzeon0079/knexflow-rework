@@ -11,6 +11,11 @@
 
 A modern programming suite, reverse-engineered bytecode compiler, and Python SDK for legacy **K'NEX Education Robotics Control Boxes** over native USB HID.
 
+> **Try it live in your browser (zero install, works without hardware):**
+> - **Web Studio IDE + 2D Virtual Arena + 128×64 LCD Studio:** https://siegzeon0079.github.io/knexflow-rework/
+> - **3D CAD Viewer & Kinematics Simulator:** https://siegzeon0079.github.io/knexflow-rework/cad-viewer/
+> - **ESP32-S3 Edge Vision Workbench:** https://siegzeon0079.github.io/knexflow-rework/esp32-edge/
+
 Originally created by a robotics teacher to rescue neglected classroom robotics kits from storage closets, K'NEX Flow makes legacy hardware accessible to 4th–6th grade general students and robotics teams alike through a zero-install WebHID browser studio (Chromebook-ready), gentle beginner-friendly text language (**KinexBasic**), visual Blockly blocks, and a professional Python SDK.
 
 ```
