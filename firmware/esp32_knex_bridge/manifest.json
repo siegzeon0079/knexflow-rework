@@ -1,7 +1,7 @@
 {
   "file_count": 99,
-  "total_raw_bytes": 3520267,
-  "total_gz_bytes": 930178,
+  "total_raw_bytes": 3554804,
+  "total_gz_bytes": 935143,
   "routes": [
     {
       "url_path": "/css/custom.css",
@@ -34,10 +34,10 @@
       "url_path": "/index.html",
       "fs_path": "/w/003.gz",
       "mime_type": "text/html; charset=utf-8",
-      "raw_size": 169334,
-      "gz_size": 29850,
-      "raw_sha256": "06f7cb832117cbd3fb9d40745714b244d53f1538ce8e8747ce6121e0b644cf13",
-      "gz_sha256": "4ac48a25f3b240628f1690084db6212f7e518984c837fe1e8059e844942a7d12"
+      "raw_size": 172698,
+      "gz_size": 30333,
+      "raw_sha256": "cc59ff33dedef166d2e680d5e056c8e09ce961f2c3182fa716469eb4597e18f3",
+      "gz_sha256": "c7cb4f96b438a6a9d2429d3dfc8767523a332c5ddc019555df905dc9e358cf7d"
     },
     {
       "url_path": "/js/android-bridge.js",
@@ -214,10 +214,10 @@
       "url_path": "/js/image-editor.js",
       "fs_path": "/w/023.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 35615,
-      "gz_size": 7736,
-      "raw_sha256": "28adef58705475663cf5adda6b4532e6d4ca9ade77b43d7413ee33b0b2518c79",
-      "gz_sha256": "ded09e239dc79e9c83bcac1aec55b2683f08c225a798f3a2520a50d2ee0d5051"
+      "raw_size": 53608,
+      "gz_size": 10226,
+      "raw_sha256": "1ab8143862ec5cc31d55e886aaecc3ea3ec4917cbc0cfe83b6dea659f10b2274",
+      "gz_sha256": "32c4b97b7ade15e22674e7df5ab9f9c597b5615fdac332775dd3b4a5d2c262c4"
     },
     {
       "url_path": "/js/isd2130-encoder.js",
@@ -232,10 +232,10 @@
       "url_path": "/js/lcd-studio-ui.js",
       "fs_path": "/w/025.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 30720,
-      "gz_size": 6796,
-      "raw_sha256": "cccce18f5fe6bfa2977ce16f34c3cbdb47e915729712031c268ea1f2387748ea",
-      "gz_sha256": "1a69e83f548d9c8633ddceaf0b56fd27cda4124eeb46e3b4ec56ad509ceb81f2"
+      "raw_size": 43610,
+      "gz_size": 8738,
+      "raw_sha256": "3ca61266c4f190e1fe5ca91bb370248f9537ba1d5812b8357b07f39276d53537",
+      "gz_sha256": "a43dc50a0cfdb8f62ae3f22e4762f7068db55c7fe4995cb9530638faafa396f9"
     },
     {
       "url_path": "/js/ld-model.js",
@@ -889,10 +889,10 @@
       "url_path": "/vendor/tailwind.css",
       "fs_path": "/w/098.gz",
       "mime_type": "text/css; charset=utf-8",
-      "raw_size": 54844,
-      "gz_size": 9775,
-      "raw_sha256": "42af2c9f36cc78164adefff69de2aa1848a74219983c0d0497e148eb95c66ba6",
-      "gz_sha256": "4f5d02ff030f47361993a9ee0286c38cb578944ad5e36a3b8db1e65a27dcb93b"
+      "raw_size": 55134,
+      "gz_size": 9825,
+      "raw_sha256": "c55ff0f597524fca265daa4250673c7a3e8ba1004b184d9f77abd23cf88ee7a5",
+      "gz_sha256": "4efcb6257e3383aa4a67a1be64aeabbfa94a1b8d28812e28040f0ff069a44b74"
     }
   ]
 }

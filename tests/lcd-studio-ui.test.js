@@ -95,10 +95,13 @@ test('KnexLcdStudioUi wires Text tool button, contextual options bar, and Center
     assert.equal(textBtn.classList.contains('active'), true);
 
     textCenterBtn.trigger('click');
-    const grid = ui.getEditor().getActiveGrid();
-    const hasPixels = grid.some((row) => row.some((px) => px === 1));
-    assert.equal(hasPixels, true, 'Center button must stamp text pixels onto the active LCD frame');
+    const compGrid = ui.getEditor().getCompositeGrid();
+    const hasFloatingPixels = compGrid.some((row) => row.some((px) => px === 1));
+    assert.equal(hasFloatingPixels, true, 'Center button must position floating text pixels on the composite LCD');
     assert.ok(statusEl.textContent.includes('BOT'));
+    ui.getEditor().commitFloatingText();
+    const activeHasPixels = ui.getEditor().getActiveGrid().some((row) => row.some((px) => px === 1));
+    assert.equal(activeHasPixels, true, 'Committing floating text stamps pixels onto the active LCD frame');
   } finally {
     global.document = origDoc;
   }
@@ -219,5 +222,131 @@ test('KnexLcdStudioUi exports PNG via KnexPlatformBridge and copies frames via i
     global.window = origWin;
     global.Option = origOption;
     global.KnexPlatformBridge = origBridge;
+  }
+});
+
+test('KnexLcdStudioUi wires Floating Text Box controls, Select & Move controls, and overlay drawing', async () => {
+  function makeEl(id, extra = {}) {
+    const listeners = {};
+    const classSet = new Set(extra.classes || []);
+    return {
+      id,
+      value: extra.value !== undefined ? extra.value : '',
+      checked: extra.checked !== undefined ? extra.checked : false,
+      textContent: '',
+      innerHTML: '',
+      style: {},
+      dataset: extra.dataset || {},
+      options: extra.options || [],
+      width: extra.width || 0,
+      height: extra.height || 0,
+      appendChild(opt) { this.options.push(opt); },
+      addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+      async trigger(type, evt = {}) {
+        for (const fn of listeners[type] || []) await fn(evt);
+      },
+      classList: {
+        add(...cls) { cls.forEach((c) => classSet.add(c)); },
+        remove(...cls) { cls.forEach((c) => classSet.delete(c)); },
+        toggle(c, force) {
+          if (force === undefined) {
+            if (classSet.has(c)) classSet.delete(c); else classSet.add(c);
+          } else if (force) classSet.add(c);
+          else classSet.delete(c);
+        },
+        contains(c) { return classSet.has(c); },
+      },
+      getContext: extra.getContext,
+      toDataURL: extra.toDataURL,
+      getBoundingClientRect: extra.getBoundingClientRect,
+    };
+  }
+
+  const strokeCalls = [];
+  const canvasEl = makeEl('lcdPixelCanvas', {
+    width: 512,
+    height: 256,
+    getContext: () => ({
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      fillRect: () => {},
+      strokeRect: (x, y, w, h) => strokeCalls.push({ x, y, w, h }),
+      setLineDash: () => {},
+      save: () => {},
+      restore: () => {},
+    }),
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 512, height: 256 }),
+  });
+
+  const elements = {
+    lcdPixelCanvas: canvasEl,
+    lcdStudioStatus: makeEl('lcdStudioStatus'),
+    lcdTextOptionsBar: makeEl('lcdTextOptionsBar', { classes: ['hidden'] }),
+    lcdSelectOptionsBar: makeEl('lcdSelectOptionsBar', { classes: ['hidden'] }),
+    lcdTextInput: makeEl('lcdTextInput', { value: 'HI' }),
+    lcdTextScaleSelect: makeEl('lcdTextScaleSelect', { value: '1' }),
+    lcdTextModeSelect: makeEl('lcdTextModeSelect', { value: '1' }),
+    lcdTextCenterBtn: makeEl('lcdTextCenterBtn'),
+    lcdTextCommitBtn: makeEl('lcdTextCommitBtn'),
+    lcdTextCancelBtn: makeEl('lcdTextCancelBtn'),
+    lcdSelCopyBtn: makeEl('lcdSelCopyBtn'),
+    lcdSelCutBtn: makeEl('lcdSelCutBtn'),
+    lcdSelPasteBtn: makeEl('lcdSelPasteBtn'),
+    lcdSelFlipHBtn: makeEl('lcdSelFlipHBtn'),
+    lcdSelFlipVBtn: makeEl('lcdSelFlipVBtn'),
+    lcdSelDeleteBtn: makeEl('lcdSelDeleteBtn'),
+    lcdSelTransparentToggle: makeEl('lcdSelTransparentToggle', { checked: true }),
+    lcdSelCommitBtn: makeEl('lcdSelCommitBtn'),
+    lcdSelCancelBtn: makeEl('lcdSelCancelBtn'),
+  };
+
+  const selectToolBtn = makeEl('lcdToolSelect', { dataset: { tool: 'select' } });
+  const textToolBtn = makeEl('lcdToolText', { dataset: { tool: 'text' } });
+  const toolBtns = [selectToolBtn, textToolBtn];
+
+  const origDoc = global.document;
+  const origOption = global.Option;
+  global.Option = function (text, value) { return { text, value }; };
+  global.document = {
+    getElementById: (id) => elements[id] || null,
+    querySelectorAll: (sel) => (sel === '.lcd-tool-btn' ? toolBtns : []),
+  };
+
+  try {
+    const ui = new KnexLcdStudioUi({ imageEditorClass: KnexImageEditor });
+    ui.init();
+    ui.getEditor().clear(0);
+
+    // Switching to Text tool spawns a centered floating text box and draws an overlay box
+    await textToolBtn.trigger('click');
+    ui.renderCanvas();
+    assert.equal(elements.lcdTextOptionsBar.classList.contains('hidden'), false);
+    assert.equal(elements.lcdSelectOptionsBar.classList.contains('hidden'), true);
+    assert.equal(ui.getEditor().hasFloatingText(), true);
+    assert.ok(strokeCalls.length > 0, 'Expected floating text overlay strokeRect');
+
+    // Editing text input updates floating text live; Apply commits it to the frame
+    elements.lcdTextInput.value = 'A';
+    await elements.lcdTextInput.trigger('input');
+    assert.equal(ui.getEditor().floatingText.text, 'A');
+    const fx = ui.getEditor().floatingText.x;
+    const fy = ui.getEditor().floatingText.y;
+    await elements.lcdTextCommitBtn.trigger('click');
+    assert.equal(ui.getEditor().hasFloatingText(), false);
+    assert.equal(ui.getEditor().getPixel(fx + 1, fy), 1);
+
+    // Select tool copy & paste
+    await selectToolBtn.trigger('click');
+    assert.equal(elements.lcdSelectOptionsBar.classList.contains('hidden'), false);
+    ui.getEditor().setSelectionRect(fx, fy, 5, 7);
+    await elements.lcdSelCopyBtn.trigger('click');
+    await elements.lcdSelPasteBtn.trigger('click');
+    assert.equal(ui.getEditor().hasSelection(), true);
+    await elements.lcdSelCommitBtn.trigger('click');
+    assert.equal(ui.getEditor().hasSelection(), false);
+  } finally {
+    global.document = origDoc;
+    global.Option = origOption;
   }
 });

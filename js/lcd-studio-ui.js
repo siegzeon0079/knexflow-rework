@@ -142,12 +142,51 @@
       });
     }
 
+    renderFloatingOverlay(ctx, gridOverride = null) {
+      if (!this.editor || !ctx || gridOverride) return;
+      const pixelSize = 4;
+
+      const drawBox = (x, y, w, h, strokeColor, lineDash) => {
+        const px = x * pixelSize;
+        const py = y * pixelSize;
+        const pw = Math.max(pixelSize, w * pixelSize);
+        const ph = Math.max(pixelSize, h * pixelSize);
+        if (typeof ctx.save === 'function') ctx.save();
+        if (typeof ctx.setLineDash === 'function') ctx.setLineDash(lineDash);
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = 1.5;
+        if (typeof ctx.strokeRect === 'function') {
+          ctx.strokeRect(px + 0.5, py + 0.5, pw - 1, ph - 1);
+        }
+        if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
+        ctx.fillStyle = strokeColor;
+        if (typeof ctx.fillRect === 'function') {
+          const hs = 5;
+          ctx.fillRect(px - 2, py - 2, hs, hs);
+          ctx.fillRect(px + pw - 3, py - 2, hs, hs);
+          ctx.fillRect(px - 2, py + ph - 3, hs, hs);
+          ctx.fillRect(px + pw - 3, py + ph - 3, hs, hs);
+        }
+        if (typeof ctx.restore === 'function') ctx.restore();
+      };
+
+      if (typeof this.editor.hasSelection === 'function' && this.editor.hasSelection()) {
+        const s = this.editor.selection;
+        drawBox(s.x, s.y, s.w, s.h, '#38bdf8', [4, 3]);
+      }
+      if (typeof this.editor.hasFloatingText === 'function' && this.editor.hasFloatingText()) {
+        const ft = this.editor.floatingText;
+        drawBox(ft.x, ft.y, ft.width, ft.height, '#fbbf24', [5, 3]);
+      }
+    }
+
     renderCanvas(gridOverride = null) {
       if (!this.editor) return;
       const canvas = getEl('lcdPixelCanvas');
       if (!canvas || !canvas.getContext) return;
       const ctx = canvas.getContext('2d');
-      const grid = gridOverride || this.editor.getActiveGrid();
+      const grid = gridOverride
+        || (typeof this.editor.getCompositeGrid === 'function' ? this.editor.getCompositeGrid() : this.editor.getActiveGrid());
       if (!grid) return;
 
       const palette = this.getThemePalette(this.theme);
@@ -183,6 +222,7 @@
           }
         }
         ctx.putImageData(this._canvasImageData, 0, 0);
+        this.renderFloatingOverlay(ctx, gridOverride);
         return;
       }
 
@@ -201,6 +241,7 @@
           }
         }
       }
+      this.renderFloatingOverlay(ctx, gridOverride);
     }
 
     mirrorToVirtualLcd(gridOverride = null) {
@@ -208,7 +249,8 @@
       const virtualCanvas = getEl('virtualLcdCanvas');
       if (!virtualCanvas || !virtualCanvas.getContext) return;
       const ctx = virtualCanvas.getContext('2d');
-      const grid = gridOverride || this.editor.getActiveGrid();
+      const grid = gridOverride
+        || (typeof this.editor.getCompositeGrid === 'function' ? this.editor.getCompositeGrid() : this.editor.getActiveGrid());
       if (!grid) return;
 
       const palette = this.getThemePalette(this.theme);
@@ -314,12 +356,30 @@
       return this.editor.textOptions;
     }
 
-    updateTextToolVisibility() {
-      const bar = getEl('lcdTextOptionsBar');
-      if (!bar || !this.editor) return;
-      if (bar.classList && typeof bar.classList.toggle === 'function') {
-        bar.classList.toggle('hidden', this.editor.currentTool !== 'text');
+    updateToolOptionBars() {
+      if (!this.editor) return;
+      const textBar = getEl('lcdTextOptionsBar');
+      if (textBar && textBar.classList && typeof textBar.classList.toggle === 'function') {
+        textBar.classList.toggle('hidden', this.editor.currentTool !== 'text');
       }
+      const selectBar = getEl('lcdSelectOptionsBar');
+      if (selectBar && selectBar.classList && typeof selectBar.classList.toggle === 'function') {
+        selectBar.classList.toggle('hidden', this.editor.currentTool !== 'select');
+      }
+    }
+
+    updateTextToolVisibility() {
+      this.updateToolOptionBars();
+    }
+
+    setActiveToolUi(tool) {
+      if (!this.editor) return;
+      this.editor.currentTool = tool;
+      if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+        const toolButtons = document.querySelectorAll('.lcd-tool-btn');
+        toolButtons.forEach((b) => b.classList.toggle('active', b.dataset && b.dataset.tool === tool));
+      }
+      this.updateToolOptionBars();
     }
 
     stopAnimation() {
@@ -458,17 +518,24 @@
           btn.addEventListener('click', () => {
             const tool = btn.dataset.tool;
             if (!tool || !this.editor) return;
-            this.editor.currentTool = tool;
-            toolButtons.forEach((b) => b.classList.toggle('active', b === btn));
-            this.updateTextToolVisibility();
+            if (this.editor.currentTool !== tool && typeof this.editor.commitFloating === 'function') {
+              this.editor.commitFloating();
+            }
+            this.setActiveToolUi(tool);
             if (tool === 'text') {
               this.syncTextOptionsFromUi();
+              if (typeof this.editor.hasFloatingText === 'function' && !this.editor.hasFloatingText()) {
+                this.editor.centerFloatingText();
+              }
               const textInput = getEl('lcdTextInput');
               if (textInput && typeof textInput.focus === 'function') {
                 textInput.focus();
                 if (typeof textInput.select === 'function') textInput.select();
               }
-              this.setStatus('Text tool active: click or drag on the LCD to place text.');
+              this.setStatus('Floating text box active: drag to move, edit text live, or click Apply.');
+            } else if (tool === 'select') {
+              this.renderCanvas();
+              this.setStatus('Select & Move active: drag to select a region, then drag inside or use Arrow keys to move.');
             } else {
               this.renderCanvas();
               this.setStatus(`Selected tool: ${tool}.`);
@@ -480,6 +547,22 @@
       const textInput = getEl('lcdTextInput');
       if (textInput) {
         textInput.addEventListener('input', () => this.syncTextOptionsFromUi());
+        if (typeof textInput.addEventListener === 'function') {
+          textInput.addEventListener('keydown', (e) => {
+            if (!this.editor) return;
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              if (typeof this.editor.commitFloatingText === 'function' && this.editor.commitFloatingText()) {
+                this.setStatus('Applied floating text to frame.');
+              }
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              if (typeof this.editor.cancelFloatingText === 'function' && this.editor.cancelFloatingText()) {
+                this.setStatus('Cancelled floating text box.');
+              }
+            }
+          });
+        }
       }
       const textScaleSelect = getEl('lcdTextScaleSelect');
       if (textScaleSelect) {
@@ -495,19 +578,117 @@
           if (!this.editor) return;
           const opts = this.syncTextOptionsFromUi() || this.editor.textOptions || { text: 'HELLO', scale: 1, color: 1 };
           if (!opts.text) {
-            this.setStatus('Enter text before stamping.', 'warning');
+            this.setStatus('Enter text before placing.', 'warning');
             return;
           }
-          const measure = this.imageEditorClass && typeof this.imageEditorClass.measureText === 'function'
-            ? this.imageEditorClass.measureText(opts.text, opts)
-            : { width: opts.text.length * 6 * (opts.scale || 1), height: 7 * (opts.scale || 1) };
-          const cx = Math.floor((128 - measure.width) / 2);
-          const cy = Math.floor((64 - measure.height) / 2);
-          this.editor.drawText(cx, cy, opts.text, opts);
-          this.setStatus(`Stamped "${opts.text}" centered at (${cx}, ${cy}).`);
+          if (typeof this.editor.centerFloatingText === 'function') {
+            const ft = this.editor.centerFloatingText();
+            this.setStatus(`Centered floating text "${ft.text}" at (${ft.x}, ${ft.y}). Drag to adjust or click Apply.`);
+          } else {
+            const measure = this.imageEditorClass && typeof this.imageEditorClass.measureText === 'function'
+              ? this.imageEditorClass.measureText(opts.text, opts)
+              : { width: opts.text.length * 6 * (opts.scale || 1), height: 7 * (opts.scale || 1) };
+            const cx = Math.floor((128 - measure.width) / 2);
+            const cy = Math.floor((64 - measure.height) / 2);
+            this.editor.drawText(cx, cy, opts.text, opts);
+            this.setStatus(`Stamped "${opts.text}" centered at (${cx}, ${cy}).`);
+          }
         });
       }
-      this.updateTextToolVisibility();
+      const textCommitBtn = getEl('lcdTextCommitBtn');
+      if (textCommitBtn) {
+        textCommitBtn.addEventListener('click', () => {
+          if (!this.editor || typeof this.editor.commitFloatingText !== 'function') return;
+          if (this.editor.commitFloatingText()) {
+            this.setStatus('Applied floating text to frame.');
+          } else {
+            this.setStatus('Click on the canvas to create a floating text box first.', 'warning');
+          }
+        });
+      }
+      const textCancelBtn = getEl('lcdTextCancelBtn');
+      if (textCancelBtn) {
+        textCancelBtn.addEventListener('click', () => {
+          if (!this.editor || typeof this.editor.cancelFloatingText !== 'function') return;
+          if (this.editor.cancelFloatingText()) {
+            this.setStatus('Discarded floating text box.');
+          }
+        });
+      }
+
+      const selCopyBtn = getEl('lcdSelCopyBtn');
+      if (selCopyBtn) {
+        selCopyBtn.addEventListener('click', () => {
+          if (!this.editor || typeof this.editor.copySelection !== 'function') return;
+          this.setStatus(this.editor.copySelection() ? 'Copied selection to clipboard.' : 'Select a region first.', this.editor.hasSelection() ? 'normal' : 'warning');
+        });
+      }
+      const selCutBtn = getEl('lcdSelCutBtn');
+      if (selCutBtn) {
+        selCutBtn.addEventListener('click', () => {
+          if (!this.editor || typeof this.editor.cutSelection !== 'function') return;
+          this.setStatus(this.editor.cutSelection() ? 'Cut selection to clipboard.' : 'Select a region first.', 'normal');
+        });
+      }
+      const selPasteBtn = getEl('lcdSelPasteBtn');
+      if (selPasteBtn) {
+        selPasteBtn.addEventListener('click', () => {
+          if (!this.editor || typeof this.editor.pasteClipboard !== 'function') return;
+          if (this.editor.pasteClipboard()) {
+            this.setActiveToolUi('select');
+            this.setStatus('Pasted floating selection. Drag or nudge to position, then click Apply.');
+          } else {
+            this.setStatus('Clipboard is empty — Copy or Cut a selection first.', 'warning');
+          }
+        });
+      }
+      const selFlipHBtn = getEl('lcdSelFlipHBtn');
+      if (selFlipHBtn) {
+        selFlipHBtn.addEventListener('click', () => {
+          if (!this.editor || typeof this.editor.flipSelectionHorizontal !== 'function') return;
+          if (this.editor.flipSelectionHorizontal()) this.setStatus('Flipped selection horizontally.');
+          else this.setStatus('Select a region first.', 'warning');
+        });
+      }
+      const selFlipVBtn = getEl('lcdSelFlipVBtn');
+      if (selFlipVBtn) {
+        selFlipVBtn.addEventListener('click', () => {
+          if (!this.editor || typeof this.editor.flipSelectionVertical !== 'function') return;
+          if (this.editor.flipSelectionVertical()) this.setStatus('Flipped selection vertically.');
+          else this.setStatus('Select a region first.', 'warning');
+        });
+      }
+      const selDeleteBtn = getEl('lcdSelDeleteBtn');
+      if (selDeleteBtn) {
+        selDeleteBtn.addEventListener('click', () => {
+          if (!this.editor || typeof this.editor.deleteSelection !== 'function') return;
+          if (this.editor.deleteSelection()) this.setStatus('Deleted selected pixels.');
+          else this.setStatus('Select a region first.', 'warning');
+        });
+      }
+      const selTransparentToggle = getEl('lcdSelTransparentToggle');
+      if (selTransparentToggle) {
+        selTransparentToggle.addEventListener('change', () => {
+          if (!this.editor || typeof this.editor.setSelectionTransparent !== 'function') return;
+          this.editor.setSelectionTransparent(Boolean(selTransparentToggle.checked));
+          this.setStatus(`Selection background: ${selTransparentToggle.checked ? 'Transparent' : 'Opaque'}.`);
+        });
+      }
+      const selCommitBtn = getEl('lcdSelCommitBtn');
+      if (selCommitBtn) {
+        selCommitBtn.addEventListener('click', () => {
+          if (!this.editor || typeof this.editor.commitSelection !== 'function') return;
+          if (this.editor.commitSelection()) this.setStatus('Applied selection to frame.');
+        });
+      }
+      const selCancelBtn = getEl('lcdSelCancelBtn');
+      if (selCancelBtn) {
+        selCancelBtn.addEventListener('click', () => {
+          if (!this.editor || typeof this.editor.cancelSelection !== 'function') return;
+          if (this.editor.cancelSelection()) this.setStatus('Cancelled selection.');
+        });
+      }
+      this.updateToolOptionBars();
 
       const invertBtn = getEl('lcdInvertBtn');
       if (invertBtn) {
@@ -599,11 +780,7 @@
           if (!coords) return;
           try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
           if (this.editor.currentTool === 'text') {
-            const opts = this.syncTextOptionsFromUi();
-            if (!opts || !opts.text) {
-              this.setStatus('Enter text in the Text bar before placing it on the LCD.', 'warning');
-              return;
-            }
+            this.syncTextOptionsFromUi();
           }
           this.editor.startPointerDraw(coords.x, coords.y);
         });
@@ -614,9 +791,22 @@
           if (coordsBadge) coordsBadge.textContent = `X: ${coords.x}, Y: ${coords.y}`;
           if (this.editor && this.editor.isDrawing) {
             this.editor.movePointerDraw(coords.x, coords.y);
-          } else if (this.editor && this.editor.currentTool === 'text' && typeof this.editor.previewText === 'function') {
-            this.syncTextOptionsFromUi();
-            this.scheduleRender(this.editor.previewText(coords.x, coords.y));
+          } else if (this.editor) {
+            const overFloatText = typeof this.editor.isPointInFloatingText === 'function'
+              && this.editor.isPointInFloatingText(coords.x, coords.y, 2);
+            const overSelection = typeof this.editor.isPointInSelection === 'function'
+              && this.editor.isPointInSelection(coords.x, coords.y);
+            if (canvas.style) {
+              canvas.style.cursor = (overFloatText || overSelection) ? 'move' : 'crosshair';
+            }
+            if (
+              this.editor.currentTool === 'text'
+              && !(typeof this.editor.hasFloatingText === 'function' && this.editor.hasFloatingText())
+              && typeof this.editor.previewText === 'function'
+            ) {
+              this.syncTextOptionsFromUi();
+              this.scheduleRender(this.editor.previewText(coords.x, coords.y));
+            }
           }
         });
 
@@ -626,9 +816,6 @@
             const x = coords ? coords.x : (this.editor.dragStart ? this.editor.dragStart.x : 0);
             const y = coords ? coords.y : (this.editor.dragStart ? this.editor.dragStart.y : 0);
             this.editor.endPointerDraw(x, y);
-            if (this.editor.currentTool === 'text' && this.editor.textOptions && this.editor.textOptions.text) {
-              this.setStatus(`Stamped "${this.editor.textOptions.text}" at (${x}, ${y}).`);
-            }
           }
           try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
         };
@@ -636,8 +823,98 @@
         canvas.addEventListener('pointercancel', handlePointerEnd);
         canvas.addEventListener('pointerleave', () => {
           if (coordsBadge) coordsBadge.textContent = 'X: --, Y: --';
-          if (this.editor && !this.editor.isDrawing && this.editor.currentTool === 'text') {
+          if (
+            this.editor
+            && !this.editor.isDrawing
+            && this.editor.currentTool === 'text'
+            && !(typeof this.editor.hasFloatingText === 'function' && this.editor.hasFloatingText())
+          ) {
             this.renderCanvas();
+          }
+        });
+      }
+
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('keydown', (e) => {
+          if (!this.editor || this.callbacks.getEditorMode() !== 'lcd') return;
+          const active = document.activeElement;
+          if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) {
+            return;
+          }
+          const mod = Boolean(e.ctrlKey || e.metaKey);
+          const hasText = typeof this.editor.hasFloatingText === 'function' && this.editor.hasFloatingText();
+          const hasSel = typeof this.editor.hasSelection === 'function' && this.editor.hasSelection();
+
+          if (mod && e.key.toLowerCase() === 'c' && hasSel) {
+            e.preventDefault();
+            if (this.editor.copySelection()) this.setStatus('Copied selection to clipboard.');
+            return;
+          }
+          if (mod && e.key.toLowerCase() === 'x' && hasSel) {
+            e.preventDefault();
+            if (this.editor.cutSelection()) this.setStatus('Cut selection to clipboard.');
+            return;
+          }
+          if (mod && e.key.toLowerCase() === 'v' && this.editor.clipboard) {
+            e.preventDefault();
+            if (this.editor.pasteClipboard()) {
+              this.setActiveToolUi('select');
+              this.setStatus('Pasted floating selection.');
+            }
+            return;
+          }
+          if (mod && e.key.toLowerCase() === 'z') {
+            e.preventDefault();
+            this.editor.undo();
+            return;
+          }
+          if (mod && e.key.toLowerCase() === 'y') {
+            e.preventDefault();
+            this.editor.redo();
+            return;
+          }
+
+          if (hasText || hasSel) {
+            const step = e.shiftKey ? 4 : 1;
+            if (e.key === 'ArrowLeft') { e.preventDefault(); this.editor.shift(-step, 0); return; }
+            if (e.key === 'ArrowRight') { e.preventDefault(); this.editor.shift(step, 0); return; }
+            if (e.key === 'ArrowUp') { e.preventDefault(); this.editor.shift(0, -step); return; }
+            if (e.key === 'ArrowDown') { e.preventDefault(); this.editor.shift(0, step); return; }
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              this.editor.commitFloating();
+              this.setStatus('Applied floating layer to frame.');
+              return;
+            }
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              this.editor.cancelFloating();
+              this.setStatus('Cancelled floating layer.');
+              return;
+            }
+          }
+
+          if (hasText && !mod && !e.altKey) {
+            if (e.key === 'Backspace') {
+              e.preventDefault();
+              const nextText = (this.editor.floatingText.text || '').slice(0, -1);
+              this.editor.updateFloatingText({ text: nextText });
+              if (textInput) textInput.value = nextText;
+              return;
+            }
+            if (e.key.length === 1) {
+              e.preventDefault();
+              const nextText = `${this.editor.floatingText.text || ''}${e.key}`;
+              this.editor.updateFloatingText({ text: nextText });
+              if (textInput) textInput.value = nextText;
+              return;
+            }
+          }
+
+          if (hasSel && (e.key === 'Delete' || e.key === 'Backspace')) {
+            e.preventDefault();
+            this.editor.deleteSelection();
+            this.setStatus('Deleted selected pixels.');
           }
         });
       }

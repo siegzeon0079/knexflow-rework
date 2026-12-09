@@ -263,7 +263,7 @@ test('KnexImageEditor drawText supports draw, erase, invert, edge clipping, and 
   assert.ok(clipped.width > 0);
 });
 
-test('KnexImageEditor pointer lifecycle for text tool previews without mutating and commits on release', () => {
+test('KnexImageEditor pointer lifecycle for floating text box supports drag, live edit, nudge, cancel, and click-outside commit', () => {
   const editor = new KnexImageEditor({ tool: 'text' });
   editor.clear(0);
   editor.setTextOptions({ text: 'OK', scale: 1, color: 1 });
@@ -272,19 +272,115 @@ test('KnexImageEditor pointer lifecycle for text tool previews without mutating 
   assert.equal(preview[20][21], 1); // 'O' top row bit
   assert.equal(editor.getPixel(21, 20), 0, 'previewText must not mutate active grid');
 
+  // Pointer down spawns a floating text box; drag repositions it; release keeps it floating
   editor.startPointerDraw(10, 10);
   assert.equal(editor.isDrawing, true);
-  assert.equal(editor.getPixel(11, 10), 0, 'startPointerDraw must not commit text yet');
+  assert.equal(editor.hasFloatingText(), true);
+  assert.equal(editor.getPixel(11, 10), 0, 'floating text must not commit on pointerdown');
 
   editor.movePointerDraw(30, 25);
-  assert.equal(editor.getPixel(31, 25), 0, 'movePointerDraw must not commit text yet');
+  assert.equal(editor.floatingText.x, 30);
+  assert.equal(editor.floatingText.y, 25);
+  assert.equal(editor.getPixel(31, 25), 0, 'movePointerDraw must not commit floating text yet');
 
   editor.endPointerDraw(30, 25);
   assert.equal(editor.isDrawing, false);
-  assert.equal(editor.getPixel(31, 25), 1, 'endPointerDraw commits text at release coordinates');
+  assert.equal(editor.hasFloatingText(), true, 'floating text stays editable after release');
+  assert.equal(editor.getPixel(31, 25), 0, 'underlying grid stays clean while floating');
+
+  // Composite grid includes floating text for display/encoding
+  const comp = editor.getCompositeGrid();
+  assert.equal(comp[25][31], 1);
+
+  // Live edit text & arrow-key shift nudging while floating
+  editor.setTextOptions({ text: 'A' });
+  assert.equal(editor.floatingText.text, 'A');
+  editor.shift(2, -3);
+  assert.equal(editor.floatingText.x, 32);
+  assert.equal(editor.floatingText.y, 22);
+
+  // Click outside commits the floating text onto the frame
+  editor.startPointerDraw(0, 0);
+  assert.equal(editor.hasFloatingText(), false);
+  assert.equal(editor.getPixel(33, 22), 1, 'click outside commits floating text to active grid');
 
   assert.ok(editor.undo());
-  assert.equal(editor.getPixel(31, 25), 0);
+  assert.equal(editor.getPixel(33, 22), 0);
+  assert.ok(editor.redo());
+  assert.equal(editor.getPixel(33, 22), 1);
+
+  // Cancel discards floating text without mutating frame
+  editor.createFloatingText(5, 5, { text: 'Z' });
+  assert.equal(editor.hasFloatingText(), true);
+  assert.equal(editor.cancelFloatingText(), true);
+  assert.equal(editor.hasFloatingText(), false);
+});
+
+test('KnexImageEditor Select & Move tool supports marquee, lift, drag, transparent/opaque, copy/paste across frames, flip, and cancel', () => {
+  const editor = new KnexImageEditor({ tool: 'select' });
+  editor.clear(0);
+
+  // Draw a 3x3 L-shape at (2, 2)..(4, 4) and a background pixel at (21, 21)
+  editor.setPixel(2, 2, 1);
+  editor.setPixel(2, 3, 1);
+  editor.setPixel(2, 4, 1);
+  editor.setPixel(3, 4, 1);
+  editor.setPixel(4, 4, 1);
+  editor.setPixel(21, 21, 1);
+
+  // Marquee drag from (2, 2) to (4, 4)
+  editor.startPointerDraw(2, 2);
+  editor.movePointerDraw(4, 4);
+  editor.endPointerDraw(4, 4);
+  assert.equal(editor.hasSelection(), true);
+  assert.deepEqual({ x: editor.selection.x, y: editor.selection.y, w: editor.selection.w, h: editor.selection.h }, { x: 2, y: 2, w: 3, h: 3 });
+
+  // Drag inside selection lifts pixels and moves them over (20, 20)..(22, 22)
+  editor.startPointerDraw(2, 2);
+  editor.movePointerDraw(20, 20);
+  editor.endPointerDraw(20, 20);
+  assert.equal(editor.selection.lifted, true);
+  assert.equal(editor.getPixel(2, 2), 0, 'original location cleared when lifted');
+
+  // Transparent mode preserves background pixel at (21, 21) where buffer[1][1] is 0
+  let comp = editor.getCompositeGrid();
+  assert.equal(comp[20][20], 1);
+  assert.equal(comp[21][21], 1);
+
+  // Opaque mode overwrites background pixel at (21, 21) with 0
+  editor.setSelectionTransparent(false);
+  comp = editor.getCompositeGrid();
+  assert.equal(comp[21][21], 0);
+  editor.setSelectionTransparent(true);
+
+  // Flip horizontal mirrors L-shape horizontally inside buffer
+  editor.flipSelectionHorizontal();
+  comp = editor.getCompositeGrid();
+  assert.equal(comp[20][22], 1);
+  assert.equal(comp[20][20], 0);
+
+  // Commit stamps onto frame
+  editor.commitSelection();
+  assert.equal(editor.hasSelection(), false);
+  assert.equal(editor.getPixel(22, 20), 1);
+
+  // Select, copy, and paste onto Frame 1
+  editor.setSelectionRect(20, 20, 3, 3);
+  assert.equal(editor.copySelection(), true);
+  editor.setActiveFrame(1);
+  editor.clear(0);
+  assert.equal(editor.pasteClipboard(5, 5), true);
+  assert.equal(editor.hasSelection(), true);
+  editor.commitSelection();
+  assert.equal(editor.getPixel(7, 5), 1);
+
+  // Cancel lifted selection restores original pixels cleanly
+  editor.setSelectionRect(5, 5, 3, 3);
+  editor.moveSelection(10, 10);
+  assert.equal(editor.getPixel(7, 5), 0);
+  assert.equal(editor.cancelSelection(), true);
+  assert.equal(editor.hasSelection(), false);
+  assert.equal(editor.getPixel(7, 5), 1);
 });
 
 test('KnexImageEditor guards drawLine, drawRect, drawCircle, and pointer handlers against NaN/Infinity', () => {

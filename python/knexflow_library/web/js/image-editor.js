@@ -496,9 +496,13 @@
       const initialPreset = options.preset && PRESETS[options.preset] ? options.preset : 'robot_eyes_neutral';
       this.frames[0] = PRESETS[initialPreset]();
 
-      this.currentTool = options.tool || 'pencil'; // 'pencil', 'eraser', 'line', 'rect', 'rect_fill', 'circle', 'circle_fill', 'text'
+      this.currentTool = options.tool || 'pencil'; // 'select', 'pencil', 'eraser', 'line', 'rect', 'rect_fill', 'circle', 'circle_fill', 'text'
       this.brushSize = 1;
       this.textOptions = { text: 'HELLO', scale: 1, color: 1, align: 'left' };
+      this.selection = null;
+      this.selectionTransparent = true;
+      this.clipboard = null;
+      this.floatingText = null;
       this.isDrawing = false;
       this.dragStart = null;
       this.previewGrid = null;
@@ -522,6 +526,7 @@
 
     setActiveFrame(index) {
       if (index < 0 || index >= MAX_FRAMES) return;
+      this.commitFloating();
       this.activeFrameIndex = index;
       this.clearHistory();
       if (this.onFrameChanged) this.onFrameChanged(this.activeFrameIndex);
@@ -542,6 +547,9 @@
     }
 
     undo() {
+      if (this.hasFloating()) {
+        return this.cancelFloating();
+      }
       if (this.undoStack.length === 0) return false;
       this.redoStack.push(cloneGrid(this.getActiveGrid()));
       this.frames[this.activeFrameIndex] = this.undoStack.pop();
@@ -550,6 +558,9 @@
     }
 
     redo() {
+      if (this.hasFloating()) {
+        this.commitFloating();
+      }
       if (this.redoStack.length === 0) return false;
       this.undoStack.push(cloneGrid(this.getActiveGrid()));
       this.frames[this.activeFrameIndex] = this.redoStack.pop();
@@ -569,12 +580,17 @@
     }
 
     clear(fillVal = 0) {
+      this.cancelFloating();
       this.pushHistory();
       this.frames[this.activeFrameIndex] = createBlankGrid(fillVal);
       if (this.onCanvasUpdated) this.onCanvasUpdated(this.getActiveGrid());
     }
 
     invert() {
+      if (this.hasSelection()) {
+        return this.invertSelection();
+      }
+      this.commitFloating();
       this.pushHistory();
       const grid = this.getActiveGrid();
       for (let y = 0; y < FRAME_HEIGHT; y++) {
@@ -586,6 +602,14 @@
     }
 
     shift(dx, dy, wrap = false) {
+      if (this.hasFloatingText()) {
+        this.moveFloatingText(dx, dy);
+        return;
+      }
+      if (this.hasSelection()) {
+        this.moveSelection(dx, dy);
+        return;
+      }
       this.pushHistory();
       const src = cloneGrid(this.getActiveGrid());
       const dst = this.getActiveGrid();
@@ -613,6 +637,7 @@
 
     loadPreset(presetName) {
       if (!PRESETS[presetName]) return false;
+      this.cancelFloating();
       this.pushHistory();
       this.frames[this.activeFrameIndex] = PRESETS[presetName]();
       if (this.onCanvasUpdated) this.onCanvasUpdated(this.getActiveGrid());
@@ -622,10 +647,417 @@
     copyFrame(sourceIdx, targetIdx) {
       if (sourceIdx < 0 || sourceIdx >= MAX_FRAMES) return;
       if (targetIdx < 0 || targetIdx >= MAX_FRAMES) return;
+      if (sourceIdx === this.activeFrameIndex && this.hasFloating()) {
+        this.commitFloating();
+      }
       this.frames[targetIdx] = cloneGrid(this.frames[sourceIdx]);
       if (targetIdx === this.activeFrameIndex && this.onCanvasUpdated) {
         this.onCanvasUpdated(this.getActiveGrid());
       }
+    }
+
+    hasSelection() {
+      return Boolean(this.selection && this.selection.w > 0 && this.selection.h > 0);
+    }
+
+    hasFloatingText() {
+      return Boolean(this.floatingText);
+    }
+
+    hasFloating() {
+      return this.hasSelection() || this.hasFloatingText();
+    }
+
+    getCompositeGrid() {
+      if (!this.hasFloating()) {
+        return this.getActiveGrid();
+      }
+      const composite = cloneGrid(this.getActiveGrid());
+      if (this.selection && this.selection.lifted && this.selection.buffer) {
+        const { x, y, w, h, buffer, transparent } = this.selection;
+        for (let row = 0; row < h; row++) {
+          const gy = y + row;
+          if (gy < 0 || gy >= FRAME_HEIGHT) continue;
+          const srcRow = buffer[row];
+          for (let col = 0; col < w; col++) {
+            const gx = x + col;
+            if (gx < 0 || gx >= FRAME_WIDTH) continue;
+            const val = srcRow[col];
+            if (!transparent || val) {
+              composite[gy][gx] = val ? 1 : 0;
+            }
+          }
+        }
+      }
+      if (this.floatingText && this.floatingText.text) {
+        drawTextOnGrid(composite, this.floatingText.x, this.floatingText.y, this.floatingText.text, this.floatingText);
+      }
+      return composite;
+    }
+
+    commitFloating() {
+      const committedText = this.commitFloatingText();
+      const committedSel = this.commitSelection();
+      return committedText || committedSel;
+    }
+
+    cancelFloating() {
+      const cancelledText = this.cancelFloatingText();
+      const cancelledSel = this.cancelSelection();
+      return cancelledText || cancelledSel;
+    }
+
+    setSelectionRect(x, y, w, h) {
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(w) || !Number.isFinite(h)) return null;
+      const x0 = Math.max(0, Math.min(FRAME_WIDTH - 1, Math.round(x)));
+      const y0 = Math.max(0, Math.min(FRAME_HEIGHT - 1, Math.round(y)));
+      const x1 = Math.max(0, Math.min(FRAME_WIDTH - 1, Math.round(x + w - 1)));
+      const y1 = Math.max(0, Math.min(FRAME_HEIGHT - 1, Math.round(y + h - 1)));
+      const rx = Math.min(x0, x1);
+      const ry = Math.min(y0, y1);
+      const rw = Math.abs(x1 - x0) + 1;
+      const rh = Math.abs(y1 - y0) + 1;
+      this.selection = {
+        x: rx,
+        y: ry,
+        w: rw,
+        h: rh,
+        lifted: false,
+        buffer: null,
+        preLiftGrid: null,
+        transparent: this.selectionTransparent,
+        dragMode: null,
+        dragOffsetX: 0,
+        dragOffsetY: 0,
+      };
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
+      return this.selection;
+    }
+
+    isPointInSelection(x, y) {
+      if (!this.hasSelection() || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+      const s = this.selection;
+      return x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h;
+    }
+
+    liftSelection() {
+      if (!this.hasSelection()) return false;
+      const s = this.selection;
+      if (s.lifted && s.buffer) return true;
+      const grid = this.getActiveGrid();
+      s.preLiftGrid = cloneGrid(grid);
+      this.pushHistory();
+      const buf = new Array(s.h);
+      for (let row = 0; row < s.h; row++) {
+        buf[row] = new Uint8Array(s.w);
+        const gy = s.y + row;
+        if (gy < 0 || gy >= FRAME_HEIGHT) continue;
+        for (let col = 0; col < s.w; col++) {
+          const gx = s.x + col;
+          if (gx < 0 || gx >= FRAME_WIDTH) continue;
+          buf[row][col] = grid[gy][gx];
+          grid[gy][gx] = 0;
+        }
+      }
+      s.buffer = buf;
+      s.lifted = true;
+      return true;
+    }
+
+    moveSelection(dx, dy) {
+      if (!this.hasSelection() || !Number.isFinite(dx) || !Number.isFinite(dy)) return false;
+      this.liftSelection();
+      this.selection.x += Math.round(dx);
+      this.selection.y += Math.round(dy);
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
+      return true;
+    }
+
+    moveSelectionTo(nx, ny) {
+      if (!this.hasSelection() || !Number.isFinite(nx) || !Number.isFinite(ny)) return false;
+      this.liftSelection();
+      this.selection.x = Math.round(nx);
+      this.selection.y = Math.round(ny);
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
+      return true;
+    }
+
+    commitSelection() {
+      if (!this.selection) return false;
+      const s = this.selection;
+      if (s.lifted && s.buffer) {
+        const grid = this.getActiveGrid();
+        for (let row = 0; row < s.h; row++) {
+          const gy = s.y + row;
+          if (gy < 0 || gy >= FRAME_HEIGHT) continue;
+          const srcRow = s.buffer[row];
+          for (let col = 0; col < s.w; col++) {
+            const gx = s.x + col;
+            if (gx < 0 || gx >= FRAME_WIDTH) continue;
+            const val = srcRow[col];
+            if (!s.transparent || val) {
+              grid[gy][gx] = val ? 1 : 0;
+            }
+          }
+        }
+      }
+      this.selection = null;
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getActiveGrid());
+      return true;
+    }
+
+    cancelSelection() {
+      if (!this.selection) return false;
+      const s = this.selection;
+      if (s.lifted && s.preLiftGrid) {
+        this.frames[this.activeFrameIndex] = s.preLiftGrid;
+        if (this.undoStack.length > 0) {
+          this.undoStack.pop();
+        }
+      }
+      this.selection = null;
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getActiveGrid());
+      return true;
+    }
+
+    copySelection() {
+      if (!this.hasSelection()) return false;
+      const s = this.selection;
+      const buf = new Array(s.h);
+      if (s.lifted && s.buffer) {
+        for (let row = 0; row < s.h; row++) {
+          buf[row] = new Uint8Array(s.buffer[row]);
+        }
+      } else {
+        const grid = this.getActiveGrid();
+        for (let row = 0; row < s.h; row++) {
+          buf[row] = new Uint8Array(s.w);
+          const gy = s.y + row;
+          if (gy < 0 || gy >= FRAME_HEIGHT) continue;
+          for (let col = 0; col < s.w; col++) {
+            const gx = s.x + col;
+            if (gx >= 0 && gx < FRAME_WIDTH) {
+              buf[row][col] = grid[gy][gx];
+            }
+          }
+        }
+      }
+      this.clipboard = { w: s.w, h: s.h, buffer: buf };
+      return true;
+    }
+
+    deleteSelection() {
+      if (!this.hasSelection()) return false;
+      const s = this.selection;
+      if (!s.lifted) {
+        this.pushHistory();
+        const grid = this.getActiveGrid();
+        for (let row = 0; row < s.h; row++) {
+          const gy = s.y + row;
+          if (gy < 0 || gy >= FRAME_HEIGHT) continue;
+          for (let col = 0; col < s.w; col++) {
+            const gx = s.x + col;
+            if (gx >= 0 && gx < FRAME_WIDTH) {
+              grid[gy][gx] = 0;
+            }
+          }
+        }
+      }
+      this.selection = null;
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getActiveGrid());
+      return true;
+    }
+
+    cutSelection() {
+      if (!this.copySelection()) return false;
+      return this.deleteSelection();
+    }
+
+    pasteClipboard(x = null, y = null) {
+      if (!this.clipboard || !this.clipboard.buffer) return false;
+      this.commitFloating();
+      const { w, h, buffer } = this.clipboard;
+      const copyBuf = new Array(h);
+      for (let row = 0; row < h; row++) {
+        copyBuf[row] = new Uint8Array(buffer[row]);
+      }
+      const px = Number.isFinite(x) ? Math.round(x) : Math.floor((FRAME_WIDTH - w) / 2);
+      const py = Number.isFinite(y) ? Math.round(y) : Math.floor((FRAME_HEIGHT - h) / 2);
+      const preLiftGrid = cloneGrid(this.getActiveGrid());
+      this.pushHistory();
+      this.currentTool = 'select';
+      this.selection = {
+        x: px,
+        y: py,
+        w,
+        h,
+        lifted: true,
+        buffer: copyBuf,
+        preLiftGrid,
+        transparent: this.selectionTransparent,
+        dragMode: null,
+        dragOffsetX: 0,
+        dragOffsetY: 0,
+      };
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
+      return true;
+    }
+
+    flipSelectionHorizontal() {
+      if (!this.hasSelection()) return false;
+      this.liftSelection();
+      const { w, h, buffer } = this.selection;
+      for (let row = 0; row < h; row++) {
+        const r = buffer[row];
+        for (let col = 0; col < Math.floor(w / 2); col++) {
+          const tmp = r[col];
+          r[col] = r[w - 1 - col];
+          r[w - 1 - col] = tmp;
+        }
+      }
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
+      return true;
+    }
+
+    flipSelectionVertical() {
+      if (!this.hasSelection()) return false;
+      this.liftSelection();
+      const { h, buffer } = this.selection;
+      for (let row = 0; row < Math.floor(h / 2); row++) {
+        const tmp = buffer[row];
+        buffer[row] = buffer[h - 1 - row];
+        buffer[h - 1 - row] = tmp;
+      }
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
+      return true;
+    }
+
+    invertSelection() {
+      if (!this.hasSelection()) return false;
+      this.liftSelection();
+      const { w, h, buffer } = this.selection;
+      for (let row = 0; row < h; row++) {
+        for (let col = 0; col < w; col++) {
+          buffer[row][col] = buffer[row][col] ? 0 : 1;
+        }
+      }
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
+      return true;
+    }
+
+    setSelectionTransparent(val) {
+      this.selectionTransparent = Boolean(val);
+      if (this.selection) {
+        this.selection.transparent = this.selectionTransparent;
+        if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
+      }
+    }
+
+    isPointInFloatingText(x, y, pad = 2) {
+      if (!this.floatingText || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+      const ft = this.floatingText;
+      const w = Math.max(6 * (ft.scale || 1), ft.width || 0);
+      const h = Math.max(7 * (ft.scale || 1), ft.height || 0);
+      return x >= ft.x - pad && x < ft.x + w + pad && y >= ft.y - pad && y < ft.y + h + pad;
+    }
+
+    createFloatingText(x, y, options = {}) {
+      this.commitFloating();
+      const merged = { ...this.textOptions, ...(options || {}) };
+      const scale = Math.max(1, Math.min(4, Math.round(Number(merged.scale) || 1)));
+      const text = String(merged.text ?? '');
+      const measured = measureTextOnGrid(text, { scale });
+      const w = Math.max(6 * scale, measured.width);
+      const h = Math.max(7 * scale, measured.height);
+      const cx = Number.isFinite(x) ? Math.round(x) : Math.floor((FRAME_WIDTH - w) / 2);
+      const cy = Number.isFinite(y) ? Math.round(y) : Math.floor((FRAME_HEIGHT - h) / 2);
+      this.floatingText = {
+        x: Math.max(-w + 4, Math.min(FRAME_WIDTH - 4, cx)),
+        y: Math.max(-h + 4, Math.min(FRAME_HEIGHT - 4, cy)),
+        text,
+        scale,
+        color: merged.color !== undefined ? merged.color : 1,
+        align: merged.align || 'left',
+        width: w,
+        height: h,
+        dragOffsetX: 0,
+        dragOffsetY: 0,
+      };
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
+      return this.floatingText;
+    }
+
+    updateFloatingText(partial = {}) {
+      if (!this.floatingText || !partial || typeof partial !== 'object') return null;
+      const ft = this.floatingText;
+      if (partial.text !== undefined) {
+        ft.text = String(partial.text);
+        this.textOptions.text = ft.text;
+      }
+      if (partial.scale !== undefined) {
+        ft.scale = Math.max(1, Math.min(4, Math.round(Number(partial.scale) || 1)));
+        this.textOptions.scale = ft.scale;
+      }
+      if (partial.color !== undefined) {
+        ft.color = partial.color;
+        this.textOptions.color = ft.color;
+      }
+      if (partial.align !== undefined) {
+        ft.align = partial.align;
+        this.textOptions.align = ft.align;
+      }
+      const measured = measureTextOnGrid(ft.text, { scale: ft.scale });
+      ft.width = Math.max(6 * ft.scale, measured.width);
+      ft.height = Math.max(7 * ft.scale, measured.height);
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
+      return ft;
+    }
+
+    moveFloatingText(dx, dy) {
+      if (!this.floatingText || !Number.isFinite(dx) || !Number.isFinite(dy)) return false;
+      this.floatingText.x += Math.round(dx);
+      this.floatingText.y += Math.round(dy);
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
+      return true;
+    }
+
+    moveFloatingTextTo(nx, ny) {
+      if (!this.floatingText || !Number.isFinite(nx) || !Number.isFinite(ny)) return false;
+      const ft = this.floatingText;
+      ft.x = Math.max(-ft.width + 4, Math.min(FRAME_WIDTH - 4, Math.round(nx)));
+      ft.y = Math.max(-ft.height + 4, Math.min(FRAME_HEIGHT - 4, Math.round(ny)));
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
+      return true;
+    }
+
+    centerFloatingText() {
+      if (!this.floatingText) {
+        return this.createFloatingText(null, null, this.textOptions);
+      }
+      const ft = this.floatingText;
+      ft.x = Math.floor((FRAME_WIDTH - ft.width) / 2);
+      ft.y = Math.floor((FRAME_HEIGHT - ft.height) / 2);
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
+      return ft;
+    }
+
+    commitFloatingText() {
+      if (!this.floatingText) return false;
+      const ft = this.floatingText;
+      if (ft.text) {
+        this.pushHistory();
+        drawTextOnGrid(this.getActiveGrid(), ft.x, ft.y, ft.text, ft);
+      }
+      this.floatingText = null;
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getActiveGrid());
+      return true;
+    }
+
+    cancelFloatingText() {
+      if (!this.floatingText) return false;
+      this.floatingText = null;
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getActiveGrid());
+      return true;
     }
 
     setTextOptions(partial = {}) {
@@ -636,6 +1068,9 @@
       }
       if (partial.color !== undefined) this.textOptions.color = partial.color;
       if (partial.align !== undefined) this.textOptions.align = partial.align;
+      if (this.floatingText) {
+        this.updateFloatingText(partial);
+      }
     }
 
     drawText(x, y, text, options = {}) {
@@ -661,14 +1096,64 @@
     startPointerDraw(x, y) {
       if (!Number.isFinite(x) || !Number.isFinite(y)) return;
       if (x < 0 || x >= FRAME_WIDTH || y < 0 || y >= FRAME_HEIGHT) return;
-      if (this.currentTool === 'text') {
-        if (!this.textOptions || !this.textOptions.text) return;
+      x = Math.round(x);
+      y = Math.round(y);
+
+      if (this.currentTool === 'select') {
+        this.commitFloatingText();
+        if (this.isPointInSelection(x, y)) {
+          this.liftSelection();
+          this.selection.dragMode = 'move';
+          this.selection.dragOffsetX = x - this.selection.x;
+          this.selection.dragOffsetY = y - this.selection.y;
+          this.isDrawing = true;
+          this.dragStart = { x, y };
+          if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
+          return;
+        }
+        this.commitSelection();
         this.isDrawing = true;
         this.dragStart = { x, y };
-        this.previewGrid = cloneGrid(this.getActiveGrid());
-        if (this.onCanvasUpdated) this.onCanvasUpdated(this.previewText(x, y));
+        this.selection = {
+          x,
+          y,
+          w: 1,
+          h: 1,
+          lifted: false,
+          buffer: null,
+          preLiftGrid: null,
+          transparent: this.selectionTransparent,
+          dragMode: 'marquee',
+          dragOffsetX: 0,
+          dragOffsetY: 0,
+        };
+        if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
         return;
       }
+
+      if (this.currentTool === 'text') {
+        this.commitSelection();
+        if (this.hasFloatingText()) {
+          if (this.isPointInFloatingText(x, y, 2)) {
+            this.isDrawing = true;
+            this.dragStart = { x, y };
+            this.floatingText.dragOffsetX = x - this.floatingText.x;
+            this.floatingText.dragOffsetY = y - this.floatingText.y;
+            return;
+          }
+          // PowerPoint/Word behavior: clicking outside commits the active floating text box
+          this.commitFloatingText();
+          return;
+        }
+        this.createFloatingText(x, y, this.textOptions);
+        this.isDrawing = true;
+        this.dragStart = { x, y };
+        this.floatingText.dragOffsetX = 0;
+        this.floatingText.dragOffsetY = 0;
+        return;
+      }
+
+      this.commitFloating();
       this.pushHistory();
       this.isDrawing = true;
       this.dragStart = { x, y };
@@ -688,11 +1173,28 @@
 
     movePointerDraw(x, y) {
       if (!this.isDrawing || !Number.isFinite(x) || !Number.isFinite(y)) return;
-      x = Math.max(0, Math.min(FRAME_WIDTH - 1, x));
-      y = Math.max(0, Math.min(FRAME_HEIGHT - 1, y));
+      x = Math.max(0, Math.min(FRAME_WIDTH - 1, Math.round(x)));
+      y = Math.max(0, Math.min(FRAME_HEIGHT - 1, Math.round(y)));
 
-      if (this.currentTool === 'text' && this.previewGrid) {
-        if (this.onCanvasUpdated) this.onCanvasUpdated(this.previewText(x, y));
+      if (this.currentTool === 'select' && this.selection) {
+        if (this.selection.dragMode === 'move') {
+          this.moveSelectionTo(x - this.selection.dragOffsetX, y - this.selection.dragOffsetY);
+        } else if (this.selection.dragMode === 'marquee' && this.dragStart) {
+          const rx = Math.min(this.dragStart.x, x);
+          const ry = Math.min(this.dragStart.y, y);
+          const rw = Math.abs(x - this.dragStart.x) + 1;
+          const rh = Math.abs(y - this.dragStart.y) + 1;
+          this.selection.x = rx;
+          this.selection.y = ry;
+          this.selection.w = rw;
+          this.selection.h = rh;
+          if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
+        }
+        return;
+      }
+
+      if (this.currentTool === 'text' && this.floatingText) {
+        this.moveFloatingTextTo(x - this.floatingText.dragOffsetX, y - this.floatingText.dragOffsetY);
         return;
       }
 
@@ -730,20 +1232,27 @@
       if (!Number.isFinite(x) || !Number.isFinite(y)) {
         this.previewGrid = null;
         this.dragStart = null;
-        if (this.onCanvasUpdated) this.onCanvasUpdated(this.getActiveGrid());
+        if (this.selection) this.selection.dragMode = null;
+        if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
         return;
       }
-      x = Math.max(0, Math.min(FRAME_WIDTH - 1, x));
-      y = Math.max(0, Math.min(FRAME_HEIGHT - 1, y));
+      x = Math.max(0, Math.min(FRAME_WIDTH - 1, Math.round(x)));
+      y = Math.max(0, Math.min(FRAME_HEIGHT - 1, Math.round(y)));
 
-      if (this.currentTool === 'text' && this.previewGrid) {
-        this.previewGrid = null;
+      if (this.currentTool === 'select' && this.selection) {
+        const mode = this.selection.dragMode;
+        this.selection.dragMode = null;
         this.dragStart = null;
-        if (this.textOptions && this.textOptions.text) {
-          this.pushHistory();
-          drawTextOnGrid(this.getActiveGrid(), x, y, this.textOptions.text, this.textOptions);
+        if (mode === 'marquee' && this.selection.w <= 1 && this.selection.h <= 1) {
+          this.selection = null;
         }
-        if (this.onCanvasUpdated) this.onCanvasUpdated(this.getActiveGrid());
+        if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
+        return;
+      }
+
+      if (this.currentTool === 'text' && this.floatingText) {
+        this.dragStart = null;
+        if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
         return;
       }
 
@@ -768,7 +1277,7 @@
 
     // Export formats
     encodeActiveFrame() {
-      return encodeBitmapFrame(this.getActiveGrid());
+      return encodeBitmapFrame(this.getCompositeGrid());
     }
 
     loadActiveFrameFromBytes(bytes) {
@@ -802,7 +1311,7 @@
       const area = new Uint8Array(MAX_FRAMES * FRAME_BYTES);
       let maxFrameWithData = -1;
       for (let i = 0; i < MAX_FRAMES; i++) {
-        const grid = this.frames[i];
+        const grid = (i === this.activeFrameIndex) ? this.getCompositeGrid() : this.frames[i];
         if (grid && grid.some(row => row && row.some(p => p !== 0))) {
           maxFrameWithData = i;
         }
@@ -878,6 +1387,7 @@
     // Animation playback controls
     startAnimation(callback) {
       if (this.isPlaying) return;
+      this.commitFloating();
       this.isPlaying = true;
       const intervalMs = Math.max(50, Math.round(1000 / this.fps));
       this.animInterval = setInterval(() => {

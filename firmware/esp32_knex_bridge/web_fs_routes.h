@@ -18,7 +18,7 @@ static const WebFsRoute WEB_FS_ROUTES[] = {
   { "/css/custom.css", "/w/000.gz", "text/css; charset=utf-8", 10946u },
   { "/css/tailwind.src.css", "/w/001.gz", "text/css; charset=utf-8", 63u },
   { "/favicon.ico", "/w/002.gz", "image/x-icon", 43838u },
-  { "/index.html", "/w/003.gz", "text/html; charset=utf-8", 29850u },
+  { "/index.html", "/w/003.gz", "text/html; charset=utf-8", 30333u },
   { "/js/android-bridge.js", "/w/004.gz", "application/javascript; charset=utf-8", 2192u },
   { "/js/app.js", "/w/005.gz", "application/javascript; charset=utf-8", 17349u },
   { "/js/arena-controller.js", "/w/006.gz", "application/javascript; charset=utf-8", 3940u },
@@ -38,9 +38,9 @@ static const WebFsRoute WEB_FS_ROUTES[] = {
   { "/js/hid-engine.js", "/w/020.gz", "application/javascript; charset=utf-8", 7739u },
   { "/js/hid-telemetry-decoder.js", "/w/021.gz", "application/javascript; charset=utf-8", 3171u },
   { "/js/hid-uploader.js", "/w/022.gz", "application/javascript; charset=utf-8", 5116u },
-  { "/js/image-editor.js", "/w/023.gz", "application/javascript; charset=utf-8", 7736u },
+  { "/js/image-editor.js", "/w/023.gz", "application/javascript; charset=utf-8", 10226u },
   { "/js/isd2130-encoder.js", "/w/024.gz", "application/javascript; charset=utf-8", 5709u },
-  { "/js/lcd-studio-ui.js", "/w/025.gz", "application/javascript; charset=utf-8", 6796u },
+  { "/js/lcd-studio-ui.js", "/w/025.gz", "application/javascript; charset=utf-8", 8738u },
   { "/js/ld-model.js", "/w/026.gz", "application/javascript; charset=utf-8", 8196u },
   { "/js/ld-transpiler.js", "/w/027.gz", "application/javascript; charset=utf-8", 5902u },
   { "/js/ld-view.js", "/w/028.gz", "application/javascript; charset=utf-8", 5851u },
@@ -113,7 +113,7 @@ static const WebFsRoute WEB_FS_ROUTES[] = {
   { "/vendor/fonts/rajdhani-latin-600-normal.woff2", "/w/095.gz", "font/woff2", 15755u },
   { "/vendor/fonts/rajdhani-latin-700-normal.woff2", "/w/096.gz", "font/woff2", 15711u },
   { "/vendor/lucide/lucide.min.js", "/w/097.gz", "application/javascript; charset=utf-8", 119423u },
-  { "/vendor/tailwind.css", "/w/098.gz", "text/css; charset=utf-8", 9775u },
+  { "/vendor/tailwind.css", "/w/098.gz", "text/css; charset=utf-8", 9825u },
 };
 
 inline const WebFsRoute *find_web_fs_route(const char *url_path) {

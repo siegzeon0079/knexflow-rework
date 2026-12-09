@@ -1409,6 +1409,10 @@
         <div class="flex flex-col lg:flex-row gap-4 items-start">
           <!-- Drawing Tools Sidebar -->
           <div class="flex lg:flex-col flex-wrap gap-1.5 p-2 bg-slate-900/90 border border-slate-800 rounded-lg shrink-0 font-mono text-xs">
+            <button id="lcdToolSelect" type="button" class="lcd-tool-btn px-3 py-1.5 rounded text-left font-bold transition flex items-center gap-1.5" data-tool="select" title="Select region and drag or nudge to move">
+              <i data-lucide="square-dashed" class="w-3.5 h-3.5"></i>
+              <span>Select</span>
+            </button>
             <button id="lcdToolPencil" type="button" class="lcd-tool-btn active px-3 py-1.5 rounded text-left font-bold transition flex items-center gap-1.5" data-tool="pencil">
               <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
               <span>Pencil</span>
@@ -1458,6 +1462,21 @@
 
           <!-- The Interactive Pixel Grid Canvas Viewport -->
           <div class="flex-1 flex flex-col items-center justify-center p-3 bg-slate-900/60 border border-slate-800 rounded-xl overflow-hidden w-full">
+            <div id="lcdSelectOptionsBar" class="hidden w-full mb-3 flex flex-wrap items-center justify-center gap-1.5 bg-slate-950/90 border border-cyan-500/40 rounded-lg px-3 py-2 font-mono text-xs">
+              <span class="text-[11px] text-cyan-300 font-bold mr-1">SELECT:</span>
+              <button id="lcdSelCopyBtn" type="button" class="px-2 py-1 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px]" title="Copy selection (Ctrl+C)">Copy</button>
+              <button id="lcdSelCutBtn" type="button" class="px-2 py-1 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px]" title="Cut selection (Ctrl+X)">Cut</button>
+              <button id="lcdSelPasteBtn" type="button" class="px-2 py-1 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px]" title="Paste clipboard (Ctrl+V)">Paste</button>
+              <button id="lcdSelFlipHBtn" type="button" class="px-2 py-1 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px]" title="Flip selection horizontally">Flip H</button>
+              <button id="lcdSelFlipVBtn" type="button" class="px-2 py-1 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px]" title="Flip selection vertically">Flip V</button>
+              <button id="lcdSelDeleteBtn" type="button" class="px-2 py-1 rounded border border-rose-700/60 bg-rose-950/50 hover:bg-rose-900/60 text-rose-200 font-bold text-[11px]" title="Delete selected pixels (Del)">Delete</button>
+              <label class="flex items-center gap-1 text-[11px] text-slate-300 px-1.5 cursor-pointer" title="When checked, blank pixels inside the selection let the background show through">
+                <input id="lcdSelTransparentToggle" type="checkbox" checked class="accent-cyan-400">
+                <span>Transparent</span>
+              </label>
+              <button id="lcdSelCommitBtn" type="button" class="px-2.5 py-1 rounded border border-emerald-600/60 bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 font-bold text-[11px]" title="Stamp selection onto frame (Enter)">Apply</button>
+              <button id="lcdSelCancelBtn" type="button" class="px-2 py-1 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[11px]" title="Cancel selection (Esc)">Cancel</button>
+            </div>
             <div id="lcdTextOptionsBar" class="hidden w-full mb-3 flex flex-wrap items-center justify-center gap-2 bg-slate-950/90 border border-amber-500/40 rounded-lg px-3 py-2 font-mono text-xs">
               <label class="flex items-center gap-1.5 text-[11px] text-amber-300 font-bold">
                 <span>TEXT:</span>
@@ -1479,7 +1498,9 @@
                   <option value="invert">Invert</option>
                 </select>
               </label>
-              <button id="lcdTextCenterBtn" type="button" class="px-2.5 py-1 rounded border border-amber-600/60 bg-amber-950/60 hover:bg-amber-900/70 text-amber-200 font-bold text-xs transition" title="Stamp text centered on the 128×64 LCD">Center</button>
+              <button id="lcdTextCenterBtn" type="button" class="px-2.5 py-1 rounded border border-amber-600/60 bg-amber-950/60 hover:bg-amber-900/70 text-amber-200 font-bold text-xs transition" title="Center floating text box on the 128×64 LCD">Center</button>
+              <button id="lcdTextCommitBtn" type="button" class="px-2.5 py-1 rounded border border-emerald-600/60 bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 font-bold text-xs transition" title="Stamp floating text onto frame (Enter)">Apply</button>
+              <button id="lcdTextCancelBtn" type="button" class="px-2 py-1 rounded border border-rose-700/60 bg-rose-950/50 hover:bg-rose-900/60 text-rose-200 font-bold text-xs transition" title="Discard floating text box (Esc)">Cancel</button>
             </div>
             <div id="lcdCanvasBezel" class="lcd-canvas-bezel p-3 rounded-lg border-2 border-emerald-900/70 bg-emerald-950/80 shadow-2xl relative">
               <canvas id="lcdPixelCanvas" width="512" height="256" class="lcd-pixel-canvas block rounded cursor-crosshair"></canvas>
