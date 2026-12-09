@@ -259,7 +259,7 @@ test('warm-lamp calibrateAmbientWhiteBalance recovers all 4 colors and matches C
   assert.match(visionHeader, /\(count\s*\*\s*100u\)\s*<=\s*\(band_pixels\s*\*\s*60u\)/);
 });
 
-test('Material Design 3 + WIS 4 Houses palette tokens, UI chips, and synthetic target colors stay in parity', () => {
+test('Material Design 3 palette tokens, color target chips, and synthetic target colors stay in parity', () => {
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const css = fs.readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8');
   const html = fs.readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
@@ -279,8 +279,20 @@ test('Material Design 3 + WIS 4 Houses palette tokens, UI chips, and synthetic t
     assert.ok(css.includes(token), `Expected ${token} in esp32-edge/styles.css`);
   }
 
-  for (const token of ['houseSelectorBar', 'Amikoób', 'Lì Tā Zhǔ Yì', 'Rêveurs', 'Isibindi', 'themeModeBtn']) {
+  for (const token of [
+    'houseSelectorBar',
+    'Target Color',
+    'data-house-color="red"',
+    'data-house-color="green"',
+    'data-house-color="blue"',
+    'data-house-color="yellow"',
+    'themeModeBtn',
+  ]) {
     assert.ok(html.includes(token), `Expected ${token} in esp32-edge/index.html`);
+  }
+
+  for (const removed of ['Casas de Valores', 'Amikoób', 'Lì Tā Zhǔ Yì', 'Rêveurs', 'Isibindi']) {
+    assert.equal(html.includes(removed), false, `Did not expect ${removed} in esp32-edge/index.html`);
   }
 
   const w = 160;
@@ -294,7 +306,7 @@ test('Material Design 3 + WIS 4 Houses palette tokens, UI chips, and synthetic t
       radiusPx: 18,
     });
     const obs = detectColorBlob(rgba, w, h, { targetColor: color });
-    assert.equal(obs.detected, true, `Expected WIS synthetic palette detection for ${color}`);
+    assert.equal(obs.detected, true, `Expected synthetic palette detection for ${color}`);
   }
 });
 

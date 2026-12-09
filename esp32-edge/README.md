@@ -47,12 +47,12 @@ http://localhost:8080/esp32-edge/
 
 The workbench starts **DISARMED (DRY-RUN ONLY)** by default. Press **Spacebar** or click **E-STOP** at any time to dispatch `'CB'` + zero-speed `'II'` packets.
 
-- **Material Design 3 + WIS "Casas de Valores" Workbench Theme:** Styled with Western International School ([WIS Casas de Valores](https://www.wis.edu.hn/en/casas-de-valores)) institutional branding (Royal Blue `#294A99`, Lion Gold `#FFDC0E`), M3 Dark & Light theme toggle (`#themeModeBtn`), and `#houseSelectorBar` filter chips mapping the 4 values houses directly to vision target color tracking:
-  - **Amikoób** (`red`, `#FF545D` / `#E41E26` Crimson)
-  - **Lì Tā Zhǔ Yì** (`green`, `#2AD178` / `#13AF5E` Emerald)
-  - **Rêveurs** (`blue`, `#4DB3FF` / `#0074D3` Sapphire)
-  - **Isibindi** (`yellow`, `#FFC746` Gold)
-- **Verified Live in Chrome & Hardware:** End-to-end headless Chrome E2E and live hardware testing confirmed against `COM6` (@ `921600` baud) and SoftAP `192.168.4.1`: Web Serial `0x02..0x03` preview streaming (`10.8 FPS • 35.1 KB/s • P95 93 ms`), `:82/stream` CORS MJPEG (`320x240`, `15.7 FPS`), `#visionFpsBadge` telemetry, Ambient WB Tare (`#tareAmbientBtn`), `:81` WebSocket telemetry (`WS <- PONG`, `WS <- STATUS`), Spacebar E-STOP (`DISARMED (SAFE)`), and live `EDGE_COLOR RED|GREEN|BLUE|YELLOW` bidirectional house filter chip sync (`4/4` `STATUS` confirmed, `0` console/CORS errors).
+- **Material Design 3 Workbench Theme & Color Target Chips:** Styled with M3 Dark & Light theme toggle (`#themeModeBtn`) and `#houseSelectorBar` preset chips mapping directly to vision target color tracking:
+  - **Red** (`red`, `#FF545D` / `#E41E26` Crimson)
+  - **Green** (`green`, `#2AD178` / `#13AF5E` Emerald)
+  - **Blue** (`blue`, `#4DB3FF` / `#0074D3` Sapphire)
+  - **Yellow** (`yellow`, `#FFC746` Gold)
+- **Verified Live in Chrome & Hardware:** End-to-end headless Chrome E2E and live hardware testing confirmed against `COM6` (@ `921600` baud) and SoftAP `192.168.4.1`: Web Serial `0x02..0x03` preview streaming (`10.8 FPS • 35.1 KB/s • P95 93 ms`), `:82/stream` CORS MJPEG (`320x240`, `15.7 FPS`), `#visionFpsBadge` telemetry, Ambient WB Tare (`#tareAmbientBtn`), `:81` WebSocket telemetry (`WS <- PONG`, `WS <- STATUS`), Spacebar E-STOP (`DISARMED (SAFE)`), and live `EDGE_COLOR RED|GREEN|BLUE|YELLOW` bidirectional color target chip sync (`4/4` `STATUS` confirmed, `0` console/CORS errors).
 
 ## Running Automated Unit Tests
 

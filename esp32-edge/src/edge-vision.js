@@ -493,10 +493,10 @@ export function renderSyntheticScene(
   }
 
   const palette = {
-    red: [228, 30, 38],     // Amikoób Crimson
-    green: [22, 184, 98],   // Lì Tā Zhǔ Yì Emerald
-    blue: [10, 108, 236],   // Rêveurs Sapphire
-    yellow: [247, 198, 49], // Isibindi Gold
+    red: [228, 30, 38],     // Red (Crimson)
+    green: [22, 184, 98],   // Green (Emerald)
+    blue: [10, 108, 236],   // Blue (Sapphire)
+    yellow: [247, 198, 49], // Yellow (Gold)
     orange: [244, 128, 28],
   };
   const [cr, cg, cb] = palette[targetColor] || palette.red;

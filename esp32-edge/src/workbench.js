@@ -175,11 +175,11 @@ function setNeoPixelColor([r, g, b]) {
 const FIRMWARE_SUPPORTED_COLORS = new Set(['red', 'green', 'blue', 'yellow']);
 
 export const HOUSE_META = Object.freeze({
-  red: { name: 'Amikoób', stroke: '#ff545d' },
-  green: { name: 'Lì Tā Zhǔ Yì', stroke: '#2ad178' },
-  blue: { name: 'Rêveurs', stroke: '#4db3ff' },
-  yellow: { name: 'Isibindi', stroke: '#ffc746' },
-  orange: { name: 'Aux Orange', stroke: '#fb923c' },
+  red: { name: 'Red', stroke: '#ff545d' },
+  green: { name: 'Green', stroke: '#2ad178' },
+  blue: { name: 'Blue', stroke: '#4db3ff' },
+  yellow: { name: 'Yellow', stroke: '#ffc746' },
+  orange: { name: 'Orange', stroke: '#fb923c' },
 });
 
 function syncHouseThemeUi() {
