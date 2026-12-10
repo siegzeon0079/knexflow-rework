@@ -1,7 +1,7 @@
 {
   "file_count": 99,
-  "total_raw_bytes": 3627684,
-  "total_gz_bytes": 949967,
+  "total_raw_bytes": 3629205,
+  "total_gz_bytes": 950289,
   "routes": [
     {
       "url_path": "/css/custom.css",
@@ -34,10 +34,10 @@
       "url_path": "/index.html",
       "fs_path": "/w/003.gz",
       "mime_type": "text/html; charset=utf-8",
-      "raw_size": 178209,
-      "gz_size": 31010,
-      "raw_sha256": "3405f2c065f1d39e4ca3febd22d346673b89796206eb6d43d60a109195c062cf",
-      "gz_sha256": "10b9aef7a11b7551a7692e650003c4ded04c464ed597af4456d647ebcf8ba893"
+      "raw_size": 178437,
+      "gz_size": 31082,
+      "raw_sha256": "8af15e45d453e34eee24132dccaa7de61f4aae7db1d4e41577a4423d20eaddf9",
+      "gz_sha256": "250e8097155c1ca1dff279d8d6a7093a6179ffe15a99614c3c0f704e6e4b8dd2"
     },
     {
       "url_path": "/js/android-bridge.js",
@@ -52,10 +52,10 @@
       "url_path": "/js/app.js",
       "fs_path": "/w/005.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 87620,
-      "gz_size": 17349,
-      "raw_sha256": "5d8bf397e3524503eb57aa7ced308ae69e074e6e6628996b73f5d6eeb51fef3f",
-      "gz_sha256": "34924707ccfad501a6eb3c67ca1fd4add0535c45662997dd10dd045169358c68"
+      "raw_size": 88137,
+      "gz_size": 17453,
+      "raw_sha256": "6d199092f0f533fe5cc8a48b812b4770d0beb9c2082043d50bf9202f20996432",
+      "gz_sha256": "8832b375858d6b0cf53357b8a8887b863beeb9536196e7e13bd3f9752e2923fa"
     },
     {
       "url_path": "/js/arena-controller.js",
@@ -439,10 +439,10 @@
       "url_path": "/js/telemetry-ui.js",
       "fs_path": "/w/048.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 39679,
-      "gz_size": 8623,
-      "raw_sha256": "f7a4ca381bc5d16a156cae2bdf04950d9608de256b3e4bc379833dbe4750b439",
-      "gz_sha256": "e7f83ebb7e17ceba490abbf2a51e23eb8e59e95b2ade8ebb27aaf20c001d7e30"
+      "raw_size": 40455,
+      "gz_size": 8769,
+      "raw_sha256": "52cd1e0af1e4ec253b2c7c5e6b9e7b134631c2d58554108a329426df1f368b2a",
+      "gz_sha256": "4ac50177ba1c3788c1d5ef704165b0bc702abe08e3ba8012ac9b8dcd9d911f25"
     },
     {
       "url_path": "/js/teleop-controller.js",

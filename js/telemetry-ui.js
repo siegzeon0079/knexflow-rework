@@ -59,6 +59,7 @@
       this.lastFpsTime = Date.now();
       this.latestTelemetry = null;
       this.telemetryRenderScheduled = false;
+      this.isLiveHardwareConnected = false;
 
       // Element & Selector Cache to avoid DOM thrashing at 50 Hz
       this._elemCache = new Map();
@@ -451,6 +452,11 @@
     }
 
     scheduleTelemetryRender(data, countPacket = false) {
+      if (data && data.connected === false) {
+        this.isLiveHardwareConnected = false;
+      } else if (countPacket) {
+        this.isLiveHardwareConnected = true;
+      }
       if (countPacket) this.frameCount++;
       this.latestTelemetry = data;
       if (this.telemetryRenderScheduled) return;
@@ -757,6 +763,14 @@
       if (motorPowerWarn) {
         const isOffline = typeof data.batteryVoltage === 'number' && data.batteryVoltage < 6.5;
         motorPowerWarn.classList.toggle('hidden', !isOffline);
+      }
+
+      const powerBanner = this._getElement('powerWarningBanner');
+      if (powerBanner && powerBanner.classList) {
+        const lowRail = typeof data.batteryVoltage === 'number' && data.batteryVoltage < 6.5;
+        const isLive = data.connected !== false && (this.isLiveHardwareConnected || data.connected === true);
+        const dismissed = typeof powerBanner.getAttribute === 'function' && powerBanner.getAttribute('data-dismissed') === '1';
+        powerBanner.classList.toggle('hidden', !(isLive && lowRail && !dismissed));
       }
 
       if (typeof data.keyboardState === 'number') {

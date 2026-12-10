@@ -903,3 +903,44 @@ test('Blockly workspace configures local offline media sprites and vendor assets
     assert.equal(fs.existsSync(path.join(rootDir, rel)), true, `Missing bundled Blockly media asset: ${rel}`);
   }
 });
+
+test('powerWarningBanner is hidden by default and only shown when live connected hardware has < 6.5V rail voltage', async () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(html, /<div id="powerWarningBanner"[^>]*\bhidden\b/);
+
+  const KnexTelemetryUi = require('../js/telemetry-ui.js');
+  const env = buildAppDomEnvironment();
+  const banner = env.document.getElementById('powerWarningBanner');
+  banner.classList.add('hidden');
+  await env.document.fireDOMContentLoaded();
+
+  const origDoc = global.document;
+  global.document = env.document;
+  try {
+    const ui = new KnexTelemetryUi({});
+    // Before live connection (e.g. disconnected telemetry), stays hidden
+    ui.scheduleTelemetryRender({ connected: false, batteryVoltage: 0, isHighPower: false }, false);
+    ui.renderTelemetry({ connected: false, batteryVoltage: 0, isHighPower: false });
+    assert.equal(banner.classList.contains('hidden'), true);
+
+    // Live hardware telemetry with 0V motor rail -> shows warning banner
+    ui.scheduleTelemetryRender({ connected: true, batteryVoltage: 0, isHighPower: false }, true);
+    ui.renderTelemetry({ connected: true, batteryVoltage: 0, isHighPower: false });
+    assert.equal(banner.classList.contains('hidden'), false);
+
+    // Clicking DISMISS hides it and remembers data-dismissed="1" across subsequent low-voltage packets
+    await env.document.getElementById('dismissPowerBanner').click();
+    assert.equal(banner.classList.contains('hidden'), true);
+    assert.equal(banner.getAttribute('data-dismissed'), '1');
+    ui.renderTelemetry({ connected: true, batteryVoltage: 4.5, isHighPower: false });
+    assert.equal(banner.classList.contains('hidden'), true);
+
+    // High power (>= 6.5V) keeps it hidden even without dismissal
+    banner.removeAttribute('data-dismissed');
+    ui.renderTelemetry({ connected: true, batteryVoltage: 8.4, isHighPower: true });
+    assert.equal(banner.classList.contains('hidden'), true);
+  } finally {
+    global.document = origDoc;
+  }
+});
+

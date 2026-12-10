@@ -339,12 +339,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (directControlUi) return directControlUi.triggerEmergencyStop();
   }
 
-  // Dismiss power banner
+  // Dismiss power banner (remembered until disconnect/reconnect)
   const dismissBtn = document.getElementById('dismissPowerBanner');
   if (dismissBtn) {
     dismissBtn.addEventListener('click', () => {
       const banner = document.getElementById('powerWarningBanner');
-      if (banner) banner.remove();
+      if (banner) {
+        if (typeof banner.setAttribute === 'function') banner.setAttribute('data-dismissed', '1');
+        if (banner.classList) banner.classList.add('hidden');
+      }
     });
   }
 
@@ -573,6 +576,7 @@ document.addEventListener('DOMContentLoaded', () => {
         m.appliedPower = 0;
       });
       latestTelemetry = {
+        connected: false,
         sensors: hid.sensors,
         motors: hid.motors,
         batteryVoltage: 0,
@@ -930,6 +934,11 @@ document.addEventListener('DOMContentLoaded', () => {
       if (powerBandBadge) {
         powerBandBadge.textContent = 'OFFLINE';
         powerBandBadge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-400';
+      }
+      const powerBanner = document.getElementById('powerWarningBanner');
+      if (powerBanner) {
+        if (typeof powerBanner.removeAttribute === 'function') powerBanner.removeAttribute('data-dismissed');
+        if (powerBanner.classList) powerBanner.classList.add('hidden');
       }
     }
   }

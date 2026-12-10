@@ -152,8 +152,8 @@
     </div>
   </header>
 
-  <!-- Power Requirement Warning Banner -->
-  <div id="powerWarningBanner" class="bg-amber-950/60 border-b border-amber-700/60 px-4 py-2 text-xs font-mono text-amber-200 flex items-center justify-between shadow-md">
+  <!-- Power Requirement Warning Banner (shown only when connected brick reports low motor rail voltage) -->
+  <div id="powerWarningBanner" class="hidden bg-amber-950/60 border-b border-amber-700/60 px-4 py-2 text-xs font-mono text-amber-200 flex items-center justify-between shadow-md">
     <div class="flex items-center gap-2">
       <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-400 shrink-0"></i>
       <span><strong>CRITICAL HARDWARE CHECK:</strong> USB 5V powers logic only. <strong>Plug in the 9V DC adapter (or insert 6x AA batteries) and slide the power switch to ON</strong> to deliver voltage to the motor ports.</span>
@@ -178,6 +178,7 @@
           <option value="serial">Web Serial COM Port (FTDI / CDC-ACM)</option>
         </select>
         <span id="transportModeHint" class="text-[10px] text-slate-400 block">K'NEX Control Box is an official USB HID device</span>
+        <span class="text-[10px] text-amber-300/80 block">Motor power requires 9V adapter or 6×AA batteries (switch ON); USB 5V powers logic only.</span>
         <div class="pt-1.5 space-y-1.5">
           <div class="flex items-center gap-1">
             <input id="esp32WsUrlInput" type="text" value="ws://192.168.4.1:81" placeholder="ws://192.168.4.1:81" aria-label="ESP32 WebSocket URL" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-cyan-200 focus:outline-none focus:border-cyan-400" />
