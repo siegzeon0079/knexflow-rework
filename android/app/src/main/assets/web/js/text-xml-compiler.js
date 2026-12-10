@@ -283,6 +283,116 @@
     return match ? match.textContent : fallback;
   }
 
+  function childElements(element) {
+    if (!element) return [];
+    return element.children
+      ? Array.from(element.children)
+      : (element.childNodes ? Array.from(element.childNodes).filter(n => n.nodeType === 1) : []);
+  }
+
+  function firstValueBlock(element, name) {
+    const val = childElements(element).find(child =>
+      child.tagName.toLowerCase() === 'value' && child.getAttribute('name') === name
+    );
+    if (!val) return null;
+    const kids = childElements(val);
+    return kids.find(child => child.tagName.toLowerCase() === 'block')
+      || kids.find(child => child.tagName.toLowerCase() === 'shadow')
+      || null;
+  }
+
+  function firstStatementBlock(element, name) {
+    const st = childElements(element).find(child =>
+      child.tagName.toLowerCase() === 'statement' && child.getAttribute('name') === name
+    );
+    if (!st) return null;
+    return childElements(st).find(child => child.tagName.toLowerCase() === 'block') || null;
+  }
+
+  const LOGIC_OP_MAP = { EQ: '==', NEQ: '!=', LT: '<', LTE: '<=', GT: '>', GTE: '>=' };
+  const ARITH_OP_MAP = { ADD: '+', MINUS: '-', MULTIPLY: '*', DIVIDE: '/' };
+
+  function valueBlockToText(valBlock, asCondition = false) {
+    if (!valBlock) return asCondition ? '1 == 0' : '0';
+    const btype = valBlock.getAttribute('type');
+
+    if (btype === 'logic_compare') {
+      const op = LOGIC_OP_MAP[field(valBlock, 'OP', 'EQ')] || '==';
+      const left = valueBlockToText(firstValueBlock(valBlock, 'A'), false);
+      const right = valueBlockToText(firstValueBlock(valBlock, 'B'), false);
+      return `${left} ${op} ${right}`;
+    }
+    if (btype === 'logic_operation') {
+      const op = field(valBlock, 'OP', 'AND').toUpperCase() === 'AND' ? 'and' : 'or';
+      const left = valueBlockToText(firstValueBlock(valBlock, 'A'), true);
+      const right = valueBlockToText(firstValueBlock(valBlock, 'B'), true);
+      return `(${left}) ${op} (${right})`;
+    }
+    if (btype === 'logic_negate') {
+      const inner = valueBlockToText(firstValueBlock(valBlock, 'BOOL'), true);
+      return `not (${inner})`;
+    }
+    if (btype === 'logic_boolean') {
+      const isTrue = field(valBlock, 'BOOL', 'TRUE').toUpperCase() === 'TRUE';
+      if (asCondition) return isTrue ? '1 == 1' : '1 == 0';
+      return isTrue ? '1' : '0';
+    }
+    if (btype === 'math_number_property') {
+      const num = valueBlockToText(firstValueBlock(valBlock, 'NUMBER_TO_CHECK'), false);
+      const prop = field(valBlock, 'PROPERTY', 'EVEN').toUpperCase();
+      if (prop === 'EVEN') return `(${num} % 2) == 0`;
+      if (prop === 'ODD') return `(${num} % 2) != 0`;
+      if (prop === 'POSITIVE') return `${num} > 0`;
+      if (prop === 'NEGATIVE') return `${num} < 0`;
+      if (prop === 'DIVISIBLE_BY') {
+        const div = valueBlockToText(firstValueBlock(valBlock, 'DIVISOR'), false);
+        return `(${num} % ${div}) == 0`;
+      }
+      return `${num} == 0`;
+    }
+
+    let expr;
+    if (btype === 'math_number') {
+      expr = field(valBlock, 'NUM', '0') || '0';
+    } else if (btype === 'math_arithmetic') {
+      const rawOp = field(valBlock, 'OP', 'ADD').toUpperCase();
+      const left = valueBlockToText(firstValueBlock(valBlock, 'A'), false);
+      const right = valueBlockToText(firstValueBlock(valBlock, 'B'), false);
+      if (rawOp === 'POWER') {
+        expr = `pow(${left}, ${right})`;
+      } else {
+        const op = ARITH_OP_MAP[rawOp] || '+';
+        expr = `(${left} ${op} ${right})`;
+      }
+    } else if (btype === 'math_single') {
+      const op = field(valBlock, 'OP', 'ROOT').toUpperCase();
+      const num = valueBlockToText(firstValueBlock(valBlock, 'NUM'), false);
+      if (op === 'ROOT') expr = `sqrt(${num})`;
+      else if (op === 'ABS') expr = `abs(${num})`;
+      else if (op === 'NEG') expr = `-(${num})`;
+      else expr = `${num}`;
+    } else if (btype === 'variables_get') {
+      expr = field(valBlock, 'VAR', 'x') || 'x';
+    } else if (btype === 'knex_button_value') {
+      expr = `button(${field(valBlock, 'PORT', '1')})`;
+      if (asCondition) return `${expr} == 1`;
+    } else if (btype === 'knex_sensor_value') {
+      expr = `distance(${field(valBlock, 'PORT', '1')})`;
+    } else if (btype === 'knex_light_value') {
+      const ch = field(valBlock, 'CHANNEL', 'light').toLowerCase();
+      expr = `${ch}(${field(valBlock, 'PORT', '1')})`;
+    } else if (btype === 'knex_timer_value') {
+      expr = 'elapsed_time()';
+    } else if (btype === 'knex_random_value') {
+      expr = 'random()';
+    } else if (btype === 'knex_array_get' || btype === 'knex_array_get_dyn') {
+      expr = `${field(valBlock, 'NAME', 'scores')}[${field(valBlock, 'INDEX', '0')}]`;
+    } else {
+      throw new Error(`Block "${btype}" is not supported as an expression in the text editor.`);
+    }
+    return asCondition ? `${expr} != 0` : expr;
+  }
+
   function blockChainToText(block, indent) {
     const result = [];
     let current = block;
@@ -634,6 +744,88 @@
           }
           break;
         }
+        case 'controls_if': {
+          const indices = new Set();
+          for (const child of childElements(current)) {
+            const name = child.getAttribute('name') || '';
+            const tag = child.tagName.toLowerCase();
+            if ((tag === 'value' && /^IF\d+$/.test(name)) || (tag === 'statement' && /^DO\d+$/.test(name))) {
+              indices.add(parseInt(name.slice(2), 10));
+            }
+          }
+          const sorted = indices.size > 0 ? Array.from(indices).sort((a, b) => a - b) : [0];
+          sorted.forEach((idx, pos) => {
+            const condBlock = firstValueBlock(current, `IF${idx}`);
+            const condText = condBlock ? valueBlockToText(condBlock, true) : '1 == 1';
+            const kw = pos === 0 ? 'if' : 'elseif';
+            result.push(`${pad}${kw} ${condText}:`);
+            const doFirst = firstStatementBlock(current, `DO${idx}`);
+            if (!doFirst) throw new Error('If blocks need at least one command in each branch.');
+            result.push(...blockChainToText(doFirst, indent + 4));
+          });
+          const elseFirst = firstStatementBlock(current, 'ELSE');
+          if (elseFirst) {
+            result.push(`${pad}else:`);
+            result.push(...blockChainToText(elseFirst, indent + 4));
+          }
+          break;
+        }
+        case 'controls_repeat_ext': {
+          const timesBlock = firstValueBlock(current, 'TIMES');
+          const timesText = timesBlock ? valueBlockToText(timesBlock, false) : field(current, 'TIMES', '1');
+          result.push(`${pad}repeat ${timesText}:`);
+          const doFirst = firstStatementBlock(current, 'DO');
+          if (!doFirst) throw new Error('Repeat blocks need at least one command.');
+          result.push(...blockChainToText(doFirst, indent + 4));
+          break;
+        }
+        case 'controls_whileUntil': {
+          const mode = field(current, 'MODE', 'WHILE').toUpperCase();
+          const boolBlock = firstValueBlock(current, 'BOOL');
+          const condText = boolBlock ? valueBlockToText(boolBlock, true) : 'distance(1) > 100';
+          result.push(`${pad}${mode === 'UNTIL' ? 'repeat until' : 'while'} ${condText} max 10:`);
+          const doFirst = firstStatementBlock(current, 'DO');
+          if (!doFirst) throw new Error('While/Until blocks need at least one command.');
+          result.push(...blockChainToText(doFirst, indent + 4));
+          break;
+        }
+        case 'controls_for': {
+          const varName = field(current, 'VAR', 'i') || 'i';
+          const fromText = valueBlockToText(firstValueBlock(current, 'FROM'), false);
+          const toText = valueBlockToText(firstValueBlock(current, 'TO'), false);
+          const byText = valueBlockToText(firstValueBlock(current, 'BY'), false);
+          const stepSuffix = byText && byText !== '1' ? ` step ${byText}` : '';
+          result.push(`${pad}for ${varName} = ${fromText} to ${toText}${stepSuffix}:`);
+          const doFirst = firstStatementBlock(current, 'DO');
+          if (!doFirst) throw new Error('For blocks need at least one command.');
+          result.push(...blockChainToText(doFirst, indent + 4));
+          break;
+        }
+        case 'controls_flow_statements': {
+          const flow = field(current, 'FLOW', 'BREAK').toUpperCase();
+          result.push(`${pad}${flow === 'CONTINUE' ? 'continue' : 'break'}`);
+          break;
+        }
+        case 'variables_set': {
+          const varName = field(current, 'VAR', 'x') || 'x';
+          const valText = valueBlockToText(firstValueBlock(current, 'VALUE'), false);
+          result.push(`${pad}set ${varName} = ${valText}`);
+          break;
+        }
+        case 'math_change': {
+          const varName = field(current, 'VAR', 'x') || 'x';
+          const deltaText = valueBlockToText(firstValueBlock(current, 'DELTA'), false);
+          result.push(`${pad}set ${varName} = ${varName} + ${deltaText}`);
+          break;
+        }
+        case 'knex_play_sound': {
+          const idx = field(current, 'SOUND_INDEX', field(current, 'SOUND', '0'));
+          result.push(`${pad}sound ${idx} once`);
+          break;
+        }
+        case 'knex_stop_sound':
+          result.push(`${pad}stop sound`);
+          break;
         default:
           throw new Error(`Block "${type}" is not supported by the text editor.`);
       }

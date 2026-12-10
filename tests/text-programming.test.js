@@ -1789,7 +1789,7 @@ test('KinexBasic compiles and round-trips beacon status/color commands', () => {
   assert.match(xml, /<block type="knex_beacon">\s*<field name="VALUE">red<\/field>/);
   assert.match(xml, /<block type="knex_beacon">\s*<field name="VALUE">off<\/field>/);
 
-  const decompiled = TextXmlCompiler.workspaceToText(toDomElement(parseXmlTree(xml)));
+  const decompiled = TextProgramming.workspaceXmlToText(toDomElement(parseXmlTree(xml)));
   assert.match(decompiled, /beacon green/);
   assert.match(decompiled, /beacon yellow/);
   assert.match(decompiled, /beacon red/);
@@ -1798,5 +1798,95 @@ test('KinexBasic compiles and round-trips beacon status/color commands', () => {
   const roundtripXml = TextProgramming.compileToXml(decompiled);
   assert.match(roundtripXml, /<block type="knex_beacon">\s*<field name="VALUE">green<\/field>/);
   assert.match(roundtripXml, /<block type="knex_beacon">\s*<field name="VALUE">off<\/field>/);
+});
+
+test('workspaceToText decompiles standard Blockly controls_if, loops, logic, math, variables, and sensor value blocks', () => {
+  function parseXmlTree(xml) {
+    const tokens = [];
+    const tagPattern = /<(\/?)([A-Za-z0-9_:-]+)([^>]*)(\/?)>/g;
+    let lastIndex = 0;
+    let match;
+    while ((match = tagPattern.exec(xml))) {
+      if (match.index > lastIndex) tokens.push({ type: 'text', value: xml.slice(lastIndex, match.index) });
+      const attrMap = {};
+      const attrPattern = /([A-Za-z0-9_:-]+)="([^"]*)"/g;
+      let attrMatch;
+      while ((attrMatch = attrPattern.exec(match[3]))) attrMap[attrMatch[1]] = attrMatch[2];
+      tokens.push({ type: match[1] ? 'close' : 'open', name: match[2], attrs: attrMap, selfClosing: Boolean(match[4]) });
+      lastIndex = tagPattern.lastIndex;
+    }
+    const root = { tagName: 'root', attrs: {}, children: [], text: '' };
+    const stack = [root];
+    for (const tok of tokens) {
+      if (tok.type === 'text') stack[stack.length - 1].text += tok.value;
+      else if (tok.type === 'open') {
+        const node = { tagName: tok.name, attrs: tok.attrs, children: [], text: '' };
+        stack[stack.length - 1].children.push(node);
+        if (!tok.selfClosing) stack.push(node);
+      } else if (tok.type === 'close' && stack.length > 1) stack.pop();
+    }
+    return root.children[0];
+  }
+  function toDomElement(node) {
+    return {
+      tagName: node.tagName,
+      textContent: node.text,
+      children: node.children.map(toDomElement),
+      getAttribute(n) { return Object.prototype.hasOwnProperty.call(node.attrs, n) ? node.attrs[n] : null; },
+      getElementsByTagName(n) {
+        const out = [];
+        for (const c of this.children) {
+          if (c.tagName.toLowerCase() === n.toLowerCase()) out.push(c);
+          out.push(...c.getElementsByTagName(n));
+        }
+        return out;
+      },
+    };
+  }
+
+  const xml = `
+    <xml xmlns="https://developers.google.com/blockly/xml">
+      <block type="knex_start">
+        <statement name="DO">
+          <block type="variables_set">
+            <field name="VAR">speed</field>
+            <value name="VALUE"><block type="math_number"><field name="NUM">30</field></block></value>
+            <next>
+              <block type="controls_if">
+                <value name="IF0">
+                  <block type="logic_compare">
+                    <field name="OP">EQ</field>
+                    <value name="A"><block type="knex_button_value"><field name="PORT">1</field></block></value>
+                    <value name="B"><block type="math_number"><field name="NUM">1</field></block></value>
+                  </block>
+                </value>
+                <statement name="DO0">
+                  <block type="knex_motor_run"><field name="MOTOR">A</field><field name="DIRECTION">fwd</field><field name="SPEED">30</field></block>
+                </statement>
+                <statement name="ELSE">
+                  <block type="controls_repeat_ext">
+                    <value name="TIMES"><shadow type="math_number"><field name="NUM">2</field></shadow></value>
+                    <statement name="DO">
+                      <block type="knex_wait"><field name="SECONDS">1</field></block>
+                    </statement>
+                  </block>
+                </statement>
+              </block>
+            </next>
+          </block>
+        </statement>
+      </block>
+    </xml>
+  `;
+
+  const decompiled = TextProgramming.workspaceXmlToText(toDomElement(parseXmlTree(xml)));
+  assert.match(decompiled, /set speed = 30/);
+  assert.match(decompiled, /if button\(1\) == 1:/);
+  assert.match(decompiled, /motor A forward 30/);
+  assert.match(decompiled, /else:/);
+  assert.match(decompiled, /repeat 2:/);
+  assert.match(decompiled, /wait 1/);
+  // Must also parse cleanly back into KinexBasic AST
+  assert.doesNotThrow(() => TextProgramming.parse(decompiled));
 });
 

@@ -557,6 +557,8 @@
       expr = 'timer()';
     } else if (btype === 'knex_random_value') {
       expr = 'random()';
+    } else if (btype === 'knex_array_get' || btype === 'knex_array_get_dyn') {
+      expr = `${fieldValue(valBlock, 'NAME', 'scores')}[${fieldValue(valBlock, 'INDEX', '0')}]`;
     } else {
       throw new Error(`Unsupported value block "${btype}" inside "controls_if".`);
     }
