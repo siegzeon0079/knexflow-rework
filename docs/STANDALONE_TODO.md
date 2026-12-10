@@ -168,3 +168,11 @@ Any AI model or contributor working on this phase MUST adhere to the following s
 - [x] Support saving window geometry and split divider positions across desktop app restarts.
 - [x] Offline documentation reader modal/tab for the Reverse Engineering Guide and OS USB Permissions.
 - [x] Instant sound block auditioning via Web Audio API before flashing to ISD2130.
+
+---
+
+## 🛠️ `v0.3.6+` Standalone Maintenance & Polish [COMPLETED]
+
+- [x] Native Rust `save_export_file` Tauri dialog/FS export for PNG/JSON/bundle exports, inline `#lcdCopyFrameBar` replacing `window.prompt()`, `rAF` + `Uint32Array` `ImageData` LCD rendering, and deferred `URL.revokeObjectURL`.
+- [x] Default `8000 Hz` ISD2130 ADPCM Slot 255 audio parity across Tauri desktop, WebHID, and Studio proxy, plus offline-bundled Blockly media.
+- [x] Direct-to-draft GitHub Release asset uploads in `.github/workflows/build-standalone.yml` (bypassing Actions 500 MB artifact storage quota while preserving offline WebView2 Windows installers).

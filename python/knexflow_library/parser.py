@@ -784,6 +784,21 @@ def parse_text(source: str, name: str = "Text Program") -> KnexBox:
                 i += 1
                 continue
 
+            m_csynth = re.match(
+                r"^(?:play\s+)?synth\s+(square|sine|sawtooth|triangle|noise)\s+from\s+(.+?)\s+to\s+(.+?)\s+for\s+(.+?)(?:\s*(?:s|sec|seconds?))?(?:\s+(?:at\s+)?(\d+)\s*%)?$",
+                text,
+                re.IGNORECASE,
+            )
+            if m_csynth:
+                wf = m_csynth.group(1).lower()
+                sf = float(resolve_token(m_csynth.group(2)))
+                ef = float(resolve_token(m_csynth.group(3)))
+                dur = float(resolve_token(m_csynth.group(4)))
+                vol = int(m_csynth.group(5)) if m_csynth.group(5) is not None else 100
+                target_box.synth_custom(wf, sf, ef, dur, volume=vol)
+                i += 1
+                continue
+
             m_psynth = re.match(
                 r"^(?:play\s+)?(?:synth|effect)\s+([A-Za-z0-9_]+)(?:\s+(?:at\s+)?(\d+)\s*%)?$",
                 text,
@@ -1264,10 +1279,18 @@ def parse_text(source: str, name: str = "Text Program") -> KnexBox:
 
             m_rep = re.match(r"^(?:repeat\s+(.+)|for\s+(.+)\s+times)\s*:$", text, re.IGNORECASE)
             if m_rep:
-                t_expr = m_rep.group(1) or m_rep.group(2)
-                times = int(t_expr)
-                with target_box.repeat(times):
-                    i = parse_block_lines(i + 1, indent_level + 4, target_box)
+                t_expr = (m_rep.group(1) or m_rep.group(2)).strip()
+                resolved_t = resolve_token(t_expr)
+                try:
+                    times = int(float(resolved_t))
+                    with target_box.repeat(times):
+                        i = parse_block_lines(i + 1, indent_level + 4, target_box)
+                except (ValueError, TypeError):
+                    counter_var = f"_rep_{line_no}"
+                    target_box.set_var(counter_var, 0)
+                    with target_box.while_loop(f"{counter_var} < {t_expr}", max_iterations=20):
+                        i = parse_block_lines(i + 1, indent_level + 4, target_box)
+                        target_box.inc_var(counter_var, 1)
                 continue
 
             m_if = re.match(r"^if\s+(.+)\s*:$", text, re.IGNORECASE)

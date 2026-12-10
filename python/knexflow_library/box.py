@@ -301,6 +301,28 @@ class KnexBox:
         self._current_scope.append(node)
         return self
 
+    def synth_custom(
+        self,
+        waveform: str = "square",
+        start_freq: float = 440.0,
+        end_freq: float = 880.0,
+        duration: float = 0.3,
+        volume: int = 100,
+    ) -> KnexBox:
+        """Play a custom waveform frequency sweep synthesized to ISD2130 audio."""
+        node = _BlockNode(
+            "knex_synth_custom",
+            fields={
+                "WAVEFORM": str(waveform).strip().lower(),
+                "START_FREQ": str(start_freq),
+                "END_FREQ": str(end_freq),
+                "DURATION": str(duration),
+                "VOLUME": str(int(volume)),
+            },
+        )
+        self._current_scope.append(node)
+        return self
+
     def melody(self, melody_name_or_str: str = "star_wars", volume: int = 100) -> KnexBox:
         """Play a named melody preset or sequence."""
         node = _BlockNode(

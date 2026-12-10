@@ -441,6 +441,37 @@
           icon: '⏩',
           badge: 'CONTINUE'
         };
+      case 'knex_drivetrain_config': {
+        const left = value(block, 'LEFT', value(block, 'LEFT_MOTOR', 'A'));
+        const right = value(block, 'RIGHT', value(block, 'RIGHT_MOTOR', 'B'));
+        const wheel = value(block, 'WHEEL_DIAMETER', value(block, 'WHEEL_MM', '54'));
+        const track = value(block, 'TRACK_WIDTH', value(block, 'TRACK_MM', '135'));
+        return {
+          title: `Configure Drivetrain (${left}/${right})`,
+          detail: `Wheel ${wheel} mm, Track ${track} mm`,
+          category: 'motor',
+          icon: '⚙️',
+          badge: 'DRIVETRAIN'
+        };
+      }
+      case 'knex_procedure_return':
+        return {
+          title: 'Return from procedure',
+          detail: 'Exit current procedure early',
+          category: 'flow',
+          icon: '↩️',
+          badge: 'RETURN'
+        };
+      case 'knex_thread_join': {
+        const name = value(block, 'NAME', 'beacon');
+        return {
+          title: `Wait for thread ${name}`,
+          detail: 'Synchronize with background thread completion',
+          category: 'thread',
+          icon: '⏳',
+          badge: 'JOIN'
+        };
+      }
       default:
         return null;
     }

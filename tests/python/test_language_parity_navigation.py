@@ -210,6 +210,20 @@ class LanguageParityAndNavigationTests(unittest.TestCase):
         self.assertIsNotNone(compiled)
         self.assertGreater(compiled.control_program_length, 0)
 
+    def test_custom_synth_sweep_and_variable_for_times_parity(self):
+        """Verify Python KinexBasic parser supports custom synth sweeps and variable loop counts."""
+        source = """
+        set count = 3
+        for count times:
+            play synth square from 440 to 880 for 0.3
+            wait 0.1
+        """
+        box = parse_text(source, name="Custom Synth and Var Loop")
+        compiled = box.compile()
+        self.assertIsNotNone(compiled)
+        self.assertGreater(compiled.control_program_length, 0)
+        self.assertGreater(compiled.sound_length, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

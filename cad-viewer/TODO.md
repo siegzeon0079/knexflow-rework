@@ -2,7 +2,8 @@
 
 > **Status:** Active side project in `cad-viewer/`  
 > **Target System:** K'NEX Education Robotics Building System (Set 79484 / 79100)  
-> **Last Updated:** 2026-11-22
+> **Live Demo:** https://siegzeon0079.github.io/knexflow-rework/cad-viewer/  
+> **Last Updated:** 2026-12-10
 
 ---
 

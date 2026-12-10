@@ -348,3 +348,12 @@ test('Pinned SFC companion shows a hint instead of a chart for empty or unparsea
   assert.equal(harness.flow.children.length, 0);
   assert.match(harness.status.textContent, /KinexBasic program/);
 });
+
+test('SFC model renders drivetrain_config, thread_join, and procedure_return steps', () => {
+  const joinBlock = createMockBlock('knex_thread_join', { NAME: 'beacon' });
+  const returnBlock = createMockBlock('knex_procedure_return');
+  const dtBlock = createMockBlock('knex_drivetrain_config', { LEFT: 'A', RIGHT: 'D', WHEEL_DIAMETER: '54', TRACK_WIDTH: '135' });
+  assert.equal(KnexSfcModel.actionFor(dtBlock).title, 'Configure Drivetrain (A/D)');
+  assert.equal(KnexSfcModel.actionFor(returnBlock).title, 'Return from procedure');
+  assert.equal(KnexSfcModel.actionFor(joinBlock).title, 'Wait for thread beacon');
+});

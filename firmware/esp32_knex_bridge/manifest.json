@@ -1,7 +1,7 @@
 {
   "file_count": 99,
-  "total_raw_bytes": 3589099,
-  "total_gz_bytes": 942802,
+  "total_raw_bytes": 3590279,
+  "total_gz_bytes": 943068,
   "routes": [
     {
       "url_path": "/css/custom.css",
@@ -367,10 +367,10 @@
       "url_path": "/js/sfc-model.js",
       "fs_path": "/w/040.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 33059,
-      "gz_size": 7526,
-      "raw_sha256": "4e35bc21c8aa3c885e451d80f71c006775be8446ce6e5a06a22f2103fdf3b1ec",
-      "gz_sha256": "ea6fb9996effc935180012b751150299ad6ccf6ccdf269b959328dbd720251b6"
+      "raw_size": 34239,
+      "gz_size": 7792,
+      "raw_sha256": "0d9b067498bff454969acee52bb69b42d7fb17f47472b8867081c4d79733089a",
+      "gz_sha256": "ee670bbe9b1e692d390158da32f569ebdad24885fbac0699de85cc78b97d634f"
     },
     {
       "url_path": "/js/sfc-view.js",
