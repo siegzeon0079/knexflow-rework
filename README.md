@@ -39,8 +39,8 @@ Originally created by a robotics teacher to rescue neglected classroom robotics 
 
 * **100% Cross-Language Parity (KinexBasic, Visual Blockly, Python SDK & SFC)**:
   Every program round-trips seamlessly across all 4 environments:
-  * **KinexBasic (`.kbas`)**: Beginner-friendly text language with natural syntax, inline completions, and BASIC-style terminators or Python-style indentation. Features math primitives (`abs`, `min`, `max`, `clamp`, `%`, `sqrt`, `pow`, `log2`, `sin`, `cos`), parameterized procedures (`def proc(a, b)` / `call proc(10, 20)`), procedure early return (`return`), `wait until <cond> timeout <sec>`, in-code drivetrain configuration, line follower macros, thread synchronization (`wait for thread <name>`), bounded dynamic arrays (`arr[i]`), TriLED status beacon (`beacon <status|color>`), autonomous audio telemetry cues (`cue <name>`), and 3-formant robotic voice prompts (`say <prompt>`).
-  * **Visual Blocks (Blockly)**: 54 custom blocks and code generators across 9 categories covering motors, drivetrains, sensors, ISD2130 sound (`knex_audio_cue`, `knex_voice_say`), TriLED status beacons (`knex_beacon`), bounded dynamic arrays (`knex_array_decl`, `knex_array_set`, `knex_array_get`, `knex_array_set_dyn`, `knex_array_get_dyn`), thread joins (`knex_thread_join`), timeout waits (`knex_wait_until`), and multi-way branching (`knex_switch_case`), with pure offline JavaScript bytecode compilation (`js/bytecode-compiler.js`).
+  * **KinexBasic (`.kbas`)**: Beginner-friendly text language with natural syntax, IDE-grade floating caret autocomplete + Quick Reference hints, **11 built-in 1-click runnable examples** (6 Kit Component Tutorials + 5 Full Projects), normalized binary button comparisons, and BASIC-style terminators or Python-style indentation. Features math primitives (`abs`, `min`, `max`, `clamp`, `%`, `sqrt`, `pow`, `log2`, `sin`, `cos`), parameterized procedures (`def proc(a, b)` / `call proc(10, 20)`), procedure early return (`return`), `wait until <cond> timeout <sec>`, in-code drivetrain configuration, line follower macros, thread synchronization (`wait for thread <name>`), bounded dynamic arrays (`arr[i]`), TriLED status beacon (`beacon <status|color>`), autonomous audio telemetry cues (`cue <name>`), and 3-formant robotic voice prompts (`say <prompt>`).
+  * **Visual Blocks (Blockly)**: 59 custom blocks and code generators across 9 categories covering motors, drivetrains, sensors, ISD2130 sound (`knex_audio_cue`, `knex_voice_say`), TriLED status beacons (`knex_beacon`), bounded dynamic arrays (`knex_array_decl`, `knex_array_set`, `knex_array_get`, `knex_array_set_dyn`, `knex_array_get_dyn`), thread joins (`knex_thread_join`), timeout waits (`knex_wait_until`), and multi-way branching (`knex_switch_case`), with bidirectional decompilation (including standard Blockly `controls_if`, loops, logic, math, and variables) and pure offline JavaScript bytecode compilation (`js/bytecode-compiler.js`).
   * **Python SDK (`KnexBox`)**: Fluent builder API with `box.motor()`, `box.drive_distance()`, `box.turn_degrees()`, `box.play_note()`, `box.cue()`, `box.say()`, `box.beacon()`, `box.procedure()`, `box.thread()`, `box.wait_for_thread()`, `box.array_decl()`, `box.switch()`, `box.loop_forever()`, and tethered hardware RPC execution (`box.run_tethered()`), plus a VEX-style classroom device abstraction (`knexflow_library.devices`: `Brain`, `Drivetrain`, `Motor`, `Bumper`, `DistanceSensor`, `TouchLED`).
   * **IEC 61131-3 Sequential Function Charts (SFC)**: Interactive visual state machine preview and token stepper (`KnexSfcStepper`) with pinned companion view (`#sfcPinBtn`), rendering concurrent threads, loop cycles with feedback paths, and 3-way decision trees.
 * **USB HID Tethered Hardware RPC Execution Mode (`box.run_tethered()`)**:
@@ -90,7 +90,7 @@ Originally created by a robotics teacher to rescue neglected classroom robotics 
 * **Portable Project Bundler (`.knexproj`)**:
   Self-contained, CRC32-verified single-file archives (`js/project-bundler.js`, `KnexProject` in `python/knexflow_library/project.py`) bundling KinexBasic source, Blockly XML, up to 32 LCD frames, audio tracks, and 2D Virtual Arena state.
 * **Visual 128×64 LCD Pixel Canvas & Sprite Studio (`js/image-editor.js`, `knexflow_library.image`)**:
-  Interactive 32-frame pixel/animation studio featuring a **Pixel-Bitmap Text Tool** (5×7 ASCII font, `1×`–`3×` scale, Draw/Erase/Invert modes, live hover preview, and Center button), inline Copy Frame bar, native desktop file-save export dialogs, built-in stamps, and procedural named image banks (`robot_eyes`, `dashboard`, `radar`, `lion`).
+  Interactive 32-frame pixel/animation studio featuring **Select & Move** marquee (copy/cut/paste across frames, Flip H/V, transparent/opaque toggle), **Floating Movable Shapes** (Line, Rect, Fill Rect, Circle), **PowerPoint/Word-style Floating Text Box** (5×7 ASCII font, `1×`–`3×` scale, Draw/Erase/Invert, live drag/nudge/Center), **lossless bit-exact PNG frame export & re-import** (auto-detecting LCD themes and dark/light sprite polarity), inline Copy Frame bar, native desktop file-save export dialogs, built-in stamps, and procedural named image banks (`robot_eyes`, `dashboard`, `radar`, `lion`).
 * **Pure-Software ISD2130 ADPCM Codec, Audio Telemetry & Robotic Voice Cues (`isd2130.py`, `js/isd2130-encoder.js`, `audio_cues.py`, `js/audio-cues.js`)**:
   Clean-room software ADPCM encoder (zero dependency on 32-bit Windows `ISD.dll`), 17 RTTTL melodies, 12 retro synth presets, procedural telemetry cues (`cue`), and 3-formant voice prompts (`say`).
 * **Workspace Perspectives (`F1`–`F4`), Resizable 2D Arena & Material Design 3 + WIS Theme**:
@@ -398,10 +398,10 @@ Comprehensive unit and cross-language integration test suites:
 python tools/test_all.py
 
 # Or run individual test suites:
-# Run 502 Python unit, CLI, CAD, disassembler, ROS bridge, navigation, tethered RPC, and IR tests
+# Run 504 Python unit, CLI, CAD, disassembler, ROS bridge, navigation, tethered RPC, and IR tests
 python -m unittest discover -s tests\python -v
 
-# Run 476 Node.js protocol, compiler, virtual arena, and DSL conformance tests
+# Run 506 Node.js protocol, compiler, virtual arena, and DSL conformance tests
 node --test tests/*.test.js
 
 # Run isolated side-project test suites (3D CAD Viewer: 19 tests; ESP32-S3 Edge: 78 tests)
@@ -409,7 +409,7 @@ node --test cad-viewer/tests/*.test.js
 node --test esp32-edge/tests/*.test.js
 ```
 
-Total: **978 / 978 tests passing (100% pass rate)** across the main suite, plus **19 / 19** in `cad-viewer/` and **78 / 78** in `esp32-edge/` (**1,075 tests total**).
+Total: **1,010 / 1,010 tests passing (100% pass rate)** across the main suite, plus **19 / 19** in `cad-viewer/` and **78 / 78** in `esp32-edge/` (**1,107 tests total**).
 
 ---
 

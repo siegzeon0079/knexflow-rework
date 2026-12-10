@@ -164,7 +164,7 @@ print(f"Sound entries: {len(compiled.sounds)}, Descriptors: {manifest.get('sound
 
 ## 128×64 Graphic LCD, Portable `.knexproj` Archives & Robotics Submodules
 
-- **128×64 Monochrome LCD (`knexflow_library.image`):** Page-based bitmap encoder (32 frames in 32 KB `imageArea`), GIF dithering, procedural animations (`generate_lion_mascot_animation`, `generate_oiia_spinning_cat_animation`, `generate_radar_sweep_animation`, `generate_dashboard_frames`), and the Web Studio LCD Sprite & Pixel-Bitmap Text Tool (5×7 font, `1×`–`3×` scale) with offline-bundled Blockly media.
+- **128×64 Monochrome LCD (`knexflow_library.image`):** Page-based bitmap encoder (32 frames in 32 KB `imageArea`), GIF dithering, procedural animations (`generate_lion_mascot_animation`, `generate_oiia_spinning_cat_animation`, `generate_radar_sweep_animation`, `generate_dashboard_frames`), and the Web Studio LCD Studio with Select & Move marquee, Floating Movable Shapes & Floating Text Box (5×7 font, `1×`–`3×` scale), lossless bit-exact PNG frame export/re-import, and offline-bundled Blockly media.
 - **Portable Project Bundler (`KnexProject`):** Single-file `.knexproj` archives with deterministic CRC32 tamper detection storing KinexBasic source, Blockly XML, LCD frames, audio tracks, and 2D Virtual Arena state (`KnexProject.load("lab01.knexproj").compile()`).
 - **In-Flight Hardware Debugger (`ControllerDebugger`):** Hardware PC breakpoint traps (`'CF'`/`'CH'`), pause/resume/single-step (`'CD'`/`'CE'`/`'CC'`), and live PIC float register watch & injection (`'CG'`).
 - **Autonomous Navigation, CAD & ROS 2 (`knexflow_library.navigation`, `.cad`, `.ros`):** Shortest-arc 2D PID waypoint controller with Motor Action 4 encoder origin homing, K'NEX Studio `.json` 3D CAD parser & BOM analyzer, and ROS 2 `/odom`, `/tf`, `/range`, `/cmd_vel` bridge.
@@ -183,7 +183,7 @@ print(f"Sound entries: {len(compiled.sounds)}, Descriptors: {manifest.get('sound
 
 ## Tests
 
-Run the unified Node.js and Python test suite from the repository root (**978 / 978 tests passing**: 476 Node.js + 502 Python):
+Run the unified Node.js and Python test suite from the repository root (**1,010 / 1,010 tests passing**: 506 Node.js + 504 Python):
 
 ```powershell
 python tools/test_all.py
