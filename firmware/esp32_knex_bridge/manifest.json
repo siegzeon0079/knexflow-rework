@@ -1,7 +1,7 @@
 {
   "file_count": 99,
-  "total_raw_bytes": 3607370,
-  "total_gz_bytes": 946580,
+  "total_raw_bytes": 3618631,
+  "total_gz_bytes": 948283,
   "routes": [
     {
       "url_path": "/css/custom.css",
@@ -34,10 +34,10 @@
       "url_path": "/index.html",
       "fs_path": "/w/003.gz",
       "mime_type": "text/html; charset=utf-8",
-      "raw_size": 172876,
-      "gz_size": 30373,
-      "raw_sha256": "5607bad4c74697f56e6fc90d23f76aef8a358c078df2f08ad16fa6a88e9afeec",
-      "gz_sha256": "cb6059bcf1574631ee25f897400616dbb87f6cc582b33457d1fe210fbeb00421"
+      "raw_size": 174070,
+      "gz_size": 30510,
+      "raw_sha256": "a25d3a4fc5403ed5492bee3848a7c0ec19614afac3c2ea20386de255e2c2e97e",
+      "gz_sha256": "f2c9ef023a6cebcce98bb3753071f332bd18309fa4cd2bd8a1afa7215ed65706"
     },
     {
       "url_path": "/js/android-bridge.js",
@@ -214,10 +214,10 @@
       "url_path": "/js/image-editor.js",
       "fs_path": "/w/023.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 53608,
-      "gz_size": 10226,
-      "raw_sha256": "1ab8143862ec5cc31d55e886aaecc3ea3ec4917cbc0cfe83b6dea659f10b2274",
-      "gz_sha256": "32c4b97b7ade15e22674e7df5ab9f9c597b5615fdac332775dd3b4a5d2c262c4"
+      "raw_size": 60582,
+      "gz_size": 11290,
+      "raw_sha256": "88656238eb7c135ebec15594e7a6022d2cc6e7138b459dbc589c3713136d7e06",
+      "gz_sha256": "34831a1b3309a8603a1ba18ea67f7acf60acf7f5ff5e18c110e735fb9ed1dca3"
     },
     {
       "url_path": "/js/isd2130-encoder.js",
@@ -232,10 +232,10 @@
       "url_path": "/js/lcd-studio-ui.js",
       "fs_path": "/w/025.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 43610,
-      "gz_size": 8738,
-      "raw_sha256": "3ca61266c4f190e1fe5ca91bb370248f9537ba1d5812b8357b07f39276d53537",
-      "gz_sha256": "a43dc50a0cfdb8f62ae3f22e4762f7068db55c7fe4995cb9530638faafa396f9"
+      "raw_size": 46703,
+      "gz_size": 9240,
+      "raw_sha256": "0d8ea89169a655cb485a7e0fd1380a3d9c065d3a1fe435bd2903f1052b9941d7",
+      "gz_sha256": "c8143ac905384ee365f24741198f05d3ad99996f71f711309e0b948b8104030c"
     },
     {
       "url_path": "/js/ld-model.js",

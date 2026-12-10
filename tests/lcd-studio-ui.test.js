@@ -345,6 +345,25 @@ test('KnexLcdStudioUi wires Floating Text Box controls, Select & Move controls, 
     assert.equal(ui.getEditor().hasSelection(), true);
     await elements.lcdSelCommitBtn.trigger('click');
     assert.equal(ui.getEditor().hasSelection(), false);
+
+    // Regression: onCanvasUpdated -> scheduleRender(grid) must still render Select marquee & floating shape overlays
+    strokeCalls.length = 0;
+    ui.getEditor().startPointerDraw(8, 8);
+    ui.getEditor().movePointerDraw(24, 20);
+    assert.ok(strokeCalls.length > 0, 'Select marquee must draw strokeRect via onCanvasUpdated -> scheduleRender');
+    ui.getEditor().endPointerDraw(24, 20);
+    strokeCalls.length = 0;
+    ui.renderCanvas(ui.getEditor().getCompositeGrid(), true);
+    assert.equal(strokeCalls.length, 0, 'suppressOverlay=true must suppress overlay strokeRect');
+
+    // Shape tool wires floating shape overlay & lcdShapeOptionsBar
+    ui.setActiveToolUi('rect');
+    strokeCalls.length = 0;
+    ui.getEditor().startPointerDraw(10, 10);
+    ui.getEditor().movePointerDraw(22, 18);
+    ui.getEditor().endPointerDraw(22, 18);
+    assert.equal(ui.getEditor().hasFloatingShape(), true);
+    assert.ok(strokeCalls.length > 0, 'Floating shape must draw strokeRect via onCanvasUpdated -> scheduleRender');
   } finally {
     global.document = origDoc;
     global.Option = origOption;

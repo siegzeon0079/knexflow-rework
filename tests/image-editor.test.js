@@ -400,3 +400,70 @@ test('KnexImageEditor guards drawLine, drawRect, drawCircle, and pointer handler
   editor.endPointerDraw(NaN, NaN);
   assert.equal(editor.isDrawing, false);
 });
+
+test('KnexImageEditor floating movable shapes (rect, line, circle) support drag, nudge, center, commit, and cancel', () => {
+  const editor = new KnexImageEditor({ tool: 'rect' });
+  editor.clear(0);
+  const undoBefore = editor.undoStack.length;
+
+  // Draw rect from (10, 10) to (20, 16) -> remains floating, active grid untouched
+  editor.startPointerDraw(10, 10);
+  editor.movePointerDraw(20, 16);
+  editor.endPointerDraw(20, 16);
+
+  assert.equal(editor.hasFloatingShape(), true);
+  assert.equal(editor.getPixel(10, 10), 0, 'floating shape must not stamp until committed');
+  assert.equal(editor.getCompositeGrid()[10][10], 1);
+  assert.equal(editor.undoStack.length, undoBefore, 'drawing a floating shape must not push undo until committed');
+
+  // Drag inside bounding box moves the floating shape
+  assert.equal(editor.isPointInFloatingShape(15, 13), true);
+  editor.startPointerDraw(12, 12);
+  editor.movePointerDraw(32, 22);
+  editor.endPointerDraw(32, 22);
+  assert.equal(editor.floatingShape.x, 30);
+  assert.equal(editor.floatingShape.y, 20);
+
+  // Nudge via shift() moves the floating shape
+  editor.shift(3, -2);
+  assert.equal(editor.floatingShape.x, 33);
+  assert.equal(editor.floatingShape.y, 18);
+
+  // Center floating shape
+  editor.centerFloatingShape();
+  assert.equal(editor.floatingShape.x, Math.floor((128 - editor.floatingShape.w) / 2));
+  assert.equal(editor.floatingShape.y, Math.floor((64 - editor.floatingShape.h) / 2));
+  const cx = editor.floatingShape.x;
+  const cy = editor.floatingShape.y;
+
+  // Click outside with no drag commits cleanly without leaving a stray dot at (2, 2)
+  editor.startPointerDraw(2, 2);
+  editor.endPointerDraw(2, 2);
+  assert.equal(editor.hasFloatingShape(), false);
+  assert.equal(editor.getPixel(cx, cy), 1);
+  assert.equal(editor.getPixel(2, 2), 0, 'click-outside commit must not leave a stray pixel');
+
+  // Line and circle tools also float and can be cancelled cleanly without extra undo entry
+  editor.currentTool = 'line';
+  editor.startPointerDraw(5, 5);
+  editor.movePointerDraw(15, 10);
+  editor.endPointerDraw(15, 10);
+  assert.equal(editor.hasFloatingShape(), true);
+  assert.equal(editor.floatingShape.kind, 'line');
+  assert.equal(editor.cancelFloatingShape(), true);
+  assert.equal(editor.hasFloatingShape(), false);
+  assert.equal(editor.getPixel(5, 5), 0);
+
+  editor.currentTool = 'circle';
+  editor.startPointerDraw(40, 30);
+  editor.movePointerDraw(46, 30);
+  editor.endPointerDraw(46, 30);
+  assert.equal(editor.hasFloatingShape(), true);
+  assert.equal(editor.floatingShape.kind, 'circle');
+  editor.shift(4, 2);
+  assert.equal(editor.floatingShape.cx, 44);
+  assert.equal(editor.floatingShape.cy, 32);
+  assert.equal(editor.commitFloatingShape(), true);
+  assert.equal(editor.getPixel(44 + 6, 32), 1);
+});
+

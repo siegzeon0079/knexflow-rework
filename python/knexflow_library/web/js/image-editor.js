@@ -480,6 +480,23 @@
     }
   };
 
+  const SHAPE_TOOLS = new Set(['line', 'rect', 'rect_fill', 'circle', 'circle_fill']);
+  function isShapeTool(tool) {
+    return SHAPE_TOOLS.has(tool);
+  }
+
+  function renderShapeOnGrid(grid, shape) {
+    if (!grid || !shape) return;
+    const color = shape.color !== undefined ? shape.color : 1;
+    if (shape.kind === 'line') {
+      drawLineOnGrid(grid, shape.x0, shape.y0, shape.x1, shape.y1, color);
+    } else if (shape.kind === 'rect' || shape.kind === 'rect_fill') {
+      drawRectOnGrid(grid, shape.x, shape.y, shape.w, shape.h, shape.kind === 'rect_fill', color);
+    } else if (shape.kind === 'circle' || shape.kind === 'circle_fill') {
+      drawCircleOnGrid(grid, shape.cx, shape.cy, shape.r, shape.kind === 'circle_fill', color);
+    }
+  }
+
   /**
    * KnexImageEditor Class
    */
@@ -503,6 +520,8 @@
       this.selectionTransparent = true;
       this.clipboard = null;
       this.floatingText = null;
+      this.floatingShape = null;
+      this._shapeJustCommitted = false;
       this.isDrawing = false;
       this.dragStart = null;
       this.previewGrid = null;
@@ -606,6 +625,10 @@
         this.moveFloatingText(dx, dy);
         return;
       }
+      if (this.hasFloatingShape()) {
+        this.moveFloatingShape(dx, dy);
+        return;
+      }
       if (this.hasSelection()) {
         this.moveSelection(dx, dy);
         return;
@@ -664,8 +687,12 @@
       return Boolean(this.floatingText);
     }
 
+    hasFloatingShape() {
+      return Boolean(this.floatingShape);
+    }
+
     hasFloating() {
-      return this.hasSelection() || this.hasFloatingText();
+      return this.hasSelection() || this.hasFloatingText() || this.hasFloatingShape();
     }
 
     getCompositeGrid() {
@@ -689,6 +716,9 @@
           }
         }
       }
+      if (this.floatingShape) {
+        renderShapeOnGrid(composite, this.floatingShape);
+      }
       if (this.floatingText && this.floatingText.text) {
         drawTextOnGrid(composite, this.floatingText.x, this.floatingText.y, this.floatingText.text, this.floatingText);
       }
@@ -697,14 +727,16 @@
 
     commitFloating() {
       const committedText = this.commitFloatingText();
+      const committedShape = this.commitFloatingShape();
       const committedSel = this.commitSelection();
-      return committedText || committedSel;
+      return committedText || committedShape || committedSel;
     }
 
     cancelFloating() {
       const cancelledText = this.cancelFloatingText();
+      const cancelledShape = this.cancelFloatingShape();
       const cancelledSel = this.cancelSelection();
-      return cancelledText || cancelledSel;
+      return cancelledText || cancelledShape || cancelledSel;
     }
 
     setSelectionRect(x, y, w, h) {
@@ -1060,6 +1092,98 @@
       return true;
     }
 
+    isPointInFloatingShape(x, y, pad = 2) {
+      if (!this.floatingShape || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+      const fs = this.floatingShape;
+      return x >= fs.x - pad && x < fs.x + fs.w + pad && y >= fs.y - pad && y < fs.y + fs.h + pad;
+    }
+
+    createFloatingShape(kind, x0, y0, x1, y1, color = 1) {
+      if (!isShapeTool(kind)) return null;
+      this.commitFloating();
+      const rx0 = Math.round(x0);
+      const ry0 = Math.round(y0);
+      const rx1 = Math.round(x1);
+      const ry1 = Math.round(y1);
+      let shape;
+      if (kind === 'line') {
+        const bx = Math.min(rx0, rx1);
+        const by = Math.min(ry0, ry1);
+        const bw = Math.abs(rx1 - rx0) + 1;
+        const bh = Math.abs(ry1 - ry0) + 1;
+        shape = { kind, x: bx, y: by, w: bw, h: bh, x0: rx0, y0: ry0, x1: rx1, y1: ry1, cx: 0, cy: 0, r: 0, color };
+      } else if (kind === 'rect' || kind === 'rect_fill') {
+        const bx = Math.min(rx0, rx1);
+        const by = Math.min(ry0, ry1);
+        const bw = Math.max(1, Math.abs(rx1 - rx0));
+        const bh = Math.max(1, Math.abs(ry1 - ry0));
+        shape = { kind, x: bx, y: by, w: bw, h: bh, x0: bx, y0: by, x1: bx + bw, y1: by + bh, cx: 0, cy: 0, r: 0, color };
+      } else {
+        const r = Math.round(Math.hypot(rx1 - rx0, ry1 - ry0));
+        const bx = rx0 - r;
+        const by = ry0 - r;
+        const size = r * 2 + 1;
+        shape = { kind, x: bx, y: by, w: size, h: size, x0: bx, y0: by, x1: bx + size, y1: by + size, cx: rx0, cy: ry0, r, color };
+      }
+      shape.dragMode = null;
+      shape.dragOffsetX = 0;
+      shape.dragOffsetY = 0;
+      this.floatingShape = shape;
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
+      return this.floatingShape;
+    }
+
+    moveFloatingShape(dx, dy) {
+      if (!this.floatingShape || !Number.isFinite(dx) || !Number.isFinite(dy)) return false;
+      const ix = Math.round(dx);
+      const iy = Math.round(dy);
+      const fs = this.floatingShape;
+      fs.x += ix;
+      fs.y += iy;
+      fs.x0 += ix;
+      fs.y0 += iy;
+      fs.x1 += ix;
+      fs.y1 += iy;
+      fs.cx += ix;
+      fs.cy += iy;
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
+      return true;
+    }
+
+    moveFloatingShapeTo(nx, ny) {
+      if (!this.floatingShape || !Number.isFinite(nx) || !Number.isFinite(ny)) return false;
+      const fs = this.floatingShape;
+      const cx = Math.max(-fs.w + 4, Math.min(FRAME_WIDTH - 4, Math.round(nx)));
+      const cy = Math.max(-fs.h + 4, Math.min(FRAME_HEIGHT - 4, Math.round(ny)));
+      return this.moveFloatingShape(cx - fs.x, cy - fs.y);
+    }
+
+    centerFloatingShape() {
+      if (!this.floatingShape) return null;
+      const fs = this.floatingShape;
+      const tx = Math.floor((FRAME_WIDTH - fs.w) / 2);
+      const ty = Math.floor((FRAME_HEIGHT - fs.h) / 2);
+      this.moveFloatingShape(tx - fs.x, ty - fs.y);
+      return fs;
+    }
+
+    commitFloatingShape() {
+      if (!this.floatingShape) return false;
+      const fs = this.floatingShape;
+      this.pushHistory();
+      renderShapeOnGrid(this.getActiveGrid(), fs);
+      this.floatingShape = null;
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getActiveGrid());
+      return true;
+    }
+
+    cancelFloatingShape() {
+      if (!this.floatingShape) return false;
+      this.floatingShape = null;
+      if (this.onCanvasUpdated) this.onCanvasUpdated(this.getActiveGrid());
+      return true;
+    }
+
     setTextOptions(partial = {}) {
       if (!partial || typeof partial !== 'object') return;
       if (partial.text !== undefined) this.textOptions.text = String(partial.text);
@@ -1101,6 +1225,7 @@
 
       if (this.currentTool === 'select') {
         this.commitFloatingText();
+        this.commitFloatingShape();
         if (this.isPointInSelection(x, y)) {
           this.liftSelection();
           this.selection.dragMode = 'move';
@@ -1133,6 +1258,7 @@
 
       if (this.currentTool === 'text') {
         this.commitSelection();
+        this.commitFloatingShape();
         if (this.hasFloatingText()) {
           if (this.isPointInFloatingText(x, y, 2)) {
             this.isDrawing = true;
@@ -1150,6 +1276,29 @@
         this.dragStart = { x, y };
         this.floatingText.dragOffsetX = 0;
         this.floatingText.dragOffsetY = 0;
+        return;
+      }
+
+      if (isShapeTool(this.currentTool)) {
+        this.commitSelection();
+        this.commitFloatingText();
+        if (this.hasFloatingShape()) {
+          if (this.isPointInFloatingShape(x, y, 2)) {
+            this.floatingShape.dragMode = 'move';
+            this.floatingShape.dragOffsetX = x - this.floatingShape.x;
+            this.floatingShape.dragOffsetY = y - this.floatingShape.y;
+            this.isDrawing = true;
+            this.dragStart = { x, y };
+            return;
+          }
+          this.commitFloatingShape();
+          this._shapeJustCommitted = true;
+        } else {
+          this._shapeJustCommitted = false;
+        }
+        this.previewGrid = cloneGrid(this.getActiveGrid());
+        this.isDrawing = true;
+        this.dragStart = { x, y };
         return;
       }
 
@@ -1195,6 +1344,11 @@
 
       if (this.currentTool === 'text' && this.floatingText) {
         this.moveFloatingTextTo(x - this.floatingText.dragOffsetX, y - this.floatingText.dragOffsetY);
+        return;
+      }
+
+      if (isShapeTool(this.currentTool) && this.floatingShape && this.floatingShape.dragMode === 'move') {
+        this.moveFloatingShapeTo(x - this.floatingShape.dragOffsetX, y - this.floatingShape.dragOffsetY);
         return;
       }
 
@@ -1253,6 +1407,28 @@
       if (this.currentTool === 'text' && this.floatingText) {
         this.dragStart = null;
         if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
+        return;
+      }
+
+      if (isShapeTool(this.currentTool) && this.floatingShape && this.floatingShape.dragMode === 'move') {
+        this.floatingShape.dragMode = null;
+        this.dragStart = null;
+        if (this.onCanvasUpdated) this.onCanvasUpdated(this.getCompositeGrid());
+        return;
+      }
+
+      if (isShapeTool(this.currentTool) && this.previewGrid && this.dragStart) {
+        const wasJustCommitted = this._shapeJustCommitted;
+        this._shapeJustCommitted = false;
+        if (wasJustCommitted && x === this.dragStart.x && y === this.dragStart.y) {
+          this.previewGrid = null;
+          this.dragStart = null;
+          if (this.onCanvasUpdated) this.onCanvasUpdated(this.getActiveGrid());
+          return;
+        }
+        this.createFloatingShape(this.currentTool, this.dragStart.x, this.dragStart.y, x, y, 1);
+        this.previewGrid = null;
+        this.dragStart = null;
         return;
       }
 

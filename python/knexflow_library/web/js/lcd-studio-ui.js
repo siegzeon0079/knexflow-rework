@@ -73,6 +73,7 @@
       this._virtualPixels32 = null;
       this._renderRafId = null;
       this._pendingGrid = null;
+      this._pendingSuppressOverlay = false;
     }
 
     getEditor() {
@@ -122,13 +123,16 @@
       }
     }
 
-    scheduleRender(gridOverride = null) {
+    scheduleRender(gridOverride = null, suppressOverlay = false) {
       if (!this.editor) return;
       this._pendingGrid = gridOverride || this.editor.getActiveGrid();
+      this._pendingSuppressOverlay = Boolean(suppressOverlay);
       if (typeof requestAnimationFrame !== 'function') {
         const grid = this._pendingGrid;
+        const suppress = this._pendingSuppressOverlay;
         this._pendingGrid = null;
-        this.renderCanvas(grid);
+        this._pendingSuppressOverlay = false;
+        this.renderCanvas(grid, suppress);
         this.mirrorToVirtualLcd(grid);
         return;
       }
@@ -136,22 +140,28 @@
       this._renderRafId = requestAnimationFrame(() => {
         this._renderRafId = null;
         const grid = this._pendingGrid;
+        const suppress = this._pendingSuppressOverlay;
         this._pendingGrid = null;
-        this.renderCanvas(grid);
+        this._pendingSuppressOverlay = false;
+        this.renderCanvas(grid, suppress);
         this.mirrorToVirtualLcd(grid);
       });
     }
 
-    renderFloatingOverlay(ctx, gridOverride = null) {
-      if (!this.editor || !ctx || gridOverride) return;
+    renderFloatingOverlay(ctx, suppressOverlay = false) {
+      if (!this.editor || !ctx || suppressOverlay) return;
       const pixelSize = 4;
 
-      const drawBox = (x, y, w, h, strokeColor, lineDash) => {
+      const drawBox = (x, y, w, h, strokeColor, lineDash, fillTint = null) => {
         const px = x * pixelSize;
         const py = y * pixelSize;
         const pw = Math.max(pixelSize, w * pixelSize);
         const ph = Math.max(pixelSize, h * pixelSize);
         if (typeof ctx.save === 'function') ctx.save();
+        if (fillTint && typeof ctx.fillRect === 'function') {
+          ctx.fillStyle = fillTint;
+          ctx.fillRect(px, py, pw, ph);
+        }
         if (typeof ctx.setLineDash === 'function') ctx.setLineDash(lineDash);
         ctx.strokeStyle = strokeColor;
         ctx.lineWidth = 1.5;
@@ -172,15 +182,19 @@
 
       if (typeof this.editor.hasSelection === 'function' && this.editor.hasSelection()) {
         const s = this.editor.selection;
-        drawBox(s.x, s.y, s.w, s.h, '#38bdf8', [4, 3]);
+        drawBox(s.x, s.y, s.w, s.h, '#38bdf8', [4, 3], 'rgba(56, 189, 248, 0.12)');
+      }
+      if (typeof this.editor.hasFloatingShape === 'function' && this.editor.hasFloatingShape()) {
+        const fs = this.editor.floatingShape;
+        drawBox(fs.x, fs.y, fs.w, fs.h, '#a78bfa', [5, 3], 'rgba(167, 139, 250, 0.10)');
       }
       if (typeof this.editor.hasFloatingText === 'function' && this.editor.hasFloatingText()) {
         const ft = this.editor.floatingText;
-        drawBox(ft.x, ft.y, ft.width, ft.height, '#fbbf24', [5, 3]);
+        drawBox(ft.x, ft.y, ft.width, ft.height, '#fbbf24', [5, 3], 'rgba(251, 191, 36, 0.08)');
       }
     }
 
-    renderCanvas(gridOverride = null) {
+    renderCanvas(gridOverride = null, suppressOverlay = false) {
       if (!this.editor) return;
       const canvas = getEl('lcdPixelCanvas');
       if (!canvas || !canvas.getContext) return;
@@ -222,7 +236,7 @@
           }
         }
         ctx.putImageData(this._canvasImageData, 0, 0);
-        this.renderFloatingOverlay(ctx, gridOverride);
+        this.renderFloatingOverlay(ctx, suppressOverlay);
         return;
       }
 
@@ -241,7 +255,7 @@
           }
         }
       }
-      this.renderFloatingOverlay(ctx, gridOverride);
+      this.renderFloatingOverlay(ctx, suppressOverlay);
     }
 
     mirrorToVirtualLcd(gridOverride = null) {
@@ -365,6 +379,11 @@
       const selectBar = getEl('lcdSelectOptionsBar');
       if (selectBar && selectBar.classList && typeof selectBar.classList.toggle === 'function') {
         selectBar.classList.toggle('hidden', this.editor.currentTool !== 'select');
+      }
+      const shapeBar = getEl('lcdShapeOptionsBar');
+      if (shapeBar && shapeBar.classList && typeof shapeBar.classList.toggle === 'function') {
+        const isShape = ['line', 'rect', 'rect_fill', 'circle', 'circle_fill'].includes(this.editor.currentTool);
+        shapeBar.classList.toggle('hidden', !isShape);
       }
     }
 
@@ -536,6 +555,9 @@
             } else if (tool === 'select') {
               this.renderCanvas();
               this.setStatus('Select & Move active: drag to select a region, then drag inside or use Arrow keys to move.');
+            } else if (['line', 'rect', 'rect_fill', 'circle', 'circle_fill'].includes(tool)) {
+              this.renderCanvas();
+              this.setStatus(`Shape (${tool}) active: drag to draw, then drag or use Arrow keys to move; Enter or Apply to stamp.`);
             } else {
               this.renderCanvas();
               this.setStatus(`Selected tool: ${tool}.`);
@@ -688,6 +710,32 @@
           if (this.editor.cancelSelection()) this.setStatus('Cancelled selection.');
         });
       }
+      const shapeCenterBtn = getEl('lcdShapeCenterBtn');
+      if (shapeCenterBtn) {
+        shapeCenterBtn.addEventListener('click', () => {
+          if (!this.editor || typeof this.editor.centerFloatingShape !== 'function') return;
+          const fs = this.editor.centerFloatingShape();
+          this.setStatus(fs ? `Centered floating shape at (${fs.x}, ${fs.y}).` : 'Draw a shape on the canvas first.', fs ? 'normal' : 'warning');
+        });
+      }
+      const shapeCommitBtn = getEl('lcdShapeCommitBtn');
+      if (shapeCommitBtn) {
+        shapeCommitBtn.addEventListener('click', () => {
+          if (!this.editor || typeof this.editor.commitFloatingShape !== 'function') return;
+          if (this.editor.commitFloatingShape()) {
+            this.setStatus('Applied floating shape to frame.');
+          } else {
+            this.setStatus('Draw a shape on the canvas first.', 'warning');
+          }
+        });
+      }
+      const shapeCancelBtn = getEl('lcdShapeCancelBtn');
+      if (shapeCancelBtn) {
+        shapeCancelBtn.addEventListener('click', () => {
+          if (!this.editor || typeof this.editor.cancelFloatingShape !== 'function') return;
+          if (this.editor.cancelFloatingShape()) this.setStatus('Discarded floating shape.');
+        });
+      }
       this.updateToolOptionBars();
 
       const invertBtn = getEl('lcdInvertBtn');
@@ -794,10 +842,12 @@
           } else if (this.editor) {
             const overFloatText = typeof this.editor.isPointInFloatingText === 'function'
               && this.editor.isPointInFloatingText(coords.x, coords.y, 2);
+            const overFloatShape = typeof this.editor.isPointInFloatingShape === 'function'
+              && this.editor.isPointInFloatingShape(coords.x, coords.y, 2);
             const overSelection = typeof this.editor.isPointInSelection === 'function'
               && this.editor.isPointInSelection(coords.x, coords.y);
             if (canvas.style) {
-              canvas.style.cursor = (overFloatText || overSelection) ? 'move' : 'crosshair';
+              canvas.style.cursor = (overFloatText || overFloatShape || overSelection) ? 'move' : 'crosshair';
             }
             if (
               this.editor.currentTool === 'text'
@@ -805,7 +855,7 @@
               && typeof this.editor.previewText === 'function'
             ) {
               this.syncTextOptionsFromUi();
-              this.scheduleRender(this.editor.previewText(coords.x, coords.y));
+              this.scheduleRender(this.editor.previewText(coords.x, coords.y), true);
             }
           }
         });
@@ -843,6 +893,7 @@
           }
           const mod = Boolean(e.ctrlKey || e.metaKey);
           const hasText = typeof this.editor.hasFloatingText === 'function' && this.editor.hasFloatingText();
+          const hasShape = typeof this.editor.hasFloatingShape === 'function' && this.editor.hasFloatingShape();
           const hasSel = typeof this.editor.hasSelection === 'function' && this.editor.hasSelection();
 
           if (mod && e.key.toLowerCase() === 'c' && hasSel) {
@@ -874,7 +925,7 @@
             return;
           }
 
-          if (hasText || hasSel) {
+          if (hasText || hasShape || hasSel) {
             const step = e.shiftKey ? 4 : 1;
             if (e.key === 'ArrowLeft') { e.preventDefault(); this.editor.shift(-step, 0); return; }
             if (e.key === 'ArrowRight') { e.preventDefault(); this.editor.shift(step, 0); return; }

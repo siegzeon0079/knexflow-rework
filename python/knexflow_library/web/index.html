@@ -1503,6 +1503,13 @@
               <button id="lcdTextCommitBtn" type="button" class="px-2.5 py-1 rounded border border-emerald-600/60 bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 font-bold text-xs transition" title="Stamp floating text onto frame (Enter)">Apply</button>
               <button id="lcdTextCancelBtn" type="button" class="px-2 py-1 rounded border border-rose-700/60 bg-rose-950/50 hover:bg-rose-900/60 text-rose-200 font-bold text-xs transition" title="Discard floating text box (Esc)">Cancel</button>
             </div>
+            <div id="lcdShapeOptionsBar" class="hidden w-full mb-3 flex flex-wrap items-center justify-center gap-2 bg-slate-950/90 border border-violet-500/40 rounded-lg px-3 py-2 font-mono text-xs">
+              <span class="text-[11px] text-violet-300 font-bold">SHAPE:</span>
+              <span class="text-[10px] text-slate-400">Drag to move · Arrows to nudge · Enter to apply</span>
+              <button id="lcdShapeCenterBtn" type="button" class="px-2.5 py-1 rounded border border-violet-600/60 bg-violet-950/60 hover:bg-violet-900/70 text-violet-200 font-bold text-xs transition" title="Center floating shape on the 128×64 LCD">Center</button>
+              <button id="lcdShapeCommitBtn" type="button" class="px-2.5 py-1 rounded border border-emerald-600/60 bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 font-bold text-xs transition" title="Stamp floating shape onto frame (Enter)">Apply</button>
+              <button id="lcdShapeCancelBtn" type="button" class="px-2 py-1 rounded border border-rose-700/60 bg-rose-950/50 hover:bg-rose-900/60 text-rose-200 font-bold text-xs transition" title="Discard floating shape (Esc)">Cancel</button>
+            </div>
             <div id="lcdCanvasBezel" class="lcd-canvas-bezel p-3 rounded-lg border-2 border-emerald-900/70 bg-emerald-950/80 shadow-2xl relative">
               <canvas id="lcdPixelCanvas" width="512" height="256" class="lcd-pixel-canvas block rounded cursor-crosshair"></canvas>
             </div>
