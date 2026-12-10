@@ -106,6 +106,153 @@ const BUILTIN_KBAS_EXAMPLES = Object.freeze({
       'beacon yellow',
       'stop all'
     ].join('\n')
+  },
+  'button-basics': {
+    name: 'Push-Button Basics',
+    title: 'Push-Button Bumper Sensor Guide',
+    code: [
+      '# Push-Button Bumper Sensor (Port 1)',
+      '# button(1) returns 1 when pressed and 0 when released.',
+      'display clear',
+      'display line 1 "Press Button 1"',
+      'beacon yellow',
+      '# Wait up to 20 checks (0.1s each) until button(1) is pressed',
+      'wait until button(1) == 1 max 20:',
+      '    wait 0.1',
+      'beacon green',
+      'display line 2 "Btn: {button(1)}"',
+      'if button(1) == 1:',
+      '    motor A forward 40',
+      '    wait 1',
+      'else:',
+      '    display line 2 "Timed out!"',
+      '    wait 0.5',
+      'stop all'
+    ].join('\n')
+  },
+  'ultrasonic-basics': {
+    name: 'Ultrasonic Basics',
+    title: 'Ultrasonic Distance Sensor Guide',
+    code: [
+      '# Ultrasonic Distance Sensor (Port 2)',
+      '# distance(2) measures in millimeters (100 mm = 10 cm).',
+      'display clear',
+      'for 5 times:',
+      '    display line 1 "Dist: {distance(2)}mm"',
+      '    if distance(2) < 150:',
+      '        # Obstacle closer than 15 cm: warn and back away',
+      '        beacon red',
+      '        motor A reverse 35',
+      '        wait 0.5',
+      '        stop all',
+      '    else:',
+      '        if distance(2) < 300:',
+      '            # Caution zone (15-30 cm): slow down',
+      '            beacon yellow',
+      '            motor A forward 25',
+      '        else:',
+      '            # Clear path (> 30 cm): normal speed',
+      '            beacon green',
+      '            motor A forward 50',
+      '    wait 0.4',
+      'stop all'
+    ].join('\n')
+  },
+  'color-light-basics': {
+    name: 'Color & Light Basics',
+    title: 'Color & Light Optical Sensor Guide',
+    code: [
+      '# Color & Light Optical Sensor (Port 3)',
+      '# color(3) detects red, orange, yellow, green, blue, violet.',
+      '# light(3) returns reflected brightness from 0 to 100%.',
+      'display clear',
+      'display line 1 "Light: {light(3)}%"',
+      'if color(3) == red:',
+      '    beacon red',
+      '    display line 2 "Red: Stop!"',
+      '    stop all',
+      'else:',
+      '    if color(3) == green:',
+      '        beacon green',
+      '        display line 2 "Green: Go!"',
+      '        motor A forward 50',
+      '    else:',
+      '        if light(3) < 40:',
+      '            beacon yellow',
+      '            display line 2 "Dark surface"',
+      '            motor A forward 25',
+      '        else:',
+      '            output 1 green',
+      '            display line 2 "Bright surface"',
+      'wait 1',
+      'stop all'
+    ].join('\n')
+  },
+  'motors-basics': {
+    name: 'Motors & Encoders',
+    title: 'Motors, Speed & Rotation Encoders Guide',
+    code: [
+      '# Motors & Encoders (Ports A-D)',
+      '# Power ranges 1-100%; rotations use built-in wheel encoders.',
+      'display clear',
+      'display line 1 "1. Single Motor"',
+      'motor A forward 40',
+      'wait 1',
+      'stop motor A',
+      'display line 2 "2. Exact Turn"',
+      '# Spin Motor A in reverse for 1.5 rotations at 50% power',
+      'motor A reverse rotations 1.5 at 50',
+      'display line 3 "3. Dual Sync"',
+      '# Drive Motors A and D together for 2.0 synchronized rotations',
+      'motors A forward 60 and D forward 60 for 2 rotations',
+      'stop all'
+    ].join('\n')
+  },
+  'leds-lcd-basics': {
+    name: 'TriLEDs & LCD',
+    title: 'TriLED Outputs & 4-Line LCD Display Guide',
+    code: [
+      '# TriLED Outputs (0-1) & 4-Line LCD Screen',
+      '# output <0|1> <red|yellow|green|off>; display line 1-4.',
+      'display clear',
+      'set step = 1',
+      'display line 1 "TriLED & LCD"',
+      'display line 2 "Step: {step}"',
+      'output 0 red',
+      'output 1 green',
+      'wait 0.5',
+      'set step = step + 1',
+      'display line 2 "Step: {step}"',
+      'output 0 yellow',
+      'output 1 red',
+      'wait 0.5',
+      'beacon green',
+      'display line 3 "All Systems OK"',
+      'wait 0.5',
+      'output 0 off',
+      'output 1 off'
+    ].join('\n')
+  },
+  'sound-basics': {
+    name: 'Sound & Voice',
+    title: 'Speaker Notes, Tones, Synth & Voice Guide',
+    code: [
+      '# Control Box Speaker: Notes, Tones, Synth & Voice',
+      '# Audio compiles into native ISD2130 sound memory.',
+      'display clear',
+      'display line 1 "Audio & Voice"',
+      '# Play a quick C-major arpeggio',
+      'play note C4 for 0.25',
+      'play note E4 for 0.25',
+      'play note G4 for 0.35',
+      '# Play a raw frequency tone at 80% volume',
+      'tone 880 for 0.2 at 80%',
+      '# Play built-in retro synth SFX, cue, and voice prompt',
+      'play synth powerup',
+      'play cue ready',
+      'say "go"',
+      'wait 0.3'
+    ].join('\n')
   }
 });
 

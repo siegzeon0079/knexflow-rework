@@ -1,7 +1,7 @@
 {
   "file_count": 99,
-  "total_raw_bytes": 3618631,
-  "total_gz_bytes": 948283,
+  "total_raw_bytes": 3627684,
+  "total_gz_bytes": 949967,
   "routes": [
     {
       "url_path": "/css/custom.css",
@@ -34,10 +34,10 @@
       "url_path": "/index.html",
       "fs_path": "/w/003.gz",
       "mime_type": "text/html; charset=utf-8",
-      "raw_size": 174070,
-      "gz_size": 30510,
-      "raw_sha256": "a25d3a4fc5403ed5492bee3848a7c0ec19614afac3c2ea20386de255e2c2e97e",
-      "gz_sha256": "f2c9ef023a6cebcce98bb3753071f332bd18309fa4cd2bd8a1afa7215ed65706"
+      "raw_size": 178209,
+      "gz_size": 31010,
+      "raw_sha256": "3405f2c065f1d39e4ca3febd22d346673b89796206eb6d43d60a109195c062cf",
+      "gz_sha256": "10b9aef7a11b7551a7692e650003c4ded04c464ed597af4456d647ebcf8ba893"
     },
     {
       "url_path": "/js/android-bridge.js",
@@ -331,10 +331,10 @@
       "url_path": "/js/programming.js",
       "fs_path": "/w/036.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 93244,
-      "gz_size": 19008,
-      "raw_sha256": "b67a39a01ae82be252775310ae7b2d4b430bb2ca4c8e126c7ab68b60a59fb749",
-      "gz_sha256": "5043d034ceff86cccff8d2a6139b7bcdb6600a71f7786d566c958d05544cf51d"
+      "raw_size": 98158,
+      "gz_size": 20192,
+      "raw_sha256": "17d825ae8db743d3cbd057a081d3f3942805d50f8e1145593825b0d930effb0f",
+      "gz_sha256": "1ea76724e4500071882b52b4fb4bb574b73f6a5be4e6c7de3877b78766794380"
     },
     {
       "url_path": "/js/project-bundler.js",
