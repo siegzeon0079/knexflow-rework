@@ -364,6 +364,11 @@ test('KnexLcdStudioUi wires Floating Text Box controls, Select & Move controls, 
     ui.getEditor().endPointerDraw(22, 18);
     assert.equal(ui.getEditor().hasFloatingShape(), true);
     assert.ok(strokeCalls.length > 0, 'Floating shape must draw strokeRect via onCanvasUpdated -> scheduleRender');
+
+    // Regression: renderCanvas(null, true) (used during PNG export) must suppress overlays while active
+    strokeCalls.length = 0;
+    ui.renderCanvas(null, true);
+    assert.equal(strokeCalls.length, 0, 'PNG export renderCanvas(null, true) must suppress floating overlays');
   } finally {
     global.document = origDoc;
     global.Option = origOption;

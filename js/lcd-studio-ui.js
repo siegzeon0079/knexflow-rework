@@ -1008,7 +1008,7 @@
           const canvasEl = getEl('lcdPixelCanvas');
           if (!canvasEl || typeof canvasEl.toDataURL !== 'function') return;
           try {
-            this.renderCanvas();
+            this.renderCanvas(null, true);
             const dataUrl = canvasEl.toDataURL('image/png');
             const pngBytes = decodeDataUrlBytes(dataUrl);
             const frameIdx = this.editor.activeFrameIndex;
@@ -1035,6 +1035,8 @@
             }
           } catch (err) {
             this.setStatus(`PNG export failed: ${err && err.message ? err.message : err}`, 'error');
+          } finally {
+            this.renderCanvas();
           }
         });
       }
@@ -1055,16 +1057,52 @@
             };
             img.onload = () => {
               try {
-                const tempCanvas = document.createElement('canvas');
-                tempCanvas.width = 128;
-                tempCanvas.height = 64;
-                const tempCtx = tempCanvas.getContext('2d');
-                tempCtx.fillStyle = '#ffffff';
-                tempCtx.fillRect(0, 0, 128, 64);
-                tempCtx.drawImage(img, 0, 0, 128, 64);
-                const imageData = tempCtx.getImageData(0, 0, 128, 64);
-                this.editor.loadFromImageData(imageData, 128, 'floyd-steinberg');
-                this.setStatus(`Imported and dithered image into Frame ${this.editor.activeFrameIndex}.`);
+                let imageData;
+                if (img.width === 512 && img.height === 256) {
+                  // Exact 4x LCD Studio export: sample interior pixel (x*4+1, y*4+1) to avoid 1px cell gaps
+                  const srcCanvas = document.createElement('canvas');
+                  srcCanvas.width = 512;
+                  srcCanvas.height = 256;
+                  const srcCtx = srcCanvas.getContext('2d');
+                  srcCtx.imageSmoothingEnabled = false;
+                  srcCtx.drawImage(img, 0, 0, 512, 256);
+                  const srcData = srcCtx.getImageData(0, 0, 512, 256).data;
+                  const dstCanvas = document.createElement('canvas');
+                  dstCanvas.width = 128;
+                  dstCanvas.height = 64;
+                  const dstCtx = dstCanvas.getContext('2d');
+                  imageData = dstCtx.createImageData(128, 64);
+                  const dst = imageData.data;
+                  for (let y = 0; y < 64; y++) {
+                    for (let x = 0; x < 128; x++) {
+                      const sIdx = ((y * 4 + 1) * 512 + (x * 4 + 1)) * 4;
+                      const dIdx = (y * 128 + x) * 4;
+                      dst[dIdx] = srcData[sIdx];
+                      dst[dIdx + 1] = srcData[sIdx + 1];
+                      dst[dIdx + 2] = srcData[sIdx + 2];
+                      dst[dIdx + 3] = srcData[sIdx + 3];
+                    }
+                  }
+                } else {
+                  const tempCanvas = document.createElement('canvas');
+                  tempCanvas.width = 128;
+                  tempCanvas.height = 64;
+                  const tempCtx = tempCanvas.getContext('2d');
+                  if (img.width === 128 && img.height === 64) {
+                    tempCtx.imageSmoothingEnabled = false;
+                  } else {
+                    tempCtx.fillStyle = '#ffffff';
+                    tempCtx.fillRect(0, 0, 128, 64);
+                  }
+                  tempCtx.drawImage(img, 0, 0, 128, 64);
+                  imageData = tempCtx.getImageData(0, 0, 128, 64);
+                }
+                const res = this.editor.loadFromImageData(imageData, 128, 'auto');
+                if (res && res.mode === 'lcd-exact') {
+                  this.setStatus(`Imported LCD frame losslessly into Frame ${this.editor.activeFrameIndex}.`);
+                } else {
+                  this.setStatus(`Imported image into Frame ${this.editor.activeFrameIndex}.`);
+                }
               } catch (err) {
                 this.setStatus(`Image import failed: ${err && err.message ? err.message : err}`, 'error');
               }

@@ -467,3 +467,73 @@ test('KnexImageEditor floating movable shapes (rect, line, circle) support drag,
   assert.equal(editor.getPixel(44 + 6, 32), 1);
 });
 
+test('KnexImageEditor loadFromImageData(auto) losslessly decodes all 3 LCD export themes and auto-detects dark/light sprite polarity', () => {
+  const editor = new KnexImageEditor({ preset: 'robot_eyes_neutral' });
+  const expectedBytes = Array.from(editor.encodeActiveFrame());
+
+  const themes = [
+    { name: 'green', off: [10, 34, 17], on: [34, 197, 94] },
+    { name: 'amber', off: [46, 20, 3], on: [245, 158, 11] },
+    { name: 'mono', off: [30, 41, 59], on: [248, 250, 252] },
+  ];
+
+  for (const theme of themes) {
+    const srcGrid = KnexImageEditor.PRESETS.robot_eyes_neutral();
+    const data = new Uint8ClampedArray(128 * 64 * 4);
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 128; x++) {
+        const idx = (y * 128 + x) * 4;
+        const rgb = srcGrid[y][x] ? theme.on : theme.off;
+        data[idx] = rgb[0];
+        data[idx + 1] = rgb[1];
+        data[idx + 2] = rgb[2];
+        data[idx + 3] = 255;
+      }
+    }
+    const target = new KnexImageEditor();
+    target.clear(0);
+    const res = target.loadFromImageData({ width: 128, height: 64, data }, 128, 'auto');
+    assert.equal(res.mode, 'lcd-exact', `Expected lcd-exact decode for ${theme.name}`);
+    assert.deepEqual(Array.from(target.encodeActiveFrame()), expectedBytes, `Bit-exact round-trip failed for ${theme.name}`);
+  }
+
+  // Dark-background bimodal pixel art (white square on black background) -> bright=ON, dark=OFF, 0 speckles
+  const darkBg = new Uint8ClampedArray(128 * 64 * 4);
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 128; x++) {
+      const idx = (y * 128 + x) * 4;
+      const isSprite = x >= 20 && x < 40 && y >= 15 && y < 35;
+      const v = isSprite ? 255 : 0;
+      darkBg[idx] = v;
+      darkBg[idx + 1] = v;
+      darkBg[idx + 2] = v;
+      darkBg[idx + 3] = 255;
+    }
+  }
+  const darkTarget = new KnexImageEditor();
+  const darkRes = darkTarget.loadFromImageData({ width: 128, height: 64, data: darkBg }, 128, 'auto');
+  assert.equal(darkRes.mode, 'bimodal-threshold');
+  assert.equal(darkTarget.getPixel(5, 5), 0);
+  assert.equal(darkTarget.getPixel(25, 25), 1);
+
+  // Light-background bimodal line art (black square on white background) -> dark=ON, white=OFF
+  const lightBg = new Uint8ClampedArray(128 * 64 * 4);
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 128; x++) {
+      const idx = (y * 128 + x) * 4;
+      const isInk = x >= 20 && x < 40 && y >= 15 && y < 35;
+      const v = isInk ? 0 : 255;
+      lightBg[idx] = v;
+      lightBg[idx + 1] = v;
+      lightBg[idx + 2] = v;
+      lightBg[idx + 3] = 255;
+    }
+  }
+  const lightTarget = new KnexImageEditor();
+  const lightRes = lightTarget.loadFromImageData({ width: 128, height: 64, data: lightBg }, 128, 'auto');
+  assert.equal(lightRes.mode, 'bimodal-threshold');
+  assert.equal(lightTarget.getPixel(5, 5), 0);
+  assert.equal(lightTarget.getPixel(25, 25), 1);
+});
+
+

@@ -1,7 +1,7 @@
 {
   "file_count": 99,
-  "total_raw_bytes": 3629205,
-  "total_gz_bytes": 950289,
+  "total_raw_bytes": 3635413,
+  "total_gz_bytes": 951611,
   "routes": [
     {
       "url_path": "/css/custom.css",
@@ -214,10 +214,10 @@
       "url_path": "/js/image-editor.js",
       "fs_path": "/w/023.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 60582,
-      "gz_size": 11290,
-      "raw_sha256": "88656238eb7c135ebec15594e7a6022d2cc6e7138b459dbc589c3713136d7e06",
-      "gz_sha256": "34831a1b3309a8603a1ba18ea67f7acf60acf7f5ff5e18c110e735fb9ed1dca3"
+      "raw_size": 64842,
+      "gz_size": 12224,
+      "raw_sha256": "15290b3b552be5911af4f55fd6bddd03a3d883936450037bbd9cd522d4610f81",
+      "gz_sha256": "6a90955fd0cd06c45d74efc31ae7a14265f15b847fd2f8615c811791ca5c7bf9"
     },
     {
       "url_path": "/js/isd2130-encoder.js",
@@ -232,10 +232,10 @@
       "url_path": "/js/lcd-studio-ui.js",
       "fs_path": "/w/025.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 46703,
-      "gz_size": 9240,
-      "raw_sha256": "0d8ea89169a655cb485a7e0fd1380a3d9c065d3a1fe435bd2903f1052b9941d7",
-      "gz_sha256": "c8143ac905384ee365f24741198f05d3ad99996f71f711309e0b948b8104030c"
+      "raw_size": 48651,
+      "gz_size": 9628,
+      "raw_sha256": "65b89aab236f04ae92e31dacc3831f84a568fcdca55435cc54b6c98a04b1debd",
+      "gz_sha256": "0494e1a053921904ca0a217970b6aff7f8a125cd3645923233cbcce6a04ad4da"
     },
     {
       "url_path": "/js/ld-model.js",

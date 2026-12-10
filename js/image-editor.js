@@ -1506,15 +1506,82 @@
     }
 
     /**
-     * Dither an ImageData object (RGBA) into 128x64 binary grid.
+     * Dither or decode an ImageData object (RGBA) into 128x64 binary grid.
+     * When method === 'auto', detects LCD Studio theme exports for lossless
+     * bit-exact re-import, bimodal pixel art for crisp auto-polarity thresholding,
+     * and falls back to Floyd-Steinberg dithering for continuous-tone photos.
      */
     loadFromImageData(imageData, threshold = 128, method = 'floyd-steinberg') {
       const w = imageData.width;
       const h = imageData.height;
       const data = imageData.data;
 
+      this.cancelFloating();
+
+      if (method === 'auto') {
+        const LCD_EXPORT_THEMES = [
+          { bg: [4, 16, 7], off: [10, 34, 17], on: [34, 197, 94] },
+          { bg: [24, 10, 1], off: [46, 20, 3], on: [245, 158, 11] },
+          { bg: [11, 17, 32], off: [30, 41, 59], on: [248, 250, 252] },
+        ];
+        const rgbDist = (r, g, b, c) => Math.abs(r - c[0]) + Math.abs(g - c[1]) + Math.abs(b - c[2]);
+        const pixelCount = w * h;
+        let opaqueCount = 0;
+        for (let i = 0; i < pixelCount; i++) {
+          if (data[i * 4 + 3] >= 128) opaqueCount++;
+        }
+
+        if (opaqueCount > 0) {
+          let matchedTheme = null;
+          for (const theme of LCD_EXPORT_THEMES) {
+            let matches = 0;
+            for (let i = 0; i < pixelCount; i++) {
+              if (data[i * 4 + 3] < 128) continue;
+              const r = data[i * 4];
+              const g = data[i * 4 + 1];
+              const b = data[i * 4 + 2];
+              const minD = Math.min(
+                rgbDist(r, g, b, theme.bg),
+                rgbDist(r, g, b, theme.off),
+                rgbDist(r, g, b, theme.on)
+              );
+              if (minD <= 12) matches++;
+            }
+            if (matches / opaqueCount >= 0.98) {
+              matchedTheme = theme;
+              break;
+            }
+          }
+
+          if (matchedTheme) {
+            this.pushHistory();
+            const grid = this.getActiveGrid();
+            for (let y = 0; y < Math.min(h, FRAME_HEIGHT); y++) {
+              for (let x = 0; x < Math.min(w, FRAME_WIDTH); x++) {
+                const i = y * w + x;
+                if (data[i * 4 + 3] < 128) {
+                  grid[y][x] = 0;
+                  continue;
+                }
+                const r = data[i * 4];
+                const g = data[i * 4 + 1];
+                const b = data[i * 4 + 2];
+                const dOn = rgbDist(r, g, b, matchedTheme.on);
+                const dOff = Math.min(rgbDist(r, g, b, matchedTheme.off), rgbDist(r, g, b, matchedTheme.bg));
+                grid[y][x] = dOn < dOff ? 1 : 0;
+              }
+            }
+            if (this.onCanvasUpdated) this.onCanvasUpdated(this.getActiveGrid());
+            return { mode: 'lcd-exact' };
+          }
+        }
+      }
+
       // Extract luminance
       const lum = new Float32Array(w * h);
+      let minL = 255;
+      let maxL = 0;
+      let opaqueCount = 0;
       for (let i = 0; i < w * h; i++) {
         const r = data[i * 4];
         const g = data[i * 4 + 1];
@@ -1523,21 +1590,59 @@
         if (a < 128) {
           lum[i] = 255; // transparent -> background
         } else {
-          lum[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+          const l = 0.299 * r + 0.587 * g + 0.114 * b;
+          lum[i] = l;
+          if (l < minL) minL = l;
+          if (l > maxL) maxL = l;
+          opaqueCount++;
+        }
+      }
+
+      let effectiveMethod = method;
+      let invertPolarity = false;
+
+      if (method === 'auto') {
+        const mid = (minL + maxL) / 2;
+        let bimodalMatches = 0;
+        let borderOpaque = 0;
+        let borderDark = 0;
+        let borderVeryDark = 0;
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const idx = y * w + x;
+            if (data[idx * 4 + 3] < 128) continue;
+            const l = lum[idx];
+            if (Math.abs(l - minL) <= 24 || Math.abs(l - maxL) <= 24) {
+              bimodalMatches++;
+            }
+            if (x === 0 || x === w - 1 || y === 0 || y === h - 1) {
+              borderOpaque++;
+              if (l < mid) borderDark++;
+              if (l < 60) borderVeryDark++;
+            }
+          }
+        }
+
+        if (opaqueCount > 0 && (maxL - minL) >= 40 && (bimodalMatches / opaqueCount) >= 0.92) {
+          effectiveMethod = 'threshold';
+          threshold = mid;
+          invertPolarity = borderOpaque > 0 && (borderDark / borderOpaque) > 0.55;
+        } else {
+          effectiveMethod = 'floyd-steinberg';
+          invertPolarity = borderOpaque > 0 && (borderVeryDark / borderOpaque) > 0.65;
         }
       }
 
       this.pushHistory();
       const grid = this.getActiveGrid();
 
-      if (method === 'floyd-steinberg') {
+      if (effectiveMethod === 'floyd-steinberg') {
         for (let y = 0; y < Math.min(h, FRAME_HEIGHT); y++) {
           for (let x = 0; x < Math.min(w, FRAME_WIDTH); x++) {
             const idx = y * w + x;
             const oldVal = lum[idx];
-            // LCD inverted: dark pixel is 1 (on), light is 0 (off)
             const newVal = oldVal < threshold ? 0 : 255;
-            grid[y][x] = newVal === 0 ? 1 : 0;
+            grid[y][x] = invertPolarity ? (newVal === 255 ? 1 : 0) : (newVal === 0 ? 1 : 0);
             const err = oldVal - newVal;
 
             if (x + 1 < w) lum[idx + 1] += err * (7 / 16);
@@ -1548,16 +1653,20 @@
             }
           }
         }
-      } else {
-        // Simple threshold
-        for (let y = 0; y < Math.min(h, FRAME_HEIGHT); y++) {
-          for (let x = 0; x < Math.min(w, FRAME_WIDTH); x++) {
-            grid[y][x] = lum[y * w + x] < threshold ? 1 : 0;
-          }
+        if (this.onCanvasUpdated) this.onCanvasUpdated(this.getActiveGrid());
+        return { mode: 'floyd-steinberg' };
+      }
+
+      // Simple threshold
+      for (let y = 0; y < Math.min(h, FRAME_HEIGHT); y++) {
+        for (let x = 0; x < Math.min(w, FRAME_WIDTH); x++) {
+          const isDark = lum[y * w + x] < threshold;
+          grid[y][x] = invertPolarity ? (isDark ? 0 : 1) : (isDark ? 1 : 0);
         }
       }
 
       if (this.onCanvasUpdated) this.onCanvasUpdated(this.getActiveGrid());
+      return { mode: method === 'auto' ? 'bimodal-threshold' : 'threshold' };
     }
 
     // Animation playback controls
