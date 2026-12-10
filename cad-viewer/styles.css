@@ -1192,3 +1192,21 @@ select:hover {
   background: var(--md-sys-color-surface-container-high);
 }
 
+.cad-credits {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  padding: 8px 4px 2px;
+  text-align: center;
+}
+
+.cad-credits a {
+  color: var(--accent, #5b8cff);
+  text-decoration: none;
+}
+
+.cad-credits a:hover {
+  text-decoration: underline;
+}
+

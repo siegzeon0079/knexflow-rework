@@ -107,3 +107,9 @@ print(f"Calibrated Wheelbase: {geom.track_width_mm} mm")
 ros_config = BridgeConfig(**geom.to_ros_config())
 bridge = KnexRosBridge(config=ros_config)
 ```
+
+---
+
+## Credits & Attribution
+
+The 3D K'NEX CAD engine, part geometry, snapping rules, and `.knex` / `.knex.json` ecosystem integrated here and in `cad-viewer/` are built by **[Ed-GPT](https://github.com/Ed-GPT)** in **[Ed-GPT/knex-studio](https://github.com/Ed-GPT/knex-studio)** ([live editor](https://ed-gpt.github.io/knex-studio/)). See [../THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) for full third-party notices and upstream license status.

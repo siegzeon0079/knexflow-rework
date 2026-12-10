@@ -421,12 +421,20 @@ Total: **978 / 978 tests passing (100% pass rate)** across the main suite, plus 
 
 ---
 
+## Acknowledgments & Third-Party Credits
+
+* **3D CAD Viewer & K'NEX Part Models (`cad-viewer/`)**: The 3D K'NEX part geometry, snapping/constraint engine, gear/motor kinematics, driving arena, and built-in example models in `cad-viewer/vendor/knex-studio/` are the work of **[Ed-GPT](https://github.com/Ed-GPT)** from **[Ed-GPT/knex-studio](https://github.com/Ed-GPT/knex-studio)** ([live editor](https://ed-gpt.github.io/knex-studio/)).
+* **Open-Source Libraries & Fonts**: Built with Google Blockly (Apache-2.0), Three.js (MIT), cannon-es (MIT), three-mesh-bvh (MIT), Lucide Icons (ISC), Tailwind CSS (MIT), and SIL OFL 1.1 fonts. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full attributions, local modification notes, and license status details.
+
+---
+
 ## License
 
 K'NEX Flow uses a tiered open-source licensing model designed to keep the core educational environment open while empowering flexible robotics and classroom integration:
 
 * **Web Studio IDE, Standalone Desktop App & Compiler Toolchain**: Licensed under the **GNU General Public License v3.0 (GPL-3.0)** ([LICENSE](LICENSE)). Any distribution, fork, or derivative work of the Web Studio frontend, standalone desktop app, offline server, or compiler tooling must remain free and open-source under GPL-3.0.
 * **Python SDK & ROS 2 Bridge (`knexflow-library`)**: Licensed under the **Apache License, Version 2.0** ([python/LICENSE](python/LICENSE)). Students, teachers, robotics clubs, and research labs can freely import (`import knexflow_library`), subclass, and embed the Python client library and ROS 2 nodes into classroom curriculum, competition robots, or third-party frameworks without copyleft restrictions.
+* **Third-Party & Upstream Vendored Components**: External and upstream components (including `cad-viewer/vendor/knex-studio/` by Ed-GPT, which currently carries no upstream open-source license file and remains All Rights Reserved by its author) retain their original authors' copyrights and terms and are excluded from K'NEX Flow's GPL-3.0 / Apache-2.0 grant. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
 

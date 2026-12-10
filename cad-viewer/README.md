@@ -41,3 +41,15 @@ node --test cad-viewer/tests/*.test.js
 ```
 
 Total: **19 / 19 tests passing** across `line-tracker-79100.test.js`, `biped-79100.test.js`, `parts-catalog.test.js`, and `theme-parity.test.js`.
+
+## Credits, Upstream Attribution & Licensing
+
+* **Upstream 3D K'NEX Engine & Part Models (`cad-viewer/vendor/knex-studio/`)**: Created by **[Ed-GPT](https://github.com/Ed-GPT)** in **[Ed-GPT/knex-studio](https://github.com/Ed-GPT/knex-studio)** ([live editor](https://ed-gpt.github.io/knex-studio/)).
+  * Provides the 3D K'NEX part geometry (`makeRenderPart`), snapping/constraint engine (`engine.js`, `part-specs.js`), gear/motor kinematics (`motor.js`, `gears.js`), driving playground (`playground.js`, `playground-view.js`), and built-in K'NEX Studio examples.
+  * **Local K'NEX Flow Additions:** `cad-viewer/src/*` (3D Set 79100 Control Box, Line Tracker, Bi-Ped, Parts/BOM catalog, validator, and KinexBasic DSL runner) and `cad-viewer/vendor/knex-studio/robotics-79100.js` are original K'NEX Flow code, with minimal compatibility hooks added to `cad-viewer/vendor/knex-studio/engine.js` and `part-specs.js`.
+  * **License Status:** Upstream `Ed-GPT/knex-studio` currently has no `LICENSE` file in its repository and therefore remains **All Rights Reserved** by its author; it is not covered by K'NEX Flow's GPL-3.0 license. See [../THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+* **Bundled Open-Source Dependencies (inside `cad-viewer/vendor/knex-studio/`):**
+  * **Three.js** (MIT): [`vendor/THREE-LICENSE`](vendor/knex-studio/vendor/THREE-LICENSE)
+  * **cannon-es** (MIT): [`vendor/cannon-es.LICENSE`](vendor/knex-studio/vendor/cannon-es.LICENSE)
+  * **three-mesh-bvh** (MIT): [`vendor/three-mesh-bvh.LICENSE`](vendor/knex-studio/vendor/three-mesh-bvh.LICENSE)
+  * **Raleway & Space Grotesk fonts** (SIL OFL 1.1): [`fonts/RALEWAY-OFL.txt`](vendor/knex-studio/fonts/RALEWAY-OFL.txt), [`fonts/SPACE-OFL.txt`](vendor/knex-studio/fonts/SPACE-OFL.txt)
