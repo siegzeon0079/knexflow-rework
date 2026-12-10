@@ -16,6 +16,40 @@ from typing import Any
 from .box import KnexBox
 from .formatter import format_kinexbasic, lint_kinexbasic, LintDiagnostic
 
+_FLIPPED_CMP_OP = {
+    "==": "==",
+    "!=": "!=",
+    "<": ">",
+    "<=": ">=",
+    ">": "<",
+    ">=": "<=",
+}
+
+
+def _normalize_binary_button_op(op: str, val: str) -> tuple[str, str] | None:
+    if op in ("==", "!=") and val in ("0", "1"):
+        return (op, val)
+    if (op == ">" and val == "0") or (op == ">=" and val == "1"):
+        return ("==", "1")
+    if (op == "<" and val == "1") or (op == "<=" and val == "0"):
+        return ("==", "0")
+    return None
+
+
+def _normalize_button_conditions(cond: str) -> str:
+    """Normalize equivalent binary button comparisons (> 0, >= 1, < 1, <= 0) to == 1 / == 0."""
+    def _repl_fwd(m: re.Match[str]) -> str:
+        norm = _normalize_binary_button_op(m.group(2), m.group(3))
+        return f"button({m.group(1)}) {norm[0]} {norm[1]}" if norm else m.group(0)
+
+    def _repl_rev(m: re.Match[str]) -> str:
+        norm = _normalize_binary_button_op(_FLIPPED_CMP_OP[m.group(2)], m.group(1))
+        return f"button({m.group(3)}) {norm[0]} {norm[1]}" if norm else m.group(0)
+
+    out = re.sub(r"\bbutton\s*\(\s*(\d+)\s*\)\s*(==|!=|<=|>=|<|>)\s*([01])(?![\d.])", _repl_fwd, cond, flags=re.IGNORECASE)
+    out = re.sub(r"(?<![\d.])([01])\s*(==|!=|<=|>=|<|>)\s*button\s*\(\s*(\d+)\s*\)", _repl_rev, out, flags=re.IGNORECASE)
+    return out
+
 
 def _eval_constant_value(val_expr: str) -> float | int:
     """Safely evaluate constant expressions including arithmetic and math primitives."""
@@ -1136,7 +1170,7 @@ def parse_text(source: str, name: str = "Text Program") -> KnexBox:
             # Repeat Until
             m_rep_u = re.match(r"^repeat\s+until\s+(.+?)\s+max\s+(\d+)\s*:$", text, re.IGNORECASE)
             if m_rep_u:
-                u_cond = m_rep_u.group(1).strip()
+                u_cond = _normalize_button_conditions(m_rep_u.group(1).strip())
                 u_max = int(m_rep_u.group(2))
                 with target_box.repeat_until(u_cond, max_iterations=u_max):
                     i = parse_block_lines(i + 1, indent_level + 4, target_box)
@@ -1271,7 +1305,7 @@ def parse_text(source: str, name: str = "Text Program") -> KnexBox:
 
             m_while = re.match(r"^while\s+(.+?)\s+max\s+(\d+)\s*:$", text, re.IGNORECASE)
             if m_while:
-                cond = m_while.group(1).strip()
+                cond = _normalize_button_conditions(m_while.group(1).strip())
                 max_iter = int(m_while.group(2))
                 with target_box.while_loop(cond, max_iterations=max_iter):
                     i = parse_block_lines(i + 1, indent_level + 4, target_box)
@@ -1295,7 +1329,7 @@ def parse_text(source: str, name: str = "Text Program") -> KnexBox:
 
             m_if = re.match(r"^if\s+(.+)\s*:$", text, re.IGNORECASE)
             if m_if:
-                cond_str = m_if.group(1).strip()
+                cond_str = _normalize_button_conditions(m_if.group(1).strip())
                 m_dist = re.match(r"^distance\s*\(\s*(\d+)\s*\)\s*(<|<=|>|>=|==|!=)\s*(.+)$", cond_str, re.IGNORECASE)
                 m_btn = re.match(r"^button\s*\(\s*(\d+)\s*\)\s*(==|!=)\s*([01])$", cond_str, re.IGNORECASE)
                 if m_dist:
@@ -1325,7 +1359,7 @@ def parse_text(source: str, name: str = "Text Program") -> KnexBox:
                     next_text = next_raw.strip()
                     m_elif = re.match(r"^(?:elif|elseif)\s+(.+)\s*:$", next_text, re.IGNORECASE)
                     if m_elif:
-                        elif_cond = m_elif.group(1).strip()
+                        elif_cond = _normalize_button_conditions(m_elif.group(1).strip())
                         with target_box.elif_condition(elif_cond):
                             i = parse_block_lines(i + 1, indent_level + 4, target_box)
                         continue

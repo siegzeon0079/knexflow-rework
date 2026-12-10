@@ -81,6 +81,10 @@
     evaluateExpression = (exp, line, vars, src) => (getLexer() || lexer).evaluateExpression(exp, line, vars, src),
     stripConditionGrouping = (exp) => (getLexer() || lexer).stripConditionGrouping(exp),
     splitConditionOperator = (exp, op) => (getLexer() || lexer).splitConditionOperator(exp, op),
+    normalizeButtonConditionSource = (exp) => {
+      const target = getLexer() || lexer;
+      return typeof target.normalizeButtonConditionSource === 'function' ? target.normalizeButtonConditionSource(exp) : exp;
+    },
     parseCondition = (exp, line, vars, src) => (getLexer() || lexer).parseCondition(exp, line, vars, src),
     countConditionComparisons = (c) => (getLexer() || lexer).countConditionComparisons(c)
   } = lexer;
@@ -1179,7 +1183,7 @@
               add({
                 type: 'runtime-if-boolean',
                 condition: runtimeConditionTree,
-                source: match[1].trim().toLowerCase(),
+                source: normalizeButtonConditionSource(match[1].trim().toLowerCase()),
                 thenBody: thenChild.body,
                 elseBody: elseBody || []
               });
@@ -1247,7 +1251,7 @@
           }
           add({
             type: 'runtime-while',
-            source: conditionSource.toLowerCase(),
+            source: normalizeButtonConditionSource(conditionSource.toLowerCase()),
             maxIterations,
             body: child.body,
             conditionChecks: countConditionComparisons(condition)

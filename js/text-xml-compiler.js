@@ -320,7 +320,11 @@
       const op = LOGIC_OP_MAP[field(valBlock, 'OP', 'EQ')] || '==';
       const left = valueBlockToText(firstValueBlock(valBlock, 'A'), false);
       const right = valueBlockToText(firstValueBlock(valBlock, 'B'), false);
-      return `${left} ${op} ${right}`;
+      const expr = `${left} ${op} ${right}`;
+      const lexer = KnexTextLexer || (typeof globalThis !== 'undefined' && globalThis.KnexTextLexer) || (typeof window !== 'undefined' && window.KnexTextLexer);
+      return (lexer && typeof lexer.normalizeButtonConditionSource === 'function')
+        ? lexer.normalizeButtonConditionSource(expr)
+        : expr;
     }
     if (btype === 'logic_operation') {
       const op = field(valBlock, 'OP', 'AND').toUpperCase() === 'AND' ? 'and' : 'or';

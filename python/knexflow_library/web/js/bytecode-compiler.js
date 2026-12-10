@@ -516,7 +516,17 @@
       const op = LOGIC_COMPARE_OPS[fieldValue(valBlock, 'OP', 'EQ')] || '==';
       const left = valueBlockToExpr(firstValueBlock(valBlock, 'A'), false);
       const right = valueBlockToExpr(firstValueBlock(valBlock, 'B'), false);
-      return `${left} ${op} ${right}`;
+      return `${left} ${op} ${right}`
+        .replace(/\bbutton\s*\(\s*(\d+)\s*\)\s*(>|>=|<|<=)\s*([01])(?![\d.])/gi, (full, port, cmpOp, val) => {
+          if ((cmpOp === '>' && val === '0') || (cmpOp === '>=' && val === '1')) return `button(${port}) == 1`;
+          if ((cmpOp === '<' && val === '1') || (cmpOp === '<=' && val === '0')) return `button(${port}) == 0`;
+          return full;
+        })
+        .replace(/(?<![\d.])([01])\s*(>|>=|<|<=)\s*button\s*\(\s*(\d+)\s*\)/gi, (full, val, cmpOp, port) => {
+          if ((cmpOp === '<' && val === '0') || (cmpOp === '<=' && val === '1')) return `button(${port}) == 1`;
+          if ((cmpOp === '>' && val === '1') || (cmpOp === '>=' && val === '0')) return `button(${port}) == 0`;
+          return full;
+        });
     }
     if (btype === 'logic_operation') {
       const op = fieldValue(valBlock, 'OP', 'AND').toUpperCase() === 'AND' ? 'and' : 'or';

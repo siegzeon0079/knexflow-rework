@@ -695,7 +695,7 @@ test('supports bounded repeat-until loops with typed button conditions', () => {
   assert.equal(TextProgramming.evaluateRuntimeCondition('button(6) != 1', {}, () => 0), true);
   assert.equal(TextProgramming.evaluateRuntimeCondition('button(6) == 0', {}, () => 1), false);
   assert.throws(() => TextProgramming.parse('repeat until button(7) == 1 max 5:\n    wait 1'), /port must be from 1 to 6/);
-  assert.throws(() => TextProgramming.parse('repeat until button(6) > 0 max 5:\n    wait 1'), /only == and !=/);
+  assert.throws(() => TextProgramming.parse('repeat until button(6) > 1 max 5:\n    wait 1'), /only return 0 or 1/);
   assert.throws(() => TextProgramming.parse('repeat until button(6) == 2 max 5:\n    wait 1'), /compare against 0 or 1/);
   assert.throws(() => TextProgramming.parse('repeat until button(6) == 1 max 101:\n    wait 1'), /max iterations must be a whole number from 1 to 100/);
 });
@@ -1903,5 +1903,86 @@ test('every knex_* block type emitted by text-xml-compiler is defined in blocks.
 
   assert.deepEqual([...emitted].filter(b => !defined.has(b)), []);
   assert.deepEqual([...emitted].filter(b => !generated.has(b)), []);
+});
+
+test('normalizes equivalent binary button comparisons (> 0, >= 1, < 1, <= 0, reversed) and decompiles Blockly logic_compare', () => {
+  const code = [
+    'if button(1) > 0:',
+    '    motor A forward 30',
+    'if button(2) >= 1:',
+    '    motor A forward 30',
+    'if button(3) < 1:',
+    '    stop all',
+    'if button(4) <= 0:',
+    '    stop all',
+    'if 0 < button(5):',
+    '    wait 0.2',
+    'while button(1) > 0 max 5:',
+    '    wait 0.1'
+  ].join('\n');
+
+  const ast = TextProgramming.parse(code);
+  assert.equal(ast[0].source, 'button(1) == 1');
+  assert.equal(ast[1].source, 'button(2) == 1');
+  assert.equal(ast[2].source, 'button(3) == 0');
+  assert.equal(ast[3].source, 'button(4) == 0');
+  assert.equal(ast[4].source, 'button(5) == 1');
+  assert.equal(ast[5].source, 'button(1) == 1');
+
+  const xml = TextProgramming.toBlocklyXml(ast);
+  assert.ok(xml.includes('button(1) == 1'));
+  assert.ok(xml.includes('button(3) == 0'));
+
+  // Invalid button comparisons still fail cleanly
+  assert.throws(() => TextProgramming.parse('if button(1) < 0:\n    wait 1'), /Button conditions only return 0 or 1/);
+  assert.throws(() => TextProgramming.parse('if button(1) > 1:\n    wait 1'), /Button conditions only return 0 or 1/);
+  assert.throws(() => TextProgramming.parse('if button(1) == 2:\n    wait 1'), /Button conditions must compare against 0 or 1/);
+
+  // Blockly controls_if with button(1) > 0 decompiles to canonical button(1) == 1
+  const blocklyXml = `
+    <xml xmlns="https://developers.google.com/blockly/xml">
+      <block type="knex_start">
+        <statement name="DO">
+          <block type="controls_if">
+            <value name="IF0">
+              <block type="logic_compare">
+                <field name="OP">GT</field>
+                <value name="A"><block type="knex_button_value"><field name="PORT">1</field></block></value>
+                <value name="B"><block type="math_number"><field name="NUM">0</field></block></value>
+              </block>
+            </value>
+            <statement name="DO0">
+              <block type="knex_motor_run"><field name="MOTOR">A</field><field name="DIRECTION">fwd</field><field name="SPEED">30</field></block>
+            </statement>
+          </block>
+        </statement>
+      </block>
+    </xml>
+  `;
+  const { parseXmlTree } = require('../js/bytecode-ir');
+  function toDomElement(node) {
+    return {
+      tagName: node.tag,
+      nodeType: 1,
+      getAttribute(name) { return (node.attrs && name in node.attrs) ? node.attrs[name] : null; },
+      get textContent() { return node.text || ''; },
+      get children() { return (node.children || []).filter(c => c.tag).map(toDomElement); },
+      getElementsByTagName(tagName) {
+        const out = [];
+        const walk = (n) => {
+          for (const c of (n.children || [])) {
+            if (!c.tag) continue;
+            if (c.tag.toLowerCase() === tagName.toLowerCase()) out.push(toDomElement(c));
+            walk(c);
+          }
+        };
+        walk(node);
+        return out;
+      }
+    };
+  }
+  const decompiled = TextProgramming.workspaceXmlToText(toDomElement(parseXmlTree(blocklyXml)));
+  assert.match(decompiled, /if button\(1\) == 1:/);
+  assert.doesNotThrow(() => TextProgramming.parse(decompiled));
 });
 

@@ -15,7 +15,7 @@ struct WebFsRoute {
 static constexpr size_t WEB_FS_ROUTE_COUNT = 99;
 
 static const WebFsRoute WEB_FS_ROUTES[] = {
-  { "/css/custom.css", "/w/000.gz", "text/css; charset=utf-8", 11803u },
+  { "/css/custom.css", "/w/000.gz", "text/css; charset=utf-8", 11840u },
   { "/css/tailwind.src.css", "/w/001.gz", "text/css; charset=utf-8", 63u },
   { "/favicon.ico", "/w/002.gz", "image/x-icon", 43838u },
   { "/index.html", "/w/003.gz", "text/html; charset=utf-8", 30373u },
@@ -26,7 +26,7 @@ static const WebFsRoute WEB_FS_ROUTES[] = {
   { "/js/audio-synth.js", "/w/008.gz", "application/javascript; charset=utf-8", 6072u },
   { "/js/blocks.js", "/w/009.gz", "application/javascript; charset=utf-8", 6867u },
   { "/js/browser-tone.js", "/w/010.gz", "application/javascript; charset=utf-8", 492u },
-  { "/js/bytecode-compiler.js", "/w/011.gz", "application/javascript; charset=utf-8", 16319u },
+  { "/js/bytecode-compiler.js", "/w/011.gz", "application/javascript; charset=utf-8", 16513u },
   { "/js/bytecode-ir.js", "/w/012.gz", "application/javascript; charset=utf-8", 6054u },
   { "/js/controller-diagnostics.js", "/w/013.gz", "application/javascript; charset=utf-8", 1100u },
   { "/js/debugger-ui.js", "/w/014.gz", "application/javascript; charset=utf-8", 3725u },
@@ -69,11 +69,11 @@ static const WebFsRoute WEB_FS_ROUTES[] = {
   { "/js/text-editor-helpers.js", "/w/051.gz", "application/javascript; charset=utf-8", 1947u },
   { "/js/text-editor-ui.js", "/w/052.gz", "application/javascript; charset=utf-8", 3201u },
   { "/js/text-formatter.js", "/w/053.gz", "application/javascript; charset=utf-8", 6300u },
-  { "/js/text-lexer.js", "/w/054.gz", "application/javascript; charset=utf-8", 4512u },
+  { "/js/text-lexer.js", "/w/054.gz", "application/javascript; charset=utf-8", 5024u },
   { "/js/text-parser-commands.js", "/w/055.gz", "application/javascript; charset=utf-8", 5137u },
-  { "/js/text-programming.js", "/w/056.gz", "application/javascript; charset=utf-8", 15977u },
+  { "/js/text-programming.js", "/w/056.gz", "application/javascript; charset=utf-8", 16028u },
   { "/js/text-runtime.js", "/w/057.gz", "application/javascript; charset=utf-8", 8046u },
-  { "/js/text-xml-compiler.js", "/w/058.gz", "application/javascript; charset=utf-8", 8512u },
+  { "/js/text-xml-compiler.js", "/w/058.gz", "application/javascript; charset=utf-8", 8610u },
   { "/js/virtual-arena.js", "/w/059.gz", "application/javascript; charset=utf-8", 10520u },
   { "/js/web-audio-runtime.js", "/w/060.gz", "application/javascript; charset=utf-8", 4028u },
   { "/js/workspace-views.js", "/w/061.gz", "application/javascript; charset=utf-8", 3318u },

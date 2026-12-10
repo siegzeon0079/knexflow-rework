@@ -355,6 +355,47 @@
     return parts;
   }
 
+  const FLIPPED_COMPARISON_OP = Object.freeze({
+    '==': '==',
+    '!=': '!=',
+    '<': '>',
+    '<=': '>=',
+    '>': '<',
+    '>=': '<='
+  });
+
+  function normalizeBinaryButtonOp(operator, right) {
+    if ((operator === '==' || operator === '!=') && (right === '0' || right === '1')) {
+      return { operator, right };
+    }
+    if ((operator === '>' && right === '0') || (operator === '>=' && right === '1')) {
+      return { operator: '==', right: '1' };
+    }
+    if ((operator === '<' && right === '1') || (operator === '<=' && right === '0')) {
+      return { operator: '==', right: '0' };
+    }
+    return null;
+  }
+
+  function normalizeButtonConditionSource(expression) {
+    if (typeof expression !== 'string') return expression;
+    let result = expression.replace(
+      /\bbutton\s*\(\s*(\d+)\s*\)\s*(==|!=|<=|>=|<|>)\s*([01])(?![\d.])/gi,
+      (full, port, op, val) => {
+        const norm = normalizeBinaryButtonOp(op, val);
+        return norm ? `button(${port}) ${norm.operator} ${norm.right}` : full;
+      }
+    );
+    result = result.replace(
+      /(?<![\d.])([01])\s*(==|!=|<=|>=|<|>)\s*button\s*\(\s*(\d+)\s*\)/gi,
+      (full, val, op, port) => {
+        const norm = normalizeBinaryButtonOp(FLIPPED_COMPARISON_OP[op], val);
+        return norm ? `button(${port}) ${norm.operator} ${norm.right}` : full;
+      }
+    );
+    return result;
+  }
+
   function parseCondition(expression, line, variables, sourceLine) {
     const normalized = stripConditionGrouping(expression);
     if (normalized.length > 512) fail('Conditions are limited to 512 characters', line, sourceLine.indexOf(expression) + 1);
@@ -410,17 +451,22 @@
       }
       return { type: 'color', port, operator, color: right, value: null };
     }
-    const button = /^button\s*\(\s*(\d+)\s*\)$/i.exec(left);
-    if (button) {
-      const port = Number(button[1]);
-      if (port < 1 || port > 6) fail('Button sensor port must be from 1 to 6', line, sourceLine.indexOf(button[1]) + 1);
-      if (operator !== '==' && operator !== '!=') {
-        fail('Button conditions support only == and != comparisons', line, sourceLine.indexOf(left) + 1);
+    const buttonLeft = /^button\s*\(\s*(\d+)\s*\)$/i.exec(left);
+    const buttonRight = !buttonLeft ? /^button\s*\(\s*(\d+)\s*\)$/i.exec(right) : null;
+    if (buttonLeft || (buttonRight && (left === '0' || left === '1'))) {
+      const btnMatch = buttonLeft || buttonRight;
+      const port = Number(btnMatch[1]);
+      if (port < 1 || port > 6) fail('Button sensor port must be from 1 to 6', line, sourceLine.indexOf(btnMatch[1]) + 1);
+      const cmpVal = buttonLeft ? right : left;
+      const cmpOp = buttonLeft ? operator : FLIPPED_COMPARISON_OP[operator];
+      if (cmpVal !== '0' && cmpVal !== '1') {
+        fail('Button conditions must compare against 0 or 1', line, sourceLine.indexOf(buttonLeft ? comparison[3] : comparison[1]) + 1);
       }
-      if (right !== '0' && right !== '1') {
-        fail('Button conditions must compare against 0 or 1', line, sourceLine.indexOf(comparison[3]) + 1);
+      const normalizedButton = normalizeBinaryButtonOp(cmpOp, cmpVal);
+      if (!normalizedButton) {
+        fail('Button conditions only return 0 or 1; use == 1, == 0, != 1, != 0, > 0, or <= 0', line, sourceLine.indexOf(btnMatch[0]) + 1);
       }
-      return { type: 'button', port, operator, right, value: null };
+      return { type: 'button', port, operator: normalizedButton.operator, right: normalizedButton.right, value: null };
     }
     const distance = /^distance\s*\(\s*(\d+)\s*\)$/i.exec(left);
     if (distance) {
@@ -465,6 +511,7 @@
     evaluateExpression,
     stripConditionGrouping,
     splitConditionOperator,
+    normalizeButtonConditionSource,
     parseCondition,
     countConditionComparisons
   };

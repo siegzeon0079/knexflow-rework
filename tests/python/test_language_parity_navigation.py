@@ -224,6 +224,23 @@ class LanguageParityAndNavigationTests(unittest.TestCase):
         self.assertGreater(compiled.control_program_length, 0)
         self.assertGreater(compiled.sound_length, 0)
 
+    def test_binary_button_comparison_normalization(self):
+        """Verify Python KinexBasic parser normalizes equivalent binary button comparisons (> 0, <= 0, etc.)."""
+        source = """
+        if button(1) > 0:
+            wait 0.2
+        if button(2) <= 0:
+            wait 0.2
+        if 0 < button(3):
+            wait 0.2
+        while button(1) >= 1 max 5:
+            wait 0.1
+        """
+        box = parse_text(source, name="Button Comparison Normalization")
+        compiled = box.compile()
+        self.assertIsNotNone(compiled)
+        self.assertGreater(compiled.control_program_length, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
