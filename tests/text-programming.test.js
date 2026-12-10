@@ -1890,3 +1890,18 @@ test('workspaceToText decompiles standard Blockly controls_if, loops, logic, mat
   assert.doesNotThrow(() => TextProgramming.parse(decompiled));
 });
 
+test('every knex_* block type emitted by text-xml-compiler is defined in blocks.js and generators.js', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const xmlCompilerSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'text-xml-compiler.js'), 'utf8');
+  const blocksSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'blocks.js'), 'utf8');
+  const generatorsSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'generators.js'), 'utf8');
+
+  const emitted = new Set([...xmlCompilerSrc.matchAll(/['"](knex_[a-z0-9_]+)['"]/g)].map(m => m[1]));
+  const defined = new Set([...blocksSrc.matchAll(/Blockly\.Blocks\['(knex_[a-z0-9_]+)'\]/g)].map(m => m[1]));
+  const generated = new Set([...generatorsSrc.matchAll(/forBlock\['(knex_[a-z0-9_]+)'\]/g)].map(m => m[1]));
+
+  assert.deepEqual([...emitted].filter(b => !defined.has(b)), []);
+  assert.deepEqual([...emitted].filter(b => !generated.has(b)), []);
+});
+

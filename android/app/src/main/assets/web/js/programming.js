@@ -612,6 +612,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <block type="knex_display_text"></block>
         <block type="knex_display_clear"></block>
         <block type="knex_display_image"></block>
+        <block type="knex_image_bank"></block>
       </category>
       <category name="Sound" colour="#cf63cf">
         <block type="knex_play_synth"></block>
@@ -627,6 +628,7 @@ document.addEventListener('DOMContentLoaded', () => {
       </category>
       <category name="Control &amp; Loops" categorystyle="loop_category">
         <block type="knex_wait"></block>
+        <block type="knex_wait_until"></block>
         <block type="knex_repeat"></block>
         <block type="knex_while"></block>
         <block type="knex_loop_forever"></block>
@@ -1225,10 +1227,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
   textEditor.addEventListener('click', () => {
-    if (!completionActive) renderCompletions();
+    closeCompletionPopup();
+    renderCompletions({ autoPopup: false });
   });
-  textEditor.addEventListener('keyup', () => {
-    if (!completionActive) renderCompletions();
+  textEditor.addEventListener('keyup', event => {
+    const navKeys = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
+    if (event && navKeys.has(event.key)) {
+      closeCompletionPopup();
+      renderCompletions({ autoPopup: false });
+    }
   });
   textEditor.addEventListener('keydown', event => {
     const options = getActiveCompletionOptions();

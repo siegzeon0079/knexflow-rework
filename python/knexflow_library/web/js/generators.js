@@ -152,6 +152,14 @@
       generator.ORDER_MEMBER || 1
     ];
   };
+  Blockly.JavaScript.forBlock['knex_array_get_dyn'] = (block, generator) => {
+    const name = (block.getFieldValue('NAME') || '').trim().toLowerCase();
+    const idxExpr = runtimeExpressionCode(block.getFieldValue('INDEX') || '0');
+    return [
+      `((knexVariables[${JSON.stringify(name)}] && knexVariables[${JSON.stringify(name)}][Math.max(0, Math.floor(${idxExpr}))]) || 0)`,
+      generator.ORDER_MEMBER || 1
+    ];
+  };
   Blockly.JavaScript.forBlock['knex_switch_case'] = (block, generator) => {
     const expr = runtimeExpressionCode(block.getFieldValue('EXPRESSION') || block.getFieldValue('VARIABLE') || 'state');
     const case1 = (block.getFieldValue('CASE1') || '1').trim();
@@ -223,6 +231,24 @@
   Blockly.JavaScript.forBlock['knex_loop_break'] = () => 'break;\n';
   Blockly.JavaScript.forBlock['knex_loop_continue'] = () => 'continue;\n';
   Blockly.JavaScript.forBlock['knex_display_image'] = () => '';
+  Blockly.JavaScript.forBlock['knex_image_bank'] = () => '';
+  Blockly.JavaScript.forBlock['knex_wait_until'] = (block, generator) => {
+    const condExpr = runtimeConditionCode(block.getFieldValue('CONDITION') || '1 == 1');
+    const timeoutRaw = Number(block.getFieldValue('TIMEOUT'));
+    const timeoutMs = Number.isFinite(timeoutRaw) && timeoutRaw > 0 ? Math.round(timeoutRaw * 1000) : 0;
+    const elseCode = generator.statementToCode(block, 'ELSE');
+    return [
+      `{ const _wuStart = Date.now(); let _wuMet = false;`,
+      `  for (let _wu = 0; _wu < 500; _wu++) {`,
+      `    if (signal && signal.aborted) break;`,
+      `    if (${condExpr}) { _wuMet = true; break; }`,
+      timeoutMs > 0 ? `    if (Date.now() - _wuStart >= ${timeoutMs}) break;` : '',
+      `    await knexRobot.wait(0.05, signal);`,
+      `  }`,
+      elseCode ? `  if (!_wuMet) {\n${elseCode}  }` : '',
+      `}\n`
+    ].filter(Boolean).join('\n');
+  };
   Blockly.JavaScript.forBlock['knex_sound_output'] = (block) => {
     const soundId = Math.max(0, Math.min(255, Math.floor(Number(block.getFieldValue('SOUND_INDEX')) || 0)));
     const action = Number(block.getFieldValue('ACTION'));

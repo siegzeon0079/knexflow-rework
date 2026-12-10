@@ -472,6 +472,25 @@
           badge: 'JOIN'
         };
       }
+      case 'knex_image_bank': {
+        const preset = value(block, 'PRESET', 'robot_eyes');
+        return {
+          title: `Load LCD bank: ${preset}`,
+          detail: 'Load procedural sprite/animation bank into LCD memory',
+          category: 'display',
+          icon: '🖼️'
+        };
+      }
+      case 'knex_wait_until': {
+        const cond = value(block, 'CONDITION', 'button(1) == 1');
+        return {
+          title: `Wait until ${cond}`,
+          detail: 'Block until sensor or variable condition is true',
+          category: 'flow',
+          icon: '⏳',
+          badge: 'WAIT UNTIL'
+        };
+      }
       default:
         return null;
     }

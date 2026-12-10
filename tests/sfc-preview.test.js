@@ -357,3 +357,19 @@ test('SFC model renders drivetrain_config, thread_join, and procedure_return ste
   assert.equal(KnexSfcModel.actionFor(returnBlock).title, 'Return from procedure');
   assert.equal(KnexSfcModel.actionFor(joinBlock).title, 'Wait for thread beacon');
 });
+
+test('Floating KinexBasic completion popup stays open across input + keyup typing events', () => {
+  const harness = setupSfcPreviewHarness();
+  const textEditor = harness.elements.textProgramEditor;
+  const popup = harness.elements.textCompletionPopup;
+
+  textEditor.value = 'but';
+  textEditor.selectionStart = 3;
+  textEditor.selectionEnd = 3;
+  textEditor.dispatchEvent({ type: 'input' });
+  assert.equal(popup.classList.contains('hidden'), false, 'Popup should open on input');
+
+  // Typing keyup must NOT immediately close the popup
+  textEditor.dispatchEvent({ type: 'keyup', key: 't' });
+  assert.equal(popup.classList.contains('hidden'), false, 'Popup must remain open after typing keyup');
+});

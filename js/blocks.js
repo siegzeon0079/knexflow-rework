@@ -447,6 +447,20 @@
     }
   };
 
+  Blockly.Blocks['knex_array_get_dyn'] = {
+    init() {
+      this.appendDummyInput()
+        .appendField('array')
+        .appendField(new Blockly.FieldTextInput('scores'), 'NAME')
+        .appendField('[')
+        .appendField(new Blockly.FieldTextInput('i'), 'INDEX')
+        .appendField(']');
+      this.setOutput(true, 'Number');
+      this.setColour(330);
+      this.setTooltip('Read the value of an array element using a variable index.');
+    }
+  };
+
   Blockly.Blocks['knex_switch_case'] = {
     init() {
       this.appendDummyInput()
@@ -813,6 +827,44 @@
       this.setNextStatement(true);
       this.setColour(195);
       this.setTooltip('Display a 128x64 bitmap graphic frame on the controller LCD.');
+    }
+  };
+
+  Blockly.Blocks['knex_image_bank'] = {
+    init() {
+      this.appendDummyInput()
+        .appendField('load LCD image bank')
+        .appendField(new Blockly.FieldDropdown([
+          ['robot_eyes', 'robot_eyes'],
+          ['dashboard', 'dashboard'],
+          ['radar', 'radar'],
+          ['lion', 'lion'],
+          ['cat', 'cat'],
+          ['oiia', 'oiia'],
+          ['timer', 'timer'],
+          ['reaction', 'reaction']
+        ]), 'PRESET');
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setColour(195);
+      this.setTooltip('Load a named procedural sprite/animation bank into LCD memory.');
+    }
+  };
+
+  Blockly.Blocks['knex_wait_until'] = {
+    init() {
+      this.appendDummyInput()
+        .appendField('wait until')
+        .appendField(new Blockly.FieldTextInput('button(1) == 1'), 'CONDITION')
+        .appendField('timeout (s)')
+        .appendField(new Blockly.FieldTextInput(''), 'TIMEOUT');
+      this.appendStatementInput('ELSE')
+        .setCheck(null)
+        .appendField('on timeout do');
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setColour(120);
+      this.setTooltip('Wait until a sensor or variable condition becomes true, with optional timeout.');
     }
   };
 

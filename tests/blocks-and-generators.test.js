@@ -22,7 +22,10 @@ test('KnexBlocks registers all 48 custom Blockly blocks', () => {
 
   KnexBlocks.registerBlocks(mockBlockly);
   const blockKeys = Object.keys(mockBlockly.Blocks);
-  assert.equal(blockKeys.length, 56);
+  assert.equal(blockKeys.length, 59);
+  assert.ok(mockBlockly.Blocks['knex_image_bank']);
+  assert.ok(mockBlockly.Blocks['knex_wait_until']);
+  assert.ok(mockBlockly.Blocks['knex_array_get_dyn']);
   assert.ok(mockBlockly.Blocks['knex_start']);
   assert.ok(mockBlockly.Blocks['knex_optical_tare']);
   assert.ok(mockBlockly.Blocks['knex_follow_line_diff']);
@@ -58,7 +61,7 @@ test('KnexGenerators registers all 46 code generators and emits expected runtime
 
   KnexGenerators.registerGenerators(mockBlockly);
   const generatorKeys = Object.keys(mockBlockly.JavaScript.forBlock);
-  assert.equal(generatorKeys.length, 56);
+  assert.equal(generatorKeys.length, 59);
 
   const tareBlock = {
     getFieldValue: (f) => ({ PORT: '2', CHANNEL: 'lightdiff', VAR: 'ambient_base', LED: 'ON' }[f] || '')
