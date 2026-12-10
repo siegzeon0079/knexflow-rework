@@ -169,4 +169,70 @@ test('every standalone command in KnexTextRuntime.completions parses cleanly', (
   assert.ok(testedCount >= 180, `Expected at least 180 standalone completions to be verified, got ${testedCount}`);
 });
 
+test('KnexTextRuntime ranked multi-mode matching, semantic tags, live symbols, and mid-line context completions', () => {
+  // 1. Word-boundary & ranked matching: typing "button" finds button statements
+  const buttonComps = KnexTextRuntime.getCompletions('button');
+  assert.ok(buttonComps.includes('if button(1) == 1:'));
+  assert.ok(buttonComps.includes('when button(1) pressed:'));
+  assert.ok(buttonComps.includes('Wait Until button(1) == 1 Max 20'));
+  assert.ok(buttonComps.includes('set btn = button(1)'));
+
+  // Multi-word token matching & semantic beginner tags
+  assert.ok(KnexTextRuntime.getCompletions('motor rot').some(c => c.includes('rotations')));
+  assert.ok(KnexTextRuntime.getCompletions('music').some(c => c.includes('melody')));
+  assert.ok(KnexTextRuntime.getCompletions('screen').some(c => c.startsWith('display')));
+
+  // 2. Context-aware mid-line completions (replaceMode === 'token')
+  const condRich = KnexTextRuntime.getRichCompletions('    if but');
+  assert.ok(condRich.length > 0);
+  assert.equal(condRich[0].replaceMode, 'token');
+  assert.equal(condRich[0].replaceStart, 7); // "    if ".length
+  assert.ok(condRich[0].label.startsWith('button('));
+  assert.equal(condRich[0].category, 'SENSOR');
+  assert.ok(condRich[0].hint.length > 0);
+
+  const exprRich = KnexTextRuntime.getRichCompletions('set d = dist');
+  assert.equal(exprRich[0].replaceMode, 'token');
+  assert.equal(exprRich[0].replaceStart, 8);
+  assert.equal(exprRich[0].label, 'distance(1)');
+
+  const mathRich = KnexTextRuntime.getRichCompletions('set root = sq');
+  assert.equal(mathRich[0].replaceMode, 'token');
+  assert.equal(mathRich[0].label, 'sqrt(val)');
+  assert.equal(mathRich[0].category, 'MATH');
+
+  // 3. Live symbol extraction from the current program
+  const program = [
+    'const MAX_SPEED = 80',
+    'set lap_count = 0',
+    'array readings[4]',
+    'procedure patrol_zone(speed):',
+    '    motor A forward speed',
+    'thread led_pulse:',
+    '    beacon green'
+  ].join('\n');
+
+  const syms = KnexTextProgramming.extractProgramSymbols(program);
+  assert.ok(syms.constants.includes('MAX_SPEED'));
+  assert.ok(syms.variables.includes('lap_count'));
+  assert.deepEqual(syms.arrays, [{ name: 'readings', size: 4 }]);
+  assert.deepEqual(syms.procedures, [{ name: 'patrol_zone', params: ['speed'] }]);
+  assert.ok(syms.threads.includes('led_pulse'));
+
+  const callRich = KnexTextProgramming.getRichCompletions('call pat', { source: program });
+  assert.equal(callRich[0].replaceMode, 'token');
+  assert.equal(callRich[0].label, 'patrol_zone(speed)');
+  assert.equal(callRich[0].category, 'PROC');
+
+  const threadRich = KnexTextProgramming.getRichCompletions('wait for thread led', { source: program });
+  assert.equal(threadRich[0].replaceMode, 'token');
+  assert.equal(threadRich[0].label, 'led_pulse');
+  assert.equal(threadRich[0].category, 'THREAD');
+
+  const varCondRich = KnexTextProgramming.getRichCompletions('if lap', { source: program });
+  assert.equal(varCondRich[0].replaceMode, 'token');
+  assert.equal(varCondRich[0].label, 'lap_count > 0');
+  assert.equal(varCondRich[0].category, 'VAR');
+});
+
 

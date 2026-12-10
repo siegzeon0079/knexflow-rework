@@ -127,6 +127,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const discardTextDraftButton = document.getElementById('discardTextDraftBtn');
   const textDiagnostics = document.getElementById('textProgramDiagnostics');
   const completionList = document.getElementById('textProgramCompletions');
+  const completionPopup = document.getElementById('textCompletionPopup');
   const completionActivateButton = document.getElementById('textCompletionActivate');
   const blocksModeButton = document.getElementById('blocksModeBtn');
   const textModeButton = document.getElementById('textModeBtn');
@@ -176,6 +177,9 @@ document.addEventListener('DOMContentLoaded', () => {
   let editorMode = 'text';
   let selectedCompletion = -1;
   let completionActive = false;
+  let popupOpen = false;
+  let currentCompletions = [];
+  let caretMirrorEl = null;
   let textSourceSnapshot = null;
   let textWorkspaceSnapshot = null;
   const lcdStudioUi = typeof KnexLcdStudioUi !== 'undefined'
@@ -329,6 +333,9 @@ document.addEventListener('DOMContentLoaded', () => {
     sfcModeButton.setAttribute('aria-pressed', String(mode === 'sfc'));
     if (!textMode) {
       completionList.classList.add('hidden');
+      popupOpen = false;
+      completionActive = false;
+      if (completionPopup) completionPopup.classList.add('hidden');
       if (mode === 'blocks') scheduleWorkspaceResize();
       if (mode === 'lcd') initLcdStudio();
     } else {
@@ -864,19 +871,151 @@ document.addEventListener('DOMContentLoaded', () => {
     return { start, end: endIndex === -1 ? textEditor.value.length : endIndex };
   }
 
-  function renderCompletions() {
+  function getRichSuggestions(line) {
+    if (typeof KnexTextProgramming.getRichCompletions === 'function') {
+      return KnexTextProgramming.getRichCompletions(line, { source: textEditor.value || '' });
+    }
+    return KnexTextProgramming.getCompletions(line).map(label => ({
+      label,
+      insertText: label,
+      category: 'CMD',
+      hint: '',
+      replaceMode: 'line',
+      replaceStart: 0,
+      matchType: line && line.trim() ? 'prefix' : 'browse',
+      score: 0
+    }));
+  }
+
+  function shouldAutoOpenPopup(line, items) {
+    if (editorMode !== 'text') return false;
+    const trimmed = String(line || '').trim();
+    if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('//')) return false;
+    if (/(?::|\bthen)\s*$/i.test(trimmed)) return false;
+    if (!items || !items.length) return false;
+    return items[0].matchType !== 'browse';
+  }
+
+  function getCaretPopupCoords() {
+    if (!textEditor || typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') {
+      return { left: 48, top: 36 };
+    }
+    const style = window.getComputedStyle(textEditor);
+    if (!caretMirrorEl) {
+      caretMirrorEl = document.createElement('div');
+      caretMirrorEl.setAttribute('aria-hidden', 'true');
+      caretMirrorEl.style.position = 'fixed';
+      caretMirrorEl.style.visibility = 'hidden';
+      caretMirrorEl.style.pointerEvents = 'none';
+      caretMirrorEl.style.left = '-9999px';
+      caretMirrorEl.style.top = '0';
+      caretMirrorEl.style.whiteSpace = 'pre-wrap';
+      caretMirrorEl.style.wordWrap = 'break-word';
+      document.body.appendChild(caretMirrorEl);
+    }
+    const props = [
+      'boxSizing', 'width', 'fontFamily', 'fontSize', 'fontWeight', 'fontStyle',
+      'letterSpacing', 'lineHeight', 'textTransform', 'paddingTop', 'paddingRight',
+      'paddingBottom', 'paddingLeft', 'borderTopWidth', 'borderLeftWidth', 'tabSize'
+    ];
+    props.forEach(p => { caretMirrorEl.style[p] = style[p]; });
+    const pos = Number.isInteger(textEditor.selectionStart) ? textEditor.selectionStart : 0;
+    caretMirrorEl.textContent = (textEditor.value || '').slice(0, pos);
+    const marker = document.createElement('span');
+    marker.textContent = '\u200b';
+    caretMirrorEl.appendChild(marker);
+
+    const gutterOffset = textEditor.parentElement ? textEditor.parentElement.offsetLeft : 44;
+    const rawLeft = gutterOffset + marker.offsetLeft - textEditor.scrollLeft;
+    const lineHeight = parseFloat(style.lineHeight) || 24;
+    let rawTop = marker.offsetTop - textEditor.scrollTop + lineHeight + 4;
+
+    const wrapWidth = (textEditor.parentElement && textEditor.parentElement.parentElement)
+      ? textEditor.parentElement.parentElement.clientWidth
+      : 520;
+    const wrapHeight = (textEditor.parentElement && textEditor.parentElement.parentElement)
+      ? textEditor.parentElement.parentElement.clientHeight
+      : 320;
+    const clampedLeft = Math.max(8, Math.min(Math.max(8, wrapWidth - 280), rawLeft));
+    if (rawTop + 220 > wrapHeight && marker.offsetTop - textEditor.scrollTop > 180) {
+      rawTop = Math.max(4, marker.offsetTop - textEditor.scrollTop - 224);
+    }
+    return { left: clampedLeft, top: Math.max(4, rawTop) };
+  }
+
+  function renderFloatingPopup(items) {
+    if (!completionPopup) return;
+    if (!popupOpen || !items || !items.length) {
+      completionPopup.classList.add('hidden');
+      completionPopup.replaceChildren();
+      return;
+    }
+    const popupItems = items.slice(0, 10);
+    completionPopup.replaceChildren();
+    popupItems.forEach((item, index) => {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.id = `text-popup-completion-${index}`;
+      option.className = 'completion-popup-item';
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', 'false');
+
+      const row = document.createElement('div');
+      row.className = 'completion-popup-row';
+      const badge = document.createElement('span');
+      badge.className = 'completion-badge';
+      badge.setAttribute('data-category', item.category || 'CMD');
+      badge.textContent = item.category || 'CMD';
+      const labelEl = document.createElement('span');
+      labelEl.className = 'completion-label';
+      labelEl.textContent = item.label;
+      row.append(badge, labelEl);
+      option.append(row);
+
+      if (item.hint) {
+        const hintEl = document.createElement('div');
+        hintEl.className = 'completion-hint';
+        hintEl.textContent = item.hint;
+        option.append(hintEl);
+      }
+
+      option.addEventListener('mousedown', event => event.preventDefault());
+      option.addEventListener('click', () => {
+        completionActive = false;
+        popupOpen = false;
+        completionActivateButton.setAttribute('aria-pressed', 'false');
+        applyCompletion(item);
+      });
+      completionPopup.append(option);
+    });
+
+    const footer = document.createElement('div');
+    footer.className = 'completion-popup-footer';
+    footer.textContent = 'Tab / Enter: Insert  •  ↑↓: Select  •  Esc: Close';
+    completionPopup.append(footer);
+
+    const coords = getCaretPopupCoords();
+    completionPopup.style.left = `${coords.left}px`;
+    completionPopup.style.top = `${coords.top}px`;
+    completionPopup.classList.remove('hidden');
+  }
+
+  function renderCompletions({ autoPopup = false } = {}) {
     completionList.classList.remove('hidden');
     const { start } = getCurrentLineRange();
     const line = textEditor.value.slice(start, textEditor.selectionStart);
-    let suggestions = KnexTextProgramming.getCompletions(line);
+    let suggestions = getRichSuggestions(line);
     if (!suggestions.length && (completionActive || !line.trim())) {
-      suggestions = KnexTextProgramming.getCompletions('');
+      suggestions = getRichSuggestions('');
     }
     const displaySuggestions = suggestions.slice(0, 60);
+    currentCompletions = displaySuggestions;
     completionList.replaceChildren();
     selectedCompletion = -1;
     textEditor.removeAttribute('aria-activedescendant');
     if (!displaySuggestions.length) {
+      popupOpen = false;
+      renderFloatingPopup([]);
       const emptyState = document.createElement('p');
       emptyState.className = 'px-2 py-2 text-xs text-slate-500';
       emptyState.textContent = line.trim()
@@ -885,32 +1024,51 @@ document.addEventListener('DOMContentLoaded', () => {
       completionList.append(emptyState);
       return;
     }
-    displaySuggestions.forEach((suggestion, index) => {
+    displaySuggestions.forEach((item, index) => {
       const option = document.createElement('button');
       option.type = 'button';
       option.id = `text-completion-${index}`;
-      option.className = 'block w-full rounded px-2 py-1.5 text-left font-mono text-xs text-slate-200 hover:bg-slate-800 focus:bg-slate-800';
+      option.className = 'completion-option block w-full rounded px-2 py-1.5 text-left font-mono text-xs text-slate-200 hover:bg-slate-800 focus:bg-slate-800';
       option.setAttribute('role', 'option');
       option.setAttribute('aria-selected', 'false');
-      option.textContent = suggestion;
+      option.setAttribute('data-category', item.category || 'CMD');
+      option.setAttribute('data-hint', item.hint || '');
+      option.title = item.hint || '';
+      option.textContent = item.label;
       option.addEventListener('mousedown', event => event.preventDefault());
       option.addEventListener('click', () => {
         completionActive = false;
+        popupOpen = false;
         completionActivateButton.setAttribute('aria-pressed', 'false');
-        applyCompletion(suggestion);
+        applyCompletion(item);
       });
       completionList.append(option);
     });
+
+    popupOpen = Boolean(completionActive || (autoPopup && shouldAutoOpenPopup(line, displaySuggestions)));
+    renderFloatingPopup(displaySuggestions);
+    if (popupOpen && displaySuggestions.length > 0) {
+      selectCompletion(0);
+    }
+  }
+
+  function getActiveCompletionOptions() {
+    if (popupOpen && completionPopup) {
+      const popupOpts = Array.from(completionPopup.querySelectorAll('[role="option"]'));
+      if (popupOpts.length) return popupOpts;
+    }
+    return Array.from(completionList.querySelectorAll('[role="option"]'));
   }
 
   function selectCompletion(index) {
-    const options = Array.from(completionList.querySelectorAll('[role="option"]'));
+    const options = getActiveCompletionOptions();
     if (index < 0 || index >= options.length) return;
     selectedCompletion = index;
     options.forEach((option, optionIndex) => {
       const selected = optionIndex === selectedCompletion;
       option.setAttribute('aria-selected', String(selected));
       option.classList.toggle('bg-slate-800', selected);
+      option.classList.toggle('selected', selected);
     });
     textEditor.setAttribute('aria-activedescendant', options[selectedCompletion].id);
     if (typeof options[selectedCompletion].scrollIntoView === 'function') {
@@ -920,9 +1078,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function activateCompletions() {
     completionActive = true;
+    popupOpen = true;
     completionActivateButton.setAttribute('aria-pressed', 'true');
     completionList.classList.remove('hidden');
-    renderCompletions();
+    renderCompletions({ autoPopup: true });
     selectCompletion(0);
   }
 
@@ -931,15 +1090,40 @@ document.addEventListener('DOMContentLoaded', () => {
     activateCompletions();
   });
 
-  function applyCompletion(suggestion) {
+  function closeCompletionPopup() {
+    completionActive = false;
+    popupOpen = false;
+    selectedCompletion = -1;
+    completionActivateButton.setAttribute('aria-pressed', 'false');
+    textEditor.removeAttribute('aria-activedescendant');
+    if (completionPopup) {
+      completionPopup.classList.add('hidden');
+    }
+    getActiveCompletionOptions().forEach(option => {
+      option.setAttribute('aria-selected', 'false');
+      option.classList.remove('bg-slate-800', 'selected');
+    });
+  }
+
+  function applyCompletion(itemOrText) {
     const { start, end } = getCurrentLineRange();
     const currentLine = textEditor.value.slice(start, end);
     const lineStart = textEditor.value.slice(start, textEditor.selectionStart);
     const indent = lineStart.match(/^\s*/)[0];
+    const item = typeof itemOrText === 'string'
+      ? (currentCompletions.find(c => c.label === itemOrText) || { label: itemOrText, insertText: itemOrText, replaceMode: 'line', replaceStart: indent.length, matchType: 'browse' })
+      : itemOrText;
+    const suggestion = item.insertText || item.label;
 
-    // If the line already has content that is not a prefix of the suggestion,
-    // and the cursor is at the end of the line, append as a new line!
-    if (currentLine.trim() && !suggestion.toLowerCase().startsWith(currentLine.trim().toLowerCase()) && textEditor.selectionStart === end) {
+    if (item.replaceMode === 'token') {
+      const tokenStart = start + Math.max(0, item.replaceStart || 0);
+      textEditor.setRangeText(suggestion, tokenStart, textEditor.selectionStart, 'end');
+    } else if (
+      item.matchType === 'browse' &&
+      currentLine.trim() &&
+      !suggestion.toLowerCase().startsWith(currentLine.trim().toLowerCase()) &&
+      textEditor.selectionStart === end
+    ) {
       const replacement = `\n${indent}${suggestion}`;
       textEditor.setRangeText(replacement, end, end, 'end');
     } else {
@@ -947,7 +1131,9 @@ document.addEventListener('DOMContentLoaded', () => {
       textEditor.setRangeText(replacement, start, end, 'end');
     }
 
+    closeCompletionPopup();
     textEditor.dispatchEvent(new Event('input', { bubbles: true }));
+    closeCompletionPopup();
     textEditor.focus();
   }
 
@@ -957,9 +1143,13 @@ document.addEventListener('DOMContentLoaded', () => {
     updateWorkspaceResourceEstimate();
     completionActive = false;
     completionActivateButton.setAttribute('aria-pressed', 'false');
-    renderCompletions();
+    renderCompletions({ autoPopup: true });
     scheduleTextDraftRecovery();
     scheduleSfcRefresh();
+  });
+
+  textEditor.addEventListener('blur', () => {
+    closeCompletionPopup();
   });
 
   function showTextDraftRecovery(draft) {
@@ -1041,7 +1231,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!completionActive) renderCompletions();
   });
   textEditor.addEventListener('keydown', event => {
-    const options = Array.from(completionList.querySelectorAll('[role="option"]'));
+    const options = getActiveCompletionOptions();
+    const menuOpen = completionActive || popupOpen;
     if (event.altKey && !event.ctrlKey && !event.metaKey &&
         (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
       event.preventDefault();
@@ -1078,18 +1269,11 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     if (event.key === 'Escape') {
-      completionActive = false;
-      completionActivateButton.setAttribute('aria-pressed', 'false');
-      selectedCompletion = -1;
-      textEditor.removeAttribute('aria-activedescendant');
-      options.forEach(option => {
-        option.setAttribute('aria-selected', 'false');
-        option.classList.remove('bg-slate-800');
-      });
+      closeCompletionPopup();
       return;
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      if (!completionActive || !options.length) return;
+      if (!menuOpen || !options.length) return;
       event.preventDefault();
       const nextIndex = selectedCompletion < 0
         ? (event.key === 'ArrowDown' ? 0 : options.length - 1)
@@ -1097,20 +1281,18 @@ document.addEventListener('DOMContentLoaded', () => {
       selectCompletion(nextIndex);
       return;
     }
-    if (event.key === 'Tab' && completionActive && options.length) {
+    if (event.key === 'Tab' && menuOpen && options.length) {
       event.preventDefault();
       const index = selectedCompletion < 0 ? 0 : selectedCompletion;
-      completionActive = false;
-      completionActivateButton.setAttribute('aria-pressed', 'false');
-      applyCompletion(options[index].textContent);
+      const picked = currentCompletions[index] || options[index].textContent;
+      applyCompletion(picked);
       return;
     }
-    if (event.key === 'Enter' && completionActive && options.length) {
+    if (event.key === 'Enter' && menuOpen && options.length) {
       event.preventDefault();
       const index = selectedCompletion < 0 ? 0 : selectedCompletion;
-      completionActive = false;
-      completionActivateButton.setAttribute('aria-pressed', 'false');
-      applyCompletion(options[index].textContent);
+      const picked = currentCompletions[index] || options[index].textContent;
+      applyCompletion(picked);
       return;
     }
     if (event.key === 'Enter') {

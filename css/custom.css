@@ -649,6 +649,153 @@ body {
   overflow-wrap: anywhere;
 }
 
+.completion-option {
+  position: relative;
+  display: flex !important;
+  flex-direction: column;
+  gap: 0.15rem;
+  border: 1px solid transparent;
+}
+
+.completion-option::before {
+  content: attr(data-category);
+  display: inline-block;
+  align-self: flex-start;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+}
+
+.completion-option[data-category="MOTOR"]::before { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+.completion-option[data-category="SENSOR"]::before { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+.completion-option[data-category="AUDIO"]::before { background: rgba(217, 70, 239, 0.2); color: #f0abfc; }
+.completion-option[data-category="LCD"]::before { background: rgba(34, 211, 238, 0.2); color: #67e8f9; }
+.completion-option[data-category="LED"]::before { background: rgba(251, 191, 36, 0.2); color: #fde047; }
+.completion-option[data-category="FLOW"]::before { background: rgba(139, 92, 246, 0.22); color: #c4b5fd; }
+.completion-option[data-category="VAR"]::before { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
+.completion-option[data-category="MATH"]::before { background: rgba(99, 102, 241, 0.22); color: #a5b4fc; }
+.completion-option[data-category="PROC"]::before { background: rgba(244, 63, 94, 0.2); color: #fda4af; }
+.completion-option[data-category="THREAD"]::before { background: rgba(20, 184, 166, 0.2); color: #5eead4; }
+
+.completion-option[data-hint]:not([data-hint=""])::after {
+  content: attr(data-hint);
+  display: block;
+  font-size: 10px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  color: #94a3b8;
+  line-height: 1.25;
+}
+
+.text-completion-popup {
+  position: absolute;
+  z-index: 60;
+  min-width: 260px;
+  max-width: min(440px, calc(100% - 1rem));
+  max-height: 260px;
+  overflow-y: auto;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(139, 92, 246, 0.55);
+  background: rgba(9, 13, 24, 0.97);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+  padding: 0.25rem;
+  backdrop-filter: blur(8px);
+}
+
+.completion-popup-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.375rem;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 80ms ease;
+}
+
+.completion-popup-item:hover,
+.completion-popup-item.selected {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: rgba(96, 165, 250, 0.45);
+}
+
+.completion-popup-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.completion-badge {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  shrink: 0;
+  background: rgba(148, 163, 184, 0.2);
+  color: #e2e8f0;
+}
+
+.completion-badge[data-category="MOTOR"] { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
+.completion-badge[data-category="SENSOR"] { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; }
+.completion-badge[data-category="AUDIO"] { background: rgba(217, 70, 239, 0.22); color: #f0abfc; }
+.completion-badge[data-category="LCD"] { background: rgba(34, 211, 238, 0.22); color: #67e8f9; }
+.completion-badge[data-category="LED"] { background: rgba(251, 191, 36, 0.22); color: #fde047; }
+.completion-badge[data-category="FLOW"] { background: rgba(139, 92, 246, 0.25); color: #c4b5fd; }
+.completion-badge[data-category="VAR"] { background: rgba(56, 189, 248, 0.22); color: #7dd3fc; }
+.completion-badge[data-category="MATH"] { background: rgba(99, 102, 241, 0.25); color: #a5b4fc; }
+.completion-badge[data-category="PROC"] { background: rgba(244, 63, 94, 0.22); color: #fda4af; }
+.completion-badge[data-category="THREAD"] { background: rgba(20, 184, 166, 0.22); color: #5eead4; }
+
+.completion-label {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12px;
+  color: #f8fafc;
+  overflow-wrap: anywhere;
+}
+
+.completion-hint {
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 10px;
+  color: #94a3b8;
+  line-height: 1.25;
+}
+
+.completion-popup-footer {
+  border-top: 1px solid rgba(51, 65, 85, 0.7);
+  margin-top: 0.2rem;
+  padding: 0.25rem 0.5rem 0.1rem;
+  font-size: 10px;
+  color: #64748b;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+html[data-theme="light"] .text-completion-popup {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(37, 99, 235, 0.35);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+}
+
+html[data-theme="light"] .completion-label {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .completion-hint,
+html[data-theme="light"] .completion-option[data-hint]:not([data-hint=""])::after {
+  color: #475569;
+}
+
+html[data-theme="light"] .completion-popup-item:hover,
+html[data-theme="light"] .completion-popup-item.selected {
+  background: rgba(37, 99, 235, 0.12);
+}
+
 .text-program-editor:focus {
   border-color: #8b5cf6;
   outline: 2px solid rgba(139, 92, 246, 0.2);

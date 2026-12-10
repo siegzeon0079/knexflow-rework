@@ -1704,12 +1704,37 @@
     return toBlocklyXml(parse(source));
   }
 
-  function getCompletions(line) {
+  function getCompletions(line, options) {
     const rt = getRuntime();
     if (rt && typeof rt.getCompletions === 'function') {
-      return rt.getCompletions(line);
+      return rt.getCompletions(line, options);
     }
     return [];
+  }
+
+  function getRichCompletions(line, options) {
+    const rt = getRuntime();
+    if (rt && typeof rt.getRichCompletions === 'function') {
+      return rt.getRichCompletions(line, options);
+    }
+    return getCompletions(line, options).map(label => ({
+      label,
+      insertText: label,
+      category: 'CMD',
+      hint: '',
+      replaceMode: 'line',
+      replaceStart: 0,
+      matchType: 'browse',
+      score: 0
+    }));
+  }
+
+  function extractProgramSymbols(source) {
+    const rt = getRuntime();
+    if (rt && typeof rt.extractProgramSymbols === 'function') {
+      return rt.extractProgramSymbols(source);
+    }
+    return { variables: [], constants: [], arrays: [], procedures: [], threads: [] };
   }
 
   function evaluateRuntimeExpression(expression, variables = {}) {
@@ -1794,6 +1819,8 @@
     toBlocklyXml,
     compileToXml,
     getCompletions,
+    getRichCompletions,
+    extractProgramSymbols,
     evaluateRuntimeExpression,
     evaluateRuntimeCondition,
     blockChainToText,

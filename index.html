@@ -1181,14 +1181,15 @@
       <section id="textEditorPanel" class="program-editor-content hidden" aria-label="Text programming editor">
         <div class="text-editor-layout">
           <!-- Code Gutter + Editor Wrapper with Syntax Highlighting Overlay -->
-          <div class="text-editor-gutter-wrap relative flex rounded-lg border border-slate-700 bg-slate-950 overflow-hidden font-mono text-sm shadow-inner">
-            <div id="textCodeGutter" class="text-code-gutter select-none py-4 px-2 text-right font-mono text-xs text-slate-600 bg-slate-900/90 border-r border-slate-800 shrink-0 leading-6 overflow-hidden">
+          <div class="text-editor-gutter-wrap relative flex rounded-lg border border-slate-700 bg-slate-950 font-mono text-sm shadow-inner">
+            <div id="textCodeGutter" class="text-code-gutter select-none py-4 px-2 text-right font-mono text-xs text-slate-600 bg-slate-900/90 border-r border-slate-800 shrink-0 leading-6 overflow-hidden rounded-l-lg">
               <div class="gutter-line">1</div>
             </div>
-            <div class="text-editor-code-container relative flex-1 w-full h-full overflow-hidden">
+            <div class="text-editor-code-container relative flex-1 w-full h-full overflow-hidden rounded-r-lg">
               <pre id="textCodeHighlight" class="text-code-highlight" aria-hidden="true"><code id="textCodeHighlightInner"></code></pre>
               <textarea id="textProgramEditor" class="text-program-editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="textProgramDiagnostics" aria-autocomplete="list" aria-controls="textProgramCompletions"></textarea>
             </div>
+            <div id="textCompletionPopup" class="text-completion-popup hidden" role="listbox" aria-label="Inline code suggestions"></div>
           </div>
 
           <!-- Collapsible Command Suggestions Drawer -->
@@ -1209,7 +1210,7 @@
               </div>
             </div>
             <div id="textProgramCompletions" class="completion-list space-y-1 overflow-y-auto" role="listbox" aria-label="Command suggestions"></div>
-            <p class="mt-2 text-[10px] text-slate-500 font-mono">Shift+Alt+F: Format | Ctrl+Space: Suggestions | Tab: Indent</p>
+            <p class="mt-2 text-[10px] text-slate-500 font-mono">Shift+Alt+F: Format | Ctrl+Space: Suggestions | Tab/Enter: Accept | Esc: Close</p>
           </aside>
         </div>
 

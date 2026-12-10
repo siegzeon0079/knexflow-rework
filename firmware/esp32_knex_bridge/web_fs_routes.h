@@ -15,10 +15,10 @@ struct WebFsRoute {
 static constexpr size_t WEB_FS_ROUTE_COUNT = 99;
 
 static const WebFsRoute WEB_FS_ROUTES[] = {
-  { "/css/custom.css", "/w/000.gz", "text/css; charset=utf-8", 10946u },
+  { "/css/custom.css", "/w/000.gz", "text/css; charset=utf-8", 11803u },
   { "/css/tailwind.src.css", "/w/001.gz", "text/css; charset=utf-8", 63u },
   { "/favicon.ico", "/w/002.gz", "image/x-icon", 43838u },
-  { "/index.html", "/w/003.gz", "text/html; charset=utf-8", 30333u },
+  { "/index.html", "/w/003.gz", "text/html; charset=utf-8", 30373u },
   { "/js/android-bridge.js", "/w/004.gz", "application/javascript; charset=utf-8", 2192u },
   { "/js/app.js", "/w/005.gz", "application/javascript; charset=utf-8", 17349u },
   { "/js/arena-controller.js", "/w/006.gz", "application/javascript; charset=utf-8", 3940u },
@@ -51,7 +51,7 @@ static const WebFsRoute WEB_FS_ROUTES[] = {
   { "/js/program-package-inspector.js", "/w/033.gz", "application/javascript; charset=utf-8", 1519u },
   { "/js/program-profiler.js", "/w/034.gz", "application/javascript; charset=utf-8", 1238u },
   { "/js/program-repository.js", "/w/035.gz", "application/javascript; charset=utf-8", 1413u },
-  { "/js/programming.js", "/w/036.gz", "application/javascript; charset=utf-8", 17179u },
+  { "/js/programming.js", "/w/036.gz", "application/javascript; charset=utf-8", 18924u },
   { "/js/project-bundler.js", "/w/037.gz", "application/javascript; charset=utf-8", 2895u },
   { "/js/protocol-knex.js", "/w/038.gz", "application/javascript; charset=utf-8", 7109u },
   { "/js/serial-engine.js", "/w/039.gz", "application/javascript; charset=utf-8", 2863u },
@@ -71,8 +71,8 @@ static const WebFsRoute WEB_FS_ROUTES[] = {
   { "/js/text-formatter.js", "/w/053.gz", "application/javascript; charset=utf-8", 6300u },
   { "/js/text-lexer.js", "/w/054.gz", "application/javascript; charset=utf-8", 4512u },
   { "/js/text-parser-commands.js", "/w/055.gz", "application/javascript; charset=utf-8", 5137u },
-  { "/js/text-programming.js", "/w/056.gz", "application/javascript; charset=utf-8", 15804u },
-  { "/js/text-runtime.js", "/w/057.gz", "application/javascript; charset=utf-8", 3247u },
+  { "/js/text-programming.js", "/w/056.gz", "application/javascript; charset=utf-8", 15977u },
+  { "/js/text-runtime.js", "/w/057.gz", "application/javascript; charset=utf-8", 8046u },
   { "/js/text-xml-compiler.js", "/w/058.gz", "application/javascript; charset=utf-8", 6715u },
   { "/js/virtual-arena.js", "/w/059.gz", "application/javascript; charset=utf-8", 10520u },
   { "/js/web-audio-runtime.js", "/w/060.gz", "application/javascript; charset=utf-8", 4028u },
@@ -113,7 +113,7 @@ static const WebFsRoute WEB_FS_ROUTES[] = {
   { "/vendor/fonts/rajdhani-latin-600-normal.woff2", "/w/095.gz", "font/woff2", 15755u },
   { "/vendor/fonts/rajdhani-latin-700-normal.woff2", "/w/096.gz", "font/woff2", 15711u },
   { "/vendor/lucide/lucide.min.js", "/w/097.gz", "application/javascript; charset=utf-8", 119423u },
-  { "/vendor/tailwind.css", "/w/098.gz", "text/css; charset=utf-8", 9825u },
+  { "/vendor/tailwind.css", "/w/098.gz", "text/css; charset=utf-8", 9870u },
 };
 
 inline const WebFsRoute *find_web_fs_route(const char *url_path) {
