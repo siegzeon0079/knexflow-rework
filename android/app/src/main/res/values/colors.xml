@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- WIS Casas de Valores Institutional Anchors -->
+    <!-- Primary Institutional Color Anchors -->
     <color name="wis_royal_blue">#294A99</color>
     <color name="wis_lion_gold">#FFDC0E</color>
 
@@ -50,13 +50,13 @@
     <color name="md_theme_dark_onSurfaceVariant">#9AA8C2</color>
     <color name="md_theme_dark_outline">#4B5C7B</color>
 
-    <!-- 4 WIS Houses of Values (Casas de Valores) -->
-    <color name="house_amikoob_light">#C31D27</color>
-    <color name="house_amikoob_dark">#FF545D</color>
-    <color name="house_lita_light">#096B2B</color>
-    <color name="house_lita_dark">#2AD178</color>
-    <color name="house_reveurs_light">#005FA8</color>
-    <color name="house_reveurs_dark">#4DB3FF</color>
-    <color name="house_isibindi_light">#8C6200</color>
-    <color name="house_isibindi_dark">#FFC746</color>
+    <!-- Accent Color Palette (Red, Green, Blue, Yellow) -->
+    <color name="house_red_light">#C31D27</color>
+    <color name="house_red_dark">#FF545D</color>
+    <color name="house_green_light">#096B2B</color>
+    <color name="house_green_dark">#2AD178</color>
+    <color name="house_blue_light">#005FA8</color>
+    <color name="house_blue_dark">#4DB3FF</color>
+    <color name="house_yellow_light">#8C6200</color>
+    <color name="house_yellow_dark">#FFC746</color>
 </resources>

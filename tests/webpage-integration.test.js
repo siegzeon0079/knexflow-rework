@@ -843,7 +843,7 @@ test('webpage integration: 1-click runnable KinexBasic examples exist, load into
   }
 });
 
-test('Material Design 3 and WIS Casas de Valores markup and CSS tokens are present', () => {
+test('Material Design 3 and accent color markup and CSS tokens are present', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'custom.css'), 'utf8');
 

@@ -1,16 +1,16 @@
 {
   "file_count": 99,
-  "total_raw_bytes": 3635413,
-  "total_gz_bytes": 951611,
+  "total_raw_bytes": 3632755,
+  "total_gz_bytes": 951484,
   "routes": [
     {
       "url_path": "/css/custom.css",
       "fs_path": "/w/000.gz",
       "mime_type": "text/css; charset=utf-8",
-      "raw_size": 65157,
-      "gz_size": 11840,
-      "raw_sha256": "af40fc18a71ea8eceb542d2e2bc8650af058e0207adeaa0ca0f9c43f69b1d4d4",
-      "gz_sha256": "93ec0769cb9678542e9c5522d1ca50c9ec52adf57096971ce6e7307735e15546"
+      "raw_size": 62499,
+      "gz_size": 11713,
+      "raw_sha256": "bea375e4a66eff0db54f93d40ef592578aa1abf86dabb45ef43ba2239dd123fe",
+      "gz_sha256": "3a751b6205104ea72e1afaa5a7da3ca2dea53e2b27c267e1c81e04621cfe31bf"
     },
     {
       "url_path": "/css/tailwind.src.css",

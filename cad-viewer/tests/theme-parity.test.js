@@ -44,11 +44,11 @@ test('styles.css contains M3 light surfaces under [data-theme="light"]', () => {
   assert.ok(stylesContent.includes('--md-sys-color-success: #0d7a3e'), 'defines M3 light success');
 });
 
-test('styles.css defines 4 WIS Houses primary tokens and data-house selectors', () => {
-  assert.ok(stylesContent.includes('--house-amikoob-primary'), 'defines --house-amikoob-primary');
-  assert.ok(stylesContent.includes('--house-lita-primary'), 'defines --house-lita-primary');
-  assert.ok(stylesContent.includes('--house-reveurs-primary'), 'defines --house-reveurs-primary');
-  assert.ok(stylesContent.includes('--house-isibindi-primary'), 'defines --house-isibindi-primary');
+test('styles.css defines 4 accent color primary tokens and data-house selectors', () => {
+  assert.ok(stylesContent.includes('--house-red-primary'), 'defines --house-red-primary');
+  assert.ok(stylesContent.includes('--house-green-primary'), 'defines --house-green-primary');
+  assert.ok(stylesContent.includes('--house-blue-primary'), 'defines --house-blue-primary');
+  assert.ok(stylesContent.includes('--house-yellow-primary'), 'defines --house-yellow-primary');
 
   assert.ok(stylesContent.includes('body[data-house="wis"]'), 'defines body[data-house="wis"]');
   assert.ok(stylesContent.includes('body[data-house="red"]'), 'defines body[data-house="red"]');

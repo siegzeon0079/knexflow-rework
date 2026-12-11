@@ -434,7 +434,7 @@ K'NEX Flow uses a tiered open-source licensing model designed to keep the core e
 
 * **Web Studio IDE, Standalone Desktop App & Compiler Toolchain**: Licensed under the **GNU General Public License v3.0 (GPL-3.0)** ([LICENSE](LICENSE)). Any distribution, fork, or derivative work of the Web Studio frontend, standalone desktop app, offline server, or compiler tooling must remain free and open-source under GPL-3.0.
 * **Python SDK & ROS 2 Bridge (`knexflow-library`)**: Licensed under the **Apache License, Version 2.0** ([python/LICENSE](python/LICENSE)). Students, teachers, robotics clubs, and research labs can freely import (`import knexflow_library`), subclass, and embed the Python client library and ROS 2 nodes into classroom curriculum, competition robots, or third-party frameworks without copyleft restrictions.
-* **Third-Party & Upstream Vendored Components**: External and upstream components (including `cad-viewer/vendor/knex-studio/` by Ed-GPT, which currently carries no upstream open-source license file and remains All Rights Reserved by its author) retain their original authors' copyrights and terms and are excluded from K'NEX Flow's GPL-3.0 / Apache-2.0 grant. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+* **Third-Party & Upstream Vendored Components**: External and upstream components (including `cad-viewer/vendor/knex-studio/` by Ed van der Molen / `Ed-GPT`, licensed under the **MIT License** in [`cad-viewer/vendor/knex-studio/LICENSE`](cad-viewer/vendor/knex-studio/LICENSE)) retain their original authors' copyrights and license terms. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
 

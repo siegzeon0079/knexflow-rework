@@ -112,4 +112,4 @@ bridge = KnexRosBridge(config=ros_config)
 
 ## Credits & Attribution
 
-The 3D K'NEX CAD engine, part geometry, snapping rules, and `.knex` / `.knex.json` ecosystem integrated here and in `cad-viewer/` are built by **[Ed-GPT](https://github.com/Ed-GPT)** in **[Ed-GPT/knex-studio](https://github.com/Ed-GPT/knex-studio)** ([live editor](https://ed-gpt.github.io/knex-studio/)). See [../THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) for full third-party notices and upstream license status.
+The 3D K'NEX CAD engine, part geometry, snapping rules, and `.knex` / `.knex.json` ecosystem integrated here and in `cad-viewer/` are built by **[Ed-GPT](https://github.com/Ed-GPT)** (Ed van der Molen) in **[Ed-GPT/knex-studio](https://github.com/Ed-GPT/knex-studio)** ([live editor](https://ed-gpt.github.io/knex-studio/)) under the **MIT License** ([`cad-viewer/vendor/knex-studio/LICENSE`](../cad-viewer/vendor/knex-studio/LICENSE)). See [../THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) for full third-party notices.

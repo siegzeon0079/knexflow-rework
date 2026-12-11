@@ -15,7 +15,7 @@ struct WebFsRoute {
 static constexpr size_t WEB_FS_ROUTE_COUNT = 99;
 
 static const WebFsRoute WEB_FS_ROUTES[] = {
-  { "/css/custom.css", "/w/000.gz", "text/css; charset=utf-8", 11840u },
+  { "/css/custom.css", "/w/000.gz", "text/css; charset=utf-8", 11713u },
   { "/css/tailwind.src.css", "/w/001.gz", "text/css; charset=utf-8", 63u },
   { "/favicon.ico", "/w/002.gz", "image/x-icon", 43838u },
   { "/index.html", "/w/003.gz", "text/html; charset=utf-8", 31082u },

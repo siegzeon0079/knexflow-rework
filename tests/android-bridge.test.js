@@ -140,7 +140,7 @@ test('Android wrapper configures Material Design 3 + WIS 4 Houses theme resource
   for (const hex of ['#294A99', '#FFDC0E', '#C31D27', '#FF545D', '#096B2B', '#2AD178', '#005FA8', '#4DB3FF', '#8C6200', '#FFC746']) {
     assert.ok(colorsXml.includes(hex), `Expected ${hex} in android colors.xml`);
   }
-  for (const name of ['house_amikoob_light', 'house_lita_light', 'house_reveurs_light', 'house_isibindi_light']) {
+  for (const name of ['house_red_light', 'house_green_light', 'house_blue_light', 'house_yellow_light']) {
     assert.ok(colorsXml.includes(name), `Expected ${name} in android colors.xml`);
   }
 });

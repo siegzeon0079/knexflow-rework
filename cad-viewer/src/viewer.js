@@ -202,7 +202,7 @@ try {
   el.dslEditor.value = DSL_PRESETS[0].code;
 }
 
-// Material Design 3 + WIS Casas de Valores Theme Management
+// Material Design 3 + Material Design 3 Theme Management
 const THEME_STORAGE_KEY = 'knexflow.theme';
 const HOUSE_STORAGE_KEY = 'knexflow.house';
 

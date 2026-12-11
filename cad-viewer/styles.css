@@ -4,29 +4,29 @@
   --wis-lion-gold: #ffdc0e;
 
   /* House Accent Palette Anchors (Dark Defaults) */
-  --house-amikoob-primary: #ff545d;
-  --house-amikoob-on-primary: #410006;
-  --house-amikoob-container: #7a0011;
-  --house-amikoob-on-container: #ffdad9;
-  --house-amikoob-crest: var(--house-amikoob-primary);
+  --house-red-primary: #ff545d;
+  --house-red-on-primary: #410006;
+  --house-red-container: #7a0011;
+  --house-red-on-container: #ffdad9;
+  --house-red-crest: var(--house-red-primary);
 
-  --house-lita-primary: #2ad178;
-  --house-lita-on-primary: #003918;
-  --house-lita-container: #005a27;
-  --house-lita-on-container: #83fdb5;
-  --house-lita-crest: var(--house-lita-primary);
+  --house-green-primary: #2ad178;
+  --house-green-on-primary: #003918;
+  --house-green-container: #005a27;
+  --house-green-on-container: #83fdb5;
+  --house-green-crest: var(--house-green-primary);
 
-  --house-reveurs-primary: #4db3ff;
-  --house-reveurs-on-primary: #00335c;
-  --house-reveurs-container: #004b82;
-  --house-reveurs-on-container: #cbe6ff;
-  --house-reveurs-crest: var(--house-reveurs-primary);
+  --house-blue-primary: #4db3ff;
+  --house-blue-on-primary: #00335c;
+  --house-blue-container: #004b82;
+  --house-blue-on-container: #cbe6ff;
+  --house-blue-crest: var(--house-blue-primary);
 
-  --house-isibindi-primary: #ffc746;
-  --house-isibindi-on-primary: #422d00;
-  --house-isibindi-container: #624300;
-  --house-isibindi-on-container: #ffe08a;
-  --house-isibindi-crest: var(--house-isibindi-primary);
+  --house-yellow-primary: #ffc746;
+  --house-yellow-on-primary: #422d00;
+  --house-yellow-container: #624300;
+  --house-yellow-on-container: #ffe08a;
+  --house-yellow-crest: var(--house-yellow-primary);
 
   --house-wis-primary: #5b8cff;
   --house-wis-on-primary: #081c45;
@@ -84,29 +84,29 @@
 /* M3 Light Surfaces */
 :root[data-theme="light"] {
   color-scheme: light;
-  --house-amikoob-primary: #c31d27;
-  --house-amikoob-on-primary: #ffffff;
-  --house-amikoob-container: #ffdad9;
-  --house-amikoob-on-container: #410006;
-  --house-amikoob-crest: var(--house-amikoob-primary);
+  --house-red-primary: #c31d27;
+  --house-red-on-primary: #ffffff;
+  --house-red-container: #ffdad9;
+  --house-red-on-container: #410006;
+  --house-red-crest: var(--house-red-primary);
 
-  --house-lita-primary: #096b2b;
-  --house-lita-on-primary: #ffffff;
-  --house-lita-container: #a2f8c0;
-  --house-lita-on-container: #00210b;
-  --house-lita-crest: var(--house-lita-primary);
+  --house-green-primary: #096b2b;
+  --house-green-on-primary: #ffffff;
+  --house-green-container: #a2f8c0;
+  --house-green-on-container: #00210b;
+  --house-green-crest: var(--house-green-primary);
 
-  --house-reveurs-primary: #005fa8;
-  --house-reveurs-on-primary: #ffffff;
-  --house-reveurs-container: #d1e4ff;
-  --house-reveurs-on-container: #001d36;
-  --house-reveurs-crest: var(--house-reveurs-primary);
+  --house-blue-primary: #005fa8;
+  --house-blue-on-primary: #ffffff;
+  --house-blue-container: #d1e4ff;
+  --house-blue-on-container: #001d36;
+  --house-blue-crest: var(--house-blue-primary);
 
-  --house-isibindi-primary: #8c6200;
-  --house-isibindi-on-primary: #ffffff;
-  --house-isibindi-container: #ffdf9c;
-  --house-isibindi-on-container: #2b1c00;
-  --house-isibindi-crest: var(--house-isibindi-primary);
+  --house-yellow-primary: #8c6200;
+  --house-yellow-on-primary: #ffffff;
+  --house-yellow-container: #ffdf9c;
+  --house-yellow-on-container: #2b1c00;
+  --house-yellow-crest: var(--house-yellow-primary);
 
   --house-wis-primary: #294a99;
   --house-wis-on-primary: #ffffff;
@@ -164,68 +164,68 @@ body[data-house="wis"] {
   --md-sys-color-on-primary-container: var(--house-wis-on-container);
 }
 
-/* Red House - Amikoób */
+/* Red Accent */
 body[data-house="red"] {
-  --house-crest: var(--house-amikoob-crest);
-  --md-sys-color-primary: var(--house-amikoob-primary);
-  --md-sys-color-on-primary: var(--house-amikoob-on-primary);
-  --md-sys-color-primary-container: var(--house-amikoob-container);
-  --md-sys-color-on-primary-container: var(--house-amikoob-on-container);
+  --house-crest: var(--house-red-crest);
+  --md-sys-color-primary: var(--house-red-primary);
+  --md-sys-color-on-primary: var(--house-red-on-primary);
+  --md-sys-color-primary-container: var(--house-red-container);
+  --md-sys-color-on-primary-container: var(--house-red-on-container);
 }
 :root[data-theme="light"] body[data-house="red"] {
-  --house-crest: var(--house-amikoob-crest);
-  --md-sys-color-primary: var(--house-amikoob-primary);
-  --md-sys-color-on-primary: var(--house-amikoob-on-primary);
-  --md-sys-color-primary-container: var(--house-amikoob-container);
-  --md-sys-color-on-primary-container: var(--house-amikoob-on-container);
+  --house-crest: var(--house-red-crest);
+  --md-sys-color-primary: var(--house-red-primary);
+  --md-sys-color-on-primary: var(--house-red-on-primary);
+  --md-sys-color-primary-container: var(--house-red-container);
+  --md-sys-color-on-primary-container: var(--house-red-on-container);
 }
 
-/* Green House - Lì Tā Zhǔ Yì */
+/* Green Accent */
 body[data-house="green"] {
-  --house-crest: var(--house-lita-crest);
-  --md-sys-color-primary: var(--house-lita-primary);
-  --md-sys-color-on-primary: var(--house-lita-on-primary);
-  --md-sys-color-primary-container: var(--house-lita-container);
-  --md-sys-color-on-primary-container: var(--house-lita-on-container);
+  --house-crest: var(--house-green-crest);
+  --md-sys-color-primary: var(--house-green-primary);
+  --md-sys-color-on-primary: var(--house-green-on-primary);
+  --md-sys-color-primary-container: var(--house-green-container);
+  --md-sys-color-on-primary-container: var(--house-green-on-container);
 }
 :root[data-theme="light"] body[data-house="green"] {
-  --house-crest: var(--house-lita-crest);
-  --md-sys-color-primary: var(--house-lita-primary);
-  --md-sys-color-on-primary: var(--house-lita-on-primary);
-  --md-sys-color-primary-container: var(--house-lita-container);
-  --md-sys-color-on-primary-container: var(--house-lita-on-container);
+  --house-crest: var(--house-green-crest);
+  --md-sys-color-primary: var(--house-green-primary);
+  --md-sys-color-on-primary: var(--house-green-on-primary);
+  --md-sys-color-primary-container: var(--house-green-container);
+  --md-sys-color-on-primary-container: var(--house-green-on-container);
 }
 
-/* Blue House - Rêveurs */
+/* Blue Accent */
 body[data-house="blue"] {
-  --house-crest: var(--house-reveurs-crest);
-  --md-sys-color-primary: var(--house-reveurs-primary);
-  --md-sys-color-on-primary: var(--house-reveurs-on-primary);
-  --md-sys-color-primary-container: var(--house-reveurs-container);
-  --md-sys-color-on-primary-container: var(--house-reveurs-on-container);
+  --house-crest: var(--house-blue-crest);
+  --md-sys-color-primary: var(--house-blue-primary);
+  --md-sys-color-on-primary: var(--house-blue-on-primary);
+  --md-sys-color-primary-container: var(--house-blue-container);
+  --md-sys-color-on-primary-container: var(--house-blue-on-container);
 }
 :root[data-theme="light"] body[data-house="blue"] {
-  --house-crest: var(--house-reveurs-crest);
-  --md-sys-color-primary: var(--house-reveurs-primary);
-  --md-sys-color-on-primary: var(--house-reveurs-on-primary);
-  --md-sys-color-primary-container: var(--house-reveurs-container);
-  --md-sys-color-on-primary-container: var(--house-reveurs-on-container);
+  --house-crest: var(--house-blue-crest);
+  --md-sys-color-primary: var(--house-blue-primary);
+  --md-sys-color-on-primary: var(--house-blue-on-primary);
+  --md-sys-color-primary-container: var(--house-blue-container);
+  --md-sys-color-on-primary-container: var(--house-blue-on-container);
 }
 
-/* Yellow House - Isibindi */
+/* Yellow Accent */
 body[data-house="yellow"] {
-  --house-crest: var(--house-isibindi-crest);
-  --md-sys-color-primary: var(--house-isibindi-primary);
-  --md-sys-color-on-primary: var(--house-isibindi-on-primary);
-  --md-sys-color-primary-container: var(--house-isibindi-container);
-  --md-sys-color-on-primary-container: var(--house-isibindi-on-container);
+  --house-crest: var(--house-yellow-crest);
+  --md-sys-color-primary: var(--house-yellow-primary);
+  --md-sys-color-on-primary: var(--house-yellow-on-primary);
+  --md-sys-color-primary-container: var(--house-yellow-container);
+  --md-sys-color-on-primary-container: var(--house-yellow-on-container);
 }
 :root[data-theme="light"] body[data-house="yellow"] {
-  --house-crest: var(--house-isibindi-crest);
-  --md-sys-color-primary: var(--house-isibindi-primary);
-  --md-sys-color-on-primary: var(--house-isibindi-on-primary);
-  --md-sys-color-primary-container: var(--house-isibindi-container);
-  --md-sys-color-on-primary-container: var(--house-isibindi-on-container);
+  --house-crest: var(--house-yellow-crest);
+  --md-sys-color-primary: var(--house-yellow-primary);
+  --md-sys-color-on-primary: var(--house-yellow-on-primary);
+  --md-sys-color-primary-container: var(--house-yellow-container);
+  --md-sys-color-on-primary-container: var(--house-yellow-on-container);
 }
 
 * {
@@ -435,11 +435,11 @@ select:hover {
 }
 
 .sidebar .card:nth-of-type(2) {
-  border-top-color: var(--house-isibindi-crest);
+  border-top-color: var(--house-yellow-crest);
 }
 
 .sidebar .card:nth-of-type(3) {
-  border-top-color: var(--house-lita-crest);
+  border-top-color: var(--house-green-crest);
 }
 
 .sidebar .card:nth-of-type(4) {
@@ -447,7 +447,7 @@ select:hover {
 }
 
 .sidebar .card:nth-of-type(5) {
-  border-top-color: var(--house-isibindi-crest);
+  border-top-color: var(--house-yellow-crest);
 }
 
 .card-header {
@@ -909,7 +909,7 @@ select:hover {
   font-size: 11px;
 }
 
-/* WIS Casas de Valores House Selector Bar & Chips */
+/* Accent Color Selector Bar & Chips */
 .house-selector-bar {
   display: flex;
   align-items: center;
@@ -948,31 +948,31 @@ select:hover {
 }
 
 .house-chip[data-house-color="red"].active {
-  background: var(--house-amikoob-container);
-  color: var(--house-amikoob-on-container);
-  border-color: var(--house-amikoob-primary);
-  box-shadow: 0 0 0 1px var(--house-amikoob-primary);
+  background: var(--house-red-container);
+  color: var(--house-red-on-container);
+  border-color: var(--house-red-primary);
+  box-shadow: 0 0 0 1px var(--house-red-primary);
 }
 
 .house-chip[data-house-color="green"].active {
-  background: var(--house-lita-container);
-  color: var(--house-lita-on-container);
-  border-color: var(--house-lita-primary);
-  box-shadow: 0 0 0 1px var(--house-lita-primary);
+  background: var(--house-green-container);
+  color: var(--house-green-on-container);
+  border-color: var(--house-green-primary);
+  box-shadow: 0 0 0 1px var(--house-green-primary);
 }
 
 .house-chip[data-house-color="blue"].active {
-  background: var(--house-reveurs-container);
-  color: var(--house-reveurs-on-container);
-  border-color: var(--house-reveurs-primary);
-  box-shadow: 0 0 0 1px var(--house-reveurs-primary);
+  background: var(--house-blue-container);
+  color: var(--house-blue-on-container);
+  border-color: var(--house-blue-primary);
+  box-shadow: 0 0 0 1px var(--house-blue-primary);
 }
 
 .house-chip[data-house-color="yellow"].active {
-  background: var(--house-isibindi-container);
-  color: var(--house-isibindi-on-container);
-  border-color: var(--house-isibindi-primary);
-  box-shadow: 0 0 0 1px var(--house-isibindi-primary);
+  background: var(--house-yellow-container);
+  color: var(--house-yellow-on-container);
+  border-color: var(--house-yellow-primary);
+  box-shadow: 0 0 0 1px var(--house-yellow-primary);
 }
 
 .house-chip[data-house-color="wis"].active {
@@ -993,16 +993,16 @@ select:hover {
   background: var(--wis-royal-blue);
 }
 .house-chip[data-house-color="red"] .house-chip-dot {
-  background: var(--house-amikoob-primary);
+  background: var(--house-red-primary);
 }
 .house-chip[data-house-color="green"] .house-chip-dot {
-  background: var(--house-lita-primary);
+  background: var(--house-green-primary);
 }
 .house-chip[data-house-color="blue"] .house-chip-dot {
-  background: var(--house-reveurs-primary);
+  background: var(--house-blue-primary);
 }
 .house-chip[data-house-color="yellow"] .house-chip-dot {
-  background: var(--house-isibindi-primary);
+  background: var(--house-yellow-primary);
 }
 
 /* Material Design 3 Light Theme Surface & Component Overrides */
@@ -1063,31 +1063,31 @@ select:hover {
 }
 
 [data-theme="light"] .house-chip[data-house-color="red"].active {
-  background: var(--house-amikoob-container);
-  color: var(--house-amikoob-on-container);
-  border-color: var(--house-amikoob-primary);
-  box-shadow: 0 0 0 1px var(--house-amikoob-primary);
+  background: var(--house-red-container);
+  color: var(--house-red-on-container);
+  border-color: var(--house-red-primary);
+  box-shadow: 0 0 0 1px var(--house-red-primary);
 }
 
 [data-theme="light"] .house-chip[data-house-color="green"].active {
-  background: var(--house-lita-container);
-  color: var(--house-lita-on-container);
-  border-color: var(--house-lita-primary);
-  box-shadow: 0 0 0 1px var(--house-lita-primary);
+  background: var(--house-green-container);
+  color: var(--house-green-on-container);
+  border-color: var(--house-green-primary);
+  box-shadow: 0 0 0 1px var(--house-green-primary);
 }
 
 [data-theme="light"] .house-chip[data-house-color="blue"].active {
-  background: var(--house-reveurs-container);
-  color: var(--house-reveurs-on-container);
-  border-color: var(--house-reveurs-primary);
-  box-shadow: 0 0 0 1px var(--house-reveurs-primary);
+  background: var(--house-blue-container);
+  color: var(--house-blue-on-container);
+  border-color: var(--house-blue-primary);
+  box-shadow: 0 0 0 1px var(--house-blue-primary);
 }
 
 [data-theme="light"] .house-chip[data-house-color="yellow"].active {
-  background: var(--house-isibindi-container);
-  color: var(--house-isibindi-on-container);
-  border-color: var(--house-isibindi-primary);
-  box-shadow: 0 0 0 1px var(--house-isibindi-primary);
+  background: var(--house-yellow-container);
+  color: var(--house-yellow-on-container);
+  border-color: var(--house-yellow-primary);
+  box-shadow: 0 0 0 1px var(--house-yellow-primary);
 }
 
 [data-theme="light"] .house-chip[data-house-color="wis"].active {

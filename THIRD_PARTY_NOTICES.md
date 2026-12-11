@@ -8,9 +8,10 @@ The third-party and upstream components listed below retain their own copyrights
 
 ## 1. K'NEX Studio (`Ed-GPT/knex-studio`) — 3D CAD Viewer Engine & Part Models
 
-* **Upstream Author:** `Ed-GPT`
+* **Upstream Author:** `Ed-GPT` (Ed van der Molen)
 * **Upstream Repository:** https://github.com/Ed-GPT/knex-studio
 * **Live Upstream Editor:** https://ed-gpt.github.io/knex-studio/
+* **License:** MIT License (`Copyright (c) 2026 Ed van der Molen`, [`cad-viewer/vendor/knex-studio/LICENSE`](cad-viewer/vendor/knex-studio/LICENSE))
 * **Location in this repository:** `cad-viewer/vendor/knex-studio/`
 
 ### Scope & Attribution
@@ -27,7 +28,7 @@ The `cad-viewer/` side project builds on **Ed-GPT/knex-studio** for:
   * `cad-viewer/vendor/knex-studio/engine.js` and `cad-viewer/vendor/knex-studio/part-specs.js`: minimal hooks to register Set 79100 robotics parts and red 82T gears.
 
 ### License Status Notice
-Upstream `Ed-GPT/knex-studio` currently does not include a `LICENSE` file in its repository. Under standard copyright and GitHub Terms of Service, upstream source files in `cad-viewer/vendor/knex-studio/` remain **All Rights Reserved** by their author (`Ed-GPT`) and are **not** covered by K'NEX Flow's GPL-3.0 or Apache-2.0 grant, pending an explicit upstream license or written permission.
+Upstream `Ed-GPT/knex-studio` is licensed under the **MIT License** ([`cad-viewer/vendor/knex-studio/LICENSE`](cad-viewer/vendor/knex-studio/LICENSE), confirmed in [Ed-GPT/knex-studio#3](https://github.com/Ed-GPT/knex-studio/issues/3)). Upstream source files in `cad-viewer/vendor/knex-studio/` are vendored under the MIT License and retain their original copyright and MIT permission notice.
 
 ---
 
