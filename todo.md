@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-12-10 12:55
+Status updated: 2026-12-11 07:35
 
 ---
 
@@ -89,11 +89,42 @@ Status updated: 2026-12-10 12:55
 > 3. **Full Unified Test Gate:** Every task must run its targeted unit tests first and then pass `python tools/test_all.py` with **0 failures** (`100% synchronized` + all Node.js and Python tests passing) before committing.
 > 4. **Clean Working Tree & Atomic Commits:** Run `git status --short` and `git diff --stat` before each commit to verify zero untracked build caches (`build/`, `dist/`, `*.egg-info/`, `.pio/`, `*.ino.cpp`, `src-tauri/target/`). Use clear conventional commit messages (`feat(beacon): ...`, `fix(tauri): ...`, `docs(todo): ...`).
 
-- **Main Repository Roadmap (`Phases 0–37 / Milestones 0–96`):** **100% Complete** — all completed phases are archived in Section 7. Repository is **PUBLIC**, `v0.3.6` is published on GitHub Releases (direct-to-draft release CI) & PyPI, `0` open Dependabot alerts, and live GitHub Pages is deployed at https://siegzeon0079.github.io/knexflow-rework/.
+- **Main Repository Roadmap (`Phases 0–36 / Milestones 0–93` Complete; `Phase 37` Active):** Milestones `94–96` are complete and archived in Section 7.6; **Milestones `97–99`** are active below for **CodeQL Security Hardening** (17 actionable alerts + 1 vendored false-positive triage). Repository is **PUBLIC**, `v0.3.6` is published on GitHub Releases (direct-to-draft release CI) & PyPI, `0` open Dependabot alerts, and live GitHub Pages is deployed at https://siegzeon0079.github.io/knexflow-rework/.
 - **Active Side-Project & Backlog Trackers:**
   - **ESP32-S3 Edge Hardware Investigation ([`esp32-edge/TODO.md`](esp32-edge/TODO.md)):** `23 / 24` Milestone tasks complete (`96%`); `E6.3.1`/`E6.3.3` (physical prop/track lighting sweep) queued with ready HIL scripts; Stage C `INMP441` attach gates Task `E4.2` graduation sign-off.
   - **3D CAD Viewer & Set 79100 Twin ([`cad-viewer/TODO.md`](cad-viewer/TODO.md)):** Line Tracker (`Model 1`) and Bi-Ped Robot (`Model 2`) complete (`19/19` tests passing); `Ed-GPT/knex-studio` licensed under MIT per [`Ed-GPT/knex-studio#3`](https://github.com/Ed-GPT/knex-studio/issues/3) (`cad-viewer/vendor/knex-studio/LICENSE`); pending Priority 5 vehicle dynamics calibration and Alternate Models 3–4 (Search & Rescue Robot, Ball Factory).
   - **Standalone Desktop & Perspectives ([`docs/STANDALONE_TODO.md`](docs/STANDALONE_TODO.md)):** Phases 1–5 and all backlog items complete (including instant Web Audio sound-block & KinexBasic line auditioning via `js/sound-audition.js`).
+
+> [!TIP]
+> **Model Selection & Phase 37 Execution Guidance:**
+> - **Gemini 4 Neon (`gemini-4-neon-medium` / `high`):** Use for security-critical server boundary & CORS/HTTP header sanitization (`Task 98.1.1`).
+> - **Gemini 4 Hydrogen (`gemini-4-hydrogen-medium` / `high`):** Use for surgical JS/Python security fixes, regression tests, asset sync, and running unified test gates (`Tasks 97.1`, `97.2`, `98.1.2`–`98.1.3`, `99.1.2`, `99.2.1`).
+> - **Gemini 3.8 Flash (`gemini-3.8-flash-high`):** Use for CI YAML least-privilege permissions, GitHub alert dismissal/verification, and `todo.md` archival (`Tasks 98.2.1`, `99.1.1`, `99.2.2`).
+
+#### Phase 37 (Active) — CodeQL Security Hardening & Alert Zero Gate (Milestones 97–99) [PLANNED]
+- [ ] **Milestone 97 — Frontend & Compiler Sanitization Hardening (`CodeQL Alerts #6–#18` — 13 Alerts):**
+  - [ ] **Task 97.1 — Eliminate DOM XSS & URL Scheme Injection in Side-Project Viewers (`cad-viewer/src/viewer.js`, `esp32-edge/src/workbench.js`):**
+    - [ ] `97.1.1` (`cad-viewer/src/viewer.js:921`, Alert `#6` `js/xss-through-dom`): Replace `el.hud.innerHTML` interpolation of `activeModel.name` with safe DOM construction (`textContent` / `escapeHtml`) — *Suggested Model: **Gemini 4 Hydrogen***
+    - [ ] `97.1.2` (`esp32-edge/src/workbench.js:709`, Alert `#7` `js/xss-through-dom`): Validate `els.mjpegUrlInput.value.trim()` via `new URL(...)` allowing only `http:` / `https:` schemes before assigning `els.mjpegImg.src` — *Suggested Model: **Gemini 4 Hydrogen***
+    - [ ] `97.1.3` (`cad-viewer/tests/`, `esp32-edge/tests/`): Add regression tests for HTML-metacharacter model names and non-HTTP MJPEG URL rejection — *Suggested Model: **Gemini 4 Hydrogen***
+  - [ ] **Task 97.2 — Complete Backslash Escaping & Multi-Pass XML Comment Stripping (`js/text-xml-compiler.js`, `js/bytecode-ir.js`):**
+    - [ ] `97.2.1` (`js/text-xml-compiler.js:487, 546, 564`, Alerts `#8–#16` `js/incomplete-sanitization`): Add shared `escapeQuotedText()` escaping `\` before `"` (`.replace(/\\/g, '\\\\').replace(/"/g, '\\"')`) for `knex_display_text`, `knex_play_melody`, and `knex_voice_say` — *Suggested Model: **Gemini 4 Hydrogen***
+    - [ ] `97.2.2` (`js/bytecode-ir.js:66-69`, Alerts `#17–#18` `js/incomplete-multi-character-sanitization`): Replace single-pass `<!--...-->` strip with a fixed-point loop and reject any remaining unclosed `<!--` marker — *Suggested Model: **Gemini 4 Hydrogen***
+    - [ ] `97.2.3` (`tests/text-programming.test.js`, `tests/bytecode-compiler.test.js`): Add regression tests for backslash+quote escaping and nested `<!--` XML comment rejection — *Suggested Model: **Gemini 4 Hydrogen***
+- [ ] **Milestone 98 — Python Studio Server & CI Workflow Permissions Hardening (`CodeQL Alerts #1–#4` — 4 Alerts):**
+  - [ ] **Task 98.1 — Harden `studio.py` CORS Origin Reflection & Static Root Check (`python/knexflow_library/studio.py`):**
+    - [ ] `98.1.1` (`python/knexflow_library/studio.py:197-203`, Alert `#3` `py/http-response-splitting`): Reconstruct canonical loopback `Origin` (`f"{parsed.scheme}://{parsed.netloc}"`) via `urllib.parse.urlsplit` and reject `\r`/`\n` before calling `send_header("Access-Control-Allow-Origin", ...)` — *Suggested Model: **Gemini 4 Neon***
+    - [ ] `98.1.2` (`python/knexflow_library/studio.py:771-779`, Alert `#4` `py/path-injection`): Check exact `self.path == "/index.html"` first and use literal `Path(self.directory) / "index.html"` instead of joining raw `self.path` — *Suggested Model: **Gemini 4 Hydrogen***
+    - [ ] `98.1.3` (`tests/python/`): Add regression tests confirming CRLF-injected `Origin` headers are rejected and `/index.html` fallback works without path joining — *Suggested Model: **Gemini 4 Hydrogen***
+  - [ ] **Task 98.2 — Enforce Least-Privilege `GITHUB_TOKEN` Permissions in CI (`.github/workflows/ci.yml`):**
+    - [ ] `98.2.1` (`.github/workflows/ci.yml:24, 63`, Alerts `#1–#2` `actions/missing-workflow-permissions`): Add explicit `permissions: { contents: read }` on `ci.yml` jobs (`test` and `tauri-check`) — *Suggested Model: **Gemini 3.8 Flash***
+- [ ] **Milestone 99 — Third-Party Alert Triage, Asset Sync & CodeQL Verification Gate (`CodeQL Alert #5` + Final Sign-Off):**
+  - [ ] **Task 99.1 — Triage Vendored Three.js False Positive & Sync Mirrored Web Assets:**
+    - [ ] `99.1.1` (`cad-viewer/vendor/knex-studio/vendor/three.core.js:1833`, Alert `#5` `js/insecure-randomness`): Dismiss CodeQL alert `#5` via `gh api` as `won't fix` / non-cryptographic third-party UUID generator in vendored Three.js (MIT) — *Suggested Model: **Gemini 3.8 Flash***
+    - [ ] `99.1.2` (`tools/sync_web_assets.py`, `tools/build_esp32_web_fs.py`): Sync patched `js/text-xml-compiler.js` and `js/bytecode-ir.js` to Python and Android web mirrors (resolving mirrored alerts `#8–#10`, `#14–#16`, `#18`) and rebuild ESP32 LittleFS bundle — *Suggested Model: **Gemini 4 Hydrogen***
+  - [ ] **Task 99.2 — Unified Test Gate, GitHub CodeQL Re-Scan Verification & `todo.md` Archive:**
+    - [ ] `99.2.1` (`tools/test_all.py`, `cad-viewer/tests/`, `esp32-edge/tests/`): Run full unified test suite (`1,010+` main + `19` CAD + `78` ESP32-Edge) with `0` failures and verify asset/FS parity checks pass — *Suggested Model: **Gemini 4 Hydrogen***
+    - [ ] `99.2.2` (GitHub `CodeQL` / `CI` / `Pages`): Push changes, confirm `CodeQL` workflow completes green with `0` open alerts via `gh api`, and archive Milestones `97–99` in `todo.md` Section 7.6 — *Suggested Model: **Gemini 3.8 Flash***
 
 ---
 
@@ -902,7 +933,7 @@ While the standalone PIC16F1527 microcontroller has fixed architectural constrai
 
 ### 7.6 Public Launch Polish, Editor Ergonomics, LCD Floating Tools & Kit Tutorials (Phase 37 / Milestones 94–96)
 
-#### Phase 37 — Editor Ergonomics, LCD Studio Floating Shapes/Marquee, Kit Tutorials & Open-Source Attribution (Milestones 94–96) [COMPLETED]
+#### Phase 37 — Editor Ergonomics, LCD Studio Floating Shapes/Marquee, Kit Tutorials & Open-Source Attribution (Milestones 94–96 Complete; Milestones 97–99 Active in Section 2)
 - [x] **Milestone 94 — Blockly↔KinexBasic Round-Trip Hardening & IDE Polish (`js/blocks.js`, `js/generators.js`, `js/sfc-model.js`, `js/text-lexer.js`, `js/text-programming.js`, `js/text-xml-compiler.js`, `js/bytecode-compiler.js`, `python/knexflow_library/parser.py`, `css/custom.css`, `tests/`):**
   - [x] **Task 94.1 — Standard Blockly Decompilation & Missing Emitted Blocks (`58df748`, `8274205`):** Added Blocks→KinexBasic decompilation in `js/text-xml-compiler.js` for standard Blockly `controls_if`, `controls_repeat_ext`, `controls_whileUntil`, `controls_for`, `controls_flow_statements`, `variables_set`, `math_change`, `logic_*`, `math_*`, and `knex_*_value` blocks; defined the 3 missing emitted custom blocks (`knex_image_bank`, `knex_wait_until`, `knex_array_get_dyn`) across `js/blocks.js`, `js/generators.js`, `js/sfc-model.js`, and toolbox (`59` total custom blocks).
   - [x] **Task 94.2 — Floating Autocomplete Persistence & Quick Reference Footer Containment (`8274205`, `4903675`):** Fixed `#textCompletionPopup` closing on `keyup` while typing, added `flex-wrap` to Quick Reference header, and switched `.command-suggestions-panel:not(.hidden)` to a `flex-direction: column; overflow: hidden;` layout with `min-height: 0` on `.completion-list` so the shortcut footer stays inside the panel card.
