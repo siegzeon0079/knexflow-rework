@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-12-11 09:12
+Status updated: 2026-12-11 12:55
 
 > **Quick Navigation:** [Capabilities](#1-current-capabilities--architecture-summary) · [Active Roadmap](#2-active-roadmap) · [Open Investigations](#3-open-investigations--on-hold-items) · [Safety](#4-hardware-safety-constraints) · [Test Health](#5-validation--test-health) · [Architecture](#6-architectural-reference-standalone-smart-lowering-vs-usb-tethered-mode) · [Completed Log](#7-completed-milestone-log)
 
@@ -107,8 +107,8 @@ Status updated: 2026-12-11 09:12
 
 | Milestone | Focus Area | Tasks | Status |
 | :--- | :--- | :---: | :---: |
-| **Milestone 97** | Frontend & Compiler Sanitization (`CodeQL Alerts #6–#18`) | `2 / 2` (`6` subtasks) | **COMPLETE (PR Open)** |
-| **Milestone 98** | Python Studio Server & CI Permissions (`CodeQL Alerts #1–#4`) | `0 / 2` (`4` subtasks) | **PLANNED** |
+| **Milestone 97** | Frontend & Compiler Sanitization (`CodeQL Alerts #6–#18`) | `2 / 2` (`6` subtasks) | **COMPLETE (PR #9 Merged)** |
+| **Milestone 98** | Python Studio Server & CI Permissions (`CodeQL Alerts #1–#4`) | `2 / 2` (`4` subtasks) | **COMPLETE (PR Open)** |
 | **Milestone 99** | Three.js Triage, Asset Sync & CodeQL Gate (`Alert #5` + Sign-Off) | `0 / 2` (`4` subtasks) | **PLANNED** |
 
 #### Phase 37 (Active) — CodeQL Security Hardening & Alert Zero Gate (Milestones 97–99) [IN PROGRESS]
@@ -121,13 +121,13 @@ Status updated: 2026-12-11 09:12
     - [x] `97.2.1` (`js/text-xml-compiler.js`, Alerts `#8–#16` `js/incomplete-sanitization`): Add shared `escapeQuotedText()` escaping `\` before `"` (`.replace(/\\/g, '\\\\').replace(/"/g, '\\"')`) for `knex_display_text`, `knex_play_melody`, and `knex_voice_say` — *Suggested Model: **Gemini 4 Hydrogen***
     - [x] `97.2.2` (`js/bytecode-ir.js`, Alerts `#17–#18` `js/incomplete-multi-character-sanitization`): Replace single-pass `<!--...-->` strip with a fixed-point loop and reject any remaining unclosed `<!--` or stray `-->` marker — *Suggested Model: **Gemini 4 Hydrogen***
     - [x] `97.2.3` (`tests/text-programming.test.js`, `tests/bytecode-compiler.test.js`): Add regression tests for backslash+quote escaping and nested `<!--` XML comment rejection — *Suggested Model: **Gemini 4 Hydrogen***
-- [ ] **Milestone 98 — Python Studio Server & CI Workflow Permissions Hardening (`CodeQL Alerts #1–#4` — 4 Alerts):**
-  - [ ] **Task 98.1 — Harden `studio.py` CORS Origin Reflection & Static Root Check (`python/knexflow_library/studio.py`):**
-    - [ ] `98.1.1` (`python/knexflow_library/studio.py:197-203`, Alert `#3` `py/http-response-splitting`): Reconstruct canonical loopback `Origin` (`f"{parsed.scheme}://{parsed.netloc}"`) via `urllib.parse.urlsplit` and reject `\r`/`\n` before calling `send_header("Access-Control-Allow-Origin", ...)` — *Suggested Model: **Gemini 4 Neon***
-    - [ ] `98.1.2` (`python/knexflow_library/studio.py:771-779`, Alert `#4` `py/path-injection`): Check exact `self.path == "/index.html"` first and use literal `Path(self.directory) / "index.html"` instead of joining raw `self.path` — *Suggested Model: **Gemini 4 Hydrogen***
-    - [ ] `98.1.3` (`tests/python/`): Add regression tests confirming CRLF-injected `Origin` headers are rejected and `/index.html` fallback works without path joining — *Suggested Model: **Gemini 4 Hydrogen***
-  - [ ] **Task 98.2 — Enforce Least-Privilege `GITHUB_TOKEN` Permissions in CI (`.github/workflows/ci.yml`):**
-    - [ ] `98.2.1` (`.github/workflows/ci.yml:24, 63`, Alerts `#1–#2` `actions/missing-workflow-permissions`): Add explicit `permissions: { contents: read }` on `ci.yml` jobs (`test` and `tauri-check`) — *Suggested Model: **Gemini 3.8 Flash***
+- [x] **Milestone 98 — Python Studio Server & CI Workflow Permissions Hardening (`CodeQL Alerts #1–#4` — 4 Alerts):**
+  - [x] **Task 98.1 — Harden `studio.py` CORS Origin Reflection & Static Root Check (`python/knexflow_library/studio.py`):**
+    - [x] `98.1.1` (`python/knexflow_library/studio.py`, Alert `#3` `py/http-response-splitting`): Reconstruct canonical loopback `Origin` (`_canonical_local_origin` via `urllib.parse.urlsplit`) and reject `\r`/`\n`/control chars/userinfo/paths before calling `send_header("Access-Control-Allow-Origin", ...)` — *Suggested Model: **Gemini 4 Neon***
+    - [x] `98.1.2` (`python/knexflow_library/studio.py`, Alert `#4` `py/path-injection`): Check exact `self.path == "/index.html"` first and use literal `Path(self.directory) / "index.html"` instead of joining raw `self.path` — *Suggested Model: **Gemini 4 Hydrogen***
+    - [x] `98.1.3` (`tests/python/test_studio.py`): Add regression tests confirming CRLF-injected `Origin` headers are rejected and `/index.html` fallback works without path joining — *Suggested Model: **Gemini 4 Hydrogen***
+  - [x] **Task 98.2 — Enforce Least-Privilege `GITHUB_TOKEN` Permissions in CI (`.github/workflows/ci.yml`):**
+    - [x] `98.2.1` (`.github/workflows/ci.yml`, Alerts `#1–#2` `actions/missing-workflow-permissions`): Add explicit `permissions: { contents: read }` at workflow level and on `test` and `tauri-check` jobs — *Suggested Model: **Gemini 3.8 Flash***
 - [ ] **Milestone 99 — Third-Party Alert Triage, Asset Sync & CodeQL Verification Gate (`CodeQL Alert #5` + Final Sign-Off):**
   - [ ] **Task 99.1 — Triage Vendored Three.js False Positive & Sync Mirrored Web Assets:**
     - [ ] `99.1.1` (`cad-viewer/vendor/knex-studio/vendor/three.core.js:1833`, Alert `#5` `js/insecure-randomness`): Dismiss CodeQL alert `#5` via `gh api` as `won't fix` / non-cryptographic third-party UUID generator in vendored Three.js (MIT) — *Suggested Model: **Gemini 3.8 Flash***
