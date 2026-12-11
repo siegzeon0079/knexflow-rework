@@ -59,8 +59,9 @@ representative at an online or offline event.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement at
-davidg0079@gmail.com.
+reported privately to the project maintainer (`@siegzeon0079`) via
+[GitHub Private Reporting](https://github.com/siegzeon0079/knexflow-rework/security/advisories/new)
+or by contacting the maintainer through their [GitHub profile](https://github.com/siegzeon0079).
 All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the

@@ -11,9 +11,8 @@
 
 Please **do not** report security vulnerabilities through public GitHub issues.
 
-Instead, please report them privately using one of the following channels:
+Instead, please report them privately using GitHub Private Vulnerability Reporting:
 - **GitHub Security Advisories**: [Open a private security advisory](https://github.com/siegzeon0079/knexflow-rework/security/advisories/new)
-- **Email**: `davidg0079@gmail.com`
 
 We aim to acknowledge and respond to security reports within **7 days**.
 
