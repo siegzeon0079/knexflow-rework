@@ -1986,3 +1986,69 @@ test('normalizes equivalent binary button comparisons (> 0, >= 1, < 1, <= 0, rev
   assert.doesNotThrow(() => TextProgramming.parse(decompiled));
 });
 
+test('escapeQuotedText escapes backslashes before quotes for display, melody, and say decompilation', () => {
+  const TextXmlCompiler = require('../js/text-xml-compiler.js');
+  const { parseXmlTree } = require('../js/bytecode-ir.js');
+
+  assert.equal(TextXmlCompiler.escapeQuotedText('C:\\bot\\"hi"'), 'C:\\\\bot\\\\\\"hi\\"');
+
+  const rawText = 'C:\\bot\\"hi"';
+  const escapedXmlText = TextXmlCompiler.xmlEscape(rawText);
+  const blocklyXml = `
+    <xml xmlns="https://developers.google.com/blockly/xml">
+      <block type="knex_start">
+        <statement name="DO">
+          <block type="knex_display_text">
+            <field name="LINE">1</field>
+            <field name="TEXT">${escapedXmlText}</field>
+            <next>
+              <block type="knex_play_melody">
+                <field name="MELODY">${escapedXmlText}</field>
+                <field name="VOLUME">100</field>
+                <next>
+                  <block type="knex_voice_say">
+                    <field name="PROMPT">${escapedXmlText}</field>
+                    <field name="WAIT">TRUE</field>
+                    <field name="VOLUME">100</field>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </statement>
+      </block>
+    </xml>
+  `;
+
+  function toDomElement(node) {
+    return {
+      tagName: node.tag,
+      nodeType: 1,
+      getAttribute(name) { return (node.attrs && name in node.attrs) ? node.attrs[name] : null; },
+      get textContent() { return node.text || ''; },
+      get children() { return (node.children || []).filter(c => c.tag).map(toDomElement); },
+      getElementsByTagName(tagName) {
+        const out = [];
+        const walk = (n) => {
+          for (const c of (n.children || [])) {
+            if (!c.tag) continue;
+            if (c.tag.toLowerCase() === tagName.toLowerCase()) out.push(toDomElement(c));
+            walk(c);
+          }
+        };
+        walk(node);
+        return out;
+      }
+    };
+  }
+
+  const decompiled = TextProgramming.workspaceXmlToText(toDomElement(parseXmlTree(blocklyXml)));
+  assert.ok(decompiled.includes('display line 1 "C:\\\\bot\\\\\\"hi\\""'), 'escapes display text backslashes and quotes');
+  assert.ok(decompiled.includes('play melody "C:\\\\bot\\\\\\"hi\\""'), 'escapes melody name backslashes and quotes');
+  assert.ok(decompiled.includes('say "C:\\\\bot\\\\\\"hi\\""'), 'escapes voice say prompt backslashes and quotes');
+
+  const displayLine = decompiled.split('\n').find(l => l.startsWith('display line 1'));
+  const reparsed = TextProgramming.parse(displayLine);
+  assert.equal(reparsed[0].text, rawText);
+});
+

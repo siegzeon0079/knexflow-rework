@@ -1,11 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 
 import {
   MjpegStreamParser,
   DEFAULT_BOUNDARY,
   extractBoundaryFromContentType,
   normalizeBoundary,
+  sanitizeMjpegUrl,
 } from '../src/mjpeg-stream-parser.js';
 
 const encoder = new TextEncoder();
@@ -258,4 +262,23 @@ test('MjpegStreamParser.consumeReadableStream coalesces burst frames while async
   assert.equal(processed[processed.length - 1], frames[frames.length - 1][2]);
   assert.ok(processed.length <= 2, `Expected coalescing to <= 2 frames, processed ${processed.length}`);
   assert.ok(parser.droppedFrames >= 3, `Expected >= 3 dropped frames, got ${parser.droppedFrames}`);
+});
+
+test('sanitizeMjpegUrl allows only http:// and https:// URLs and workbench.js enforces it', () => {
+  assert.equal(sanitizeMjpegUrl('  http://192.168.4.1:82/stream  '), 'http://192.168.4.1:82/stream');
+  assert.equal(sanitizeMjpegUrl('https://camera.local/stream?fps=15'), 'https://camera.local/stream?fps=15');
+
+  assert.equal(sanitizeMjpegUrl('javascript:alert(1)'), null);
+  assert.equal(sanitizeMjpegUrl('JAVASCRIPT:alert(1)'), null);
+  assert.equal(sanitizeMjpegUrl('data:text/html,<script>alert(1)</script>'), null);
+  assert.equal(sanitizeMjpegUrl('file:///etc/passwd'), null);
+  assert.equal(sanitizeMjpegUrl('vbscript:msgbox(1)'), null);
+  assert.equal(sanitizeMjpegUrl('/stream'), null);
+  assert.equal(sanitizeMjpegUrl('   '), null);
+  assert.equal(sanitizeMjpegUrl('not a url'), null);
+
+  const testDir = dirname(fileURLToPath(import.meta.url));
+  const workbenchSource = readFileSync(join(testDir, '..', 'src', 'workbench.js'), 'utf-8');
+  assert.ok(workbenchSource.includes('sanitizeMjpegUrl(els.mjpegUrlInput.value)'), 'workbench.js validates mjpegUrlInput via sanitizeMjpegUrl');
+  assert.equal(workbenchSource.includes('els.mjpegImg.src = els.mjpegUrlInput.value.trim()'), false, 'workbench.js no longer assigns raw mjpegUrlInput directly');
 });

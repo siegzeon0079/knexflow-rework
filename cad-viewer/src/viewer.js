@@ -902,6 +902,18 @@ function loadModelData(rawJson) {
   }
 
   const box = new THREE.Box3().setFromObject(modelGroup);
+function renderHudSummary(hudEl, modelName, builtCount, linkCount, totalMassG) {
+  hudEl.textContent = '';
+  const titleEl = document.createElement('strong');
+  titleEl.textContent = modelName || 'Untitled';
+  hudEl.appendChild(titleEl);
+  hudEl.appendChild(
+    document.createTextNode(
+      ` · ${builtCount} parts · ${linkCount} links · ${totalMassG.toFixed(1)} g`
+    )
+  );
+}
+
   if (!box.isEmpty()) {
     const center = new THREE.Vector3();
     const size = new THREE.Vector3();
@@ -918,7 +930,7 @@ function loadModelData(rawJson) {
   }
 
   buildPortBindings(activeModel);
-  el.hud.innerHTML = `<strong>${activeModel.name || 'Untitled'}</strong> · ${builtCount} parts · ${(activeModel.links || []).length} links · ${totalMassG.toFixed(1)} g`;
+  renderHudSummary(el.hud, activeModel.name, builtCount, (activeModel.links || []).length, totalMassG);
   lcdLines[0] = (activeModel.name || 'Model').slice(0, 20);
   lcdLines[1] = `${portBindings.size} motor(s) mapped`;
   updateLcdUI('READY');

@@ -22,6 +22,10 @@
     })[character]);
   }
 
+  function escapeQuotedText(value) {
+    return String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  }
+
   function blockXml(node, next = '') {
     let fields = '';
     let statement = '';
@@ -484,7 +488,7 @@
           result.push(`${pad}sensor-gain ${field(current, 'PORT', '1')} ${field(current, 'GAIN', 'S1')}`);
           break;
         case 'knex_display_text':
-          result.push(`${pad}display line ${field(current, 'LINE', '1')} "${field(current, 'TEXT', '').replace(/"/g, '\\"')}"`);
+          result.push(`${pad}display line ${field(current, 'LINE', '1')} "${escapeQuotedText(field(current, 'TEXT', ''))}"`);
           break;
         case 'knex_display_clear':
           result.push(`${pad}display clear`);
@@ -543,7 +547,7 @@
         case 'knex_play_melody': {
           const vol = field(current, 'VOLUME', '100');
           const volSuffix = (vol && vol !== '100') ? ` at ${vol}%` : '';
-          result.push(`${pad}play melody "${field(current, 'MELODY', 'lion_fanfare').replace(/"/g, '\\"')}"${volSuffix}`);
+          result.push(`${pad}play melody "${escapeQuotedText(field(current, 'MELODY', 'lion_fanfare'))}"${volSuffix}`);
           break;
         }
         case 'knex_audio_cue': {
@@ -561,7 +565,7 @@
           const isWait = waitVal === 'TRUE' || waitVal === '1';
           const vol = field(current, 'VOLUME', '100');
           const volSuffix = (vol && vol !== '100') ? ` at ${vol}%` : '';
-          result.push(`${pad}say "${prompt.replace(/"/g, '\\"')}"${isWait ? '' : ' nowait'}${volSuffix}`);
+          result.push(`${pad}say "${escapeQuotedText(prompt)}"${isWait ? '' : ' nowait'}${volSuffix}`);
           break;
         }
         case 'knex_sound_output': {
@@ -953,6 +957,7 @@
   return {
     hasExecutableCode,
     xmlEscape,
+    escapeQuotedText,
     blockXml,
     chainXml,
     toBlocklyXml,

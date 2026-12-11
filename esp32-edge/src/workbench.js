@@ -15,6 +15,7 @@ import {
   evaluateResourceBudget,
 } from './resource-budget.js';
 import { SerialStreamDemuxer } from './serial-frame-codec.js';
+import { sanitizeMjpegUrl } from './mjpeg-stream-parser.js';
 import { StreamMetricsTracker } from './stream-metrics.js';
 import {
   applyAmbientWhiteBalance,
@@ -706,7 +707,12 @@ els.visionSourceSelect.addEventListener('change', async () => {
   }
 });
 els.loadMjpegBtn.addEventListener('click', () => {
-  els.mjpegImg.src = els.mjpegUrlInput.value.trim();
+  const safeUrl = sanitizeMjpegUrl(els.mjpegUrlInput.value);
+  if (!safeUrl || !/^https?:\/\//i.test(safeUrl)) {
+    appendLog('Rejected MJPEG URL: only http:// and https:// URLs are allowed.');
+    return;
+  }
+  els.mjpegImg.src = safeUrl;
 });
 els.visionModeSelect.addEventListener('change', () => {
   state.visionMode = els.visionModeSelect.value;
