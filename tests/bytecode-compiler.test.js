@@ -571,3 +571,35 @@ test('compiles Blockly controls_if (if / elseif / else) inside threads and main 
   assert.ok(bytecode.includes(0x0A) || bytecode.includes(0x8A), 'expected OUTPUT_SOUND (0x0A/0x8A) inside DO0');
   assert.ok(bytecode.includes(0x08) || bytecode.includes(0x88), 'expected SET_OUTPUTS (0x08/0x88) inside DO1/ELSE');
 });
+
+test('parseXmlTree strips nested XML comments completely and rejects unclosed comments', () => {
+  const { parseXmlTree } = require('../js/bytecode-ir.js');
+
+  const xmlWithComments = `
+    <!-- standard comment -->
+    <xml xmlns="https://developers.google.com/blockly/xml">
+      <!<!--inner-->-- crafted outer comment -->
+      <block type="knex_start">
+        <statement name="DO">
+          <block type="knex_wait">
+            <field name="SECONDS">0.5</field>
+          </block>
+        </statement>
+      </block>
+    </xml>
+  `;
+
+  const tree = parseXmlTree(xmlWithComments);
+  assert.equal(tree.tag, 'xml');
+  const manifest = compiler.compileWorkspace(xmlWithComments, 'Comment Strip Test');
+  assert.ok(manifest.controlProgramLength > 136);
+
+  assert.throws(
+    () => parseXmlTree('<xml><!-- unclosed comment <block type="knex_start"/></xml>'),
+    /malformed or unclosed XML comments/i
+  );
+  assert.throws(
+    () => parseXmlTree('<xml>stray close --></xml>'),
+    /malformed or unclosed XML comments/i
+  );
+});

@@ -63,10 +63,16 @@
       throw new Error('Workspace XML must not contain a DTD or entity declaration.');
     }
 
-    const stripped = xmlString
-      .replace(/<\?[\s\S]*?\?>/g, '')
-      .replace(/<!--[\s\S]*?-->/g, '')
-      .trim();
+    let stripped = xmlString.replace(/<\?[\s\S]*?\?>/g, '');
+    let previous;
+    do {
+      previous = stripped;
+      stripped = stripped.replace(/<!--[\s\S]*?-->/g, '');
+    } while (stripped !== previous);
+    if (stripped.includes('<!--') || stripped.includes('-->')) {
+      throw new Error('Workspace XML contains malformed or unclosed XML comments.');
+    }
+    stripped = stripped.trim();
 
     const stack = [];
     let rootNode = null;

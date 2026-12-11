@@ -1,7 +1,7 @@
 {
   "file_count": 99,
-  "total_raw_bytes": 3632755,
-  "total_gz_bytes": 951484,
+  "total_raw_bytes": 3633167,
+  "total_gz_bytes": 951592,
   "routes": [
     {
       "url_path": "/css/custom.css",
@@ -115,10 +115,10 @@
       "url_path": "/js/bytecode-ir.js",
       "fs_path": "/w/012.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 23332,
-      "gz_size": 6054,
-      "raw_sha256": "aefd6e8170454909fdbf09021f40238f1d42affeecce0243a1d584e9f751326d",
-      "gz_sha256": "2fa341ca10811ecd2d457cd97936979d6d25c7d29fbb7605e2658df6b6c408d2"
+      "raw_size": 23614,
+      "gz_size": 6134,
+      "raw_sha256": "3040c56c69b223a704653b1e3ca7e132a9f0f81540d1a545e020c6a41185d226",
+      "gz_sha256": "2ba61127c1e5f8acbe54f41381260cca6a67918cd069a6ea4d6f6004170dde0c"
     },
     {
       "url_path": "/js/controller-diagnostics.js",
@@ -529,10 +529,10 @@
       "url_path": "/js/text-xml-compiler.js",
       "fs_path": "/w/058.gz",
       "mime_type": "application/javascript; charset=utf-8",
-      "raw_size": 50625,
-      "gz_size": 8610,
-      "raw_sha256": "6108b824f892bf25036dfa7822629e36075e2d67cb0c8a8212c3c9db4ce4c792",
-      "gz_sha256": "35199e5528fc85f48dce790002f37030f8f16bd3afe2ae32667a086e1d376d07"
+      "raw_size": 50755,
+      "gz_size": 8638,
+      "raw_sha256": "677863155d3b89b5f9d0cfbc25a4617f78b7bf024aabeab0eb8943e20d13db24",
+      "gz_sha256": "b5eb63021fa3eab9755534fc0ad539936d36e8100fcc4cfb4b1ff6e5419c3f64"
     },
     {
       "url_path": "/js/virtual-arena.js",

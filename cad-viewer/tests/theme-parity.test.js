@@ -87,3 +87,10 @@ test('viewer.js wires themeModeBtn with localStorage persistence', () => {
   assert.ok(viewerJsContent.includes('document.documentElement.dataset.theme = currentTheme'), 'sets dataset.theme');
   assert.ok(viewerJsContent.includes('document.body.dataset.house = currentHouse'), 'sets body dataset.house');
 });
+
+test('viewer.js renders HUD summary safely via textContent without innerHTML interpolation', () => {
+  assert.equal(viewerJsContent.includes('el.hud.innerHTML'), false, 'never assigns activeModel.name via el.hud.innerHTML');
+  assert.ok(viewerJsContent.includes('function renderHudSummary('), 'defines renderHudSummary helper');
+  assert.ok(viewerJsContent.includes('titleEl.textContent = modelName || \'Untitled\''), 'sets model name via textContent');
+  assert.ok(viewerJsContent.includes('document.createTextNode('), 'appends summary stats via createTextNode');
+});

@@ -66,6 +66,27 @@ export function extractBoundaryFromContentType(contentTypeHeader) {
   return token ? normalizeBoundary(token) : null;
 }
 
+/**
+ * Validate an MJPEG stream URL so only explicit http:// or https:// endpoints
+ * are accepted before assigning to an <img> element src.
+ * @param {string} rawUrl
+ * @returns {string | null}
+ */
+export function sanitizeMjpegUrl(rawUrl) {
+  const trimmed = String(rawUrl ?? '').trim();
+  if (!trimmed) return null;
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return null;
+  }
+  return parsed.href;
+}
+
 function indexOfSequence(haystack, haystackStart, haystackEnd, needle) {
   const needleLen = needle.length;
   if (needleLen === 0) return haystackStart;
