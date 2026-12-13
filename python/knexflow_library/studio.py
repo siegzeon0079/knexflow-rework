@@ -12,6 +12,7 @@ import base64
 import json
 import logging
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -87,6 +88,13 @@ def _run_with_pooled_transport(action: Any) -> Any:
 
 MAX_BODY_BYTES = 10 * 1024 * 1024
 _LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "tauri.localhost"})
+_CANONICAL_LOOPBACK_HOSTS = {
+    "localhost": "localhost",
+    "127.0.0.1": "127.0.0.1",
+    "::1": "[::1]",
+    "tauri.localhost": "tauri.localhost",
+}
+_SUBDOMAIN_LOCALHOST_RE = re.compile(r"^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.localhost$")
 
 
 def _hostname_of(host_header: str) -> str:
@@ -97,17 +105,51 @@ def _hostname_of(host_header: str) -> str:
     return host.rsplit(":", 1)[0] if host.count(":") == 1 else host
 
 
+def _canonical_local_origin(origin: str) -> str | None:
+    """Validate and canonically reconstruct a loopback/Tauri Origin header.
+
+    Rejects CR/LF/control characters, userinfo, paths, queries, fragments, and
+    non-loopback hosts so reflected CORS headers cannot cause response splitting.
+    """
+    if not origin or any(ord(ch) < 0x21 or ord(ch) >= 0x7F for ch in origin):
+        return None
+    if "\r" in origin or "\n" in origin:
+        return None
+    parsed = urllib.parse.urlsplit(origin)
+    if parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment:
+        return None
+    scheme = parsed.scheme.lower()
+    if scheme == "tauri":
+        hostname = (parsed.hostname or "").lower()
+        if hostname == "localhost" and parsed.port is None:
+            return "tauri://localhost"
+        return None
+    if scheme not in ("http", "https"):
+        return None
+    canonical_scheme = "http" if scheme == "http" else "https"
+    hostname = (parsed.hostname or "").lower()
+    if not hostname:
+        return None
+    try:
+        port = parsed.port
+    except ValueError:
+        return None
+    if port is not None and not (1 <= port <= 65535):
+        return None
+    if hostname in _CANONICAL_LOOPBACK_HOSTS:
+        canonical_host = _CANONICAL_LOOPBACK_HOSTS[hostname]
+    elif _SUBDOMAIN_LOCALHOST_RE.fullmatch(hostname):
+        canonical_host = hostname
+    else:
+        return None
+    if port is not None:
+        return f"{canonical_scheme}://{canonical_host}:{int(port)}"
+    return f"{canonical_scheme}://{canonical_host}"
+
+
 def _is_local_origin(origin: str) -> bool:
     """True when an Origin header refers to a loopback web page or local desktop shell."""
-    if not origin:
-        return False
-    parsed = urllib.parse.urlparse(origin)
-    if parsed.scheme == "tauri":
-        return True
-    if parsed.scheme in ("http", "https"):
-        hostname = (parsed.hostname or "").lower()
-        return hostname in _LOOPBACK_HOSTS or hostname.endswith(".localhost")
-    return False
+    return _canonical_local_origin(origin) is not None
 
 
 def _allow_remote(handler: Any) -> bool:
@@ -198,8 +240,10 @@ class StudioRequestHandler(SimpleHTTPRequestHandler):
         # Only reflect loopback origins; never use a wildcard. A hostile web page must not be
         # able to read responses from, or drive, the local controller API.
         origin = self.headers.get("Origin")
-        if origin and _is_local_origin(origin):
-            self.send_header("Access-Control-Allow-Origin", origin)
+        safe_origin = _canonical_local_origin(origin) if origin else None
+        if safe_origin:
+            safe_origin = safe_origin.replace("\r", "").replace("\n", "")
+            self.send_header("Access-Control-Allow-Origin", safe_origin)
             self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
@@ -771,10 +815,11 @@ class StudioRequestHandler(SimpleHTTPRequestHandler):
         if not path or path == "":
             self.path = "/index.html"
 
-        target_file = Path(self.directory) / self.path.lstrip("/")
-        if self.path == "/index.html" and not target_file.exists():
-            self._send_fallback_dashboard()
-            return
+        if self.path == "/index.html":
+            index_file = Path(self.directory) / "index.html"
+            if not index_file.exists():
+                self._send_fallback_dashboard()
+                return
 
         super().do_GET()
 

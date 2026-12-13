@@ -310,6 +310,60 @@ class StudioHandlerTests(unittest.TestCase):
         self.assertEqual(cli_manifest["name"], "CliPipeTest")
         self.assertIn("controlProgram", cli_manifest)
 
+    def test_cors_rejects_crlf_and_malformed_origins(self) -> None:
+        from knexflow_library.studio import _canonical_local_origin
+
+        self.assertEqual(_canonical_local_origin("http://localhost:8080"), "http://localhost:8080")
+        self.assertEqual(_canonical_local_origin("https://127.0.0.1:8443"), "https://127.0.0.1:8443")
+        self.assertEqual(_canonical_local_origin("http://[::1]:8080"), "http://[::1]:8080")
+        self.assertEqual(_canonical_local_origin("http://app.localhost:5173"), "http://app.localhost:5173")
+        self.assertEqual(_canonical_local_origin("tauri://localhost"), "tauri://localhost")
+        self.assertEqual(_canonical_local_origin("http://tauri.localhost"), "http://tauri.localhost")
+
+        for bad_origin in (
+            "http://localhost:8080\r\nSet-Cookie: evil=1",
+            "http://localhost:8080\nX-Evil: 1",
+            "tauri://localhost\r\nX-Injected: 1",
+            "http://localhost:8080/evil",
+            "http://user@localhost:8080",
+            "https://evil.example",
+        ):
+            self.assertIsNone(_canonical_local_origin(bad_origin), bad_origin)
+
+        preflight = DummyHandler(
+            "OPTIONS",
+            "/api/compile",
+            headers={"Origin": "http://localhost:8080", "Host": "localhost:8080"},
+        )
+        preflight.headers.replace_header("Origin", "http://localhost:8080\r\nSet-Cookie: evil=1")
+        status, headers, _ = preflight.dispatch()
+        self.assertEqual(status, 403)
+        self.assertNotIn("access-control-allow-origin", headers)
+
+        post = DummyHandler(
+            "POST",
+            "/api/emergency-stop",
+            headers={"Origin": "http://localhost:8080", "Host": "localhost:8080"},
+        )
+        post.headers.replace_header("Origin", "http://localhost:8080\r\nSet-Cookie: evil=1")
+        post_status, post_headers, _ = post.dispatch()
+        self.assertEqual(post_status, 403)
+        self.assertNotIn("access-control-allow-origin", post_headers)
+
+    def test_index_html_fallback_without_path_join(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as empty_dir:
+            handler = DummyHandler("GET", "/index.html")
+            handler.directory = empty_dir
+            status, headers, body = handler.dispatch()
+            self.assertEqual(status, 200)
+            self.assertIn("text/html", headers.get("content-type", ""))
+            self.assertIn(b"K'NEX Flow Studio // Local Server", body)
+
+        studio_src = (Path(__file__).resolve().parents[2] / "python" / "knexflow_library" / "studio.py").read_text(encoding="utf-8")
+        self.assertNotIn('Path(self.directory) / self.path.lstrip("/")', studio_src)
+        self.assertIn('Path(self.directory) / "index.html"', studio_src)
+
 
 
 if __name__ == "__main__":
