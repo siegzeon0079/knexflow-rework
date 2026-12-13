@@ -1,6 +1,6 @@
 # K'NEX Flow — Project Status, Safety Constraints & Roadmap
 
-Status updated: 2026-12-13 10:55
+Status updated: 2026-12-13 11:02
 
 > **Quick Navigation:** [Capabilities](#1-current-capabilities--architecture-summary) · [Active Roadmap](#2-active-roadmap) · [Open Investigations](#3-open-investigations--on-hold-items) · [Safety](#4-hardware-safety-constraints) · [Test Health](#5-validation--test-health) · [Architecture](#6-architectural-reference-standalone-smart-lowering-vs-usb-tethered-mode) · [Completed Log](#7-completed-milestone-log)
 
@@ -91,11 +91,50 @@ Status updated: 2026-12-13 10:55
 > 3. **Full Unified Test Gate:** Every task must run its targeted unit tests first and then pass `python tools/test_all.py` with **0 failures** (`100% synchronized` + all Node.js and Python tests passing) before committing.
 > 4. **Clean Working Tree & Atomic Commits:** Run `git status --short` and `git diff --stat` before each commit to verify zero untracked build caches (`build/`, `dist/`, `*.egg-info/`, `.pio/`, `*.ino.cpp`, `src-tauri/target/`). Use clear conventional commit messages (`feat(beacon): ...`, `fix(tauri): ...`, `docs(todo): ...`).
 
-- **Main Repository Roadmap (`Phases 0–37 / Milestones 0–99` Complete):** All 100 core roadmap milestones (`0–99`) are complete and archived in Section 7 (`Phase 37` archived in Section 7.6). Repository is **PUBLIC**, `v0.3.6` is published on GitHub Releases (direct-to-draft release CI) & PyPI, `0` open CodeQL alerts, `0` open Dependabot alerts, GitHub Private Vulnerability Reporting is enabled, and live GitHub Pages is deployed at https://siegzeon0079.github.io/knexflow-rework/.
+- **Main Repository Roadmap (`Phases 0–37 / Milestones 0–99` Complete; `Phase 38` Active):** All 100 core roadmap milestones (`0–99`) are complete and archived in Section 7 (`Phase 37` archived in Section 7.6); **Phase 38 (`Milestones 100–102`)** is planned below for defense-in-depth DOM hardening, GitHub secret protection, repo privacy/docs hygiene, and cross-platform release alignment. Repository is **PUBLIC**, `v0.3.6` is published on GitHub Releases (direct-to-draft release CI) & PyPI, `0` open CodeQL alerts, `0` open Dependabot alerts, GitHub Private Vulnerability Reporting is enabled, and live GitHub Pages is deployed at https://siegzeon0079.github.io/knexflow-rework/.
 - **Active Side-Project & Backlog Trackers:**
   - **ESP32-S3 Edge Hardware Investigation ([`esp32-edge/TODO.md`](esp32-edge/TODO.md)):** `23 / 24` Milestone tasks complete (`96%`); `E6.3.1`/`E6.3.3` (physical prop/track lighting sweep) queued with ready HIL scripts; Stage C `INMP441` attach gates Task `E4.2` graduation sign-off.
   - **3D CAD Viewer & Set 79100 Twin ([`cad-viewer/TODO.md`](cad-viewer/TODO.md)):** Line Tracker (`Model 1`) and Bi-Ped Robot (`Model 2`) complete (`20/20` tests passing); `Ed-GPT/knex-studio` licensed under MIT per [`Ed-GPT/knex-studio#3`](https://github.com/Ed-GPT/knex-studio/issues/3) (`cad-viewer/vendor/knex-studio/LICENSE`); pending Priority 5 vehicle dynamics calibration and Alternate Models 3–4 (Search & Rescue Robot, Ball Factory).
   - **Standalone Desktop & Perspectives ([`docs/STANDALONE_TODO.md`](docs/STANDALONE_TODO.md)):** Phases 1–5 and all backlog items complete (including instant Web Audio sound-block & KinexBasic line auditioning via `js/sound-audition.js`).
+
+> [!TIP]
+> **Model Selection & Phase 38 Execution Guidance:**
+> - **Gemini 4 Neon (`gemini-4-neon-medium` / `high`):** Reserved for complex architectural or multi-boundary security reviews if needed.
+> - **Gemini 4 Hydrogen (`gemini-4-hydrogen-medium` / `high`):** Use for all Phase 38 execution tasks — DOM/HTML escaping fixes, regression tests, asset deduplication/sync, GitHub security settings, privacy/docs hygiene, version alignment, `CHANGELOG.md`, and release verification (`Tasks 100.1`–`102.2`).
+
+### Active Phase 38 Progress Matrix
+
+| Milestone | Focus Area | Tasks | Status |
+| :--- | :--- | :---: | :---: |
+| **Milestone 100** | Defense-in-Depth DOM Hardening & GitHub Secret Protection | `0 / 2` (`5` subtasks) | **PLANNED** |
+| **Milestone 101** | Privacy Hygiene, Asset Deduplication & Test-Count Parity | `0 / 3` (`6` subtasks) | **PLANNED** |
+| **Milestone 102** | Version Alignment, `CHANGELOG.md` & Release (`v0.3.7` / `v0.4.0`) | `0 / 2` (`3` subtasks) | **PLANNED** |
+
+#### Phase 38 (Active) — Defense-in-Depth Hardening, Repo Hygiene & Cross-Platform Release Alignment (Milestones 100–102) [PLANNED]
+- [ ] **Milestone 100 — Defense-in-Depth DOM Hardening & GitHub Secret Protection (`js/`, `cad-viewer/`, `python/`, GitHub Repo Settings):**
+  - [ ] **Task 100.1 — Eliminate Remaining Unescaped `innerHTML` Sinks (`js/text-editor-ui.js`, `cad-viewer/src/viewer.js`, `js/doc-reader.js`, `python/knexflow_library/visual/timeline.py`):**
+    - [ ] `100.1.1` (`js/text-editor-ui.js:253`): Escape `d.severity` and `d.message` (or build gutter tooltip nodes via `textContent`) so diagnostic messages quoting crafted `.kbas` input cannot inject HTML — *Suggested Model: **Gemini 4 Hydrogen***
+    - [ ] `100.1.2` (`cad-viewer/src/viewer.js:1396-1423`): Replace `el.bomSummaryBar.innerHTML` and BOM `tr.innerHTML` with safe DOM construction (`textContent`) so untrusted `.knex.json` part data cannot inject markup — *Suggested Model: **Gemini 4 Hydrogen***
+    - [ ] `100.1.3` (`js/doc-reader.js:315-319`, `python/knexflow_library/visual/timeline.py:408`): Escape `${err.message}` in `KnexDocReader.open()` error fallback and `${s.action}` in exported HTML timeline — *Suggested Model: **Gemini 4 Hydrogen***
+    - [ ] `100.1.4` (`tests/`, `cad-viewer/tests/`, `tests/python/`): Add regression unit tests for HTML-metacharacter diagnostics, untrusted BOM part rows, doc-reader error fallback, and timeline export — *Suggested Model: **Gemini 4 Hydrogen***
+  - [ ] **Task 100.2 — Enable GitHub Secret Scanning, Push Protection & Dependabot Security Updates:**
+    - [ ] `100.2.1` (GitHub Repo Settings): Enable `secret_scanning`, `secret_scanning_push_protection`, and `dependabot_security_updates` via `gh api` and verify all three report `enabled` — *Suggested Model: **Gemini 4 Hydrogen***
+- [ ] **Milestone 101 — Privacy Hygiene, `.gitignore` & Docs Test-Count Parity (`cad-viewer/`, `python/`, `esp32-edge/`, `README.md`, `.gitignore`):**
+  - [ ] **Task 101.1 — Remove Hardcoded Local Paths, Personal Email & Historical School Strings:**
+    - [ ] `101.1.1` (`cad-viewer/tools/extract_parts.py:8`): Replace hardcoded `C:\Users\David\Downloads\kpartslist.pdf` with CLI argument / `KPARTSLIST_PDF` environment variable — *Suggested Model: **Gemini 4 Hydrogen***
+    - [ ] `101.1.2` (`python/pyproject.toml:12`, `esp32-edge/TODO.md:173-177`, `.gitignore`): Replace or omit personal Gmail in `pyproject.toml` (`siegzeon0079@users.noreply.github.com`), neutralize historical school/house prose in `esp32-edge/TODO.md`, and add `*.code-workspace` to `.gitignore` — *Suggested Model: **Gemini 4 Hydrogen***
+  - [ ] **Task 101.2 — Reconcile Distinct Test Counts Across Docs & Sync Mirrored Assets:**
+    - [ ] `101.2.1` (`README.md`, `python/README.md`, `todo.md`): Update docs to accurate distinct test counts (**1,094+ distinct tests**: `1,015+` unified `[489+ root Node + 20+ cad-viewer + 506+ Python]` + `79+` `esp32-edge`, eliminating `cad-viewer` double-counting) — *Suggested Model: **Gemini 4 Hydrogen***
+    - [ ] `101.2.2` (`tools/sync_web_assets.py`, `tools/build_esp32_web_fs.py`, `tools/test_all.py`): Sync patched JS assets (`js/text-editor-ui.js`, `js/doc-reader.js`) to Python/Android/ESP32 LittleFS and pass full unified + side-project test gate (`0` failures) — *Suggested Model: **Gemini 4 Hydrogen***
+  - [ ] **Task 101.3 — Eliminate Tracked Asset & Data Duplication (`android/`, `cad-viewer/`, `.github/workflows/build-standalone.yml`, `tools/sync_web_assets.py`):**
+    - [ ] `101.3.1` (`android/app/src/main/assets/web/`, `.gitignore`, `.github/workflows/build-standalone.yml`, `tests/android-bridge.test.js`): Resolve `.gitignore:67` vs. 86 tracked files conflict by ensuring Android CI/Gradle syncs web assets on demand via `python tools/sync_web_assets.py` and untracking the duplicate mirror (`git rm -r --cached android/app/src/main/assets/web/`) — *Suggested Model: **Gemini 4 Hydrogen***
+    - [ ] `101.3.2` (`cad-viewer/src/knex-parts-data.js`, `cad-viewer/src/knex-parts-data.json`): Deduplicate the 882-part catalog so only a single canonical file is tracked (verifying browser ESM, Node tests, and `cad-viewer/tools/` references) — *Suggested Model: **Gemini 4 Hydrogen***
+- [ ] **Milestone 102 — Cross-Platform Version Alignment, `CHANGELOG.md` & Release (`v0.3.7` / `v0.4.0`):**
+  - [ ] **Task 102.1 — Synchronize Versions Across Packages & Author `CHANGELOG.md`:**
+    - [ ] `102.1.1` (`python/pyproject.toml`, `python/knexflow_library/__init__.py`, `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `android/app/build.gradle.kts`): Align version metadata across Python, npm, Tauri, and Android (`versionCode` + `versionName`) — *Suggested Model: **Gemini 4 Hydrogen***
+    - [ ] `102.1.2` (`CHANGELOG.md`): Create root `CHANGELOG.md` summarizing releases through the 25+ post-`v0.3.6` improvements (Kit Component Tutorials, LCD Floating Shapes & Lossless PNG Import, MIT CAD attribution, Conditional Power Banner, CodeQL Alert Zero & Phase 38 hardening) — *Suggested Model: **Gemini 4 Hydrogen***
+  - [ ] **Task 102.2 — Tag, Publish Release & Verify Workflows:**
+    - [ ] `102.2.1` (GitHub Releases / PyPI / Pages): Tag release on `main`, verify `build-standalone.yml` + `publish.yml` + `pages.yml` succeed, and archive Phase 38 in `todo.md` Section 7 — *Suggested Model: **Gemini 4 Hydrogen***
 
 ---
 
