@@ -100,7 +100,7 @@ Status updated: 2026-12-13 11:02
 > [!TIP]
 > **Model Selection & Phase 38 Execution Guidance:**
 > - **Gemini 4 Neon (`gemini-4-neon-medium` / `high`):** Reserved for complex architectural or multi-boundary security reviews if needed.
-> - **Gemini 4 Hydrogen (`gemini-4-hydrogen-medium` / `high`):** Use for surgical DOM/HTML escaping fixes, regression tests, asset sync, and unified test gates (`Tasks 100.1`, `101.2.2`).
+> - **Gemini 4 Hydrogen (`gemini-4-hydrogen-medium` / `high`):** Use for surgical DOM/HTML escaping fixes, regression tests, asset deduplication/sync, and unified test gates (`Tasks 100.1`, `101.2.2`, `101.3`).
 > - **Gemini 3.8 Flash (`gemini-3.8-flash-high`):** Use for GitHub security settings, privacy/docs cleanup, version alignment, `CHANGELOG.md`, and release verification (`Tasks 100.2`, `101.1`, `101.2.1`, `102.1`, `102.2`).
 
 ### Active Phase 38 Progress Matrix
@@ -108,7 +108,7 @@ Status updated: 2026-12-13 11:02
 | Milestone | Focus Area | Tasks | Status |
 | :--- | :--- | :---: | :---: |
 | **Milestone 100** | Defense-in-Depth DOM Hardening & GitHub Secret Protection | `0 / 2` (`5` subtasks) | **PLANNED** |
-| **Milestone 101** | Privacy Hygiene, `.gitignore` & Test-Count Parity | `0 / 2` (`4` subtasks) | **PLANNED** |
+| **Milestone 101** | Privacy Hygiene, Asset Deduplication & Test-Count Parity | `0 / 3` (`6` subtasks) | **PLANNED** |
 | **Milestone 102** | Version Alignment, `CHANGELOG.md` & Release (`v0.3.7` / `v0.4.0`) | `0 / 2` (`3` subtasks) | **PLANNED** |
 
 #### Phase 38 (Active) — Defense-in-Depth Hardening, Repo Hygiene & Cross-Platform Release Alignment (Milestones 100–102) [PLANNED]
@@ -127,6 +127,9 @@ Status updated: 2026-12-13 11:02
   - [ ] **Task 101.2 — Reconcile Distinct Test Counts Across Docs & Sync Mirrored Assets:**
     - [ ] `101.2.1` (`README.md`, `python/README.md`, `todo.md`): Update docs to accurate distinct test counts (**1,094+ distinct tests**: `1,015+` unified `[489+ root Node + 20+ cad-viewer + 506+ Python]` + `79+` `esp32-edge`, eliminating `cad-viewer` double-counting) — *Suggested Model: **Gemini 3.8 Flash***
     - [ ] `101.2.2` (`tools/sync_web_assets.py`, `tools/build_esp32_web_fs.py`, `tools/test_all.py`): Sync patched JS assets (`js/text-editor-ui.js`, `js/doc-reader.js`) to Python/Android/ESP32 LittleFS and pass full unified + side-project test gate (`0` failures) — *Suggested Model: **Gemini 4 Hydrogen***
+  - [ ] **Task 101.3 — Eliminate Tracked Asset & Data Duplication (`android/`, `cad-viewer/`, `.github/workflows/build-standalone.yml`, `tools/sync_web_assets.py`):**
+    - [ ] `101.3.1` (`android/app/src/main/assets/web/`, `.gitignore`, `.github/workflows/build-standalone.yml`, `tests/android-bridge.test.js`): Resolve `.gitignore:67` vs. 86 tracked files conflict by ensuring Android CI/Gradle syncs web assets on demand via `python tools/sync_web_assets.py` and untracking the duplicate mirror (`git rm -r --cached android/app/src/main/assets/web/`) — *Suggested Model: **Gemini 4 Hydrogen***
+    - [ ] `101.3.2` (`cad-viewer/src/knex-parts-data.js`, `cad-viewer/src/knex-parts-data.json`): Deduplicate the 882-part catalog so only a single canonical file is tracked (verifying browser ESM, Node tests, and `cad-viewer/tools/` references) — *Suggested Model: **Gemini 4 Hydrogen***
 - [ ] **Milestone 102 — Cross-Platform Version Alignment, `CHANGELOG.md` & Release (`v0.3.7` / `v0.4.0`):**
   - [ ] **Task 102.1 — Synchronize Versions Across Packages & Author `CHANGELOG.md`:**
     - [ ] `102.1.1` (`python/pyproject.toml`, `python/knexflow_library/__init__.py`, `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `android/app/build.gradle.kts`): Align version metadata across Python, npm, Tauri, and Android (`versionCode` + `versionName`) — *Suggested Model: **Gemini 3.8 Flash***
